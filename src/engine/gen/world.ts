@@ -62,7 +62,7 @@ export function emptyState(o: Pick<NewGameOptions, 'seed' | 'difficulty' | 'star
     awards: [],
     ledger: [],
     years: [],
-    settings: { autoEvents: false, autosave: true, pauseOnNews: false },
+    settings: { autoEvents: false, autosave: true },
     gameOver: null,
     usedTitles: {},
     usedNames: {},

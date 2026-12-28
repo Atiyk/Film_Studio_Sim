@@ -71,6 +71,13 @@ test('first film by hand: created, cast, shot, reviewed, self-released, run and 
     await expect(page.getByLabel('Social media')).toBeVisible();
     await g.fits();
     await g.button(/^Ask circuits/).click();
+    // A film nobody has heard of is turned down flat until the campaign is worth something.
+    for (let i = 0; i < 8 && (await g.button(/^Ask again/).count()); i++) {
+      await expect(g.main).toContainText('A bigger campaign');
+      await page.getByLabel('Your spend').focus();
+      for (let k = 0; k < 4; k++) await page.keyboard.press('PageUp');
+      await g.button(/^Ask again/).click();
+    }
     await g.button('Make a counteroffer').click();
     await g.button('Send counteroffer').click();
     if (await g.main.getByText('No deal').count()) {

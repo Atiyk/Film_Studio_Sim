@@ -61,8 +61,10 @@ describe('handing over the release', () => {
     while (!s.distributionOffers.some((o) => o.filmId === f.id) && tries++ < 20) s.distributionOffers.push(...bidsFor(s, f, rngFor(s, 'negotiation')));
     const desk = s.distributionOffers.filter((o) => o.filmId === f.id);
     expect(desk.length).toBeGreaterThan(0);
+    // One offer that beats any digital licence, so the choice does not depend on how this seed's offers fell.
+    desk[0]!.terms.minimumGuarantee = 40e6;
     expect(autoRelease(s, s.studios[s.playerId]!, f, rngFor(s, 'ai'))).toBe('dated');
-    expect(desk.filter((o) => o.status === 'accepted')).toHaveLength(1);
+    expect(desk.filter((o) => o.status === 'accepted')).toEqual([desk[0]]);
     run(s, 1);
   });
 });
@@ -91,5 +93,30 @@ describe('keeping a film in theatres', () => {
     must(cmd.decide(s, d.id, 'end'));
     for (let i = 0; i < 4; i++) run(s, 1);
     expect(f.stage).toBe('library');
+  });
+});
+
+describe('a film no circuit wants', () => {
+  it('gets the same answer to the same plan, and a new one to a stronger plan', () => {
+    const s = world();
+    const f = lab(s, { quality: 52, marketing: 0, week: s.week + 12, regions: [0] });
+    Object.assign(f, { stage: 'finished', awareness: f.awareness.map(() => 0.001) });
+    f.release!.bookings = [];
+    const plan = (budget: number) => must(cmd.setCampaign(s, f.id, { budget, angle: 'suspense', mix: cmd.suggestedMix(s, f, budget), holdback: 0 }));
+    const answer = () => {
+      must(cmd.askCircuits(s, f.id));
+      const all = s.exhibitionOffers.filter((o) => o.filmId === f.id);
+      expect(all).toHaveLength(1);
+      return all[0]!;
+    };
+    plan(100);
+    expect(answer().status).toBe('withdrawn');
+    expect(answer().status).toBe('withdrawn');
+    plan(5e6);
+    const offer = answer();
+    expect(offer.status).toBe('open');
+    // A real offer is not a refusal: asking again must not replace it.
+    must(cmd.refuseExhibition(s, offer.id));
+    expect(answer()).toBe(offer);
   });
 });

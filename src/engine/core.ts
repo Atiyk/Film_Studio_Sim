@@ -40,7 +40,7 @@ export function bumpRel(s: GameState, a: number, b: number, dv: number, together
   const r = (s.relations[key] ??= { v: 0, n: 0, w: s.week });
   // Moves get smaller near the ends of the scale.
   const room = dv > 0 ? 1 - Math.max(0, r.v) / 110 : 1 + Math.min(0, r.v) / 110;
-  r.v = Math.max(-100, Math.min(100, Math.round((r.v + dv * room) * 10) / 10));
+  r.v = Math.max(-100, Math.min(100, Math.round((r.v + dv * room) * 10) / 10)) || 0; // Never -0, which JSON would change.
   r.n += together;
   r.w = s.week;
 }

@@ -10,7 +10,7 @@ import { activeFilms, bumpRel, creditLimit, book, newId, news, player, relValue,
 import { type Concept, type ConceptPrefs, castFromStructure, generateConcept, makeCharacter } from './gen/concept';
 import { clamp, noise01 } from './rng';
 import { cancelFilm, goDigital } from './systems/ai';
-import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistribution, counterExhibition, pickReleaseWeek } from './systems/distribution';
+import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistribution, counterExhibition, passedOver, pickReleaseWeek } from './systems/distribution';
 import { interest, isFree, makeOffer, negotiationOf, openNegotiation, release, shootPeople, shootWindow, sign, talentCommitments } from './systems/casting';
 import { acceptExtension, applyDecision, declineExtension } from './systems/decisions';
 import { createFilm } from './systems/film';
@@ -386,6 +386,8 @@ export function askCircuits(s: GameState, filmId: number): Result {
   if (!f.release?.selfReleased.length) return no('Choose the territories you will release yourself.');
   if (!f.campaign) return no('Set a campaign first. Circuits want to know how you will sell the film.');
   refreshInterest(s, f);
+  // How each circuit reads a film is fixed, so asking again only helps if the plan itself is stronger.
+  s.exhibitionOffers = s.exhibitionOffers.filter((o) => o.filmId !== f.id || !passedOver(o));
   s.exhibitionOffers.push(...circuitOffers(s, f));
   return fine;
 }

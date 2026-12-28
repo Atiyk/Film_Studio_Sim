@@ -609,7 +609,6 @@ export interface YearStats {
 export interface Settings {
   autoEvents: boolean;
   autosave: boolean;
-  pauseOnNews: boolean;
 }
 
 export type Difficulty = 'relaxed' | 'standard' | 'tough' | 'brutal';

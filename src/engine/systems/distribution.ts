@@ -267,6 +267,8 @@ export function autoBook(s: GameState, f: Film, rng: Rng): number {
 }
 
 /** Opening offers from the circuits of each self-released region. */
+/** Turned down before any talks: too few people are expected. The player may ask again with a stronger plan. */
+export const passedOver = (o: ExhibitionOffer) => o.kind === 'opening' && o.status === 'withdrawn' && !o.countered && o.screens === 0;
 export function circuitOffers(s: GameState, f: Film): ExhibitionOffer[] {
   const rel = f.release!;
   const fc = forecast(s, f, rel.week);
@@ -285,7 +287,7 @@ export function circuitOffers(s: GameState, f: Film): ExhibitionOffer[] {
     const weeks = guaranteeWeeks(f, ideal, r);
     const base = { id: newId(s), filmId: f.id, region: r, kind: 'opening' as const, countered: false, expires: rel.week, note: '' };
     if (fc.opening[r]! * read < 90 || room < BAL.exhibition.minScreens) {
-      out.push({ ...base, screens: 0, share: 0, weeks: 0, limitScreens: 0, limitShare: 0, limitWeeks: 0, status: 'withdrawn', note: 'No circuit in this region will book it.' });
+      out.push({ ...base, screens: 0, share: 0, weeks: 0, limitScreens: 0, limitShare: 0, limitWeeks: 0, status: 'withdrawn', note: 'No circuit here will book it. Too few people are expected to turn up. A bigger campaign, or a better fit for how you sell it, could change that.' });
       continue;
     }
     out.push({

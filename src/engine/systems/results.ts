@@ -73,7 +73,7 @@ function homeValue(f: Film, gross: number, deals: (HomeTerms & { spent: number; 
   const aud = f.reception?.audience ?? 5.5;
   const cr = f.reception?.critics ?? 45;
   const love = clamp(0.38 + (aud - 5) * 0.27 + (cr - 45) / 150, 0.15, 2.2);
-  const size = f.scope === 'epic' ? 6 : f.scope === 'moderate' ? 2.6 : 1.35;
+  const size = f.scope === 'epic' ? 6 : f.scope === 'moderate' ? 2.9 : 2.3;
   const evergreen = f.genre === 'documentary' ? 1.6 : [f.theme, f.theme2].includes('christmas') ? 1.35 : f.format === 'animation' ? 1.25 : 1;
   // Home value grows more slowly than the box office.
   const value = (A.base * size + A.perGross * Math.pow(gross, 0.94) * 3.05) * love * evergreen;

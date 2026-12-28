@@ -5,7 +5,7 @@ import { ANGLE_IDS, ANGLES, CHANNEL_IDS, CHANNELS } from '../../../engine/config
 import { REGIONS } from '../../../engine/config/regions';
 import { player, spendable, sum } from '../../../engine/core';
 import { forecast } from '../../../engine/systems/boxoffice';
-import { expectedProducerNet, planRelease, scoreWeek } from '../../../engine/systems/distribution';
+import { expectedProducerNet, passedOver, planRelease, scoreWeek } from '../../../engine/systems/distribution';
 import { angleFit, dealFor, leadWeeks, plannedAwareness } from '../../../engine/systems/marketing';
 import { digitalValue, expectedHome } from '../../../engine/systems/results';
 import type { Angle, Channel, DistributionOffer, Film } from '../../../engine/types';
@@ -271,11 +271,12 @@ function Circuits({ f, own }: { f: Film; own: number[] }) {
   const { s } = useGame();
   const offers = s.exhibitionOffers.filter((o) => o.filmId === f.id && o.kind === 'opening');
   const asked = own.filter((r) => offers.some((o) => o.region === r) || f.release!.bookings.some((b) => b.region === r));
-  const left = own.filter((r) => !asked.includes(r));
+  const refused = own.filter((r) => offers.some((o) => o.region === r && passedOver(o)));
+  const left = own.filter((r) => !asked.includes(r) || refused.includes(r));
   return (
     <Section title="Theatres">
       <div className="stack">
-        {left.length > 0 && <div className="panel pad stack"><p className="dim">Circuits make one offer per territory for this film, based on the date and campaign as they stand. Settle those first.</p><div><Button kind="primary" onClick={() => act((g) => askCircuits(g, f.id))}>Ask circuits in {left.length === own.length ? 'your territories' : left.map((r) => REGIONS[r]!.name).join(', ')}</Button></div></div>}
+        {left.length > 0 && <div className="panel pad stack"><p className="dim">Circuits make one offer per territory for this film, based on the date and campaign as they stand. {refused.length ? 'You can ask again wherever they turned you down flat.' : 'Settle those first.'}</p><div><Button kind="primary" onClick={() => act((g) => askCircuits(g, f.id))}>{refused.length ? 'Ask again in' : 'Ask circuits in'} {left.length === own.length ? 'your territories' : left.map((r) => REGIONS[r]!.name).join(', ')}</Button></div></div>}
         {own.map((r) => {
           const b = f.release!.bookings.find((x) => x.region === r);
           const o = offers.find((x) => x.region === r);
