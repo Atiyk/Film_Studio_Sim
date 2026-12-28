@@ -65,6 +65,7 @@ export function shortlist(s: GameState, job: Job): { row: Row; why: string }[] {
   const rows = rowsFor(s, job.kind, job).filter((r) => r.suggested > -500).sort((a, b) => b.suggested - a.suggested);
   const out: { row: Row; why: string }[] = [];
   const add = (r: Row | undefined, why: string) => r && !out.some((o) => o.row === r) && out.push({ row: r, why });
+  add(rows.find((r) => r.returning), 'Played this part before');
   add(rows[0], 'Best all round for this film');
   const near = rows.slice(0, 60);
   add([...near].sort((a, b) => b.fit! - a.fit!)[0], 'Strongest in the job');

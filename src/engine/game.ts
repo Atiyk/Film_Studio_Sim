@@ -1,5 +1,5 @@
 import { BAL } from './config/balance';
-import canon from './data/world.json';
+import canon from './data/world.json' with { type: 'json' };
 import { diverge } from './gen/canon';
 import { Rng, seedState } from './rng';
 import { foundPlayerStudio, type NewGameOptions } from './gen/world';
