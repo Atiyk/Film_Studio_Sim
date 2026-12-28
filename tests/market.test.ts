@@ -34,14 +34,18 @@ describe('what sells a film', () => {
     expect(c).toBeGreaterThan(b);
     expect((c - b) / 36e6).toBeLessThan((b - a) / 9e6);
   });
-  it('a heavily marketed bad film opens and then collapses', () => {
+  it('money can open a bad film but cannot hold it', () => {
     const r = compare(
       (s) => ({ quality: 46, marketing: 45e6, week: s.week + 14 }),
       (s) => ({ quality: 80, marketing: 45e6, week: s.week + 14 }),
     );
+    const quiet = compare(
+      (s) => ({ quality: 46, marketing: 45e6, week: s.week + 14 }),
+      (s) => ({ quality: 46, marketing: 2e6, week: s.week + 14 }),
+    );
     const legs = (f: Parameters<typeof opening>[0] & { gross: number[] }) => sum(f.gross) / opening(f);
     for (const { a, b } of r) expect(legs(a)).toBeLessThan(legs(b) * 0.72);
-    expect(total(r, 'a', (f) => f.release!.openingWeekend)).toBeGreaterThan(total(r, 'b', (f) => f.release!.openingWeekend) * 0.5);
+    expect(total(quiet, 'a', opening)).toBeGreaterThan(total(quiet, 'b', opening) * 2.5);
   });
   it('a misleading campaign sells tickets it pays for in word of mouth', () => {
     const drama = { genre: 'drama', theme: 'family', tone: 'serious', scope: 'moderate', structure: 'reconciliation' } as const;
