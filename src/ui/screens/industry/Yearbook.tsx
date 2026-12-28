@@ -64,7 +64,7 @@ export function YearbookScreen({ sub }: { sub: string }) {
         <Section title="Where the money went"><div className="panel pad"><Bars show={usd} items={b.genres.filter((g) => g.gross > 0).map((g) => ({ key: g.id, label: `${GENRE_DEFS[g.id as Genre].label} (${g.films})`, value: g.gross }))} /></div></Section>
         <Section title="Market share, domestic"><div className="panel pad"><Bars show={(x) => pct(x, 1)} items={b.shares.map((x) => ({ key: x.name, label: x.name, value: x.share }))} /></div></Section>
         <Section title="Themes"><div className="panel pad"><Bars show={usd} items={b.themes.map((t) => ({ key: t.id, label: `${THEME_DEFS[t.id]?.label ?? t.id} (${t.films})`, value: t.gross }))} /></div></Section>
-        {b.franchises.length > 0 && <Section title="Series"><div className="panel rows">{b.franchises.map((x) => s.franchises[x.id] && <a key={x.id} className="item" href={href('series', x.id)}><span className="grow strong">{s.franchises[x.id]!.name}</span><span className="num">{usd(x.gross)}</span></a>)}</div></Section>}
+        {b.franchises.length > 0 && <Section title="Franchises"><div className="panel rows">{b.franchises.map((x) => s.franchises[x.id] && <a key={x.id} className="item" href={href('series', x.id)}><span className="grow strong">{s.franchises[x.id]!.name}</span><span className="num">{usd(x.gross)}</span></a>)}</div></Section>}
       </div>
       <div><LinkButton to={href('industry', 'boxoffice', 'year')}>Full chart of the year</LinkButton></div>
     </div>

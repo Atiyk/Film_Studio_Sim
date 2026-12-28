@@ -73,7 +73,7 @@ function Development({ films }: { films: Film[] }) {
         {!films.length && <Empty title="No films in development" action={<LinkButton kind="primary" to={href('new')}>Create a film</LinkButton>}>Developing a script is cheap. Greenlighting is where the money goes.</Empty>}
       </div>
       {held.length > 0 && <Options held={held} />}
-      {plans.length > 0 && <Section title="Planned series films"><div className="panel rows">{plans.map((p) => <a key={p.id} className="item" href={href('series', p.franchiseId)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{p.title}</span><span className="small dim">{s.franchises[p.franchiseId]!.name}</span></span><span className="small dim nowrap">Aiming for {dateShort(s, p.target)}</span><Icon name="right" size={16} /></a>)}</div></Section>}
+      {plans.length > 0 && <Section title="Planned franchise films"><div className="panel rows">{plans.map((p) => <a key={p.id} className="item" href={href('series', p.franchiseId)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{p.title}</span><span className="small dim">{s.franchises[p.franchiseId]!.name}</span></span><span className="small dim nowrap">Aiming for {dateShort(s, p.target)}</span><Icon name="right" size={16} /></a>)}</div></Section>}
       {shelved.length > 0 && <Section title="On the shelf"><div className="panel rows">{shelved.map((f) => <ProjectRow key={f.id} f={f} step={nextStep(s, f)} />)}</div></Section>}
     </div>
   );

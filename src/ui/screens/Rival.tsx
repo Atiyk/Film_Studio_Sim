@@ -44,7 +44,7 @@ export function Rival({ st }: { st: Studio }) {
           {st.ai && <Section title="How they work"><div className="panel pad stack s8"><p>{st.ai.plan}</p><p className="small dim">Usually {st.ai.releases[0]} to {st.ai.releases[1]} films a year at {usd(st.ai.range[0])} to {usd(st.ai.range[1])}.</p></div></Section>}
           <KnownFor id={st.id} />
           <Section title="Recognition by region"><div className="panel pad"><Bars max={100} show={(x) => String(Math.round(x))} items={REGIONS.map((r, i) => ({ key: r.id, label: r.name, value: regionalScore(st.recognition, st.regional, i) }))} /></div></Section>
-          {series.length > 0 && <Section title="Series"><div className="panel rows">{series.map((x) => <a key={x.id} className="item" href={href('series', x.id)}><span className="grow strong">{x.name}</span><span className="small dim">{x.films.length} film{x.films.length === 1 ? '' : 's'}</span></a>)}</div></Section>}
+          {series.length > 0 && <Section title="Franchises"><div className="panel rows">{series.map((x) => <a key={x.id} className="item" href={href('series', x.id)}><span className="grow strong">{x.name}</span><span className="small dim">{x.films.length} film{x.films.length === 1 ? '' : 's'}</span></a>)}</div></Section>}
         </div>
       </div>
     </>

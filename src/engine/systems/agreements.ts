@@ -89,7 +89,7 @@ export function pactInterest(s: GameState, t: Talent, studio: Studio, kind: Pact
     score += add(((x.raise ?? 0.15) - 0.15) * 40, 'The raises are good', 'The raises are thin for someone on the way up');
     score += add((x.backend ?? 0) * (70 + studio.commercial), 'They would share in the profit', '');
     const fr = x.franchiseId != null ? s.franchises[x.franchiseId] : undefined;
-    if (fr) score += add((fr.popularity - 45) * 0.2 + (fr.characters.some((c) => c.actorId === t.id) ? 5 : 0), `${fr.name} is a series people want to be in`, `They are wary of being tied to ${fr.name}`);
+    if (fr) score += add((fr.popularity - 45) * 0.2 + (fr.characters.some((c) => c.actorId === t.id) ? 5 : 0), `${fr.name} is a franchise people want to be in`, `They are wary of being tied to ${fr.name}`);
     // Rising people know that today's price will look cheap.
     if (t.form > 0.35) score += add(-t.form * 6, '', 'Their career is moving fast and they expect to be worth more');
   }

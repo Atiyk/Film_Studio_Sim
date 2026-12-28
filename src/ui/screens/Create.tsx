@@ -127,7 +127,7 @@ function Editor({ c, chapter, onChange, onReset }: { c: Concept; chapter: number
           <Section title="The idea"><div className="row top" style={{ gap: 16 }}><Poster f={{ id: c.characters[0]?.id ?? 1, title: c.title || 'Untitled', genre: c.genre, theme: c.theme }} width={96} /><div className="grow"><Notes list={shapeNotes(c)} /></div></div></Section>
           <div className="stack s8">
             <Button kind="primary" full onClick={create}>Add to the slate</Button>
-            <Button full onClick={onReset}>{series ? 'Back to the series' : 'Start over'}</Button>
+            <Button full onClick={onReset}>{series ? 'Back to the franchise' : 'Start over'}</Button>
             <p className="small dim">Nothing is spent yet. You can change all of this until a writer starts, and the budget until you greenlight.</p>
           </div>
         </div>

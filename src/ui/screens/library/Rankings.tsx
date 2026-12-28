@@ -12,7 +12,7 @@ import { href, swap } from '../../router';
 import { useGame } from '../../store';
 import { KIND_NAME } from '../../talentTools';
 
-const GROUPS = [{ id: 'films', label: 'Films' }, { id: 'people', label: 'People' }, { id: 'studios', label: 'Studios' }, { id: 'series', label: 'Series' }];
+const GROUPS = [{ id: 'films', label: 'Films' }, { id: 'people', label: 'People' }, { id: 'studios', label: 'Studios' }, { id: 'series', label: 'Franchise' }];
 export function Rankings({ sub }: { sub: string }) {
   const at = GROUPS.some((g) => g.id === sub) ? sub : 'films';
   return (
@@ -72,7 +72,7 @@ function Films() {
         <Select label="Theme" value={theme} onChange={setTheme} options={[{ id: '', label: 'All themes' }, ...THEMES.map((t) => ({ id: t.id as string, label: t.label })).sort((a, b) => a.label.localeCompare(b.label))]} />
         <Select label="Year" value={year} onChange={setYear} options={[{ id: 0, label: 'All years' }, ...years.map((y) => ({ id: y, label: yearText(y) }))]} />
       </div>
-      <Check label="Films in a series only" checked={series} onChange={setSeries} />
+      <Check label="Franchise films only" checked={series} onChange={setSeries} />
       <div className="panel">{list.length ? <Table label={rank.label} rank rows={list} id={(f) => f.id} me={(f) => f.studioId === s.playerId} go={(f) => href('film', f.id)} columns={columns} /> : <Empty title={films.length ? 'Nothing matches' : 'No films have been released yet'}>{films.length ? undefined : 'Everyone starts this world with an empty record book. The first openings are a few weeks away.'}</Empty>}</div>
       {rank.note && <p className="small dim">{rank.note}</p>}
     </div>
@@ -128,9 +128,9 @@ function SeriesRecords() {
   const rows = Object.values(s.franchises).map((fr) => { const films = fr.films.flatMap((id) => (s.films[id] ? [s.films[id]!] : [])); return { fr, films, g: films.reduce((a, f) => a + worldwide(f), 0), w: films.reduce((a, f) => a + f.awards.filter((x) => x.won).length, 0) }; }).filter((x) => x.films.length > 0);
   return (
     <div className="panel">
-      {rows.length ? <Table label="Series" rank rows={rows} sort="g" id={(x) => x.fr.id} me={(x) => x.fr.ownerId === s.playerId} go={(x) => href('series', x.fr.id)} columns={[
-        { id: 'n', label: 'Series', left: true, main: true, show: (x) => <><a className="strong" href={href('series', x.fr.id)}>{x.fr.name}</a><div className="small dim">{s.studios[x.fr.ownerId]!.name}</div></> }, { id: 'g', label: 'Worldwide', key: (x) => x.g, show: (x) => usd(x.g) }, { id: 'f', label: 'Films', key: (x) => x.films.length, show: (x) => x.films.length }, { id: 'a', label: 'Per film', hide: true, key: (x) => x.g / x.films.length, show: (x) => usd(x.g / x.films.length) }, { id: 'p', label: 'Awareness', key: (x) => x.fr.awareness, show: (x) => Math.round(x.fr.awareness) }, { id: 't', label: 'Fatigue', hide: true, key: (x) => x.fr.fatigue, show: (x) => Math.round(x.fr.fatigue) }, { id: 'w', label: 'Awards', key: (x) => x.w, show: (x) => x.w || '-' },
-      ]} /> : <Empty title="No series yet">A film becomes a series once its studio decides there is more to tell.</Empty>}
+      {rows.length ? <Table label="Franchises" rank rows={rows} sort="g" id={(x) => x.fr.id} me={(x) => x.fr.ownerId === s.playerId} go={(x) => href('series', x.fr.id)} columns={[
+        { id: 'n', label: 'Franchise', left: true, main: true, show: (x) => <><a className="strong" href={href('series', x.fr.id)}>{x.fr.name}</a><div className="small dim">{s.studios[x.fr.ownerId]!.name}</div></> }, { id: 'g', label: 'Worldwide', key: (x) => x.g, show: (x) => usd(x.g) }, { id: 'f', label: 'Films', key: (x) => x.films.length, show: (x) => x.films.length }, { id: 'a', label: 'Per film', hide: true, key: (x) => x.g / x.films.length, show: (x) => usd(x.g / x.films.length) }, { id: 'p', label: 'Awareness', key: (x) => x.fr.awareness, show: (x) => Math.round(x.fr.awareness) }, { id: 't', label: 'Fatigue', hide: true, key: (x) => x.fr.fatigue, show: (x) => Math.round(x.fr.fatigue) }, { id: 'w', label: 'Awards', key: (x) => x.w, show: (x) => x.w || '-' },
+      ]} /> : <Empty title="No franchises yet">A film becomes a franchise once its studio decides there is more to tell.</Empty>}
     </div>
   );
 }

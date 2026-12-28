@@ -174,7 +174,7 @@ export function closeRun(s: GameState, f: Film): void {
   // Rival studios turn their own successes into series.
   if (st.ai && canFound(s, f) && gross > Math.max(60e6, all * 3) && f.reception!.audience > 6.6 && rngFor(s, 'ai').chance(0.1 + st.ai.series * 0.35)) {
     const fr = foundFranchise(s, f);
-    news(s, { kind: 'franchise', text: `${st.name} plans to build a series around ${f.title}.`, ...base, franchiseId: fr.id, weight: 2 });
+    news(s, { kind: 'franchise', text: `${st.name} plans to build a franchise around ${f.title}.`, ...base, franchiseId: fr.id, weight: 2 });
   }
 }
 

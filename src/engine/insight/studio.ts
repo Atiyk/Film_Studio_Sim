@@ -99,6 +99,6 @@ export function milestones(s: GameState): Milestone[] {
     break;
   }
   const series = Object.values(s.franchises).filter((x) => x.ownerId === s.playerId).sort((a, b) => a.created - b.created)[0];
-  if (series) out.push({ week: series.created, text: `First series: ${series.name}.` });
+  if (series) out.push({ week: series.created, text: `First franchise: ${series.name}.` });
   return out.sort((a, b) => b.week - a.week);
 }

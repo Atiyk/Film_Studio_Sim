@@ -6,7 +6,7 @@ import { castFame, roundMoney } from './filmmath';
 import { baseAwareness, reached, trailerPull } from './marketing';
 
 export const BEATS: Record<Beat, { label: string; note: string }> = {
-  announcement: { label: 'Announcement', note: 'Tells the world the film exists. Worth more with known names or a known series.' },
+  announcement: { label: 'Announcement', note: 'Tells the world the film exists. Worth more with known names or a known franchise.' },
   trailer: { label: 'First trailer', note: 'Makes people want it, if the film looks good. The biggest single moment before opening.' },
   launch: { label: 'Main campaign', note: 'Paid advertising begins. Starting earlier spreads the same money over more weeks.' },
   final: { label: 'Final push', note: 'A last burst in the two weeks before opening, on top of the campaign budget.' },

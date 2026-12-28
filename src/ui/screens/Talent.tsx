@@ -101,7 +101,7 @@ function Agreements({ mine }: { mine: Agreement[] }) {
             return (
               <article key={a.id} className="panel pad stack offer">
                 <div className="row"><Portrait s={s} t={t} size={44} /><div className="grow"><TalentLink t={t} /><div className="small dim">{PACT_DEFS[a.kind].label}, until {dateShort(s, a.end)}</div></div></div>
-                <KV items={[a.kind === 'multi' && ['Films made', `${a.used.length} of ${a.films}`], a.retainer > 0 && ['Retainer', `${usd(a.retainer)} every four weeks`], a.kind === 'multi' ? a.used.length < a.films && ['Fee for the next film', usd(a.base * (1 + a.raise) ** a.used.length)] : ['Their price for you', `${Math.round((1 - a.rate) * 100)}% below usual`], a.franchiseId !== null && ['Signed for', s.franchises[a.franchiseId]?.name ?? 'A series you no longer own'], a.backend > 0 && ['Share of each profit', pct(a.backend, 1)], a.kind === 'multi' && ['Owed if you stop now', usd(pactPenalty(a))]]} />
+                <KV items={[a.kind === 'multi' && ['Films made', `${a.used.length} of ${a.films}`], a.retainer > 0 && ['Retainer', `${usd(a.retainer)} every four weeks`], a.kind === 'multi' ? a.used.length < a.films && ['Fee for the next film', usd(a.base * (1 + a.raise) ** a.used.length)] : ['Their price for you', `${Math.round((1 - a.rate) * 100)}% below usual`], a.franchiseId !== null && ['Signed for', s.franchises[a.franchiseId]?.name ?? 'A franchise you no longer own'], a.backend > 0 && ['Share of each profit', pct(a.backend, 1)], a.kind === 'multi' && ['Owed if you stop now', usd(pactPenalty(a))]]} />
                 <div className="actions"><Button small onClick={() => setEnd(a)}>End it early</Button></div>
               </article>
             );

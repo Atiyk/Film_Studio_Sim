@@ -21,10 +21,10 @@ export function Acquisitions() {
   const lists = s.listings.filter((l) => l.expires >= s.week);
   return (
     <>
-      <Section title="Series for sale">
+      <Section title="Franchises for sale">
         <div className="panel rows">
           {lists.map((l) => { const fr = s.franchises[l.franchiseId]!; return <a key={l.id} className="item" href={href('series', fr.id)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{fr.name}</span><span className="small dim">{plural(fr.films.length, 'film')}, awareness {Math.round(fr.awareness)}. {l.sellerId === s.playerId ? 'Listed by you.' : l.why}</span></span><span className="num strong">{usd(l.ask)}</span><Icon name="right" size={16} /></a>; })}
-          {!lists.length && <Empty title="No series on the market">You can also approach the owner from any series page.</Empty>}
+          {!lists.length && <Empty title="No franchises on the market">You can also approach the owner from any franchise page.</Empty>}
         </div>
       </Section>
       <Section title="Finished films looking for a distributor">

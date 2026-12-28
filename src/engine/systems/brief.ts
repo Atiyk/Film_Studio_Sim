@@ -21,7 +21,7 @@ export const OBJECTIVES: Record<Objective, ObjectiveDef> = {
   reach: { label: 'Broad awareness', note: 'Be the film everyone has heard of.', spend: 1.25, mix: { tv: 1.5, outdoor: 1.5, digital: 1.1 }, abroad: 1, angle: null, holdback: 0.1 },
   efficient: { label: 'Efficient and targeted', note: 'Spend less, on the people most likely to come.', spend: 0.7, mix: { tv: 0.4, outdoor: 0.5, social: 1.5, digital: 1.3, trailers: 1.4 }, abroad: 1, angle: null, holdback: 0.15 },
   international: { label: 'International reach', note: 'Move money toward the rest of the world.', spend: 1, mix: {}, abroad: 1.9, angle: null, holdback: 0.12 },
-  franchise: { label: 'Series anticipation', note: 'Remind people what they loved and who is back.', spend: 1.05, mix: { trailers: 1.7, social: 1.4, talent: 1.3 }, abroad: 1, angle: 'franchise', holdback: 0.1 },
+  franchise: { label: 'Franchise anticipation', note: 'Remind people what they loved and who is back.', spend: 1.05, mix: { trailers: 1.7, social: 1.4, talent: 1.3 }, abroad: 1, angle: 'franchise', holdback: 0.1 },
   prestige: { label: 'Prestige and awards', note: 'Critics, interviews and previews, with money kept for a long run.', spend: 0.75, mix: { press: 2.2, previews: 1.8, talent: 1.5, tv: 0.4, outdoor: 0.4 }, abroad: 1, angle: 'acclaim', holdback: 0.32 },
 };
 export interface BriefPlan {

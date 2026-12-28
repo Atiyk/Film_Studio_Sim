@@ -785,12 +785,12 @@ export const exerciseOption = (s: GameState, propertyId: number) => purchase(s, 
 export function startFranchise(s: GameState, filmId: number): Result<Franchise> {
   const f = mine(s, filmId);
   if (f.franchiseId) return ok(s.franchises[f.franchiseId]!);
-  if (!canFound(s, f)) return no('Only a released, scripted film can start a series.');
+  if (!canFound(s, f)) return no('Only a released, scripted film can start a franchise.');
   return ok(foundFranchise(s, f));
 }
 export function draftFranchiseFilm(s: GameState, franchiseId: number, mode: FranchiseMode): Result<Concept> {
   const fr = s.franchises[franchiseId];
-  if (!fr || fr.ownerId !== s.playerId) return no('You do not own this series.');
+  if (!fr || fr.ownerId !== s.playerId) return no('You do not own this franchise.');
   if (!modesFor(s, fr).includes(mode)) return no('The story so far does not allow that.');
   return ok(franchiseConcept(s, rngFor(s, 'names'), fr, mode));
 }
@@ -815,8 +815,8 @@ export function haggleFranchise(s: GameState, franchiseId: number, amount: numbe
 }
 export function listFranchise(s: GameState, franchiseId: number, ask: number): Result {
   const fr = s.franchises[franchiseId];
-  if (!fr || fr.ownerId !== s.playerId) return no('You do not own this series.');
-  if (listingOf(s, fr.id)) return no('This series is already on the market.');
+  if (!fr || fr.ownerId !== s.playerId) return no('You do not own this franchise.');
+  if (listingOf(s, fr.id)) return no('This franchise is already on the market.');
   if (activeFilms(s).some((f) => f.franchiseId === fr.id)) return no('Finish the chapter you are making first.');
   if (!(ask > 0)) return no('Enter an asking price.');
   if (ask > seriesValue(fr) * 6) return no('Nobody will call at that price.');
@@ -824,7 +824,7 @@ export function listFranchise(s: GameState, franchiseId: number, ask: number): R
   return fine;
 }
 export function unlistFranchise(s: GameState, franchiseId: number): Result {
-  if (s.franchises[franchiseId]?.ownerId !== s.playerId) return no('You do not own this series.');
+  if (s.franchises[franchiseId]?.ownerId !== s.playerId) return no('You do not own this franchise.');
   s.listings = s.listings.filter((l) => l.franchiseId !== franchiseId);
   s.decisions = s.decisions.filter((d) => !(d.kind === 'rights' && d.data.franchiseId === franchiseId));
   return fine;
@@ -839,7 +839,7 @@ function chapter(s: GameState, id: number): RoadmapItem {
 }
 export function addChapter(s: GameState, franchiseId: number, mode: FranchiseMode, target: number, title?: string): Result<RoadmapItem> {
   const fr = s.franchises[franchiseId];
-  if (!fr || fr.ownerId !== s.playerId) return no('You do not own this series.');
+  if (!fr || fr.ownerId !== s.playerId) return no('You do not own this franchise.');
   if (!modesFor(s, fr).includes(mode)) return no('The story so far does not allow that.');
   if (target < s.week + 30) return no('A film needs at least 30 weeks. Pick a later date.');
   if (s.roadmap.filter((x) => x.franchiseId === fr.id && x.status === 'planned').length >= 8) return no('Eight planned chapters is the limit.');
@@ -903,7 +903,7 @@ export function pactTalks(s: GameState, talentId: number, kind: PactKind, films 
   if (t.pact !== null) return no(pactOf(s, t)?.studioId === s.playerId ? 'You already have an agreement.' : `${t.name} has an agreement with another studio.`);
   if (Object.values(s.agreements).filter((a) => a.studioId === s.playerId).length >= 12) return no('Twelve agreements at once is the limit.');
   sweeten = clamp(sweeten, 1, 1.5);
-  if (extras.franchiseId != null && s.franchises[extras.franchiseId]?.ownerId !== s.playerId) return no('You do not own this series.');
+  if (extras.franchiseId != null && s.franchises[extras.franchiseId]?.ownerId !== s.playerId) return no('You do not own this franchise.');
   const i = pactInterest(s, t, player(s), kind, sweeten, extras);
   return ok({ terms: pactTerms(t, kind, films, sweeten, extras), willing: i.willing, reasons: i.reasons });
 }

@@ -380,7 +380,7 @@ export function closeStudio(s: GameState, st: Studio): void {
   }
   s.active = s.active.filter((id) => s.films[id]!.stage !== 'abandoned');
   if (st.distributorId !== null) s.distributors[st.distributorId]!.studioId = null;
-  news(s, { kind: 'distress', text: `${st.name} has closed. Its series have been sold to rivals.`, studioId: st.id, weight: 4 });
+  news(s, { kind: 'distress', text: `${st.name} has closed. Its franchises have been sold to rivals.`, studioId: st.id, weight: 4 });
 }
 
 /** Keeps saves from growing without bound while preserving every film's public record. */

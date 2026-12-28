@@ -30,7 +30,7 @@ export function transfer(s: GameState, fr: Franchise, buyer: Studio, price: numb
   fr.ownerId = buyer.id;
   s.listings = s.listings.filter((l) => l.franchiseId !== fr.id);
   for (const i of s.roadmap) if (i.franchiseId === fr.id && i.status === 'planned') i.announced = false;
-  news(s, { kind: 'franchise', text: `${buyer.name} buys the ${fr.name} series from ${seller.name} for ${money(price)}.`, franchiseId: fr.id, studioId: buyer.id, weight: 3 });
+  news(s, { kind: 'franchise', text: `${buyer.name} buys the ${fr.name} franchise from ${seller.name} for ${money(price)}.`, franchiseId: fr.id, studioId: buyer.id, weight: 3 });
 }
 export function list(s: GameState, fr: Franchise, askPrice: number, why: string): Listing {
   const l: Listing = { id: newId(s), franchiseId: fr.id, sellerId: fr.ownerId, ask: Math.round(askPrice), floor: Math.round(seriesValue(fr) * 0.82), created: s.week, expires: s.week + 20, why, countered: false };
@@ -49,7 +49,7 @@ export function stepRights(s: GameState): void {
       const asleep = s.week - fr.lastRelease > 52 * 5;
       if (!(broke ? rng.chance(0.12) : asleep && rng.chance(0.02))) continue;
       list(s, fr, roundMoney(seriesValue(fr) * (broke ? 0.92 : 1.15)), broke ? `${o.name} needs the money.` : 'It has been quiet for years, and the owner has other plans.');
-      news(s, { kind: 'franchise', text: `${o.name} is looking for a buyer for the ${fr.name} series.`, franchiseId: fr.id, studioId: o.id, weight: 2 });
+      news(s, { kind: 'franchise', text: `${o.name} is looking for a buyer for the ${fr.name} franchise.`, franchiseId: fr.id, studioId: o.id, weight: 2 });
     }
   }
   for (const l of s.listings.slice()) {
@@ -72,7 +72,7 @@ export function stepRights(s: GameState): void {
       kind: 'rights',
       film: null,
       title: `${buyer.name} wants ${fr.name}`,
-      body: `They offer ${money(bid)} for the series, its characters and every film still to come. You asked for ${money(l.ask)}. The films you have already made stay yours.`,
+      body: `They offer ${money(bid)} for the franchise, its characters and every film still to come. You asked for ${money(l.ask)}. The films you have already made stay yours.`,
       options: [
         { id: 'sell', label: `Sell for ${money(bid)}`, detail: 'Final. You could only buy it back.' },
         { id: 'keep', label: 'Turn it down', detail: 'The listing stays open and others may call.' },

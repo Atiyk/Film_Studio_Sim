@@ -112,7 +112,7 @@ function Game() {
       {more && (
         <Sheet title="More" onClose={() => setMore(false)}>
           <div className="panel rows">
-            {[...TABS.filter((t) => !PHONE.includes(t.id)).map((t) => ({ ...t, note: t.id === 'library' ? 'Films, series, rankings and awards' : `${usd(st.cash)} in the bank` })), { id: 'settings', label: 'Settings and saves', icon: 'settings', note: 'Save, export, theme' }, { id: 'help', label: 'How the business works', icon: 'help', note: 'A short guide' }].map((t) => (
+            {[...TABS.filter((t) => !PHONE.includes(t.id)).map((t) => ({ ...t, note: t.id === 'library' ? 'Films, franchises, rankings and awards' : `${usd(st.cash)} in the bank` })), { id: 'settings', label: 'Settings and saves', icon: 'settings', note: 'Save, export, theme' }, { id: 'help', label: 'How the business works', icon: 'help', note: 'A short guide' }].map((t) => (
               <a key={t.id} className="item" href={href(t.id)} onClick={() => setMore(false)}><Icon name={t.icon} /><span className="grow"><span className="strong" style={{ display: 'block' }}>{t.label}</span><span className="small dim">{t.note}</span></span><Icon name="right" size={18} /></a>
             ))}
             <button type="button" className="item" onClick={() => { setMore(false); setFind(true); }}><Icon name="search" /><span className="grow strong">Search</span></button>

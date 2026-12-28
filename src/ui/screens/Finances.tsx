@@ -103,7 +103,7 @@ function Income() {
     </div>
   );
 }
-const KIND: Record<LedgerKind, string> = { receipts: 'Theatres and distributors', library: 'Home, streaming and television', production: 'Production', talent: 'Talent and scripts', rights: 'Rights and series', marketing: 'Marketing and release', payout: 'Paid to investors', participation: 'Talent profit shares', payroll: 'Payroll', interest: 'Interest', overhead: 'Overhead', other: 'Other', equity: 'Investors put in', loan: 'Loans taken, less repaid', finance: 'Investors and interest' };
+const KIND: Record<LedgerKind, string> = { receipts: 'Theatres and distributors', library: 'Home, streaming and television', production: 'Production', talent: 'Talent and scripts', rights: 'Rights and franchises', marketing: 'Marketing and release', payout: 'Paid to investors', participation: 'Talent profit shares', payroll: 'Payroll', interest: 'Interest', overhead: 'Overhead', other: 'Other', equity: 'Investors put in', loan: 'Loans taken, less repaid', finance: 'Investors and interest' };
 function CashFlow() {
   const { s, v } = useGame();
   const [by, setBy] = useState<'year' | 'quarter'>('year');
@@ -296,13 +296,13 @@ function Assets() {
   const pacts = Object.values(s.agreements).filter((a) => a.studioId === s.playerId && a.status === 'active');
   return (
     <div className="stack s28">
-      <Facts items={[['Net worth', usd(w.total)], ['Cash', usd(w.cash)], ['Film library', usd(w.catalogue)], ['Series', usd(w.series)], ['Scripts', usd(w.scripts)], ['Debt', w.debt ? usd(-w.debt) : 'None']]} />
+      <Facts items={[['Net worth', usd(w.total)], ['Cash', usd(w.cash)], ['Film library', usd(w.catalogue)], ['Franchises', usd(w.series)], ['Scripts', usd(w.scripts)], ['Debt', w.debt ? usd(-w.debt) : 'None']]} />
       <p className="small dim">Estimates of what a buyer would pay today. Films still being made count for nothing until they earn.</p>
       <Section title="Film library"><div className="panel">{films.length ? <Table label="Library value by film" rows={films} sort="v" id={(f) => f.id} go={(f) => href('film', f.id, 'money')} columns={[
         { id: 't', label: 'Film', left: true, main: true, show: (f) => <FilmLink f={f} /> }, { id: 'l', label: 'Still to come', key: (f) => filmBooks(s, f).toCome ?? 0, show: (f) => usd(filmBooks(s, f).toCome ?? 0) }, { id: 'y', label: 'Then each year', hide: true, key: (f) => yearlyLicence(f), show: (f) => (yearlyLicence(f) ? usd(yearlyLicence(f)) : '-') }, { id: 'v', label: 'Worth', key: catalogueValue, show: (f) => (f.library?.sold ? 'Rights sold' : usd(catalogueValue(f))) },
       ]} /> : <Empty title="Nothing in the library yet">Films keep earning at home for years after they leave theatres. The best loved are licensed for good.</Empty>}</div></Section>
       <div className="two even">
-        <Section title="Series you own"><div className="panel rows">{series.map((x) => <a key={x.id} className="item" href={href('series', x.id)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{x.name}</span><span className="small dim">{plural(x.films.length, 'film')}, awareness {Math.round(x.awareness)}</span></span><span className="num">{usd(seriesValue(x))}</span></a>)}{!series.length && <Empty title="None" />}</div></Section>
+        <Section title="Franchises you own"><div className="panel rows">{series.map((x) => <a key={x.id} className="item" href={href('series', x.id)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{x.name}</span><span className="small dim">{plural(x.films.length, 'film')}, awareness {Math.round(x.awareness)}</span></span><span className="num">{usd(seriesValue(x))}</span></a>)}{!series.length && <Empty title="None" />}</div></Section>
         <Section title="Finished scripts"><div className="panel rows">{scripts.map((f) => <a key={f.id} className="item" href={href('film', f.id)}><span className="grow strong">{f.title}</span><span className="num small dim">{usd(filmCost(f))} spent</span></a>)}{!scripts.length && <Empty title="None" action={<LinkButton small to={href('projects', 'incoming')}>Scripts on offer</LinkButton>} />}</div></Section>
       </div>
       {pacts.length > 0 && <Section title="Talent under contract"><div className="panel"><Table label="Talent contracts" rows={pacts} id={(a) => a.id} columns={[
