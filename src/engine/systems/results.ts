@@ -4,6 +4,7 @@ import { CHAINS_BY_REGION, NR, REGIONS } from '../config/regions';
 import { bumpRel, chainId, domestic, filmCost, filmProfit, international, news, receive, rngFor, sum } from '../core';
 import { clamp } from '../rng';
 import type { Film, GameState } from '../types';
+import { payProducer } from './boxoffice';
 import { deactivate } from './film';
 import { genreIdx, regionShare } from './filmmath';
 import { canFound, foundFranchise, franchiseResult } from './franchise';
@@ -71,8 +72,8 @@ export function projectedAncillary(f: Film): number {
   const gross = sum(f.gross);
   const aud = f.reception?.audience ?? 5.5;
   const cr = f.reception?.critics ?? 45;
-  const love = clamp(0.55 + (aud - 5) * 0.19 + (cr - 50) / 260, 0.3, 1.7);
-  const size = f.scope === 'epic' ? 6 : f.scope === 'moderate' ? 2.4 : 0.8;
+  const love = clamp(0.38 + (aud - 5) * 0.27 + (cr - 45) / 150, 0.15, 2.2);
+  const size = f.scope === 'epic' ? 6 : f.scope === 'moderate' ? 2.6 : 1.35;
   const evergreen = f.genre === 'documentary' ? 1.6 : [f.theme, f.theme2].includes('christmas') ? 1.35 : f.format === 'animation' ? 1.25 : 1;
   // Home value grows more slowly than the box office.
   const value = (A.base * size + A.perGross * Math.pow(gross, 0.94) * 3.05) * love * evergreen;
@@ -114,6 +115,7 @@ export function toLibrary(s: GameState, f: Film): void {
 export function closeRun(s: GameState, f: Film): void {
   const gross = sum(f.gross);
   const st = s.studios[f.studioId]!;
+  for (const d of f.deals) payProducer(s, f, d, true);
   studioResult(s, f);
   careerEffects(s, f);
   franchiseResult(s, f);
@@ -138,6 +140,6 @@ export function closeRun(s: GameState, f: Film): void {
 /** A straight-to-digital licence: small, certain, immediate. */
 export function digitalValue(s: GameState, f: Film): number {
   const c = f.craft!;
-  const base = { contained: 0.55e6, moderate: 3.4e6, epic: 13e6 }[f.scope];
+  const base = { contained: 0.85e6, moderate: 4e6, epic: 13e6 }[f.scope];
   return Math.round((base * clamp(0.45 + (c.crowd - 45) / 28, 0.3, 1.9) * clamp(0.8 + (f.reception!.critics - 50) / 180, 0.5, 1.2) * (0.85 + s.market.genre[genreIdx(f.genre)]! * 0.15)) / 1000) * 1000;
 }

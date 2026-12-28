@@ -330,6 +330,13 @@ function prune(s: GameState): void {
       f.interest = vec();
       f.relations = [];
     }
+    // Minor old releases keep their totals and lose their week-by-week detail.
+    if (old > 52 * 4 && f.studioId !== s.playerId && !f.archival && sum(f.gross) < 250e6) {
+      f.archival = true;
+      f.release.weeks = [];
+      f.release.daily = [];
+      f.release.bookings = [];
+    }
   }
   for (const t of Object.values(s.talent)) {
     t.bookings = t.bookings.filter((b) => b.end > s.week - 104);

@@ -1,0 +1,74 @@
+import 'fake-indexeddb/auto';
+import { describe, expect, it } from 'vitest';
+import { crc32, decode, encode } from '../src/persistence/codec';
+import { migrate } from '../src/persistence/migrations';
+import { corruptSave, deleteSave, listSaves, readSave, writeSave } from '../src/persistence/store';
+import { SCHEMA } from '../src/engine/gen/world';
+import { copy, run, world } from './helpers';
+
+const slot = (id: string) => ({ id, career: 'c1', kind: 'manual' as const, label: 'Before the premiere' });
+
+describe('save format', () => {
+  it('round-trips the whole game and continues the same story', async () => {
+    const a = world();
+    run(a, 5);
+    const b = await decode(await encode(a));
+    expect(b).toEqual(a);
+    run(a, 20);
+    run(b, 20);
+    expect(JSON.stringify(b)).toBe(JSON.stringify(a));
+  });
+  it('compresses to something a phone can store', async () => {
+    const a = world();
+    const bytes = await encode(a);
+    expect(bytes.length).toBeLessThan(JSON.stringify(a).length / 3);
+  });
+  it('rejects damage and foreign files with plain words', async () => {
+    const bytes = await encode(world());
+    const bad = bytes.slice();
+    bad[bad.length >> 1]! ^= 0xff;
+    await expect(decode(bad)).rejects.toThrow(/damaged/);
+    await expect(decode(bytes.slice(0, bytes.length - 40))).rejects.toThrow(/damaged/);
+    await expect(decode(new TextEncoder().encode('{"hello": "world"}'))).rejects.toThrow(/does not contain/);
+    expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926);
+  });
+  it('upgrades old saves and refuses ones from the future', () => {
+    const old = copy(world()) as unknown as Record<string, unknown>;
+    old.schema = 1;
+    delete (old.market as Record<string, unknown>).standard;
+    const s = migrate(old);
+    expect(s.schema).toBe(SCHEMA);
+    expect(s.market.standard.craft).toBeGreaterThan(0);
+    run(s, 3);
+    expect(() => migrate({ ...copy(world()), schema: SCHEMA + 1 })).toThrow(/newer version/);
+    expect(() => migrate({ schema: SCHEMA })).toThrow(/missing/);
+    expect(() => migrate(null)).toThrow();
+  });
+});
+
+describe('save slots', () => {
+  it('keeps several careers side by side', async () => {
+    const a = world('test');
+    const b = world('deals');
+    await writeSave(a, slot('a'));
+    await writeSave(b, { ...slot('b'), career: 'c2', kind: 'auto' });
+    const list = await listSaves();
+    expect(list.map((x) => x.id).sort()).toEqual(['a', 'b']);
+    expect(list.find((x) => x.id === 'b')).toMatchObject({ seed: 'deals', kind: 'auto', studio: 'Test Pictures', week: b.week });
+    expect((await readSave('a')).state).toEqual(a);
+    await deleteSave('a');
+    expect((await listSaves()).map((x) => x.id)).toEqual(['b']);
+    await expect(readSave('a')).rejects.toThrow(/no longer exists/);
+  });
+  it('falls back to the previous copy when the newest is damaged', async () => {
+    const s = world();
+    await writeSave(s, slot('x'));
+    const week = s.week;
+    run(s, 2);
+    await writeSave(s, slot('x'));
+    await corruptSave('x', new Uint8Array([0x41, 0x54, 0x4c, 0x32, 1, 2, 3, 4, 5, 6]));
+    const r = await readSave('x');
+    expect(r.recovered).toBe(true);
+    expect(r.state.week).toBe(week);
+  });
+});

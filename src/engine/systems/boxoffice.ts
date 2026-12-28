@@ -48,8 +48,11 @@ export function forecast(s: GameState, f: Film, week: number, opts: { awareness?
     const want = opts.interest?.[r] ?? f.interest[r]!;
     const pool = sum(audienceCeiling(s, f, r, seg)) * aware * want;
     const season = seasonDemand(week, r) * seasonBoost(f, week);
-    const access = opts.screens ? screenAccess(opts.screens[r]!, r) : 0.9;
-    const o = pool * Math.min(0.72, BAL.boxOffice.hazard * rush * season) * access * 0.36;
+    // What the pool would sell with every seat in reach, trimmed for the competition a film usually meets.
+    const full = pool * Math.min(0.72, BAL.boxOffice.hazard * rush * season) * BAL.boxOffice.forecastTrim;
+    // Without a booking, assume about as many screens as those tickets would fill.
+    const access = screenAccess(opts.screens ? opts.screens[r]! : Math.min(REGIONS[r]!.screens * BAL.exhibition.maxShare, full / 7 / BAL.exhibition.targetTickets), r);
+    const o = full * access;
     opening.push(o);
     total.push(o * clamp(2.6 + crowd * 0.8, 1.4, 5.6) / rush);
   }
@@ -310,10 +313,13 @@ export function settle(s: GameState, f: Film, res: WeekResult): void {
   for (const d of deals) payProducer(s, f, d);
   if (own > 0) receive(s, f, own, 'theatrical', 'Theatrical receipts');
 }
-/** Producer's entitlement under a distribution contract, cumulative: receipts, less fee, less recoupable marketing. */
-export const entitlement = (d: Deal) => Math.max(d.minimumGuarantee, d.receipts * (1 - d.feePct) - d.marketingSpent * d.recoupPct, 0);
-export function payProducer(s: GameState, f: Film, d: Deal): void {
-  const due = Math.floor(entitlement(d) - d.paidToProducer);
+/**
+ * Producer's entitlement under a distribution contract, cumulative: receipts, less fee, less recoupable marketing.
+ * During the run the distributor holds back its whole committed campaign; at the end only what it really spent.
+ */
+export const entitlement = (d: Deal, final = false) => Math.max(d.minimumGuarantee, d.receipts * (1 - d.feePct) - (final ? d.marketingSpent : Math.max(d.marketing, d.marketingSpent)) * d.recoupPct, 0);
+export function payProducer(s: GameState, f: Film, d: Deal, final = false): void {
+  const due = Math.floor(entitlement(d, final) - d.paidToProducer);
   if (due <= 0) return;
   d.paidToProducer += due;
   s.distributors[d.distributorId]!.cash -= due;

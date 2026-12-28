@@ -81,7 +81,7 @@ export function bidsFor(s: GameState, f: Film, rng: Rng): DistributionOffer[] {
     const feePct = clamp(limitFee + rng.range(0.02, 0.065), 0.12, 0.42);
     const limitMarketing = plan.marketing * rng.range(1.05, 1.3);
     const net = Math.max(0, plan.receipts * (1 - feePct) - plan.marketing);
-    const hot = clamp((rec.critics - 62) / 60 + (margin - 2) / 10 + studio.commercial / 400, 0, 0.6);
+    const hot = clamp(0.12 + (rec.critics - 58) / 65 + (margin - 2) / 10 + studio.commercial / 400, 0, 0.6);
     const limitMg = net * clamp(hot + 0.15, 0, 0.6);
     const mg = roundMoney(net * hot * rng.range(0.45, 0.85));
     const reach = vec();

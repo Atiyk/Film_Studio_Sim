@@ -64,7 +64,7 @@ export function corr(a: number[], b: number[]): number {
 
 export function measure(s: GameState, fromWeek = 104): IndustryReport {
   const all = Object.values(s.films).filter((f) => !f.archival && f.stage === 'library' && f.created >= 0);
-  const films = all.filter((f) => f.release && f.release.weeks.length && f.release.week >= fromWeek);
+  const films = all.filter((f) => f.release && f.release.weeks.length && f.release.week >= Math.max(fromWeek, s.week - 208));
   const g = (f: Film) => sum(f.gross);
   const roi = films.map((f) => totalReturn(s, f) / totalCost(f) - 1);
   const wide = films.filter((f) => (f.release!.weeks[0]?.screens[0] ?? 0) > 2000 && f.release!.weeks.length > 1);

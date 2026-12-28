@@ -694,3 +694,4 @@ export function setSettings(s: GameState, patch: Partial<Settings>): Result {
 }
 export const debtRoom = (s: GameState) => ({ limit: creditLimit(s, player(s)), interest: BAL.difficulty[s.difficulty].interest });
 
+export { bestAngle as adviseAngle } from './systems/marketing';

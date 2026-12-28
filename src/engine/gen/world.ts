@@ -17,7 +17,7 @@ import { livingTalent, makeTalent } from '../systems/talent';
 import { generateConcept } from './concept';
 import { studioName } from './names';
 
-export const SCHEMA = 1;
+export const SCHEMA = 2;
 
 export interface NewGameOptions {
   seed: string;

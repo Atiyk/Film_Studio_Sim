@@ -65,8 +65,8 @@ export const BAL = {
     postWeeks: [4, 30] as [number, number],
     /** Per-week chance that an on-set event is drawn for a shooting film. */
     eventChance: 0.075,
-    overheadPerWeek: 7_000,
-    overheadPerProject: 1_500,
+    overheadPerWeek: 4_000,
+    overheadPerProject: 1_000,
   },
 
   quality: {
@@ -77,10 +77,10 @@ export const BAL = {
     productionNoise: 3.5,
     crowdMid: 63,
     /** How far expectations follow the recent average, and how fast that average moves per film. */
-    standardPull: 0.6,
+    standardPull: 0.5,
     standardRate: 0.012,
     /** Critics' approval curve: score at which half approve, and how sharply opinion divides. */
-    criticMid: 64.5,
+    criticMid: 64,
     criticWidth: 11,
     criticNoise: 3.6,
     crowdNoise: 3.4,
@@ -102,8 +102,8 @@ export const BAL = {
 
   marketing: {
     /** Dollars (North American cost) for the awareness curve to bend: 1 - exp(-spend / k). */
-    awarenessK: 27e6,
-    awarenessPower: 0.62,
+    awarenessK: 28e6,
+    awarenessPower: 0.53,
     awarenessCap: 0.96,
     decay: 0.985,
     maxWeeks: 14,
@@ -136,6 +136,7 @@ export const BAL = {
     crossBase: 0.62,
     crossOverlap: 1.0,
     spill: 0.3,
+    forecastTrim: 0.4,
     noise: 0.13,
     dayNoise: 0.05,
     minRunGross: 8_000,
@@ -144,7 +145,7 @@ export const BAL = {
   ancillary: {
     /** Producer-side home, streaming and television value as a function of the box office and reception. */
     perGross: 0.17,
-    base: 800_000,
+    base: 1_000_000,
     years: 5,
     startAfter: 9,
   },

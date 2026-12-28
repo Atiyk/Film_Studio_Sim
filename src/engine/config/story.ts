@@ -25,7 +25,7 @@ export const SCOPES = ['contained', 'moderate', 'epic'] as const;
 export type Scope = (typeof SCOPES)[number];
 export const SCOPE_DEFS: Record<Scope, { label: string; need: number; event: number; complexity: number; shoot: number; post: number }> = {
   /** `need` is the physical budget, in dollars, at which production is fully adequate before genre and theme costs. */
-  contained: { label: 'Contained', need: 1.5e6, event: 0.75, complexity: 0, shoot: 0, post: 0 },
+  contained: { label: 'Contained', need: 1.2e6, event: 0.75, complexity: 0, shoot: 0, post: 0 },
   moderate: { label: 'Moderate', need: 14e6, event: 1, complexity: 0.6, shoot: 3, post: 3 },
   epic: { label: 'Epic', need: 72e6, event: 1.3, complexity: 1.6, shoot: 7, post: 10 },
 };

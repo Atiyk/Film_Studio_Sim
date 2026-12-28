@@ -303,7 +303,7 @@ export function autoHire(
     const rate = marketRate(t) * (c ? IMPORTANCE[c.importance].pay : 1);
     if (rate * 0.4 > opts.cap) continue;
     const star = kind === 'writer' ? 0 : t.fame * (strat === 'stars' ? 0.62 : strat === 'craft' ? 0.12 : strat === 'discovery' ? -0.3 : 0.32) * (c ? IMPORTANCE[c.importance].weight ** 0.5 : 1);
-    const price = (rate / opts.cap) * (strat === 'discovery' ? 34 : 18);
+    const price = (rate / opts.cap) * (strat === 'discovery' ? 24 : 18);
     const v = fit * (strat === 'craft' ? 1.25 : 1) + star - price + relValue(s, t.id, studio.id) * 0.12 + (f.directorId !== null && kind === 'actor' ? relValue(s, t.id, f.directorId) * 0.06 : 0) + rng.normal(0, blind) + (c && isOriginalActor(s, t, c, f) ? 45 : 0);
     scored.push({ t, v });
   }
