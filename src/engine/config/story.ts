@@ -26,8 +26,8 @@ export type Scope = (typeof SCOPES)[number];
 export const SCOPE_DEFS: Record<Scope, { label: string; need: number; event: number; /** Share of moviegoers who would consider a story of this size. */ breadth: number; complexity: number; shoot: number; post: number }> = {
   /** `need` is the physical budget, in dollars, at which production is fully adequate before genre and theme costs. */
   contained: { label: 'Contained', need: 1.2e6, event: 0.75, breadth: 0.72, complexity: 0, shoot: 0, post: 0 },
-  moderate: { label: 'Moderate', need: 14e6, event: 1, breadth: 1, complexity: 0.6, shoot: 3, post: 3 },
-  epic: { label: 'Epic', need: 72e6, event: 1.3, breadth: 1.14, complexity: 1.6, shoot: 7, post: 10 },
+  moderate: { label: 'Moderate', need: 11e6, event: 1, breadth: 1.12, complexity: 0.6, shoot: 3, post: 3 },
+  epic: { label: 'Epic', need: 54e6, event: 1.45, breadth: 1.25, complexity: 1.6, shoot: 7, post: 10 },
 };
 
 export const FORMATS = ['live', 'animation'] as const;

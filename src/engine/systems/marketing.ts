@@ -107,6 +107,8 @@ export function autoMix(s: GameState, f: Film, budget: number): Partial<Record<C
 
 // ---------------------------------------------------------------- awareness and interest
 
+/** Kinds of film people choose by their reviews. */
+export const SERIOUS: Film['genre'][] = ['drama', 'documentary', 'thriller', 'musical'];
 export function baseAwareness(s: GameState, f: Film, r: number): number {
   const star = castFame(f, s.talent, r) / 100;
   const d = f.directorId !== null ? s.talent[f.directorId]! : null;
@@ -114,8 +116,10 @@ export function baseAwareness(s: GameState, f: Film, r: number): number {
   const studio = s.studios[f.studioId]!;
   let followers = 0;
   for (const c of f.characters) if (c.actorId !== null) followers += s.talent[c.actorId]!.followers * (c.importance === 'lead' ? 1 : 0.4);
+  // Reviews are news in themselves for the kind of film people choose by its reviews.
+  const press = f.reception ? 0.02 * clamp((f.reception.critics - 72) / 24, 0, 1) * (SERIOUS.includes(f.genre) ? 1 : 0.4) : 0;
   const social = 0.035 * (1 - Math.exp(-followers / 22e6));
-  return clamp(0.006 + star ** 2.2 * 0.13 + ((d?.fame ?? 0) / 100) ** 2 * 0.05 + (fr ? (((fr.awareness / 100) ** 1.6 * 0.38 + (fr.hype / 100) * 0.08) * fr.regional[r]!) / 100 : 0) + (studio.recognition / 100) * (0.025 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.02) + social, 0, 0.7);
+  return clamp(0.006 + star ** 2.2 * 0.13 + ((d?.fame ?? 0) / 100) ** 2 * 0.05 + (fr ? (((fr.awareness / 100) ** 1.6 * 0.38 + (fr.hype / 100) * 0.08) * fr.regional[r]!) / 100 : 0) + (studio.recognition / 100) * (0.025 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.02) + press + social, 0, 0.7);
 }
 /** `type`: small releases speak only to the people most likely to come, so the same money goes further and stops sooner. */
 export function awarenessFrom(reach: number, r: number, type: ReleaseType = 'wide'): number {

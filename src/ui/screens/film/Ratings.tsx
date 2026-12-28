@@ -33,7 +33,7 @@ export function RatingsTab({ f }: { f: Film }) {
           <div className="platforms">
             {([['CriticWire', 'critics', (x: number) => `${Math.round(x)}%`, 6], ['FilmIndex', 'audience', (x: number) => x.toFixed(1), 0.5], ['Framebook', 'fans', (x: number) => x.toFixed(1), 0.3]] as const).map(([name, key, show, room]) => {
               const points = r.history.map((x) => x[key]);
-              return <div key={key} className="panel pad"><LineChart label={`${name} by week`} height={130} labels={r.history.map((x) => dateShort(s, x.week))} show={show} floor={Math.min(...points) - room} series={[{ name, color: 'var(--c0)', points }]} /></div>;
+              return <div key={key} className="panel pad stack s8"><h3>{name}</h3><LineChart label={`${name} by week`} height={130} labels={r.history.map((x) => dateShort(s, x.week))} show={show} floor={Math.min(...points) - room} series={[{ name, color: 'var(--c0)', points }]} /></div>;
             })}
           </div>
         </Section>

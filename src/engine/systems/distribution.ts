@@ -5,7 +5,7 @@ import { clamp, noise01, noiseN, type Rng } from '../rng';
 import type { Deal, DealTerms, DistributionOffer, Distributor, ExhibitionOffer, Film, GameState, Release, ReleaseType } from '../types';
 import { forecast, formatCap, marketHeat, payProducer, seasonDemand, splitAcrossCircuits } from './boxoffice';
 import { genreIdx, overlap, roundMoney, seasonBoost, segmentAppeal } from './filmmath';
-import { awarenessFrom, baseAwareness, combineAwareness, dealFor, effectiveSpend, autoMix, interestFor, leadWeeks, makeCampaign } from './marketing';
+import { awarenessFrom, baseAwareness, combineAwareness, dealFor, effectiveSpend, autoMix, interestFor, leadWeeks, makeCampaign, SERIOUS } from './marketing';
 
 import { staffSkill } from './staff';
 
@@ -55,7 +55,8 @@ export function bestFormat(s: GameState, f: Film, regions: number[], maxMarketin
   let best: ReleaseType = 'wide';
   let v = -Infinity;
   for (const t of ['wide', 'limited', 'platform'] as const) {
-    if (t === 'platform' && cr < 68) continue;
+    // Word of mouth takes too long to fill the seats an expensive crowd-pleaser needs.
+    if (t === 'platform' && (cr < 68 || (f.budget.physical > 12e6 && !SERIOUS.includes(f.genre)))) continue;
     f.releaseType = t;
     const p = planRelease(s, f, regions, maxMarketing);
     // A slow build is worth something to a serious film: awards voters and critics keep talking about it.

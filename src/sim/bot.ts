@@ -12,6 +12,7 @@ import { plannedSpend } from '../engine/insight/finance';
 import { marketHeat } from '../engine/systems/boxoffice';
 import { dealFor } from '../engine/systems/marketing';
 import { bestFormat, expectedProducerNet, pickReleaseWeek, planRelease } from '../engine/systems/distribution';
+import { digitalValue, expectedHome } from '../engine/systems/results';
 import { missingRoles } from '../engine/systems/production';
 import { roleFit } from '../engine/systems/casting';
 import { type BudgetPreset, exposure, fullBudget, suggestedTotal, usualBudget } from '../engine/systems/budget';
@@ -43,6 +44,8 @@ export interface Policy {
   series?: boolean;
   /** Script quality worth another draft. */
   script: number;
+  /** How much more than usual it pays for a writer. */
+  writers?: number;
   /** Signs people it believes in to several films. */
   pacts?: boolean;
   /** Borrows against library income to make the next film sooner. */
@@ -52,10 +55,10 @@ export const POLICIES: Policy[] = [
   { name: 'Low-budget horror', genres: ['horror', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'discovery', level: 1, least: 0.8, preset: 'balanced', bet: 0.3, slate: 3, self: false, investors: 0.2, objective: 'efficient', series: true, script: 62 },
   { name: 'Feel-good romcoms', genres: ['comedy'], themes: ['romance', 'marriage', 'friendship'], tone: 'feelgood', scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.75, preset: 'balanced', bet: 0.3, slate: 3, self: false, investors: 0.4, objective: 'reach', script: 64 },
   { name: 'Diversified indie', genres: ['horror', 'comedy', 'drama', 'thriller', 'scifi'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.27, slate: 4, self: false, investors: 0.4, objective: 'reach', series: true, script: 64 },
-  { name: 'Prestige dramas', genres: ['drama', 'drama', 'documentary', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'craft', level: 1.1, least: 0.8, preset: 'balanced', bet: 0.3, slate: 3, self: false, investors: 0.4, objective: 'prestige', script: 70 },
+  { name: 'Prestige dramas', genres: ['drama', 'drama', 'thriller', 'documentary'], scopes: ['contained', 'moderate'], strategy: 'craft', level: 1.25, least: 0.75, preset: 'balanced', bet: 0.4, slate: 2, self: false, investors: 0.4, objective: 'prestige', script: 74, writers: 2 },
   { name: 'Talent discovery', genres: ['drama', 'comedy', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'discovery', level: 1.1, least: 0.85, preset: 'screen', bet: 0.27, slate: 4, self: false, investors: 0.3, objective: 'reach', script: 66, pacts: true },
   { name: 'Franchise builder', genres: ['action', 'horror', 'comedy', 'scifi'], scopes: ['contained', 'moderate', 'epic'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.35, slate: 3, self: false, investors: 0.5, objective: 'franchise', series: true, script: 64, pacts: true, borrows: true },
-  { name: 'Bigger mainstream', genres: ['action', 'comedy', 'scifi', 'musical'], scopes: ['contained', 'moderate', 'epic'], strategy: 'stars', level: 1, least: 0.7, preset: 'names', bet: 0.45, slate: 2, self: false, investors: 0.65, objective: 'reach', series: true, script: 66, borrows: true },
+  { name: 'Bigger mainstream', genres: ['action', 'comedy', 'scifi', 'musical'], scopes: ['contained', 'moderate', 'epic'], strategy: 'stars', level: 1, least: 0.7, preset: 'names', bet: 0.4, slate: 2, self: false, investors: 0.65, objective: 'reach', series: true, script: 66, borrows: true },
   { name: 'Self-releaser', genres: ['comedy', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.25, slate: 3, self: true, investors: 0.35, objective: 'efficient', script: 64 },
 ];
 
@@ -149,7 +152,7 @@ function start(s: GameState, p: Policy, free: number): void {
     const extra = Math.min(want * 1.5, free * p.bet * 0.5 - total);
     const rich = extra > want * 0.25;
     if (rich) total = Math.round(total + extra);
-    const f = cmd.createProject(s, c!, total, rich ? 'names' : p.preset);
+    const f = cmd.createProject(s, c!, total, rich ? 'names' : scope === 'contained' && p.preset === 'names' ? 'balanced' : p.preset);
     if (f.ok) setup(s, f.value, p);
     return;
   }
@@ -176,9 +179,11 @@ function setup(s: GameState, f: Film, p: Policy): void {
 }
 function work(s: GameState, f: Film, p: Policy): void {
   if (f.stage === 'concept') {
-    hire(s, f, 'writer', null, Math.max(30_000, Math.min(spendable(s, player(s)) * 0.1, f.people.development * 1.3)), p);
+    hire(s, f, 'writer', null, Math.max(30_000, Math.min(spendable(s, player(s)) * 0.1, f.people.development * 1.3 * (p.writers ?? 1))), p);
   } else if (f.stage === 'packaging') {
-    if (f.script.quality < p.script && f.script.drafts < 3 && f.directorId === null && cmd.commissionRevision(s, f.id).ok) return;
+    if (f.script.quality < p.script && f.script.drafts < 4 && f.directorId === null && cmd.commissionRevision(s, f.id).ok) return;
+    // A script that is still weak after every rewrite is not worth a shoot.
+    if (f.script.quality < 58 && f.directorId === null && cmd.sellProject(s, f.id).ok) return;
     if (cmd.greenlightProblems(s, f).some((x) => x.startsWith('The shoot must'))) cmd.setShootDate(s, f.id, s.week + f.plan.preWeeks + 3);
     staff(s, f, p);
     // The people cost more than planned: move money from the shoot, or find a little more.
@@ -261,7 +266,9 @@ function sell(s: GameState, f: Film, p: Policy): void {
     cmd.takeDistribution(s, best.id);
     return;
   }
-  if (selfNet < 60_000) return void (cmd.recut(s, f.id).ok || cmd.sellDigital(s, f.id));
+  // Streaming pays a flat fee. Theatres have to beat it, and they carry the risk.
+  const home = expectedHome(f, sum(self.total), self.receipts, null);
+  if (selfNet + home < digitalValue(s, f) * 1.1 || selfNet < -0.2 * self.marketing) return void (cmd.recut(s, f.id).ok || cmd.sellDigital(s, f.id));
   if (!f.release && !cmd.setReleaseDate(s, f.id, pickReleaseWeek(s, f, s.week + 10, 16, 0.85, rngFor(s, 'ai'))).ok) return;
   cmd.setSelfRelease(s, f.id, ALL.filter((r) => !dealFor(f, r)));
   if (!cmd.briefCampaign(s, f.id, self.marketing, p.objective).ok) return void cmd.sellDigital(s, f.id);
