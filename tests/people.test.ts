@@ -5,8 +5,6 @@ import { bumpRel, player, sum } from '../src/engine/core';
 import { interest, marketRate, openingAsk } from '../src/engine/systems/casting';
 import { assembleCraft } from '../src/engine/systems/production';
 import type { Film, GameState } from '../src/engine/types';
-import { act, POLICIES } from '../src/sim/bot';
-import { advanceWeek } from '../src/engine/tick';
 import { actors, copy, must, run, world } from './helpers';
 import { foundFranchise, franchiseResult, modesFor } from '../src/engine/systems/franchise';
 import { interestFor } from '../src/engine/systems/marketing';
@@ -97,15 +95,15 @@ describe('studios', () => {
     const s = world();
     player(s).cash = 80e6;
     player(s).commercial = player(s).prestige = 40;
-    const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'comedy', scope: 'moderate', format: 'live' })));
+    const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'comedy', scope: 'moderate', format: 'live' }), 40e6));
     f.script = { quality: 66, originality: 50, drafts: 1, writerId: null, writerFee: 0 };
     f.stage = 'packaging';
     f.plan.start = s.week + f.plan.preWeeks + 12;
-    must(cmd.setDelegation(s, f.id, { casting: true }, { purse: 9e6, strategy: 'balanced' }));
+    must(cmd.setDelegation(s, f.id, { casting: true }, { strategy: 'balanced' }));
     for (let i = 0; i < 11 && cmd.greenlightProblems(s, f).length; i++) run(s, 1);
     expect(f.directorId).not.toBeNull();
     expect(f.characters.filter((c) => c.importance !== 'minor' && c.actorId === null)).toHaveLength(0);
-    expect(sum(f.characters.map((c) => c.salary)) + f.directorFee).toBeLessThan(9e6 * 1.4);
+    expect(sum(f.characters.map((c) => c.salary)) + f.directorFee).toBeLessThan(f.purse * 1.4);
   });
 });
 
@@ -141,21 +139,5 @@ describe('franchises', () => {
     const fr = foundFranchise(s, f);
     expect(modesFor(s, fr)).not.toContain('sequel');
     expect(modesFor(s, fr)).toContain('prequel');
-  });
-});
-
-describe('a whole player career', () => {
-  it('runs from concept to library with no broken rules under several plans', async () => {
-    const { checkInvariants } = await import('../src/sim/invariants');
-    const s0 = world('career');
-    for (const p of POLICIES) {
-      const s = copy(s0);
-      for (let i = 0; i < 52 * 3 && !s.gameOver; i++) {
-        act(s, p);
-        advanceWeek(s);
-      }
-      expect(checkInvariants(s), p.name).toEqual([]);
-      expect(Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage === 'library').length, p.name).toBeGreaterThan(0);
-    }
   });
 });

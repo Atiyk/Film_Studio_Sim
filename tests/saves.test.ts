@@ -4,6 +4,9 @@ import { crc32, decode, encode } from '../src/persistence/codec';
 import { migrate } from '../src/persistence/migrations';
 import { corruptSave, deleteSave, listSaves, readSave, writeSave } from '../src/persistence/store';
 import { SCHEMA } from '../src/engine/gen/world';
+import { readFileSync } from 'node:fs';
+import { player } from '../src/engine/core';
+import { checkInvariants } from '../src/sim/invariants';
 import { copy, run, world } from './helpers';
 
 const slot = (id: string) => ({ id, career: 'c1', kind: 'manual' as const, label: 'Before the premiere' });
@@ -43,6 +46,25 @@ describe('save format', () => {
     expect(() => migrate({ ...copy(world()), schema: SCHEMA + 1 })).toThrow(/newer version/);
     expect(() => migrate({ schema: SCHEMA })).toThrow(/missing/);
     expect(() => migrate(null)).toThrow();
+  });
+});
+
+describe('a career begun before the shared world', () => {
+  it('opens, keeps its people, films and calendar, and plays on', async () => {
+    const bytes = new Uint8Array(readFileSync(new URL('./fixtures/save-v2.atl', import.meta.url)));
+    const s = await decode(bytes);
+    expect(s.schema).toBe(SCHEMA);
+    expect(s.worldVersion).toBe(0);
+    expect(s.epoch).toBeGreaterThan(1900);
+    const mine = Object.values(s.films).filter((f) => f.studioId === s.playerId);
+    expect(mine.map((f) => f.title)).toContain('The Sworn Kingpin');
+    expect(mine.every((f) => f.authorized === null)).toBe(true);
+    expect(checkInvariants(s)).toEqual([]);
+    const cash = player(s).cash;
+    expect(cash).toBeTypeOf('number');
+    run(s, 60);
+    expect(checkInvariants(s)).toEqual([]);
+    expect((await decode(await encode(s))).week).toBe(s.week);
   });
 });
 
