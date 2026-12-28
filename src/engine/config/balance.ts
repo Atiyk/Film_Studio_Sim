@@ -167,8 +167,8 @@ export const BAL = {
     /** Share of a region's screens at which most willing viewers have a convenient showing. */
     accessK: 0.03,
     /** Direct and general substitution between films. */
-    crossBase: 0.62,
-    crossOverlap: 1.3,
+    crossBase: 0.42,
+    crossOverlap: 1.6,
     spill: 0.3,
     forecastTrim: 0.4,
     noise: 0.13,

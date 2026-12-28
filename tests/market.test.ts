@@ -74,8 +74,8 @@ describe('competition and seasons', () => {
   function against(kind: 'same' | 'different' | 'none') {
     const s = world('lab2');
     const week = s.week + 14;
-    const f = lab(s, { prefs: { title: 'Subject' }, marketing: 20e6, quality: 66, week });
-    const g = lab(s, { prefs: { title: 'Rival', scope: 'epic' }, marketing: 90e6, quality: 78, week, stars: byFame(s, -1).slice(0, 3) });
+    const f = lab(s, { prefs: { title: 'Subject' }, marketing: 20e6, quality: 66, week, type: 'wide' });
+    const g = lab(s, { prefs: { title: 'Rival', scope: 'epic' }, marketing: 90e6, quality: 78, week, stars: byFame(s, -1).slice(0, 3), type: 'wide' });
     run(s, 13);
     Object.assign(g.budget, { physical: 60e6, post: 20e6 });
     g.awareness.fill(0.85);
