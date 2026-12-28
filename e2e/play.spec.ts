@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { encode } from '../src/persistence/codec';
+import { lab, run, world } from '../tests/helpers';
 import { Game } from './game';
 
 test('first film by hand: created, cast, shot, reviewed, self-released, run and banked, then saved and reopened', async ({ page }) => {
@@ -199,5 +201,30 @@ test('a star with a clash can be waited for by moving the shoot', async ({ page 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await shooting()).not.toBe(before);
+  expect(g.errors).toEqual([]);
+});
+
+test('circuits ask to extend a hit, and the player bargains for more', async ({ page }) => {
+  // The engine plays up to the moment, then the game opens the save like any other import.
+  const s = world('hold');
+  const f = lab(s, { quality: 82, crowd: 84, marketing: 25e6, week: s.week + 14, regions: [0] });
+  f.delegate.release = false;
+  for (let i = 0; i < 30 && !s.decisions.some((d) => d.kind === 'extension'); i++) run(s, 1);
+  const g = new Game(page);
+  await page.goto('/');
+  await page.locator('input[type=file]').setInputFiles({ name: 'hit.save', mimeType: 'application/octet-stream', buffer: Buffer.from(await encode(s)) });
+  await g.button(/^1 decision/).first().click();
+  await expect(g.dialog).toContainText('North America wants more of');
+  await g.dialog.getByRole('button', { name: 'Make a counteroffer' }).click();
+  await g.dialog.getByLabel('Your share of the gross').focus();
+  await page.keyboard.press('ArrowLeft');
+  await g.dialog.getByRole('button', { name: 'Send counteroffer' }).click();
+  await g.fits();
+  if (await g.dialog.locator('.pick').count()) await g.dialog.locator('.pick').first().click();
+  await g.clear();
+  await g.button('Next week').first().click();
+  await g.clear();
+  await g.open(`film/${f.id}/results`);
+  await expect(g.main).toContainText('Theatre commitments');
   expect(g.errors).toEqual([]);
 });

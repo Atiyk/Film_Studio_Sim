@@ -66,3 +66,30 @@ describe('handing over the release', () => {
     run(s, 1);
   });
 });
+
+describe('keeping a film in theatres', () => {
+  const hit = (seed: string) => {
+    const s = world(seed);
+    const f = lab(s, { quality: 82, crowd: 84, marketing: 25e6, week: s.week + 14, regions: [0] });
+    f.delegate.release = false;
+    for (let i = 0; i < 30 && !s.decisions.some((d) => d.kind === 'extension'); i++) run(s, 1);
+    const d = s.decisions.find((x) => x.kind === 'extension')!;
+    expect(d, 'the circuits should ask').toBeTruthy();
+    return { s, f, d, b: f.release!.bookings.find((x) => x.region === 0)! };
+  };
+  it('plays on when the player accepts', () => {
+    const { s, f, d, b } = hit('hold');
+    const weeks = f.release!.weeks.length;
+    must(cmd.decide(s, d.id, 'accept'));
+    run(s, 2);
+    expect(b.closed).toBe(false);
+    expect(f.release!.weeks.length).toBe(weeks + 2);
+    expect(f.release!.weeks[weeks + 1]!.screens[0]!).toBeGreaterThan(0);
+  });
+  it('closes when the player ends the run', () => {
+    const { s, f, d } = hit('hold');
+    must(cmd.decide(s, d.id, 'end'));
+    for (let i = 0; i < 4; i++) run(s, 1);
+    expect(f.stage).toBe('library');
+  });
+});

@@ -101,7 +101,8 @@ const FINALE = ['The Last Stand', 'Endings', 'One Last Time', 'The Final Hour', 
 
 export function franchiseTitle(rng: Rng, base: string, mode: string, count: number, lead: string, used: Record<string, 1>): string {
   const opts: string[] = [];
-  const clean = base.replace(/[!?]$/, '');
+  // A series named after a subtitled film builds on the part before the colon.
+  const clean = base.replace(/[!?]$/, '').split(':')[0]!;
   if (mode === 'sequel') {
     if (count < 10) opts.push(`${clean} ${count + 1}`, `${clean} ${ROMAN[Math.min(10, count + 1)]}`);
     opts.push(...SEQUEL.map((s) => `${clean}: ${s}`));
