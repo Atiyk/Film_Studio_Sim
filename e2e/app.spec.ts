@@ -4,7 +4,7 @@ import { act, POLICIES } from '../src/sim/bot';
 import { run, world } from '../tests/helpers';
 import { Game } from './game';
 
-const SCREENS = ['studio', 'projects', 'projects/desk', 'new', 'new/comedy-romance', 'talent', 'talent/shortlist', 'talent/agreements', 'industry', 'industry/boxoffice', 'industry/boxoffice/daily', 'industry/boxoffice/years', 'industry/boxoffice/share', 'industry/calendar', 'industry/market', 'industry/market/comedy-romance', 'industry/deals', 'industry/records', 'industry/studios', 'industry/awards', 'library', 'library/all', 'library/series', 'finances', 'settings', 'help', 'nowhere'];
+const SCREENS = ['studio', 'studio/identity', 'studio/relationships', 'studio/team', 'studio/history', 'projects', 'projects/development', 'projects/incoming', 'projects/schedule', 'projects/releases', 'new', 'new/comedy-romance', 'talent', 'talent/shortlist', 'talent/agreements', 'talent/relationships', 'industry', 'industry/boxoffice', 'industry/boxoffice/daily', 'industry/boxoffice/year', 'industry/boxoffice/share', 'industry/calendar', 'industry/market', 'industry/market/comedy-romance', 'industry/studios', 'industry/yearbook', 'library', 'library/all', 'library/rankings', 'library/series', 'library/awards', 'finances', 'finances/income', 'finances/cash', 'finances/films', 'finances/forecast', 'finances/financing', 'finances/assets', 'settings', 'help', 'nowhere'];
 
 test('every screen opens, fits, and names its controls', async ({ page }) => {
   const g = new Game(page);
@@ -29,7 +29,7 @@ test('every screen holds up with years of films, awards and series in it', async
   const star = Object.values(s.talent).sort((a, b) => b.fame - a.fame)[0]!;
   const seen = Object.values(s.films).find((f) => f.awards.some((x) => x.won))!;
   const series = Object.values(s.franchises)[0]!;
-  const pages = [`person/${star.id}`, `series/${series.id}`, ...Object.values(s.studios).filter((x) => !x.isPlayer).slice(0, 2).map((x) => `rival/${x.id}`), `film/${seen.id}`, ...mine.flatMap((f) => ['', '/script', '/cast', '/budget', '/release', '/results', '/analysis', '/money'].map((x) => `film/${f.id}${x}`)).slice(0, 60)];
+  const pages = [`person/${star.id}`, `series/${series.id}`, ...Object.values(s.studios).filter((x) => !x.isPlayer).slice(0, 2).map((x) => `rival/${x.id}`), `film/${seen.id}`, ...mine.flatMap((f) => ['', '/script', '/cast', '/budget', '/release', '/ratings', '/results', '/analysis', '/money'].map((x) => `film/${f.id}${x}`)).slice(0, 60)];
   const g = new Game(page);
   await g.import(s);
   for (const x of [...SCREENS, 'library/all', 'industry/market/horror-supernatural', ...pages]) {
@@ -38,10 +38,51 @@ test('every screen holds up with years of films, awards and series in it', async
     await g.fits();
   }
   // Records, awards and charts are full of real results by now.
-  await g.open('industry/records');
+  await g.open('library/rankings');
   expect(await g.main.locator('tbody tr').count()).toBeGreaterThan(20);
-  await g.open('industry/awards');
+  await g.open('library/awards');
   await expect(g.main).toContainText('Best');
+  expect(g.errors).toEqual([]);
+});
+
+for (const [difficulty, cash] of [['Easy', '$15M'], ['Normal', '$10M'], ['Hard', '$5M']] as const) {
+  test(`a new ${difficulty} studio starts with ${cash}, no history and nothing to prove`, async ({ page }) => {
+    const g = new Game(page);
+    await page.goto('/');
+    await g.button('New studio').click();
+    await expect(page.getByLabel('Seed')).toHaveCount(0);
+    await g.found('start', { difficulty });
+    await expect(g.main).toContainText(cash);
+    await expect(g.main).toContainText('Treatment of talentUnknown');
+    await g.open('studio/relationships');
+    await expect(g.main).toContainText('Unestablished');
+    await g.open('library/awards');
+    await expect(g.main).not.toContainText('Before Year 1');
+    await g.open('finances/financing');
+    await g.fits();
+    expect(g.errors).toEqual([]);
+  });
+}
+
+test('six places on a desktop, five on a phone, everything within reach', async ({ page, isMobile }) => {
+  const g = new Game(page);
+  await g.found('nav');
+  const names = ['Studio', 'Projects', 'Talent', 'Industry', 'Library', 'Finances'];
+  for (const n of names) {
+    const link = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true }).getByRole('link', { name: n, exact: true });
+    if (await link.count()) await link.click();
+    else {
+      expect(isMobile).toBe(true);
+      await g.button('More').click();
+      await g.dialog.getByRole('link', { name: n }).click();
+    }
+    await expect(g.main.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(n.toLowerCase()));
+    await expect(g.button('Next week').first()).toBeVisible();
+  }
+  await g.open('library/all');
+  await page.goBack();
+  await expect(page).toHaveURL(/finances|studio/);
   expect(g.errors).toEqual([]);
 });
 
@@ -86,6 +127,8 @@ test('a full disk never passes for a saved game, and leaving waits', async ({ pa
   await g.button('Save game').click();
   await expect(page.getByText('Last save failed').first()).toBeVisible();
   await expect(page.getByText('Game saved.')).toHaveCount(0);
+  // The message covers whatever is under it until it is read.
+  await page.locator('.toast').click();
   await g.button('Leave this game').click();
   await g.dialog.getByRole('button', { name: 'Leave', exact: true }).click();
   await expect(page.getByText('it is still open').first()).toBeVisible();
