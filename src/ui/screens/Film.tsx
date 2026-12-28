@@ -1,0 +1,168 @@
+import { useState } from 'react';
+import { abandon, projectValue, sellProject, startFranchise } from '../../engine/commands';
+import { TONE_DEFS } from '../../engine/config/story';
+import { filmCost, player } from '../../engine/core';
+import { canFound, MODE_LABEL } from '../../engine/systems/franchise';
+import type { Film } from '../../engine/types';
+import { Back } from '../components/Back';
+import { Icon } from '../components/Icon';
+import { Portrait } from '../components/Portrait';
+import { Poster } from '../components/Poster';
+import { Button, Confirm, KV, LinkButton, Note, Section, SubTabs } from '../components/ui';
+import { date, dateShort, num, STAGE_LABEL, usd } from '../format';
+import { genreName, isDoc, isMine, isOut, isPublic, nextStep, StageBar, StudioLink, TalentLink, themeName, worldwide } from '../lib';
+import { criticQuotes, publicQuotes, reasonLabel } from '../reviews';
+import { go, href, swap } from '../router';
+import { act, useGame } from '../store';
+import { BudgetTab } from './film/Budget';
+import { CastTab } from './film/Cast';
+import { ReleaseTab } from './film/Release';
+import { MoneyTab, RunTab } from './film/Results';
+import { roleLine, ScriptTab } from './film/Script';
+import { Quotes } from './Report';
+
+const SOURCE: Record<Film['source'], string> = { original: 'Original idea', generated: 'Original idea', screenplay: 'Purchased screenplay', pitch: 'Original pitch', book: 'Based on a book', graphic: 'Based on a graphic novel', remake: 'Remake', turnaround: 'Rescued project', franchise: 'Part of a series' };
+
+export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
+  const { s } = useGame();
+  const mine = isMine(s, f);
+  const out = isOut(f);
+  const step = mine && !out && f.stage !== 'abandoned' ? nextStep(s, f) : null;
+  if (!mine && !isPublic(f)) return <><Back to="industry" title="In development" /><p className="dim">{s.studios[f.studioId]!.name} has not announced this film.</p></>;
+  const tabs = !mine
+    ? [{ id: 'overview', label: 'Overview' }, ...(f.release?.weeks.length ? [{ id: 'results', label: 'Box office' }] : [])]
+    : [
+        { id: 'overview', label: 'Overview' },
+        ...(out || f.stage === 'abandoned' ? [] : [{ id: 'script', label: 'Script' }, { id: 'cast', label: 'Cast' }, { id: 'budget', label: ['concept', 'writing', 'packaging'].includes(f.stage) ? 'Budget and dates' : 'Production' }]),
+        ...(['finished', 'scheduled', 'shelved'].includes(f.stage) ? [{ id: 'release', label: 'Release' }] : []),
+        ...(f.release?.weeks.length ? [{ id: 'results', label: 'Box office' }] : []),
+        ...(out || f.receipts > 0 ? [{ id: 'money', label: 'Money' }] : []),
+      ];
+  const at = tabs.some((t) => t.id === tab) ? tab : 'overview';
+  return (
+    <>
+      <Back to={mine ? 'projects' : 'library'}>
+        <span className="grow" />
+        {mine && f.stage !== 'abandoned' && <FilmMenu f={f} />}
+      </Back>
+      <div className="hero">
+        <Poster f={f} />
+        <div className="stack s8">
+          <h1>{f.title}</h1>
+          <p className="dim">{genreName(f)}. {themeName(f)}. {f.runtime} min, {f.rating}</p>
+          <p><StudioLink st={s.studios[f.studioId]!} />{f.release && !['concept', 'writing', 'packaging'].includes(f.stage) && <span className="dim">, {f.release.weeks.length ? 'opened' : 'opens'} {date(s, f.release.week)}</span>}</p>
+          {mine && !out && f.stage !== 'shelved' && f.stage !== 'abandoned' && <StageBar f={f} />}
+          {(f.stage === 'shelved' || f.stage === 'abandoned' || (!mine && !out)) && <div><span className="tag">{STAGE_LABEL[f.stage]}</span></div>}
+          {f.awards.some((a) => a.won) && <div className="row s6 warn small strong"><Icon name="award" size={18} />{f.awards.filter((a) => a.won).length} won, {f.awards.length} nominated</div>}
+        </div>
+      </div>
+      {step && at !== step.tab && (
+        <div className="nextup">
+          <div className="row wrap">
+            <div className="grow" style={{ minWidth: 200 }}><h2>{step.title}</h2><p className="dim">{step.detail}</p></div>
+            {step.cta && <Button kind="primary" onClick={() => swap('film', f.id, step.tab ?? '')}>{step.cta}</Button>}
+          </div>
+        </div>
+      )}
+      <SubTabs label="Film" value={at} tabs={tabs} onChange={(t) => swap('film', f.id, t)} />
+      {at === 'overview' && <Overview f={f} />}
+      {at === 'script' && <ScriptTab f={f} />}
+      {at === 'cast' && <CastTab f={f} />}
+      {at === 'budget' && <BudgetTab f={f} />}
+      {at === 'release' && <ReleaseTab f={f} />}
+      {at === 'results' && <RunTab f={f} />}
+      {at === 'money' && <MoneyTab f={f} />}
+    </>
+  );
+}
+function FilmMenu({ f }: { f: Film }) {
+  const { s } = useGame();
+  const [ask, setAsk] = useState<'abandon' | 'sell' | 'series' | null>(null);
+  const developing = f.stage === 'packaging' && f.script.drafts > 0 && !f.franchiseId;
+  const can = !isOut(f) && f.stage !== 'shelved' && !f.deals.length;
+  return (
+    <>
+      {canFound(s, f) && <Button small onClick={() => setAsk('series')}>Start a series</Button>}
+      {f.franchiseId !== null && <LinkButton small to={href('series', f.franchiseId)}>Series</LinkButton>}
+      {developing && <Button small onClick={() => setAsk('sell')}>Sell project</Button>}
+      {can && <button type="button" className="iconbtn" aria-label="Abandon this film" title="Abandon this film" onClick={() => setAsk('abandon')}><Icon name="trash" size={18} /></button>}
+      {ask === 'abandon' && <Confirm title={`Abandon ${f.title}?`} yes="Abandon the film" danger onClose={() => setAsk(null)} onYes={() => { if (act((g) => abandon(g, f.id), `${f.title} is over.`)) go('projects'); }}><p>{filmCost(f) > 0 ? `The ${usd(filmCost(f))} spent so far is gone.` : 'Nothing has been spent yet.'} {f.directorId !== null || f.characters.some((c) => c.actorId !== null) ? 'Everyone attached is released and will remember it.' : ''}</p></Confirm>}
+      {ask === 'sell' && <Confirm title={`Sell ${f.title}?`} yes={`Sell for ${usd(projectValue(s, f))}`} onClose={() => setAsk(null)} onYes={() => { if (act((g) => sellProject(g, f.id), (v) => `Sold for ${usd(v)}.`)) go('projects'); }}><p>The script goes to whoever wants it. You have put {usd(filmCost(f))} into it so far. A rival may make it.</p></Confirm>}
+      {ask === 'series' && <Confirm title={`Make ${f.title} the first of a series?`} yes="Start the series" onClose={() => setAsk(null)} onYes={() => { const r = act((g) => startFranchise(g, f.id), 'The series is yours to build.'); if (r) go('series', r.value.id); }}><p>Its characters carry over, with their fates and the actors who played them. Audiences bring their feelings about this film to the next one.</p></Confirm>}
+    </>
+  );
+}
+function Overview({ f }: { f: Film }) {
+  const { s } = useGame();
+  const mine = isMine(s, f);
+  const rec = f.reception;
+  const writer = f.script.writerId !== null ? s.talent[f.script.writerId] : null;
+  const director = f.directorId !== null ? s.talent[f.directorId] : null;
+  const cast = f.characters.filter((c) => c.actorId !== null);
+  const fr = f.franchiseId !== null ? s.franchises[f.franchiseId] : null;
+  const sold = f.deals.map((d) => s.distributors[d.distributorId]?.name).filter(Boolean);
+  const early = ['concept', 'writing', 'packaging'].includes(f.stage);
+  return (
+    <div className="two">
+      <div className="stack s28">
+        {f.synopsis ? <p className="prose" style={{ fontSize: 16 }}>{f.synopsis}</p> : mine && f.stage === 'concept' ? <p className="dim">No premise yet. Write one under Script.</p> : null}
+        {rec && (
+          <Section title="Reception">
+            <div className="stack">
+              <Scores f={f} />
+              {rec.votes > 0 && <p className="small dim">{Math.abs(rec.critics / 10 - rec.audience) > 2 ? (rec.critics / 10 > rec.audience ? 'Critics liked it far more than the public did.' : 'The public liked it far more than critics did.') : ''}</p>}
+              {rec.reasons.length > 0 && <div className="chips">{[...rec.reasons].sort((a, b) => b.weight - a.weight).map((r, i) => <span key={i} className={`tag ${r.good ? 'good' : 'bad'}`}><Icon name={r.good ? 'up' : 'down'} size={13} />{reasonLabel(s, r)}</span>)}</div>}
+              <Quotes list={criticQuotes(s, f, 4)} />
+              {rec.votes > 0 && <><h3>On Framebook</h3><Quotes list={publicQuotes(s, f, 3)} /></>}
+            </div>
+          </Section>
+        )}
+        <Section title="People" action={mine && early ? <button type="button" className="link small" onClick={() => swap('film', f.id, 'cast')}>Casting</button> : undefined}>
+          <div className="panel rows">
+            {writer && <Credit f={f} id={writer.id} job="Screenplay" />}
+            {director && <Credit f={f} id={director.id} job="Director" />}
+            {cast.map((c) => <Credit key={c.id} f={f} id={c.actorId!} job={`${c.name}. ${roleLine(c).split(',')[0]}`} perf={c.perf} />)}
+            {!writer && !director && !cast.length && <p className="pad dim">Nobody is attached yet.</p>}
+          </div>
+        </Section>
+      </div>
+      <div className="stack s28">
+        <Section title="Details">
+          <div className="panel pad">
+            <KV items={[
+              ['Origin', SOURCE[f.source]], fr && ['Series', <a key="s" className="link" href={href('series', fr.id)}>{fr.name}</a>], fr && f.mode && ['Place in the series', MODE_LABEL[f.mode]], ['Tone', TONE_DEFS[f.tone].label], f.format === 'animation' && ['Format', 'Animation'], sold.length > 0 && ['Distributor', sold.join(', ')], f.release && f.release.selfReleased.length > 0 && ['Released by', s.studios[f.studioId]!.name],
+              !early && ['Production budget', usd(mine ? filmCost(f) - f.costs.marketing : f.budget.physical + f.budget.post + f.costs.talent)], (f.campaign?.spent ?? 0) > 0 && ['Marketing', usd(f.campaign!.spent)], isOut(f) && ['Worldwide gross', f.digitalOnly ? 'Digital release' : usd(worldwide(f))], isOut(f) && f.tickets > 0 && ['Tickets', num(f.tickets)],
+            ]} />
+          </div>
+        </Section>
+        {f.awards.length > 0 && (
+          <Section title="Awards"><ul className="panel rows">{f.awards.map((a, i) => <li key={i} className="item" style={{ minHeight: 44 }}><span className={a.won ? 'warn' : 'dimmer'}><Icon name="award" size={18} /></span><span className="grow">{a.category}{a.talentId !== null && !isDoc(f) && s.talent[a.talentId] ? <span className="small dim">, {s.talent[a.talentId]!.name}</span> : null}</span><span className="small dim">{a.won ? 'Won' : 'Nominated'}, {a.year}</span></li>)}</ul></Section>
+        )}
+        {mine && f.incidents.length > 0 && <Section title="During production"><ul className="panel rows">{f.incidents.slice(-6).reverse().map((x, i) => <li key={i} className="pad" style={{ paddingBlock: 9 }}>{x.text}<span className="small dimmer"> {dateShort(s, x.week)}</span></li>)}</ul></Section>}
+        {mine && f.stage === 'abandoned' && <Note>{player(s).name} gave up on this film. {filmCost(f) > 0 && `${usd(filmCost(f))} was spent.`}</Note>}
+      </div>
+    </div>
+  );
+}
+export function Scores({ f }: { f: Film }) {
+  const r = f.reception!;
+  return (
+    <div className="scores">
+      <div className="score"><b>{r.critics}<small>%</small></b><span className="strong">CriticWire</span><div className="small dim num">{num(r.reviews)} reviews</div></div>
+      <div className="score"><b>{r.votes ? r.audience.toFixed(1) : <span className="dimmer">?</span>}<small>/10</small></b><span className="strong">FilmIndex</span><div className="small dim num">{r.votes ? `${num(r.votes)} votes` : 'After it opens'}</div></div>
+      <div className="score"><b>{r.votes ? r.fans.toFixed(1) : <span className="dimmer">?</span>}<small>/5</small></b><span className="strong">Framebook</span><div className="small dim num">{r.votes ? `${num(r.fanVotes)} members` : 'After it opens'}</div></div>
+    </div>
+  );
+}
+function Credit({ f, id, job, perf }: { f: Film; id: number; job: string; perf?: number | undefined }) {
+  const { s } = useGame();
+  const t = s.talent[id]!;
+  const word = perf === undefined || !f.reception ? null : perf >= 80 ? ['Superb', 'good'] : perf >= 68 ? ['Strong', 'good'] : perf >= 52 ? ['Solid', ''] : perf >= 42 ? ['Uneven', 'warn'] : ['Weak', 'bad'];
+  return (
+    <div className="item">
+      <Portrait s={s} t={t} size={40} />
+      <div className="grow"><TalentLink t={t} /><div className="small dim">{job}</div></div>
+      {word && <span className={`tag ${word[1]}`}>{word[0]}</span>}
+    </div>
+  );
+}

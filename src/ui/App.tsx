@@ -1,0 +1,165 @@
+import { useState } from 'react';
+import { player } from '../engine/core';
+import { Icon } from './components/Icon';
+import { cx, Sheet } from './components/ui';
+import { date, dateShort, usd, weekNo } from './format';
+import { Mark, myFilms, nextStep, waitingFilms } from './lib';
+import { href, useRoute } from './router';
+import { DecisionsSheet, ReportSheet, worthReporting } from './screens/Report';
+import { advance, dismissToast, useApp, useGame } from './store';
+import { Start } from './screens/Start';
+import { StudioScreen } from './screens/Studio';
+import { Finances } from './screens/Finances';
+import { SettingsScreen } from './screens/Settings';
+import { Projects } from './screens/Projects';
+import { Create } from './screens/Create';
+import { FilmScreen } from './screens/Film';
+import { TalentScreen } from './screens/Talent';
+import { Person } from './screens/Person';
+import { Industry } from './screens/Industry';
+import { Rival } from './screens/Rival';
+import { FranchiseScreen, Library } from './screens/Library';
+import { Help } from './screens/Help';
+
+const TABS = [
+  { id: 'studio', label: 'Studio', icon: 'studio', also: ['finances', 'settings', 'help'] },
+  { id: 'projects', label: 'Projects', icon: 'projects', also: ['new'] },
+  { id: 'talent', label: 'Talent', icon: 'talent', also: ['person'] },
+  { id: 'industry', label: 'Industry', icon: 'industry', also: ['rival'] },
+  { id: 'library', label: 'Library', icon: 'library', also: ['series'] },
+];
+
+export function App() {
+  const a = useApp();
+  return (
+    <>
+      {a.game ? <Game /> : <Start />}
+      <div className="toasts" role="status" aria-live="polite">
+        {a.toasts.map((t) => (
+          <button key={t.id} type="button" className={cx('toast', t.tone)} onClick={() => dismissToast(t.id)}>
+            {t.tone !== 'plain' && <Icon name={t.tone === 'good' ? 'check' : 'alert'} size={18} />}
+            {t.text}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Game() {
+  const { s } = useGame();
+  const { digest } = useApp();
+  const route = useRoute();
+  const [page = 'studio', arg = '', sub = ''] = route;
+  const [ask, setAsk] = useState(false);
+  const [seen, setSeen] = useState(digest);
+  const showReport = digest !== null && digest !== seen && worthReporting(digest);
+  const st = player(s);
+  const f = page === 'film' ? s.films[Number(arg)] : undefined;
+  const tab = page === 'film' ? (f?.studioId === s.playerId && f.stage !== 'library' ? 'projects' : f?.studioId === s.playerId ? 'library' : 'industry') : (TABS.find((t) => t.id === page || t.also.includes(page))?.id ?? 'studio');
+  const nav = (withLabel: boolean) =>
+    TABS.map((t) => (
+      <a key={t.id} href={href(t.id)} aria-current={t.id === tab ? 'page' : undefined}>
+        <Icon name={t.icon} size={withLabel ? 20 : 22} />
+        {t.label}
+      </a>
+    ));
+  return (
+    <div className="shell">
+      <aside className="side">
+        <a href={href('studio')} className="row">
+          <Mark st={st} size={36} />
+          <span className="grow"><span className="strong clip" style={{ display: 'block' }}>{st.name}</span><span className={cx('num small', st.cash < 0 ? 'bad' : 'dim')}>{usd(st.cash)}</span></span>
+        </a>
+        <nav aria-label="Main">{nav(true)}</nav>
+        <div className="stack s8" style={{ marginTop: 'auto' }}>
+          <When />
+          <Needs onOpen={() => setAsk(true)} />
+          <Advance onAsk={() => setAsk(true)} />
+        </div>
+      </aside>
+      <main className="main" key={page + arg}>
+        <Screen page={page} arg={arg} sub={sub} />
+      </main>
+      <div className="dock">
+        <div className="timebar">
+          <div className="grow"><When /><Needs onOpen={() => setAsk(true)} /></div>
+          <Advance onAsk={() => setAsk(true)} />
+        </div>
+        <nav className="tabs5" aria-label="Main">{nav(false)}</nav>
+      </div>
+      {showReport && <ReportSheet digest={digest} onClose={() => setSeen(digest)} onDecide={() => { setSeen(digest); setAsk(true); }} />}
+      {ask && !showReport && <DecisionsSheet onClose={() => setAsk(false)} />}
+    </div>
+  );
+}
+
+function Screen({ page, arg, sub }: { page: string; arg: string; sub: string }) {
+  const { s } = useGame();
+  switch (page) {
+    case 'projects': return <Projects tab={arg} />;
+    case 'new': return <Create mode={arg} />;
+    case 'film': return s.films[Number(arg)] ? <FilmScreen f={s.films[Number(arg)]!} tab={sub} /> : <Lost />;
+    case 'talent': return <TalentScreen />;
+    case 'person': return s.talent[Number(arg)] ? <Person t={s.talent[Number(arg)]!} /> : <Lost />;
+    case 'industry': return <Industry tab={arg} sub={sub} />;
+    case 'rival': return s.studios[Number(arg)] ? <Rival st={s.studios[Number(arg)]!} /> : <Lost />;
+    case 'library': return <Library tab={arg} />;
+    case 'series': return s.franchises[Number(arg)] ? <FranchiseScreen fr={s.franchises[Number(arg)]!} /> : <Lost />;
+    case 'finances': return <Finances />;
+    case 'settings': return <SettingsScreen />;
+    case 'help': return <Help />;
+    default: return <StudioScreen />;
+  }
+}
+const Lost = () => (
+  <div className="stack"><h1>Not in this world</h1><p className="dim">That page does not exist in the game you have open.</p><a className="link" href={href('studio')}>Back to the studio</a></div>
+);
+
+function When() {
+  const { s } = useGame();
+  return <div className="when"><div className="strong">{date(s, s.week)}</div><div className="small dimmer hide-s">Week {weekNo(s.week)} of 52</div></div>;
+}
+function Needs({ onOpen }: { onOpen: () => void }) {
+  const { s } = useGame();
+  const d = s.decisions.length;
+  const w = waitingFilms(s).length;
+  if (d) return <button type="button" className="needs" onClick={onOpen}><Icon name="alert" size={16} />{d} decision{d === 1 ? '' : 's'} waiting</button>;
+  if (w) return <a className="needs" style={{ color: 'var(--accent)' }} href={href('projects')}>{w} film{w === 1 ? '' : 's'} need{w === 1 ? 's' : ''} you</a>;
+  return <span className="small dimmer">Nothing is waiting</span>;
+}
+function Advance({ onAsk }: { onAsk: () => void }) {
+  const { s } = useGame();
+  const [menu, setMenu] = useState(false);
+  if (s.gameOver) return null;
+  // An open question is answered before time moves, unless the player insists.
+  const run = (go: () => void) => () => {
+    setMenu(false);
+    if (s.decisions.some((d) => d.expires <= s.week)) onAsk();
+    else go();
+  };
+  const dated = myFilms(s).filter((f) => f.stage === 'scheduled').sort((a, b) => a.release!.week - b.release!.week);
+  const stuck = waitingFilms(s);
+  return (
+    <>
+      <div className="advance">
+        <button type="button" onClick={run(() => advance({ kind: 'weeks', n: 1 }))}><Icon name="next" size={18} />Next week</button>
+        <button type="button" aria-label="More ways to advance" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="up" size={18} /></button>
+      </div>
+      {menu && (
+        <Sheet title="Advance time" onClose={() => setMenu(false)}>
+          <div className="panel rows">
+            <Choice title="One week" note={`To ${dateShort(s, s.week + 1)}`} onClick={run(() => advance({ kind: 'weeks', n: 1 }))} />
+            <Choice title="Four weeks" note={`To ${dateShort(s, s.week + 4)}, stopping early for anything important`} onClick={run(() => advance({ kind: 'weeks', n: 4 }))} />
+            <Choice title="Until something needs me" note="Decisions, offers, finished scripts, reviews and openings" onClick={run(() => advance({ kind: 'decision' }))} />
+            {dated.map((f) => <Choice key={f.id} title={`Until ${f.title} opens`} note={dateShort(s, f.release!.week)} onClick={run(() => advance({ kind: 'film', filmId: f.id }))} />)}
+          </div>
+          {stuck.length > 0 && <p className="small dim" style={{ marginTop: 12 }}>Not moving without you: {stuck.map((f) => `${f.title} (${nextStep(s, f).title.toLowerCase()})`).join(', ')}.</p>}
+        </Sheet>
+      )}
+    </>
+  );
+}
+const Choice = ({ title, note, onClick }: { title: string; note: string; onClick: () => void }) => (
+  <button type="button" className="item" onClick={onClick}><span className="grow"><span className="strong" style={{ display: 'block' }}>{title}</span><span className="small dim">{note}</span></span><Icon name="right" size={18} /></button>
+);

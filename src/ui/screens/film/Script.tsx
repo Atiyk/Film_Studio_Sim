@@ -1,0 +1,172 @@
+import { useState } from 'react';
+import { addCharacter, commissionRevision, editCharacter, editProject, removeCharacter, restructure, setRelation } from '../../../engine/commands';
+import { type Archetype, ARCHETYPES, DOC_ARCHETYPES, FICTION_ARCHETYPES, IMPORTANCE, type Importance, RELATION_IDS, RELATION_TYPES, type RelationType, SCOPE_DEFS, STRUCTURES, TONE_DEFS } from '../../../engine/config/story';
+import { rngFor } from '../../../engine/core';
+import { makeCharacter } from '../../../engine/gen/concept';
+import { crowding } from '../../../engine/systems/filmmath';
+import { revisionCost } from '../../../engine/systems/production';
+import type { Character, CharRelation, Film } from '../../../engine/types';
+import { Icon } from '../../components/Icon';
+import { Button, Confirm, KV, Meter, Note, Section, Select, Sheet, Slider, Text } from '../../components/ui';
+import { inWeeks, usd } from '../../format';
+import { genreName, isMine, TalentLink, themeName } from '../../lib';
+import { act, useGame } from '../../store';
+import { Shape } from '../Create';
+import { Hire } from './Cast';
+
+export interface CastActions {
+  add: () => void;
+  edit: (id: number, p: Partial<Character>) => void;
+  remove: (id: number) => void;
+  relate: (a: number, b: number, t: RelationType | null) => void;
+}
+const GENDER = { f: 'Woman', m: 'Man', any: 'Any gender' } as const;
+export const roleLine = (c: Character) => `${IMPORTANCE[c.importance].label} ${ARCHETYPES[c.archetype].label.toLowerCase()}, ${GENDER[c.gender].toLowerCase()}, ${c.ageMin} to ${c.ageMax}`;
+
+/** Editor for a concept that is not on the slate yet. */
+export function CastEditor({ characters, relations, doc, onChange }: { characters: Character[]; relations: CharRelation[]; doc: boolean; onChange: (c: Character[], r: CharRelation[]) => void }) {
+  const { s } = useGame();
+  return (
+    <Characters doc={doc} characters={characters} relations={relations} shapeOpen actions={{
+      add: () => onChange([...characters, makeCharacter(s, rngFor(s, 'names'), doc ? 'interviewee' : 'supporting', 'supporting')], relations),
+      edit: (id, p) => onChange(characters.map((c) => (c.id === id ? { ...c, ...p } : c)), relations),
+      remove: (id) => onChange(characters.filter((c) => c.id !== id), relations.filter((r) => r.a !== id && r.b !== id)),
+      relate: (a, b, type) => onChange(characters, [...relations.filter((r) => !((r.a === a && r.b === b) || (r.a === b && r.b === a))), ...(type ? [{ a, b, type }] : [])]),
+    }} />
+  );
+}
+/** `shapeOpen`: roles and relationships can still change. Names and ages stay editable a little longer. */
+function Characters({ characters, relations, doc, actions, shapeOpen }: { characters: Character[]; relations: CharRelation[]; doc: boolean; actions: CastActions; shapeOpen: boolean }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const [link, setLink] = useState(false);
+  const c = characters.find((x) => x.id === open);
+  const name = (id: number) => characters.find((x) => x.id === id)?.name ?? 'Someone';
+  return (
+    <div className="stack s20">
+      <div className="panel rows">
+        {characters.map((x) => (
+          <button key={x.id} type="button" className="item" onClick={() => setOpen(x.id)}>
+            <span className="grow"><span className="strong" style={{ display: 'block' }}>{x.name}</span><span className="small dim">{roleLine(x)}</span></span>
+            <Icon name="edit" size={18} />
+          </button>
+        ))}
+        {shapeOpen && characters.length < 14 && <button type="button" className="item link" onClick={actions.add}><Icon name="plus" size={18} />Add a character</button>}
+      </div>
+      <div className="stack s8">
+        <h3>Relationships</h3>
+        <div className="panel rows">
+          {relations.map((r) => (
+            <div key={`${r.a}-${r.b}`} className="item" style={{ minHeight: 44, paddingBlock: 4 }}>
+              <span className="grow">{name(r.a)} and {name(r.b)}<span className="small dim" style={{ display: 'block' }}>{RELATION_TYPES[r.type].label}</span></span>
+              {shapeOpen && <button type="button" className="iconbtn" aria-label={`Remove the relationship between ${name(r.a)} and ${name(r.b)}`} onClick={() => actions.relate(r.a, r.b, null)}><Icon name="close" size={18} /></button>}
+            </div>
+          ))}
+          {relations.length === 0 && <p className="pad dim">Nobody is connected yet.</p>}
+          {shapeOpen && characters.length > 1 && <button type="button" className="item link" onClick={() => setLink(true)}><Icon name="plus" size={18} />Add a relationship</button>}
+        </div>
+      </div>
+      {c && <CharacterSheet key={c.id} c={c} doc={doc} shapeOpen={shapeOpen} only={characters.filter((x) => x.importance === 'lead').length === 1 && c.importance === 'lead'} actions={actions} onClose={() => setOpen(null)} />}
+      {link && <LinkSheet characters={characters} onClose={() => setLink(false)} onAdd={actions.relate} />}
+    </div>
+  );
+}
+function CharacterSheet({ c, doc, shapeOpen, only, actions, onClose }: { c: Character; doc: boolean; shapeOpen: boolean; only: boolean; actions: CastActions; onClose: () => void }) {
+  const [name, setName] = useState(c.name);
+  const set = (p: Partial<Character>) => actions.edit(c.id, p);
+  const cast = c.actorId !== null;
+  const done = () => { if (name.trim() && name.trim() !== c.name) set({ name: name.trim() }); onClose(); };
+  return (
+    <Sheet title={c.name} onClose={done} footer={<div className="actions"><Button kind="primary" onClick={done}>Done</Button>{shapeOpen && <Button kind="danger" disabled={only} why="The film needs a lead" onClick={() => { actions.remove(c.id); onClose(); }}>Cut character</Button>}</div>}>
+      <div className="stack">
+        <Text label="Name" value={name} maxLength={40} onChange={setName} />
+        <div className="fields">
+          <Select label="Part in the story" disabled={!shapeOpen} value={c.archetype} onChange={(archetype: Archetype) => set({ archetype })} options={(doc ? DOC_ARCHETYPES : FICTION_ARCHETYPES).map((a) => ({ id: a, label: ARCHETYPES[a].label }))} />
+          <Select label="Size of the role" disabled={!shapeOpen || only} value={c.importance} onChange={(importance: Importance) => set({ importance })} options={(Object.keys(IMPORTANCE) as Importance[]).map((i) => ({ id: i, label: IMPORTANCE[i].label }))} />
+          <Select label="Gender" disabled={cast} value={c.gender} onChange={(gender: Character['gender']) => set({ gender })} options={(['any', 'f', 'm'] as const).map((g) => ({ id: g, label: GENDER[g] }))} />
+          <Select label="How the story leaves them" value={c.fate} onChange={(fate: Character['fate']) => set({ fate })} options={[{ id: 'lives', label: 'Alive' }, { id: 'dies', label: 'Dead' }, { id: 'open', label: 'Unresolved' }]} hint="Matters if there is ever a sequel." />
+        </div>
+        <Slider label="Youngest the actor can be" disabled={cast} value={c.ageMin} min={16} max={80} onChange={(x) => set({ ageMin: x, ageMax: Math.max(c.ageMax, x + 2) })} show={String} />
+        <Slider label="Oldest" disabled={cast} value={c.ageMax} min={18} max={90} onChange={(x) => set({ ageMax: x, ageMin: Math.min(c.ageMin, x - 2) })} show={String} />
+        <p className="small dim">{cast ? 'This role is cast, so its gender and ages are settled.' : 'Actors can play a few years outside the range at some cost to the role.'}</p>
+      </div>
+    </Sheet>
+  );
+}
+function LinkSheet({ characters, onClose, onAdd }: { characters: Character[]; onClose: () => void; onAdd: CastActions['relate'] }) {
+  const [a, setA] = useState(characters[0]!.id);
+  const [b, setB] = useState(characters[1]!.id);
+  const [type, setType] = useState<RelationType>('friendship');
+  const who = characters.map((c) => ({ id: c.id, label: c.name }));
+  return (
+    <Sheet title="Add a relationship" onClose={onClose} footer={<Button kind="primary" disabled={a === b} why="Pick two different characters" onClick={() => { onAdd(a, b, type); onClose(); }}>Add</Button>}>
+      <div className="stack">
+        <Select label="First" value={a} onChange={setA} options={who} />
+        <Select label="Second" value={b} onChange={setB} options={who} />
+        {a === b && <p className="small bad">Pick two different characters.</p>}
+        <Select label="They are" value={type} onChange={setType} options={RELATION_IDS.map((x) => ({ id: x, label: RELATION_TYPES[x].label }))} hint="Couples, friends and rivals give actors with chemistry something to play. If this pair is already linked, this replaces it." />
+      </div>
+    </Sheet>
+  );
+}
+
+export function ScriptTab({ f }: { f: Film }) {
+  const { s } = useGame();
+  const [hire, setHire] = useState(false);
+  const [rev, setRev] = useState(false);
+  const mine = isMine(s, f);
+  const writer = f.script.writerId !== null ? s.talent[f.script.writerId]! : null;
+  const open = mine && f.stage === 'concept';
+  const editable = mine && ['concept', 'writing', 'packaging'].includes(f.stage);
+  const run = (id: string) => act((g) => restructure(g, f.id, id));
+  const crowd = crowding(f);
+  const signed = f.directorId !== null || f.characters.some((c) => c.actorId !== null);
+  return (
+    <div className="two">
+      <div className="stack s28">
+        {editable && (
+          <div className="stack">
+            <Text label="Title" value={f.title} onChange={(title) => { f.title = title; act((g) => (title.trim() ? editProject(g, f.id, { title }) : { ok: true, value: undefined })); }} />
+            <Text label="Premise" area maxLength={400} value={f.synopsis} onChange={(synopsis) => act((g) => editProject(g, f.id, { synopsis }))} />
+          </div>
+        )}
+        {open ? (
+          <Section title="The film"><Shape c={f} locked={f.franchiseId !== null} set={(p) => act((g) => editProject(g, f.id, p))} restructure={run} /></Section>
+        ) : (
+          <Section title="The film"><div className="panel pad"><KV items={[['Genre', genreName(f)], ['Theme', themeName(f)], ['Tone', TONE_DEFS[f.tone].label], ['Structure', STRUCTURES[f.structure]?.label ?? 'Original'], ['Scale', SCOPE_DEFS[f.scope].label], ['Running time', `${f.runtime} minutes`], ['Rating', f.rating], ['Format', f.format === 'live' ? 'Live action' : 'Animation']]} /></div></Section>
+        )}
+        <Section title="Characters">
+          {crowd > 0.8 && <div style={{ marginBottom: 12 }}><Note tone="warn">There are more people here than {f.runtime} minutes can do justice to. Cut someone, shrink a role, or let the film run longer.</Note></div>}
+          {editable ? (
+            <Characters characters={f.characters} relations={f.relations} doc={f.genre === 'documentary'} shapeOpen={open} actions={{
+              add: () => act((g) => addCharacter(g, f.id)),
+              edit: (id, p) => act((g) => editCharacter(g, f.id, id, p)),
+              remove: (id) => act((g) => removeCharacter(g, f.id, id)),
+              relate: (a, b, t) => act((g) => setRelation(g, f.id, a, b, t)),
+            }} />
+          ) : <div className="panel rows">{f.characters.map((c) => <div key={c.id} className="item"><span className="grow"><span className="strong">{c.name}</span><span className="small dim" style={{ display: 'block' }}>{roleLine(c)}</span></span></div>)}</div>}
+        </Section>
+      </div>
+      <Section title="Screenplay">
+        <div className="panel pad stack">
+          {f.stage === 'concept' && <><p>No writer yet. They set the ceiling for everything that follows.</p><Button kind="primary" onClick={() => setHire(true)}>Find a writer</Button></>}
+          {f.stage === 'writing' && <p>{writer && <TalentLink t={writer} />} delivers {inWeeks(f.weeksLeft)}.</p>}
+          {f.script.drafts > 0 && (
+            <>
+              <Meter label="Quality" value={f.script.quality} tone={f.script.quality >= 65 ? 'good' : ''} />
+              <Meter label="Originality" value={f.script.originality} />
+              <KV items={[['Writer', writer ? <TalentLink key="w" t={writer} /> : 'Unknown'], ['Drafts', f.script.drafts]]} />
+            </>
+          )}
+          {f.stage === 'packaging' && (
+            <>
+              <Button disabled={signed || !writer} why="Revise before anyone signs on" onClick={() => setRev(true)}>Commission a revision</Button>
+              <p className="small dim">{signed ? 'People have signed on to this draft, so it stays as it is.' : `Costs ${usd(revisionCost(f))} and three to seven weeks. Each new draft gains less than the last.`}</p>
+            </>
+          )}
+        </div>
+      </Section>
+      {hire && <Hire job={{ film: f, kind: 'writer', role: null }} onClose={() => setHire(false)} />}
+      {rev && <Confirm title="Send it back for another draft?" yes={`Pay ${usd(revisionCost(f))}`} onClose={() => setRev(false)} onYes={() => act((g) => commissionRevision(g, f.id), (w) => `New draft ${inWeeks(w)}.`)}><p>Most revisions improve a script. Some do not.</p></Confirm>}
+    </div>
+  );
+}

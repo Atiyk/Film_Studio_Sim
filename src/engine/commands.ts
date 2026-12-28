@@ -5,9 +5,9 @@
 import { BAL } from './config/balance';
 import { CHANNEL_IDS } from './config/marketing';
 import { REGIONS, type RegionVec } from './config/regions';
-import { ARCHETYPES, type RelationType } from './config/story';
+import { ARCHETYPES, isDocStructure, type RelationType, STRUCTURES } from './config/story';
 import { activeFilms, bumpRel, creditLimit, book, newId, news, player, relValue, rngFor, spend, spendable, sum, vec } from './core';
-import { type Concept, type ConceptPrefs, generateConcept, makeCharacter } from './gen/concept';
+import { type Concept, type ConceptPrefs, castFromStructure, generateConcept, makeCharacter } from './gen/concept';
 import { clamp, noise01 } from './rng';
 import { cancelFilm, goDigital } from './systems/ai';
 import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistribution, counterExhibition, pickReleaseWeek } from './systems/distribution';
@@ -66,6 +66,17 @@ export function editProject(s: GameState, id: number, patch: ProjectPatch): Resu
   }
   recalcPlan(s, f);
   return fine;
+}
+/** A new story structure brings its own characters and relationships. Only while nothing is written. */
+export function restructure(s: GameState, id: number, structure: string): Result {
+  const f = mine(s, id);
+  if (f.stage !== 'concept') return no('The screenplay is written around this structure now.');
+  if (!STRUCTURES[structure] || isDocStructure(structure) !== (f.genre === 'documentary')) return no('That structure does not suit this kind of film.');
+  f.structure = structure;
+  const c = castFromStructure(s, rngFor(s, 'names'), structure, f.theme);
+  f.characters = c.characters;
+  f.relations = c.relations;
+  return editProject(s, id, {});
 }
 export function addCharacter(s: GameState, id: number): Result<Character> {
   const f = mine(s, id);
@@ -437,7 +448,8 @@ export function setCampaign(s: GameState, filmId: number, p: CampaignPlan): Resu
   if (p.budget < 0 || !Number.isFinite(p.budget)) return no('Enter a budget.');
   if (p.budget + theirs < spent) return no('You have already spent more than that.');
   if (!affordable(s, p.budget)) return broke(s, p.budget);
-  if (sum(CHANNEL_IDS.map((c) => p.mix[c] ?? 0)) <= 0) return no('Choose at least one channel.');
+  const channels = sum(CHANNEL_IDS.map((c) => Math.max(0, p.mix[c] ?? 0)));
+  if (channels <= 0) return no('Choose at least one channel.');
   const base = makeCampaign(s, f, Math.max(1, p.budget), own, f.release.week - s.week);
   const share = p.regions && sum(own.map((r) => p.regions![r]!)) > 0 ? p.regions.map((x, r) => (own.includes(r) ? x : 0)) : base.regions;
   const t = sum(share) || 1;
@@ -452,7 +464,8 @@ export function setCampaign(s: GameState, filmId: number, p: CampaignPlan): Resu
     budget,
     spent,
     angle: p.angle,
-    mix: { ...p.mix },
+    // Shares of spend, whatever scale they were entered on.
+    mix: Object.fromEntries(CHANNEL_IDS.filter((c) => (p.mix[c] ?? 0) > 0).map((c) => [c, (p.mix[c]! / channels) * 100])),
     regions: (budget > 0 ? dollars.map((x) => x / budget) : base.regions) as RegionVec,
     holdback: clamp(p.holdback, 0, 0.5),
     mismatch: angleMismatch(s, f, p.angle),
