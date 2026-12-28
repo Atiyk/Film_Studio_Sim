@@ -103,6 +103,8 @@ const STEPS: Record<number, (s: Raw) => void> = {
       f.beats ??= f.stage === 'scheduled' || f.stage === 'released' ? { announcement: f.release.week - 20, trailer: Math.min(now, f.release.week - 10) } : {};
       f.brief ??= { budget: null, objective: 'reach' };
       f.delegate.marketing ??= false;
+      // Home income is never paid in full before its five years are up, unless the rights were sold.
+      if (f.library?.paid > 0 && f.library.total === f.library.paid && now - f.library.start < 250) f.library.sold = true;
       if (f.reception) f.reception.history ??= f.release?.weeks?.length ? [{ week: f.release.week, critics: f.reception.critics, audience: f.reception.audience, fans: f.reception.fans }] : [];
       for (const d of f.deals) d.format ??= 'wide';
     }

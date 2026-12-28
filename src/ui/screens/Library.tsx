@@ -174,11 +174,12 @@ function Haggle({ fr, price }: { fr: Franchise; price: number }) {
 function SellSeries({ fr, busy }: { fr: Franchise; busy: boolean }) {
   const { s } = useGame();
   const l = listingOf(s, fr.id);
+  const tied = Object.values(s.agreements).filter((a) => a.franchiseId === fr.id && a.studioId === s.playerId).length;
   const [ask, setAsk] = useState(Math.round((seriesValue(fr) * 1.3) / 100_000) * 100_000);
   if (l) return <div className="panel pad stack"><p>For sale at {usd(l.ask)} until {dateShort(s, l.expires)}. Offers arrive as decisions.</p><div><Button onClick={() => act((g) => unlistFranchise(g, fr.id), 'Off the market.')}>Take it off the market</Button></div></div>;
   return (
     <div className="panel pad stack">
-      <p className="dim">Worth about {usd(seriesValue(fr))} to a studio that would keep making it. A sale covers the characters and every film still to come. Films you have made stay yours.</p>
+      <p className="dim">Worth about {usd(seriesValue(fr))} to a studio that would keep making it. A sale covers the characters and every film still to come. Films you have made stay yours.{tied > 0 && ` ${plural(tied, 'multi-picture deal')} tied to it will count for any film instead.`}</p>
       {busy ? <p className="small dim">Finish the chapter you are making before you sell.</p> : <><MoneyInput label="Asking price" value={ask} onChange={setAsk} /><div><Button onClick={() => act((g) => listFranchise(g, fr.id, ask), 'On the market.')}>Put it up for sale</Button></div></>}
     </div>
   );

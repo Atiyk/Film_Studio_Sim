@@ -1,7 +1,7 @@
 import { BAL } from '../config/balance';
 import { GENRE_DEFS } from '../config/genres';
 import { ARCHETYPES, IMPORTANCE, RELATION_TYPES, TRAITS } from '../config/story';
-import { ageOf, bumpRel, filmProfit, libraryLeft, news, relOf, relValue, rngFor, sum } from '../core';
+import { ageOf, backendShare, bumpRel, filmProfit, libraryLeft, news, relOf, relValue, rngFor, sum } from '../core';
 import { clamp, noise01, noiseN } from '../rng';
 import type { Character, Film, GameState, Negotiation, Studio, Talent, TalentKind } from '../types';
 import { dropPactUse, heldElsewhere, pactFee, pactOf, pactPull, pactRate, usePact } from './agreements';
@@ -222,6 +222,11 @@ export function openingAsk(s: GameState, t: Talent, f: Film, studio: Studio, c: 
 }
 /** Share of the studio's profit on this film offered to someone. */
 export const backendPct = (f: Film, talentId: number) => f.backend.find((b) => b.talentId === talentId)?.pct ?? 0;
+/** The share someone takes if they sign now: what was offered, or what a multi-picture deal already promises if that is more. */
+export const shareDue = (s: GameState, f: Film, t: Talent) => Math.max(backendPct(f, t.id), pactFee(s, t, f, 1) === null ? 0 : pactOf(s, t)!.backend);
+/** All profit shares on one film together. */
+export const MAX_BACKEND = 0.3;
+export const shareFits = (s: GameState, f: Film, t: Talent) => backendShare(f) + shareDue(s, f, t) <= MAX_BACKEND + 1e-9;
 /** How far a profit share brings the fee down. People trust the promise more from a studio that has made money before. */
 export const backendDiscount = (s: GameState, f: Film, t: Talent) => Math.min(0.35, backendPct(f, t.id) * (1.1 + s.studios[f.studioId]!.commercial / 60));
 const lerp01 = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -298,9 +303,10 @@ export function sign(s: GameState, f: Film, t: Talent, c: Character | null, fee:
     f.directorFee = fee;
   }
   if (f.stage === 'preproduction') f.castPromise = Math.max(f.costs.talent, f.castPromise) + fee;
+  const share = shareDue(s, f, t);
   usePact(s, t, f.studioId, f.id);
-  const share = pactOf(s, t);
-  if (share && share.studioId === f.studioId && share.backend > 0 && share.used.includes(f.id) && !backendPct(f, t.id)) f.backend.push({ talentId: t.id, pct: share.backend });
+  f.backend = f.backend.filter((x) => x.talentId !== t.id);
+  if (share > 0) f.backend.push({ talentId: t.id, pct: share });
   t.lastSalary = Math.round(fee / (c ? IMPORTANCE[c.importance].pay : 1));
   bumpRel(s, t.id, f.studioId, 1.5);
   if (t.fame > 62 && fee > 6e6 && (!c || c.importance === 'lead')) {
@@ -372,7 +378,7 @@ export function autoHire(
   let talks = 0;
   for (const { t } of scored.slice(0, 26)) {
     if (talks >= 6) break;
-    if (!interest(s, t, f, studio, c).willing) continue;
+    if ((kind !== 'writer' && !shareFits(s, f, t)) || !interest(s, t, f, studio, c).willing) continue;
     talks++;
     const n = openNegotiation(s, f, t, c);
     while (n.status === 'open') {

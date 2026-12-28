@@ -17,8 +17,8 @@ import { planBrief } from './systems/brief';
 import { loanTerms, repay, takeLoan } from './systems/loans';
 import { candidates, staffIn } from './systems/staff';
 import { initialsOf } from './gen/world';
-import { backendDiscount, interest, isFree, makeOffer, negotiationOf, nice, openNegotiation, release, shootPeople, shootWindow, sign, talentCommitments } from './systems/casting';
-import { endPact, heldElsewhere, pactInterest, type PactExtras, type PactKind, pactOf, pactTerms, type PactTerms, signPact } from './systems/agreements';
+import { backendDiscount, interest, isFree, makeOffer, MAX_BACKEND, negotiationOf, nice, openNegotiation, release, shareFits, shootPeople, shootWindow, sign, talentCommitments } from './systems/casting';
+import { endPact, heldElsewhere, pactFee, pactInterest, type PactExtras, type PactKind, pactOf, pactTerms, type PactTerms, signPact } from './systems/agreements';
 import { addMoney } from './systems/buzz';
 import { allocate, applyBudget, approveMore, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, budgetTotal, exposure, type FullBudget, MIN_BUDGET, usualBudget } from './systems/budget';
 import { acceptExtension, applyDecision, declineExtension, extensionAsk } from './systems/decisions';
@@ -203,6 +203,7 @@ export function offer(s: GameState, filmId: number, talentId: number, characterI
   const f = mine(s, filmId);
   const t = s.talent[talentId]!;
   if (t.kind === 'writer' && !affordable(s, amount)) return broke(s, amount);
+  if (t.kind !== 'writer' && !shareFits(s, f, t)) return no(`All profit shares together can be at most ${MAX_BACKEND * 100}%. Offer a smaller one.`);
   const room = t.kind !== 'writer' && f.stage === 'preproduction' ? exposure(f).room : Infinity;
   if (amount > room) return no(`Only ${usd(room)} is left in the approved budget. Raise the budget or offer less.`);
   const accepted = makeOffer(s, n, amount);
@@ -214,13 +215,13 @@ export function offer(s: GameState, filmId: number, talentId: number, characterI
   }
   return ok({ accepted, negotiation: n });
 }
-export const MAX_BACKEND = 0.3;
 /** Promises someone a share of the studio's profit on this film. It lowers what they ask for up front. Only while nothing is signed. */
 export function setBackend(s: GameState, filmId: number, talentId: number, pct: number): Result {
   const f = mine(s, filmId);
   const t = s.talent[talentId];
   if (!t || t.kind === 'writer') return no('Writers are paid when they start work.');
   if (f.directorId === talentId || f.characters.some((c) => c.actorId === talentId)) return no('Their deal is signed.');
+  if (pactFee(s, t, f, 1) !== null) return no('Your multi-picture deal already sets their fee and their share.');
   if (!(pct >= 0 && pct <= 0.1)) return no('A profit share can be up to 10%.');
   const others = backendShare(f);
   if (others + pct > MAX_BACKEND + 1e-9) return no(`All profit shares together can be at most ${MAX_BACKEND * 100}%.`);
@@ -318,9 +319,15 @@ export function setDelegation(s: GameState, filmId: number, patch: Partial<FilmD
   const f = mine(s, filmId);
   if (opts.brief?.budget != null && !(opts.brief.budget >= 0)) return no('Enter a budget, or leave it to the team.');
   Object.assign(f.delegate, patch);
+  const changed = opts.brief && (opts.brief.budget !== f.brief.budget || opts.brief.objective !== f.brief.objective);
   if (opts.brief) f.brief = { ...opts.brief };
   if (opts.strategy) f.castStrategy = opts.strategy;
   if (opts.style) f.releaseStyle = opts.style;
+  // A campaign already planned follows the new brief. What has been spent stays spent.
+  if (f.delegate.marketing && !f.delegate.release && f.campaign && (changed || patch.marketing) && f.release?.selfReleased.length && (f.stage === 'finished' || f.stage === 'scheduled')) {
+    const r = briefCampaign(s, filmId, f.brief.budget, f.brief.objective);
+    if (!r.ok) return r;
+  }
   return fine;
 }
 
@@ -457,7 +464,7 @@ export function setSelfRelease(s: GameState, filmId: number, regions: number[]):
 export function setReleaseType(s: GameState, filmId: number, type: ReleaseType): Result {
   const f = mine(s, filmId);
   if (f.stage !== 'finished') return no('The release plan is locked.');
-  if (f.deals.some((d) => d.timing === 'distributor')) return no('Your distributor decides how the film is released.');
+  if (f.deals.length) return no('The format is part of the deal you signed.');
   if (f.releaseType === type) return fine;
   f.releaseType = type;
   s.exhibitionOffers = s.exhibitionOffers.filter((o) => o.filmId !== f.id);
@@ -1016,7 +1023,6 @@ export const severance = (x: Staff) => Math.round((x.salary / 52) * 8);
 export function dismissStaff(s: GameState, id: number): Result {
   const x = s.staff.find((y) => y.id === id);
   if (!x) return no('They no longer work here.');
-  if (!affordable(s, severance(x))) return broke(s, severance(x));
   book(s, player(s), -severance(x), `Severance for ${x.name}`, 'payroll');
   s.staff = s.staff.filter((y) => y !== x);
   return fine;

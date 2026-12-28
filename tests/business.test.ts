@@ -9,16 +9,19 @@ import { carried, periods, statement, waterfall } from '../src/engine/insight/ac
 import { opportunity, scan } from '../src/engine/insight/opportunity';
 import { spread } from '../src/engine/insight/ratings';
 import { businessTies, knownFor, regard } from '../src/engine/insight/studio';
-import { pactFee, pactPenalty } from '../src/engine/systems/agreements';
+import { endPact, PACT_DEFS, pactFee, pactInterest, pactPenalty, stepAgreements } from '../src/engine/systems/agreements';
 import { goDigital } from '../src/engine/systems/ai';
-import { beatState } from '../src/engine/systems/beats';
+import { autoBeats, beatState } from '../src/engine/systems/beats';
 import { planBrief } from '../src/engine/systems/brief';
+import { campaignEvents } from '../src/engine/systems/buzz';
+import { MAX_BACKEND, shareDue, sign } from '../src/engine/systems/casting';
 import { fatigueFrom, foundFranchise } from '../src/engine/systems/franchise';
 import { debt } from '../src/engine/systems/loans';
+import { transfer } from '../src/engine/systems/rights';
 import { isPartnership, partnersOf } from '../src/engine/systems/partners';
 import { candidates, weeklyPayroll, yearlyPayroll } from '../src/engine/systems/staff';
 import { worth } from '../src/engine/insight/finance';
-import type { Film, GameState } from '../src/engine/types';
+import type { Deal, Film, GameState } from '../src/engine/types';
 import { checkInvariants } from '../src/sim/invariants';
 import { actors, byFame, copy, lab, must, play, run, world } from './helpers';
 
@@ -354,5 +357,143 @@ describe('time', () => {
     }
     expect(kinds.has('offer') || kinds.has('expiring')).toBe(true);
     expect(checkInvariants(copy(s))).toEqual([]);
+  });
+});
+
+/** Each of these was once a way to get something for nothing, or to lose something for no reason. */
+describe('holes that stay closed', () => {
+  const deal = (s: GameState, f: Film): Deal => ({ distributorId: +Object.keys(s.distributors)[0]!, regions: [0, 1, 2, 3, 4, 5], feePct: 0.25, marketing: 20e6, minimumGuarantee: 0, recoupPct: 1, timing: 'studio', format: 'wide', ancillaryPct: 0, signedWeek: s.week, receipts: 0, marketingSpent: 0, paidToProducer: 0, ancillary: 0, filmId: f.id }) as unknown as Deal;
+  const packaged = () => {
+    const s = world('holes', 0);
+    Object.assign(player(s), { cash: 200e6, commercial: 80, prestige: 80, talentStanding: 90 });
+    const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'thriller', scope: 'moderate' })));
+    f.stage = 'packaging';
+    f.script = { ...f.script, quality: 80, drafts: 2 };
+    return { s, f };
+  };
+  it('charge for the final push', () => {
+    const s = world('beats', 0);
+    const f = lab(s, { marketing: 8e6, week: s.week + 2 });
+    f.delegate.release = false;
+    const { cost, why } = beatState(s, f, 'final');
+    expect(why).toBeNull();
+    const cash = player(s).cash;
+    must(cmd.useBeat(s, f.id, 'final'));
+    expect(cash - player(s).cash).toBe(cost);
+    expect(cost).toBeGreaterThan(0);
+  });
+  it('send the bill for a sold campaign to the distributor', () => {
+    const s = world('beats', 0);
+    const f = lab(s, { marketing: 8e6, week: s.week + 8 });
+    f.delegate.release = false;
+    f.release!.selfReleased = [];
+    f.deals = [deal(s, f)];
+    const d = s.distributors[f.deals[0]!.distributorId]!;
+    const [mine, theirs, spent] = [player(s).cash, d.cash, f.campaign!.spent];
+    autoBeats(s, f);
+    expect(f.beats.trailer).toBe(s.week);
+    expect(player(s).cash).toBe(mine);
+    const paid = f.deals[0]!.marketingSpent;
+    expect(paid).toBeGreaterThan(0);
+    expect(theirs - d.cash).toBeCloseTo(paid);
+    expect(f.campaign!.spent - spent).toBeCloseTo(paid);
+  });
+  it('keep all profit shares under the cap when people sign, not just when shares are offered', () => {
+    const { s, f } = packaged();
+    const cast = byFame(s, 1).slice(0, f.characters.length + 1);
+    // Everyone is promised a share while nobody has signed.
+    for (const t of cast) must(cmd.setBackend(s, f.id, t.id, 0.1));
+    expect(cast.length).toBeGreaterThan(3);
+    for (let i = 0; i < 3; i++) sign(s, f, cast[i]!, f.characters[i]!, 1000);
+    expect(backendShare(f)).toBeCloseTo(MAX_BACKEND);
+    const t = Object.values(s.talent).find((x) => x.kind === 'director' && x.retired === null && x.pact === null && cmd.approach(s, f.id, x.id, null).ok && must(cmd.approach(s, f.id, x.id, null)).willing)!;
+    f.backend.push({ talentId: t.id, pct: 0.1 });
+    const r = cmd.offer(s, f.id, t.id, null, 1e9);
+    expect(r.ok).toBe(false);
+    expect(f.directorId).toBeNull();
+  });
+  it('do not let a small share replace the one a multi-picture deal promises', () => {
+    const { s, f } = packaged();
+    const t = byFame(s, -1).find((x) => x.fame < 45 && x.pact === null)!;
+    bumpRel(s, t.id, s.playerId, 80);
+    t.bookings = [];
+    f.backend.push({ talentId: t.id, pct: 0.01 });
+    must(cmd.signAgreement(s, t.id, 'multi', 2, 1.5, { raise: 0.4, backend: 0.08 }));
+    expect(cmd.setBackend(s, f.id, t.id, 0.02).ok).toBe(false);
+    expect(shareDue(s, f, t)).toBe(0.08);
+    sign(s, f, t, f.characters[0]!, 1000);
+    expect(f.backend).toEqual([{ talentId: t.id, pct: 0.08 }]);
+  });
+  it('free people from a series that has been sold', () => {
+    const s = world('deal', 0);
+    Object.assign(player(s), { cash: 100e6, commercial: 80, prestige: 80 });
+    const fr = foundFranchise(s, released(s));
+    const t = byFame(s, -1).find((x) => x.fame < 40 && x.pact === null)!;
+    bumpRel(s, t.id, s.playerId, 80);
+    must(cmd.signAgreement(s, t.id, 'multi', 2, 1.5, { raise: 0.4, franchiseId: fr.id }));
+    transfer(s, fr, Object.values(s.studios).find((x) => x.ai)!, 1e6);
+    const other = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama' })));
+    expect(pactFee(s, t, other, 1)).not.toBeNull();
+  });
+  it('renew a multi-picture deal on the terms it had', () => {
+    const s = world('deal', 0);
+    Object.assign(player(s), { cash: 100e6, commercial: 80, prestige: 80, talentStanding: 90 });
+    const t = byFame(s, -1).find((x) => x.fame < 40 && x.pact === null)!;
+    bumpRel(s, t.id, s.playerId, 80);
+    must(cmd.signAgreement(s, t.id, 'multi', 2, 1.5, { raise: 0.3, backend: 0.1 }));
+    const a = Object.values(s.agreements).find((x) => x.talentId === t.id)!;
+    // Lukewarm at the standard terms, willing at the generous ones they already have.
+    const score = () => pactInterest(s, t, player(s), 'multi', 1, { raise: 0.3, backend: 0.1 }).score;
+    const plain = () => pactInterest(s, t, player(s), 'multi').score;
+    t.pact = null;
+    const gap = score() - plain();
+    expect(gap).toBeGreaterThan(5);
+    bumpRel(s, t.id, s.playerId, -((plain() + gap / 2 - PACT_DEFS.multi.bar) * 2));
+    t.pact = a.id;
+    a.end = s.week + 8;
+    stepAgreements(s);
+    expect(s.decisions.find((d) => d.kind === 'agreement')!.options.map((o) => o.id)).toContain('renew');
+    endPact(s, a);
+  });
+  it('leave a delegated campaign to the team', () => {
+    const s = world('beats', 0);
+    const f = lab(s, { marketing: 30e6, week: s.week + 12, quality: 50, crowd: 45 });
+    f.delegate.release = false;
+    f.delegate.marketing = true;
+    s.settings.autoEvents = false;
+    f.campaign!.startWeek = s.week;
+    for (let i = 0; i < 200; i++) campaignEvents(s, f);
+    expect(f.campaign!.log.length).toBeGreaterThan(3);
+    expect(s.decisions.filter((d) => d.kind === 'campaign')).toEqual([]);
+    f.delegate.marketing = false;
+    for (let i = 0; i < 200; i++) campaignEvents(s, f);
+    expect(s.decisions.some((d) => d.kind === 'campaign')).toBe(true);
+  });
+  it('plan a delegated campaign again when its brief changes', () => {
+    const s = world('brief', 0);
+    const f = lab(s, { marketing: 8e6, week: s.week + 12 });
+    f.delegate.release = false;
+    must(cmd.setDelegation(s, f.id, { marketing: true }, { brief: { budget: 6e6, objective: 'reach' } }));
+    expect(f.campaign!.budget).toBeCloseTo(6e6, -1);
+    f.campaign!.spent = 1e6;
+    must(cmd.setDelegation(s, f.id, {}, { brief: { budget: 3e6, objective: 'efficient' } }));
+    expect(f.campaign!.budget).toBeCloseTo(3e6, -1);
+    expect(f.campaign!.spent).toBe(1e6);
+  });
+  it('let staff go even when there is no money left', () => {
+    const s = start('hard');
+    const x = must(cmd.hireStaff(s, ROLE_IDS[0]!, candidates(s, ROLE_IDS[0]!)[0]!.name));
+    player(s).cash = -50e6;
+    must(cmd.dismissStaff(s, x.id));
+    expect(player(s).cash).toBe(-50e6 - cmd.severance(x));
+    expect(s.staff).toEqual([]);
+  });
+  it('hold a film to the format its distributor paid for', () => {
+    const s = world('beats', 0);
+    const f = lab(s, { marketing: 8e6, week: s.week + 12 });
+    f.stage = 'finished';
+    f.deals = [deal(s, f)];
+    expect(cmd.setReleaseType(s, f.id, 'limited').ok).toBe(false);
+    expect(f.releaseType).toBe('wide');
   });
 });

@@ -29,6 +29,8 @@ export function transfer(s: GameState, fr: Franchise, buyer: Studio, price: numb
   bumpRel(s, seller.id, buyer.id, 6);
   fr.ownerId = buyer.id;
   s.listings = s.listings.filter((l) => l.franchiseId !== fr.id);
+  // People promised films in this series are still owed them, so their deals now count for any film.
+  for (const a of Object.values(s.agreements)) if (a.franchiseId === fr.id && a.studioId === seller.id) a.franchiseId = null;
   for (const i of s.roadmap) if (i.franchiseId === fr.id && i.status === 'planned') i.announced = false;
   news(s, { kind: 'franchise', text: `${buyer.name} buys the ${fr.name} franchise from ${seller.name} for ${money(price)}.`, franchiseId: fr.id, studioId: buyer.id, weight: 3 });
 }

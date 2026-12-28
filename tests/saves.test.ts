@@ -7,6 +7,7 @@ import { SCHEMA } from '../src/engine/gen/world';
 import { readFileSync } from 'node:fs';
 import { player } from '../src/engine/core';
 import { checkInvariants } from '../src/sim/invariants';
+import type { GameState } from '../src/engine/types';
 import { copy, run, world } from './helpers';
 
 const slot = (id: string) => ({ id, career: 'c1', kind: 'manual' as const, label: 'Before the premiere' });
@@ -91,6 +92,12 @@ describe('a career begun in version 0.2', () => {
     }
     expect(s.ledger.some((e) => e.kind === 'equity')).toBe(true);
     expect(checkInvariants(s)).toEqual([]);
+  });
+  it('remembers that home rights were sold', () => {
+    const film = (id: number, start: number, total: number, paid: number) => ({ id, studioId: 1, stage: 'library', release: null, delegate: {}, deals: [], reception: null, library: { start, total, paid } });
+    const old = { schema: 3, week: 400, epoch: 1, playerId: 1, difficulty: 'standard', studios: { 1: { id: 1, name: 'Old House', cash: 1 } }, films: { 1: film(1, 380, 5e5, 5e5), 2: film(2, 380, 5e6, 5e5), 3: film(3, 20, 5e5, 5e5) }, franchises: {}, agreements: {}, talent: {}, distributionOffers: [], ledger: [], decisions: [], rng: {}, market: { genre: [] }, active: [] };
+    const s = migrate(old as never) as unknown as GameState;
+    expect([1, 2, 3].map((i) => s.films[i]!.library!.sold)).toEqual([true, undefined, undefined]);
   });
   it('plays on for two years and saves in the new format', async () => {
     const s = await open();

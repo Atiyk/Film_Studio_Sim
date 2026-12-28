@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { approach, MAX_BACKEND, offer, setBackend, setShootDate } from '../../engine/commands';
+import { approach, offer, setBackend, setShootDate } from '../../engine/commands';
 import { backendShare, player, relValue, spendable } from '../../engine/core';
-import { backendPct, knownChemistry, compatibility, shootWindow, talentCommitments } from '../../engine/systems/casting';
+import { pactFee } from '../../engine/systems/agreements';
+import { backendPct, MAX_BACKEND, knownChemistry, compatibility, shootWindow, talentCommitments } from '../../engine/systems/casting';
 import { genreIndex, GENRE_DEFS } from '../../engine/config/genres';
 import { TRAITS } from '../../engine/config/story';
 import { partnersOf } from '../../engine/systems/partners';
@@ -66,7 +67,7 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
             {n.log.length > 0 && <ul className="small stack s4">{n.log.map((x, i) => <li key={i} className="row between"><span className="dim">You offered {usd(x.offer)}</span><span className="bad">Refused, asking {usd(n.log[i + 1]?.ask ?? n.ask)}</span></li>)}</ul>}
             <Slider label="Your offer" value={amount} min={Math.max(1000, neat(n.ask * 0.5))} max={Math.max(n.ask, amount)} step={Math.max(1000, neat(n.ask / 120))} onChange={(x) => setBid(Math.min(n.ask, x))} show={usd} />
             <MoneyInput label="Or type an amount" value={amount} onChange={setBid} />
-            {t.kind !== 'writer' && (() => {
+            {t.kind !== 'writer' && pactFee(s, t, f, 1) === null && (() => {
               const now = backendPct(f, t.id);
               const max = Math.min(0.1, MAX_BACKEND - backendShare(f));
               return max > 0.004 ? <Slider label="Share of the film's profit" value={now} min={0} max={Math.floor(max * 200) / 200} step={0.005} onChange={(x) => { if (act((g) => setBackend(g, f.id, t.id, x))) setBid(null); }} show={(x) => (x ? pct(x, 1) : 'None')} note="Paid only if the film makes a profit. It lowers the fee they ask for today." /> : null;

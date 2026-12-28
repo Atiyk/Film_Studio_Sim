@@ -14,7 +14,7 @@ export const FORMATS: Record<ReleaseType, { label: string; note: string }> = {
   platform: { label: 'Platform', note: 'Opens on a handful of screens and widens if critics and early crowds love it. Without strong reviews it stops there, and so does the spending.' },
 };
 export function Format({ f }: { f: Film }) {
-  const locked = f.deals.some((d) => d.timing === 'distributor');
+  const locked = f.deals.length > 0;
   return (
     <div className="stack s8">
       <span className="flabel">How it opens</span>

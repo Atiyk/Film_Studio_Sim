@@ -158,7 +158,7 @@ export function stepAgreements(s: GameState): void {
     if (st.isPlayer && !a.warned && a.end - s.week <= 8) {
       a.warned = true;
       const next = pactTerms(t, a.kind, a.films || 2, 1, a);
-      const i = pactInterest(s, t, st, a.kind);
+      const i = pactInterest(s, t, st, a.kind, 1, a);
       ask(s, {
         kind: 'agreement',
         film: null,
