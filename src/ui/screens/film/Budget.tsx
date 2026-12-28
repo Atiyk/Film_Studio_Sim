@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { greenlight, greenlightCost, greenlightProblems, investorTerms, MAX_BUDGET, overBudget, raiseBudget, setBudget, setBudgetTotal, setDelegation, setInvestors, setShootDate } from '../../../engine/commands';
 import { filmCost, player, spendable } from '../../../engine/core';
 import { budgetNote } from '../../../engine/insight/script';
-import { BUDGET_KEYS, BUDGET_LABEL, type BudgetKey, type BudgetPreset, budgetTotal, exposure, fullBudget, MIN_BUDGET, PRESETS, suggestedTotal } from '../../../engine/systems/budget';
+import { BUDGET_KEYS, BUDGET_LABEL, type BudgetKey, type BudgetPreset, budgetTotal, exposure, fullBudget, MIN_BUDGET, PRESETS, usualBudget } from '../../../engine/systems/budget';
 import { isFree, shootPeople, shootWindow, talentCommitments } from '../../../engine/systems/casting';
 import { productionNeeds } from '../../../engine/systems/filmmath';
 import { budgetPreview } from '../../../engine/systems/production';
@@ -50,7 +50,7 @@ function Plan({ f }: { f: Film }) {
       <div className="stack s28">
         <Section title="Budget">
           <div className="panel pad stack">
-            <MoneyInput label="Approved budget" value={total} min={MIN_BUDGET} max={MAX_BUDGET} onChange={(x) => act((g) => setBudgetTotal(g, f.id, x))} hint={`Type an exact figure. Films like this usually cost about ${usd(suggestedTotal(f))}. Marketing is separate.`} />
+            <MoneyInput label="Approved budget" value={total} min={MIN_BUDGET} max={MAX_BUDGET} onChange={(x) => act((g) => setBudgetTotal(g, f.id, x))} hint={`Type an exact figure. Films like this usually cost about ${usd(usualBudget(s, f))}. Marketing is separate.`} />
             <div className="stack s8">
               <span className="flabel">Divide it</span>
               <div className="chips">{(Object.keys(PRESETS) as BudgetPreset[]).map((k) => <button key={k} type="button" className="chip" title={PRESETS[k].note} onClick={() => act((g) => setBudgetTotal(g, f.id, total, k), `${PRESETS[k].label}: ${PRESETS[k].note}`)}>{PRESETS[k].label}</button>)}</div>

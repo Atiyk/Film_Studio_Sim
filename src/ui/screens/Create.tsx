@@ -8,13 +8,13 @@ import type { Concept, ConceptPrefs } from '../../engine/gen/concept';
 import { linkNames, synopsisText } from '../../engine/gen/synopsis';
 import { intel, underserved } from '../../engine/insight/market';
 import { budgetNote, shapeNotes } from '../../engine/insight/script';
-import { allocate, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, MIN_BUDGET, PRESETS, suggestedTotal } from '../../engine/systems/budget';
+import { allocate, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, MIN_BUDGET, PRESETS, usualBudget } from '../../engine/systems/budget';
 import type { FranchiseMode } from '../../engine/types';
 import { Back } from '../components/Back';
 import { DemandTag, MarketBrief } from '../components/MarketBrief';
 import { Poster } from '../components/Poster';
 import { Button, KV, MoneyInput, Note, Section, Segmented, Select, Slider, Text } from '../components/ui';
-import { plural, usd } from '../format';
+import { plural, usd, inText } from '../format';
 import { go } from '../router';
 import { act, useGame } from '../store';
 import { CastEditor } from './film/Script';
@@ -62,11 +62,11 @@ function Brief({ start, onDraft }: { start: { genre: Genre; theme: string } | nu
           <div className="field"><span className="flabel">Scale</span><Segmented label="Scale" value={scope} onChange={setScope} options={SCOPES.map((x) => ({ id: x, label: SCOPE_DEFS[x].label }))} /></div>
         </div>
         {genre && theme ? (
-          <Section title={`The market for ${THEME_DEFS[theme]!.label.toLowerCase()} ${GENRE_DEFS[genre].label.toLowerCase()}`} action={<a className="link small" href={`#/industry/market/${genre}-${theme}`}>Full research</a>}><div className="panel pad"><MarketBrief genre={genre} theme={theme} /></div></Section>
+          <Section title={`The market for ${inText(THEME_DEFS[theme]!.label)} ${GENRE_DEFS[genre].label.toLowerCase()}`} action={<a className="link small" href={`#/industry/market/${genre}-${theme}`}>Full research</a>}><div className="panel pad"><MarketBrief genre={genre} theme={theme} /></div></Section>
         ) : (
           <Section title="Wanted, and rarely made" action={<a className="link small" href="#/industry/market">Market research</a>}>
             <div className="panel rows">
-              {gaps.map((o) => <button key={o.genre + o.theme} type="button" className="item" onClick={() => { setGenre(o.genre); setTheme(o.theme); }}><span className="grow"><span className="strong" style={{ display: 'block' }}>{GENRE_DEFS[o.genre].label}, {THEME_DEFS[o.theme]!.label.toLowerCase()}</span><span className="small dim">{o.rivals ? `${plural(o.rivals, 'rival film')} on the way` : 'Nobody has announced one'}</span></span><span className="num strong">{Math.round(o.index)}</span></button>)}
+              {gaps.map((o) => <button key={o.genre + o.theme} type="button" className="item" onClick={() => { setGenre(o.genre); setTheme(o.theme); }}><span className="grow"><span className="strong" style={{ display: 'block' }}>{GENRE_DEFS[o.genre].label}, {inText(THEME_DEFS[o.theme]!.label)}</span><span className="small dim">{o.rivals ? `${plural(o.rivals, 'rival film')} on the way` : 'Nobody has announced one'}</span></span><span className="num strong">{Math.round(o.index)}</span></button>)}
             </div>
             <p className="small dim" style={{ marginTop: 8 }}>Demand index. An average film is 100.</p>
           </Section>
@@ -87,7 +87,7 @@ function Editor({ c, chapter, onChange, onReset }: { c: Concept; chapter: number
   const [preset, setPreset] = useState<BudgetPreset>('balanced');
   const set = (p: Partial<Concept>) => onChange({ ...c, ...p });
   const series = !!c.franchiseId;
-  const usual = suggestedTotal(c);
+  const usual = usualBudget(s, c);
   const total = typed ?? usual;
   const parts = allocate(total, c, preset);
   const cash = player(s).cash;

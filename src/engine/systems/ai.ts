@@ -33,7 +33,7 @@ function chooseGenre(s: GameState, st: Studio, rng: Rng): Genre {
     const i = genreIdx(g);
     // Identity first, then a noisy reading of the market. Chasing a trend is how trends get crowded.
     const read = s.market.genre[i]! - s.market.genreLoad[i]! * 0.012 + rng.normal(0, 0.12 * (1.3 - ai.skill));
-    return ai.genreBias[i]! * Math.exp((read - 1) * 3.2) * (0.75 + st.identity.genre[i]! * 0.6);
+    return ai.genreBias[i]! * Math.exp((read - 1) * 3.4) * (0.75 + st.identity.genre[i]! * 0.6);
   });
 }
 function chooseTheme(s: GameState, g: Genre, st: Studio, rng: Rng): string {

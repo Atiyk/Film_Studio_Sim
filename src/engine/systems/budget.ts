@@ -1,6 +1,7 @@
 import { spend, sum } from '../core';
 import { clamp } from '../rng';
 import type { Budget, Film, GameState, PeopleBudget } from '../types';
+import { seriesBill } from './casting';
 import { productionNeeds } from './filmmath';
 
 export interface FullBudget extends Budget, PeopleBudget {}
@@ -47,6 +48,14 @@ export function suggestedTotal(f: Parameters<typeof productionNeeds>[0], level =
   const x = ((n.physical + n.post) * level) / 0.61;
   const step = x >= 20e6 ? 500_000 : x >= 2e6 ? 100_000 : 25_000;
   return Math.max(MIN_BUDGET, Math.round(x / step) * step);
+}
+
+/** The same, with room for people who know what the last chapter made. */
+export function usualBudget(s: GameState, f: Parameters<typeof productionNeeds>[0] & { franchiseId?: number | null }, level = 1): number {
+  const base = suggestedTotal(f, level);
+  const bill = seriesBill(s, f.franchiseId ?? null);
+  const people = base * PRESETS.balanced.people;
+  return bill > people ? Math.round((base + bill - people) / 100_000) * 100_000 : base;
 }
 
 export interface Exposure {

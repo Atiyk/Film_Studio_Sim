@@ -15,7 +15,7 @@ import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistrib
 import { interest, isFree, makeOffer, negotiationOf, openNegotiation, release, shootPeople, shootWindow, sign, talentCommitments } from './systems/casting';
 import { endPact, heldElsewhere, pactInterest, type PactKind, pactOf, pactTerms, type PactTerms, signPact } from './systems/agreements';
 import { addMoney } from './systems/buzz';
-import { allocate, applyBudget, approveMore, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, exposure, type FullBudget, MIN_BUDGET, suggestedTotal } from './systems/budget';
+import { allocate, applyBudget, approveMore, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, exposure, type FullBudget, MIN_BUDGET, usualBudget } from './systems/budget';
 import { acceptExtension, applyDecision, declineExtension, extensionAsk } from './systems/decisions';
 import { canAcquire, valuation } from './systems/filmMarket';
 import { franchisePrice, haggleSeries, list, listingOf, seriesValue, transfer } from './systems/rights';
@@ -65,7 +65,7 @@ export function createProject(s: GameState, c: Concept, total?: number, preset: 
   const f = createFilm(s, s.playerId, { ...c, title: c.title.trim() });
   s.usedTitles[f.title] = 1;
   if (c.characters[0]) f.art = c.characters[0].id;
-  applyBudget(f, allocate(total ?? suggestedTotal(f), f, preset));
+  applyBudget(f, allocate(total ?? usualBudget(s, f), f, preset));
   recalcPlan(s, f);
   return ok(f);
 }
@@ -655,7 +655,7 @@ function purchase(s: GameState, propertyId: number, price: number, done: () => v
   if (!affordable(s, cost)) return broke(s, cost);
   done();
   const f = developProperty(s, rngFor(s, 'names'), p, s.playerId, cost);
-  applyBudget(f, allocate(suggestedTotal(f), f));
+  applyBudget(f, allocate(usualBudget(s, f), f));
   recalcPlan(s, f);
   return ok(f);
 }

@@ -52,7 +52,7 @@ function Films() {
     flops: { label: 'Biggest flops', get: (f) => worldwide(f) * 0.45 - reportedBudget(s, f), show: (f) => <span className="bad">{usd(worldwide(f) * 0.45 - reportedBudget(s, f))}</span>, keep: (f) => ended(f) && worldwide(f) * 0.45 < reportedBudget(s, f), low: true, note: 'The studio share of the gross, about 45%, less the production budget. A trade estimate that leaves out marketing and home income.' },
   };
   const rank = RANKS[by]!;
-  const films = useMemo(() => Object.values(s.films).filter((f) => isOut(f) && f.reception && f.release?.weeks.length !== 0 && !f.digitalOnly), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const films = useMemo(() => Object.values(s.films).filter((f) => isOut(f) && f.reception && !!f.release?.weeks.length && !f.digitalOnly), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
   const years = [...new Set(films.map((f) => yearOf(s, f.release!.week)))].sort((a, b) => b - a);
   const list = films.filter((f) => (rank.keep?.(f) ?? true) && (!genre || f.genre === genre || f.genre2 === genre) && (!theme || f.theme === theme || f.theme2 === theme) && (!year || yearOf(s, f.release!.week) === year) && (!series || f.franchiseId !== null)).sort((a, b) => (rank.low ? rank.get(a) - rank.get(b) : rank.get(b) - rank.get(a)) || worldwide(b) - worldwide(a)).slice(0, 200);
   const columns: Column<Film>[] = [

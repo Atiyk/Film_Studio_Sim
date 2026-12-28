@@ -1,6 +1,6 @@
 import { BAL } from '../config/balance';
 import { CHAINS_BY_REGION, NR, REGIONS } from '../config/regions';
-import { activeFilms, bumpRel, chainId, newId, relValue, rngFor, sum, vec } from '../core';
+import { activeFilms, bumpRel, chainId, newId, productionCost, relValue, rngFor, sum, vec } from '../core';
 import { clamp, noise01, noiseN, type Rng } from '../rng';
 import type { Deal, DealTerms, DistributionOffer, Distributor, ExhibitionOffer, Film, GameState, Release } from '../types';
 import { forecast, marketHeat, payProducer, seasonDemand, splitAcrossCircuits } from './boxoffice';
@@ -86,8 +86,10 @@ export function bidsFor(s: GameState, f: Film, rng: Rng): DistributionOffer[] {
     const limitMarketing = plan.marketing * rng.range(1.05, 1.3);
     const net = Math.max(0, plan.receipts * (1 - feePct) - plan.marketing);
     const hot = clamp(0.12 + (rec.critics - 58) / 65 + (margin - 2) / 10 + studio.commercial / 400 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.12, 0, 0.6);
-    const limitMg = net * clamp(hot + 0.15, 0, 0.6);
-    const mg = roundMoney(net * hot * rng.range(0.45, 0.85));
+    // Nobody advances many times what a film cost to make. The rest is earned in theatres, or not at all.
+    const cap = BAL.distribution.advanceCap * productionCost(f) + BAL.distribution.advanceBase;
+    const limitMg = Math.min(cap, net * clamp(hot + 0.15, 0, 0.6));
+    const mg = roundMoney(Math.min(cap * 0.7, net * hot * rng.range(0.45, 0.85)));
     const reach = vec();
     for (const r of regions) reach[r] = idealScreens(plan.opening[r]!, r, d.leverage);
     const terms: DealTerms = {
@@ -297,7 +299,7 @@ export function circuitOffers(s: GameState, f: Film): ExhibitionOffer[] {
     const [lo, hi] = REGIONS[r]!.domestic ? BAL.exhibition.shareBounds.domestic : BAL.exhibition.shareBounds.international;
     const limitShare = clamp(REGIONS[r]!.distributorShare + (lev - 0.3) * 0.11, lo, hi);
     const base = { id: newId(s), filmId: f.id, region: r, kind: 'opening' as const, countered: false, expires: rel.week, note: '' };
-    if (fc.opening[r]! * read < 90 || room < BAL.exhibition.minScreens) {
+    if (fc.opening[r]! * read < BAL.exhibition.minScreens * BAL.exhibition.dropTickets * 7 || room < BAL.exhibition.minScreens) {
       out.push({ ...base, screens: 0, share: 0, weeks: 0, floor: 0, limitScreens: 0, limitShare: 0, limitWeeks: 0, limitFloor: 0, status: 'withdrawn', note: 'No circuit here will book it. Too few people are expected to turn up. A bigger campaign, or a better fit for how you sell it, could change that.' });
       continue;
     }

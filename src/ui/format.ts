@@ -5,7 +5,7 @@ const trim = (x: number, d: number) => x.toFixed(d).replace(/\.0+$/, '');
 /** $1.2M, $850K, -$3.4B. */
 export function usd(x: number): string {
   const a = Math.abs(x);
-  const s = x < 0 ? '-' : '';
+  const s = x < 0 && a >= 0.5 ? '-' : '';
   if (a >= 1e9) return `${s}$${trim(a / 1e9, a >= 1e10 ? 1 : 2)}B`;
   if (a >= 999_500) return `${s}$${trim(a / 1e6, a >= 1e8 ? 0 : 1)}M`;
   if (a >= 1000) return `${s}$${Math.round(a / 1000)}K`;
@@ -52,3 +52,5 @@ export const STAGE_LABEL: Record<Stage, string> = {
   shelved: 'Shelved',
   abandoned: 'Abandoned',
 };
+/** A genre or theme label inside a sentence. */
+export const inText = (label: string) => label.toLowerCase().replace('christmas', 'Christmas');

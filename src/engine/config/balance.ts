@@ -48,6 +48,8 @@ export const BAL = {
     maxAttempts: 3,
     /** Discount on small productions: talent scales down for work they want. */
     indieDiscount: 0.55,
+    /** Part of the last film's gross that people ask for on the next one in a series. Someone new gets less. */
+    seriesShare: { lead: 0.009, supporting: 0.003, minor: 0.0004, director: 0.01, writer: 0.003, newcomer: 0.2 },
   },
 
   willingness: { threshold: 40 },
@@ -113,12 +115,20 @@ export const BAL = {
     /** Dollars (North American cost) for the awareness curve to bend: 1 - exp(-spend / k). */
     awarenessK: 28e6,
     awarenessPower: 0.53,
+    /** How the look of a film moves interest: neutral at `even` dollars on screen, in log-odds. */
+    production: { even: 14e6, slope: 0.3, low: -0.35, high: 0.06 },
     awarenessCap: 0.96,
     decay: 0.985,
     maxWeeks: 14,
   },
 
-  distribution: { offerWeeks: 4, counterWalkBase: 0.12 },
+  distribution: {
+    offerWeeks: 4,
+    counterWalkBase: 0.12,
+    /** The most a buyer advances: this many times the production cost, plus the base. */
+    advanceCap: 1.6,
+    advanceBase: 1_500_000,
+  },
 
   exhibition: {
     maxTicketsPerDay: 250,
@@ -143,7 +153,7 @@ export const BAL = {
     accessK: 0.03,
     /** Direct and general substitution between films. */
     crossBase: 0.62,
-    crossOverlap: 1.0,
+    crossOverlap: 1.3,
     spill: 0.3,
     forecastTrim: 0.4,
     noise: 0.13,

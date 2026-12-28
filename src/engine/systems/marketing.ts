@@ -118,6 +118,12 @@ export function baseAwareness(s: GameState, f: Film, r: number): number {
 export const awarenessFrom = (reach: number, r: number) => BAL.marketing.awarenessCap * (1 - Math.exp(-Math.pow(reach / (BAL.marketing.awarenessK * REGIONS[r]!.mediaCost), BAL.marketing.awarenessPower)));
 export const combineAwareness = (base: number, bought: number) => 1 - (1 - base) * (1 - bought);
 
+/** Audiences can see the money in a trailer. Horror and documentaries are forgiven for looking cheap. */
+export function productionPull(f: Film): number {
+  const P = BAL.marketing.production;
+  const pull = clamp(Math.log10(Math.max(1e5, f.budget.physical + f.budget.post) / P.even) * P.slope, P.low, P.high);
+  return pull < 0 ? pull * (f.genre === 'documentary' ? 0 : f.genre === 'horror' ? 0.75 : 1) : pull;
+}
 /** Share of aware people who want to see it. Deterministic for a given film and market state. */
 export function interestFor(s: GameState, f: Film, r: number, campaign: Campaign | null = f.campaign): number {
   const g = genreIdx(f.genre);
@@ -132,6 +138,7 @@ export function interestFor(s: GameState, f: Film, r: number, campaign: Campaign
   x += star * 1.15 + match * 0.35 + ((d?.fame ?? 0) / 100) * 0.3;
   x += Math.log(SCOPE_DEFS[f.scope].event) * 0.6;
   x += ((studio.regional[r]! * studio.recognition) / 1e4) * 0.18 + (studio.identity.genre[g] ?? 0) * 0.14 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.2;
+  x += productionPull(f);
   if (fr) x += ((((fr.popularity / 100) * fr.regional[r]!) / 100) * 1.5 + (fr.loyalty / 100) * 0.25 - (fr.fatigue / 100) * 0.95) * (f.mode === 'spinoff' || f.mode === 'standalone' ? 0.7 : 1);
   if (f.reception) x += (f.reception.critics - 52) * 0.0062 * (['drama', 'documentary', 'thriller'].includes(f.genre) ? 1.5 : 0.9);
   if (f.source === 'book' || f.source === 'graphic' || f.source === 'remake') x += 0.12;

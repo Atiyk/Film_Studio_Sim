@@ -10,7 +10,7 @@ import type { NewsItem } from '../../engine/types';
 import { Icon } from '../components/Icon';
 import { Poster } from '../components/Poster';
 import { Button, Confirm, Empty, Facts, LinkButton, Meter, Note, Section } from '../components/ui';
-import { dateShort, plural, signed, usd } from '../format';
+import { dateShort, plural, signed, usd, inText } from '../format';
 import { FilmItem, Mark, myCatalogue, myFilms, nextStep, outlook, worldwide } from '../lib';
 import { href } from '../router';
 import { act, useGame } from '../store';
@@ -139,7 +139,7 @@ export function Identity({ id }: { id?: number }) {
   const { s } = useGame();
   const st = s.studios[id ?? s.playerId]!;
   const top = GENRES.map((g, i) => ({ g, v: st.identity.genre[i]! })).filter((x) => x.v >= 0.05).sort((a, b) => b.v - a.v).slice(0, 4);
-  const pairs = Object.entries(st.identity.pair).filter(([, v]) => v >= 0.05).sort((a, b) => b[1] - a[1]).slice(0, 3).flatMap(([k]) => { const [g, t] = k.split(/[:/|-]/); return g && t && g in GENRE_DEFS && THEME_DEFS[t] ? [`${THEME_DEFS[t]!.label.toLowerCase()} ${GENRE_DEFS[g as keyof typeof GENRE_DEFS].label.toLowerCase()}`] : []; });
+  const pairs = Object.entries(st.identity.pair).filter(([, v]) => v >= 0.05).sort((a, b) => b[1] - a[1]).slice(0, 3).flatMap(([k]) => { const [g, t] = k.split(/[:/|-]/); return g && t && g in GENRE_DEFS && THEME_DEFS[t] ? [`${inText(THEME_DEFS[t]!.label)} ${GENRE_DEFS[g as keyof typeof GENRE_DEFS].label.toLowerCase()}`] : []; });
   return (
     <Section title="Known for">
       <div className="panel pad stack">

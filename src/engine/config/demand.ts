@@ -28,7 +28,7 @@ export const REFERENCE_SOURCE: { genre: string; y2024: [number, number]; y2025: 
   { genre: 'Documentary', y2024: [0.0044, 80], y2025: [0.0068, 82] },
 ];
 
-export const GENRE_DEMAND: Record<Genre, number> = { drama: 0.98, comedy: 1.0, action: 1.1, scifi: 1.03, thriller: 0.84, horror: 1.2, musical: 0.93, documentary: 1.1 };
+export const GENRE_DEMAND: Record<Genre, number> = { drama: 0.98, comedy: 1.0, action: 1.1, scifi: 1.03, thriller: 0.84, horror: 1.17, musical: 0.93, documentary: 1.1 };
 
 /** Themes that start above or below average. Anything missing starts at 1. */
 export const THEME_DEMAND: Record<string, number> = {

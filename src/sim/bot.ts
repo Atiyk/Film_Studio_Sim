@@ -10,7 +10,7 @@ import { dealFor } from '../engine/systems/marketing';
 import { expectedProducerNet, pickReleaseWeek, planRelease } from '../engine/systems/distribution';
 import { missingRoles } from '../engine/systems/production';
 import { roleFit } from '../engine/systems/casting';
-import { type BudgetPreset, exposure, fullBudget, suggestedTotal } from '../engine/systems/budget';
+import { type BudgetPreset, exposure, fullBudget, suggestedTotal, usualBudget } from '../engine/systems/budget';
 import type { CastStrategy, Film, GameState, TalentKind } from '../engine/types';
 
 export interface Policy {
@@ -40,7 +40,7 @@ export const POLICIES: Policy[] = [
   { name: 'Prestige dramas', genres: ['drama', 'documentary', 'drama'], scopes: ['contained', 'moderate'], strategy: 'craft', level: 1, preset: 'balanced', bet: 0.55, slate: 3, self: false, investors: 0.4 },
   { name: 'Talent discovery', genres: ['drama', 'comedy', 'horror', 'thriller'], scopes: ['contained'], strategy: 'discovery', level: 1.1, preset: 'screen', bet: 0.45, slate: 4, self: false, investors: 0.2 },
   { name: 'Franchise builder', genres: ['action', 'horror', 'comedy'], scopes: ['contained', 'moderate', 'epic'], strategy: 'balanced', level: 0.95, preset: 'balanced', bet: 0.6, slate: 3, self: false, investors: 0.4, series: true },
-  { name: 'Bigger mainstream', genres: ['action', 'comedy', 'scifi'], scopes: ['moderate', 'epic'], strategy: 'stars', level: 0.8, preset: 'names', bet: 0.95, slate: 1, self: false, investors: 0.7, delegate: true, series: true },
+  { name: 'Bigger mainstream', genres: ['action', 'comedy', 'scifi'], scopes: ['contained', 'moderate', 'epic'], strategy: 'stars', level: 1, preset: 'names', bet: 0.95, slate: 1, self: false, investors: 0.7, delegate: true, series: true },
   { name: 'Self-releaser', genres: ['comedy', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 0.85, preset: 'balanced', bet: 0.4, slate: 3, self: true, investors: 0.2 },
 ];
 
@@ -60,8 +60,8 @@ function start(s: GameState, p: Policy, purse: number): void {
     const best = hit.sort((a, b) => b.popularity - a.popularity)[0];
     if (best && best.popularity > 35) {
       const c = cmd.draftFranchiseFilm(s, best.id, 'sequel');
-      if (c.ok && suggestedTotal(c.value, p.level) < purse * p.bet) {
-        const f = cmd.createProject(s, c.value, suggestedTotal(c.value, p.level), p.preset);
+      if (c.ok && usualBudget(s, c.value, p.level) < purse * p.bet) {
+        const f = cmd.createProject(s, c.value, usualBudget(s, c.value, p.level), p.preset);
         if (f.ok) return setup(s, f.value, p);
       }
     }
@@ -69,8 +69,11 @@ function start(s: GameState, p: Policy, purse: number): void {
   }
   for (const scope of p.scopes.slice().reverse()) {
     const c = cmd.draftConcept(s, { genre: rng.pick(p.genres), scope, format: 'live', ...(p.themes ? { theme: rng.pick(p.themes) } : {}), ...(p.tone ? { tone: p.tone } : {}) });
-    const total = suggestedTotal(c, p.level);
-    if (total * (1 - p.investors) > purse * p.bet && scope !== p.scopes[0]) continue;
+    const want = suggestedTotal(c, p.level);
+    // A producer who wants a bigger film than the studio can carry makes it for less, down to half.
+    const reach = (purse * p.bet) / (1 - p.investors);
+    const total = Math.round(Math.max(want * 0.5, Math.min(want, reach)));
+    if (total > reach && scope !== p.scopes[0]) continue;
     const f = cmd.createProject(s, c, total, p.preset);
     if (f.ok) setup(s, f.value, p);
     return;

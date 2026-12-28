@@ -52,8 +52,9 @@ describe('what sells a film', () => {
     const r = compare(
       (s) => ({ prefs: drama, quality: 68, marketing: 15e6, angle: 'action', week: s.week + 14 }),
       (s) => ({ prefs: drama, quality: 68, marketing: 15e6, angle: 'emotion', week: s.week + 14 }),
+      ['lab1', 'lab2', 'lab3', 'lab4', 'lab5', 'lab6', 'lab7', 'lab8'],
     );
-    expect(sum(r.map((x) => x.a.reception!.audience))).toBeLessThan(sum(r.map((x) => x.b.reception!.audience)) - 1.5);
+    expect(sum(r.map((x) => x.a.reception!.audience))).toBeLessThan(sum(r.map((x) => x.b.reception!.audience)) - 2.4);
     for (const { a } of r) expect(a.reception!.reasons.some((x) => x.key === 'misleading')).toBe(true);
   });
   it('good reviews alone do not make a hit, and critics and audiences disagree', () => {
@@ -76,6 +77,7 @@ describe('competition and seasons', () => {
     const f = lab(s, { prefs: { title: 'Subject' }, marketing: 20e6, quality: 66, week });
     const g = lab(s, { prefs: { title: 'Rival' }, marketing: 90e6, quality: 78, week });
     run(s, 13);
+    Object.assign(g.budget, { physical: 60e6, post: 20e6 });
     g.awareness.fill(0.85);
     if (kind === 'different') Object.assign(g, { genre: 'musical', theme: 'animals', tone: 'feelgood', rating: 'PG' });
     if (kind === 'none') g.release!.week += 30;

@@ -79,7 +79,7 @@ function Stripboard({ films, plans }: { films: Film[]; plans: RoadmapItem[] }) {
   const { s } = useGame();
   const rows = films.map((f) => ({ f, strips: strips(s, f) }));
   const from = s.week - 4;
-  const to = Math.min(from + 104, Math.max(from + 36, ...rows.flatMap((r) => r.strips.map((x) => x.to + 2)), ...plans.map((p) => p.target + 6)));
+  const to = Math.min(from + 104, Math.max(from + 36, ...rows.flatMap((r) => r.strips.map((x) => x.to + 2)), ...plans.filter((p) => p.target < s.week + 90).map((p) => p.target + 6)));
   const span = to - from;
   const x = (w: number) => `${(Math.max(0, Math.min(span, w - from)) / span) * 100}%`;
   const months: { at: number; label: string }[] = [];
@@ -98,10 +98,10 @@ function Stripboard({ films, plans }: { films: Film[]; plans: RoadmapItem[] }) {
             {list.map((b) => b.to > from && b.from < to && <span key={b.kind} className={`strip ${b.kind}${b.est ? ' est' : ''}`} title={`${b.label}: ${dateShort(s, b.from)} to ${dateShort(s, b.to)}${b.est ? ' (planned)' : ''}`} style={{ left: x(b.from), width: `calc(${x(b.to)} - ${x(b.from)} - 2px)` }}>{b.label}</span>)}
           </a>
         ))}
-        {plans.filter((p) => p.target < to).map((p) => (
+        {plans.map((p) => (
           <a key={p.id} className="board-row" href={href('series', p.franchiseId)}>
-            <span className="name clip">{p.title} <span className="small dim">planned</span></span>
-            <span className="strip run est" title={`Aiming for ${dateShort(s, p.target)}`} style={{ left: x(p.target), width: `calc(${x(p.target + 5)} - ${x(p.target)} - 2px)` }}>Target</span>
+            <span className="name clip">{p.title}</span>
+            {p.target >= to ? <span className="small dim" style={{ position: 'absolute', left: 12, bottom: 5 }}>Aiming for {dateShort(s, p.target)}</span> : <span className="strip run est" title={`Aiming for ${dateShort(s, p.target)}`} style={{ left: x(p.target), width: `calc(${x(p.target + 5)} - ${x(p.target)} - 2px)` }}>Target</span>}
           </a>
         ))}
         <div className="board-now" style={{ left: x(s.week) }} aria-hidden="true" />

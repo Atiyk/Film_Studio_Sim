@@ -163,6 +163,21 @@ export function marketRate(t: Talent): number {
   const model = S.base[t.kind] * Math.exp(star * S.fameSlope[t.kind] + (t.reputation - 45) * S.reputationSlope + (t.skills[0] - 50) * S.skillSlope);
   return t.lastSalary > 0 ? model * 0.72 + clamp(t.lastSalary, model * 0.35, model * 2.4) * 0.28 : model;
 }
+export const lastInSeries = (s: GameState, franchiseId: number | null, not = -1): Film | null => (franchiseId === null ? null : (s.franchises[franchiseId]?.films.map((id) => s.films[id]).findLast((x) => x && x.id !== not && x.release && sum(x.gross) > 0) ?? null));
+/** What the usual returning company will cost between them: a director, a writer, two leads and two supporting parts. */
+export function seriesBill(s: GameState, franchiseId: number | null): number {
+  const last = lastInSeries(s, franchiseId);
+  const S = BAL.salary.seriesShare;
+  return last ? sum(last.gross) * (S.director + S.writer + 2 * S.lead + 2 * S.supporting) : 0;
+}
+/** Everyone can read the last film's gross, so the people a series depends on ask for a part of it, however small the new budget is. */
+export function seriesWorth(s: GameState, t: Talent, f: Film, c: Character | null): number {
+  const last = lastInSeries(s, f.franchiseId, f.id);
+  if (!last) return 0;
+  const S = BAL.salary.seriesShare;
+  const back = c ? isOriginalActor(s, t, c, f) : t.kind === 'director' ? last.directorId === t.id : last.script.writerId === t.id;
+  return sum(last.gross) * (t.kind === 'actor' ? S[c?.importance ?? 'minor'] : S[t.kind]) * (back ? 1 : S.newcomer);
+}
 /** Talent scales its price to the size of the production and to how much they want the part. */
 export function openingAsk(s: GameState, t: Talent, f: Film, studio: Studio, c: Character | null): { ask: number; floor: number } {
   const need = productionNeeds(f).physical;
@@ -174,7 +189,7 @@ export function openingAsk(s: GameState, t: Talent, f: Film, studio: Studio, c: 
   const greed = t.traits.includes('mercenary') ? 1.18 : 1;
   const role = c ? IMPORTANCE[c.importance].pay : 1;
   const lev = studio.isPlayer ? 1 - BAL.difficulty[s.difficulty].leverage : 1;
-  const ask = marketRate(t) * scale * passion * busy * greed * role * lev * pactRate(s, t, studio.id);
+  const ask = Math.max(marketRate(t) * scale * passion * busy * role, seriesWorth(s, t, f, c)) * greed * lev * pactRate(s, t, studio.id);
   const gap = lerp01(BAL.salary.floorMin, BAL.salary.floorMax, noise01(s.seedNum, t.id, f.id, 21)) - (t.traits.includes('confident') ? -0.03 : 0) - clamp(relValue(s, t.id, studio.id), 0, 60) / 900;
   return { ask: nice(ask), floor: Math.round(ask * Math.min(0.97, gap)) };
 }

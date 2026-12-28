@@ -75,7 +75,7 @@ export function audienceVerdict(s: GameState, f: Film): void {
   const std = s.market.standard;
   const craftBar = (std.craft - 63) * BAL.quality.standardPull;
   const crowdBar = BAL.quality.crowdMid + (std.crowd - 64) * BAL.quality.standardPull;
-  const view = f.craft!.crowd - mismatch * 9 - fatiguePenalty(s, f) * 0.8 - recastPenalty(s, f) + rng.normal(0, 2.4);
+  const view = f.craft!.crowd - mismatch * 11 - fatiguePenalty(s, f) * 0.8 - recastPenalty(s, f) + rng.normal(0, 2.4);
   rec.audience = Math.round(clamp(6.35 + (view - crowdBar) / 8.4, 1.2, 9.4) * 10) / 10;
   const fan = f.craft!.total * 0.55 + view * 0.35 + f.script.originality * 0.1;
   rec.fans = Math.round(clamp(3.05 + (fan - craftBar - 62) / 12, 0.6, 4.8) * 10) / 10;

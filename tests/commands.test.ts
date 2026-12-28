@@ -100,7 +100,11 @@ describe('keeping a film in theatres', () => {
 describe('a film no circuit wants', () => {
   it('gets the same answer to the same plan, and a new one to a stronger plan', () => {
     const s = world();
-    const f = lab(s, { prefs: { genre: 'documentary', theme: 'political', structure: 'portrait', tone: 'serious', scope: 'contained' }, quality: 52, marketing: 0, week: s.week + 12, regions: [0] });
+    const f = lab(s, { prefs: { genre: 'documentary', theme: 'political', structure: 'portrait', tone: 'serious', scope: 'contained' }, quality: 30, critics: 5, marketing: 0, week: s.week + 12, regions: [0] });
+    // A studio nobody has heard of, with unknown faces and too little on screen.
+    Object.assign(s.studios[s.playerId]!, { recognition: 0, commercial: 0 });
+    for (const c of f.characters) c.actorId = null;
+    Object.assign(f.budget, { physical: 60_000, post: 20_000 });
     Object.assign(f, { stage: 'finished', awareness: f.awareness.map(() => 0.0001) });
     f.release!.bookings = [];
     const plan = (budget: number) => must(cmd.setCampaign(s, f.id, { budget, angle: 'suspense', mix: cmd.suggestedMix(s, f, budget), holdback: 0 }));

@@ -1,4 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import type { GameState } from '../src/engine/types';
+import { encode } from '../src/persistence/codec';
 
 /** Drives the game the way a player does: visible labels and buttons only. */
 export class Game {
@@ -17,10 +19,9 @@ export class Game {
     await this.page.goto('/');
     await this.button('New studio').click();
     await this.page.getByLabel('Studio name').fill(name);
-    await this.page.getByLabel('World seed').fill(seed);
+    await this.page.getByLabel('Seed').fill(seed);
     if (o.rich) {
-      await this.page.getByLabel('Starting capital').focus();
-      await this.page.keyboard.press('End');
+      await this.money('Starting capital', '100m');
     }
     await this.button('Open the studio').click();
     await expect(this.page.getByRole('heading', { name, level: 1 })).toBeVisible({ timeout: 40_000 });
@@ -28,6 +29,19 @@ export class Game {
   async open(path: string) {
     await this.page.evaluate((x) => { location.hash = `#/${x}`; }, path);
     await this.settled();
+  }
+  /** Types an exact amount and leaves the field, which is when it counts. */
+  async money(label: string, amount: string, within: Page | Locator = this.page) {
+    const box = within.getByLabel(label, { exact: true });
+    await box.fill(amount);
+    await box.press('Enter');
+    await this.settled();
+  }
+  /** Opens a save made by the engine, the same way a player imports a file. */
+  async import(s: GameState) {
+    await this.page.goto('/');
+    await this.page.locator('input[type=file]').setInputFiles({ name: 'story.studio', mimeType: 'application/octet-stream', buffer: Buffer.from(await encode(s)) });
+    await expect(this.button('Next week').first()).toBeVisible({ timeout: 30_000 });
   }
   /** Two frames, so React has rendered whatever just changed. */
   settled = () => this.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));

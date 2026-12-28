@@ -93,4 +93,15 @@ describe('save slots', () => {
     expect(r.recovered).toBe(true);
     expect(r.state.week).toBe(week);
   });
+  it('keeps an older game exactly as it was before playing on in the new format', async () => {
+    const bytes = new Uint8Array(readFileSync(new URL('./fixtures/save-v2.atl', import.meta.url)));
+    await writeSave(world(), slot('old'));
+    await corruptSave('old', bytes);
+    const first = await readSave('old');
+    expect(first.kept).toBe(true);
+    await writeSave(first.state, slot('old'));
+    expect((await readSave('old')).kept).toBe(false);
+    expect((await listSaves()).find((x) => x.id === 'old:original')?.label).toBe('Before the update');
+    expect((await readSave('old:original')).state).toEqual(await decode(bytes));
+  });
 });

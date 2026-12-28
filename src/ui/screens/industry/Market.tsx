@@ -9,7 +9,7 @@ import { Back } from '../../components/Back';
 import { Bars, LineChart } from '../../components/charts';
 import { DemandTag, seasonLine, Trend } from '../../components/MarketBrief';
 import { Empty, Facts, LinkButton, Note, Section, Segmented, Select, Table } from '../../components/ui';
-import { dateShort, inWeeks, pct, plural, usd, yearOf, yearShort } from '../../format';
+import { dateShort, inWeeks, pct, plural, usd, yearOf, yearShort, inText } from '../../format';
 import { FilmLink, isOut, worldwide } from '../../lib';
 import { href } from '../../router';
 import { useGame } from '../../store';
@@ -26,7 +26,7 @@ function parse(sub: string): { genre: Genre | null; theme: string | null } | nul
 }
 const AREAS = [{ id: -1, label: 'Worldwide' }, ...REGIONS.map((r, i) => ({ id: i, label: r.name }))];
 const SPANS = [{ id: 1, label: 'Past year' }, { id: 3, label: 'Three years' }, { id: 5, label: 'Five years' }];
-const change = (x: number) => <span className={x >= 1.5 ? 'good' : x <= -1.5 ? 'bad' : 'dim'}>{x > 0 ? '+' : ''}{Math.round(x)}</span>;
+const change = (x: number) => <span className={x >= 1.5 ? 'good' : x <= -1.5 ? 'bad' : 'dim'}>{Math.round(x) > 0 ? '+' : ''}{Math.round(x) || 0}</span>;
 
 /** Research on what audiences want, who is making it and what it earned. */
 export function Market({ sub }: { sub: string }) {
@@ -50,7 +50,7 @@ function Overview() {
     <div className="stack s28">
       <Section title="Wanted, and rarely made">
         <div className="cards">
-          {gaps.map((o) => <a key={o.genre + o.theme} className="panel pad stack s4" href={href('industry', 'market', `${o.genre}-${o.theme}`)}><span className="row between base"><span className="strong">{GENRE_DEFS[o.genre].label}, {THEME_DEFS[o.theme]!.label.toLowerCase()}</span><b className="num">{Math.round(o.index)}</b></span><span className="small dim">{o.rivals ? `${plural(o.rivals, 'film')} on the way` : 'Nothing on the way'}{o.drag > 0.06 && ', though audiences saw one recently'}</span></a>)}
+          {gaps.map((o) => <a key={o.genre + o.theme} className="panel pad stack s4" href={href('industry', 'market', `${o.genre}-${o.theme}`)}><span className="row between base"><span className="strong">{GENRE_DEFS[o.genre].label}, {inText(THEME_DEFS[o.theme]!.label)}</span><b className="num">{Math.round(o.index)}</b></span><span className="small dim">{o.rivals ? `${plural(o.rivals, 'film')} on the way` : 'Nothing on the way'}{o.drag > 0.06 && ', though audiences saw one recently'}</span></a>)}
           {!gaps.length && <p className="dim">Every kind of film people want is being made.</p>}
         </div>
       </Section>

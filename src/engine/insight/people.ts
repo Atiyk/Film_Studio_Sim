@@ -43,7 +43,7 @@ export function career(s: GameState, t: Talent): Career {
     wins: mine.filter((a) => a.won).length,
     nominations: mine.length,
     genres: [...count].map(([genre, n]) => ({ genre, n })).sort((a, b) => b.n - a.n || GENRES.indexOf(a.genre) - GENRES.indexOf(b.genre)),
-    perf: films.flatMap((f) => (role(f)?.perf ? [{ film: f, perf: role(f)!.perf! }] : [])).sort((a, b) => a.film.release!.week - b.film.release!.week),
+    perf: films.flatMap((f) => (role(f)?.perf ? [{ film: f, perf: role(f)!.perf! }] : [])).sort((a, b) => (a.film.release?.week ?? a.film.created) - (b.film.release?.week ?? b.film.created)),
   };
 }
 export interface StudioRecord {

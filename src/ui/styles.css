@@ -337,3 +337,4 @@ kbd { font: 600 12px var(--font); color: var(--ink-3); border: 1px solid var(--l
 
 .cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
 a.panel:hover { border-color: var(--line-strong); }
+.mini .icon { display: inline; vertical-align: -1px; }

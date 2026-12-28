@@ -47,7 +47,7 @@ export function LineChart({ series, labels, show, height = 190, floor = 0, label
     const px = ((e.clientX - rect.left) / rect.width) * W;
     setAt(Math.max(0, Math.min(n - 1, Math.round(((px - l) / (W - l - r)) * (n - 1)))));
   };
-  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(W / 85))));
+  const every = Math.max(1, Math.ceil(n / Math.max(1, Math.floor((W - l) / Math.max(48, 22 + 6.4 * Math.max(...labels.map((s) => s.length)))))));
   return (
     <figure className="stack s8">
       <div className="chart" ref={box}>
@@ -58,7 +58,7 @@ export function LineChart({ series, labels, show, height = 190, floor = 0, label
               <text x={l - 7} y={y(v) + 4} textAnchor="end">{show(v)}</text>
             </g>
           ))}
-          {labels.map((s, i) => (i % every === 0 && (i + every <= n || i === n - 1) ? <text key={i} x={x(i)} y={height - 5} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}>{s}</text> : null))}
+          {labels.map((s, i) => (i % every === 0 && (i === n - 1 || i + every < n) ? <text key={i} x={x(i)} y={height - 5} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}>{s}</text> : null))}
           {at !== null && <line x1={x(at)} x2={x(at)} y1={t} y2={height - b} stroke="var(--line-strong)" />}
           {series.map((s) => {
             let d = '';
