@@ -153,8 +153,8 @@ export function repeatDrag(s: GameState, f: Film): number {
 }
 /** Share of aware people who want to see it. Deterministic for a given film and market state. */
 export function interestFor(s: GameState, f: Film, r: number, campaign: Campaign | null = f.campaign): number {
-  // A concept either catches or it does not; nobody can say why in advance.
-  return clamp(logistic(knownPull(s, f, r, campaign) + noiseN(s.seedNum, f.id, 41) * 0.55 + noiseN(s.seedNum, f.id, 43, r) * 0.2), 0.02, 0.72);
+  // A concept either catches or it does not; nobody can say why in advance. Bad luck has a floor, so a good film with real money behind it is hurt and not erased.
+  return clamp(logistic(knownPull(s, f, r, campaign) + clamp(noiseN(s.seedNum, f.id, 41), -1.3, 3) * 0.66 + noiseN(s.seedNum, f.id, 43, r) * 0.2), 0.02, 0.72);
 }
 /** Everything about a film's pull that could be known in advance, before luck. */
 export function knownPull(s: GameState, f: Film, r: number, campaign: Campaign | null = f.campaign): number {

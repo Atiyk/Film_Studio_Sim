@@ -96,13 +96,14 @@ describe('money', () => {
   });
   it('for a retainer is what the agreement said', () => {
     const s = world();
-    const t = actors(s).find((x) => x.pact === null && x.fame < 20 && s.week - x.born < 40 * 52)!;
+    const t = actors(s).find((x) => x.pact === null && x.fame > 20 && x.fame < 40 && s.week - x.born < 40 * 52)!;
     const terms = pactTerms(t, 'exclusive', 0);
     signPact(s, player(s), t, terms);
     const from = s.week;
     player(s).cash = 50e6;
     run(s, terms.years * 52 + 1);
     const paid = -s.ledger.filter((e) => e.week >= from && e.label === 'Talent retainers').reduce((a, e) => a + e.amount, 0);
+    expect(t.retired, 'someone who quits early is not paid to the end').toBeNull();
     expect(paid + terms.signing).toBe(terms.floor);
   });
 });
