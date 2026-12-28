@@ -8,6 +8,7 @@ import { endPact, pactTerms, signPact } from './agreements';
 import { absorb } from './budget';
 import { answerCampaign } from './buzz';
 import { answerTalent } from './events';
+import { takeLoan } from './loans';
 import { libraryValue } from './results';
 import { answerRights } from './rights';
 import { applyDispute, applyInjury, applyTest, ask, displace, moveShoot, payAgreed, resolveConflict } from './production';
@@ -51,7 +52,10 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
     case 'awardpush': {
       const cost = choice === 'big' ? (d.data.big ?? 2_500_000) : choice === 'small' ? (d.data.small ?? 400_000) : 0;
       f!.awardPush = choice === 'big' ? 1.7 : choice === 'small' ? 0.8 : 0;
-      if (cost) spend(s, f!, 'marketing', cost);
+      if (cost) {
+        spend(s, f!, 'marketing', cost);
+        f!.beats.awards = s.week;
+      }
       return;
     }
     case 'campaign':
@@ -65,7 +69,7 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
       if (!a || choice !== 'renew') return;
       const t = s.talent[a.talentId]!;
       endPact(s, a);
-      signPact(s, player(s), t, pactTerms(t, a.kind, a.films || 2));
+      signPact(s, player(s), t, pactTerms(t, a.kind, a.films || 2, 1, a));
       return;
     }
     case 'controversy':
@@ -76,11 +80,11 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
         // Priced again today: home rights may have been sold film by film since the bank called.
         const value = libraryValue(s, st);
         for (const x of Object.values(s.films)) if (x.studioId === st.id && x.library) x.library.total = x.library.paid;
-        if (value) book(s, st, value, 'Library income sold', 'finance');
+        if (value) book(s, st, value, 'Library income sold', 'library');
       } else if (choice === 'rescue') {
         const limit = creditLimit(s, st);
         const need = Math.max(0, -limit * 0.5 - st.cash);
-        book(s, st, need, 'Rescue loan', 'finance');
+        if (need > 0) takeLoan(s, 'rescue', need, BAL.finance.rescueRate);
         st.commercial *= 0.8;
         st.prestige *= 0.8;
         st.reliability = Math.max(0, st.reliability - 15);

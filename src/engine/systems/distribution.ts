@@ -2,10 +2,12 @@ import { BAL } from '../config/balance';
 import { CHAINS_BY_REGION, NR, REGIONS } from '../config/regions';
 import { activeFilms, bumpRel, chainId, newId, productionCost, relValue, rngFor, sum, vec } from '../core';
 import { clamp, noise01, noiseN, type Rng } from '../rng';
-import type { Deal, DealTerms, DistributionOffer, Distributor, ExhibitionOffer, Film, GameState, Release } from '../types';
-import { forecast, marketHeat, payProducer, seasonDemand, splitAcrossCircuits } from './boxoffice';
+import type { Deal, DealTerms, DistributionOffer, Distributor, ExhibitionOffer, Film, GameState, Release, ReleaseType } from '../types';
+import { forecast, formatCap, marketHeat, payProducer, seasonDemand, splitAcrossCircuits } from './boxoffice';
 import { genreIdx, overlap, roundMoney, seasonBoost, segmentAppeal } from './filmmath';
 import { awarenessFrom, baseAwareness, combineAwareness, dealFor, effectiveSpend, autoMix, interestFor, leadWeeks, makeCampaign } from './marketing';
+
+import { staffSkill } from './staff';
 
 const ALL = REGIONS.map((_, i) => i);
 
@@ -31,7 +33,7 @@ export function planRelease(s: GameState, f: Film, regions: number[], maxMarketi
     const aware = REGIONS.map((reg, r) => {
       if (!regions.includes(r)) return 0;
       const per = (m * 0.88 * w[r]!) / reg.mediaCost;
-      return combineAwareness(base[r]!, awarenessFrom(effectiveSpend(s, f, mix, per / weeks) * weeks * reg.mediaCost, r));
+      return combineAwareness(base[r]!, awarenessFrom(effectiveSpend(s, f, mix, per / weeks) * weeks * reg.mediaCost, r, f.releaseType));
     });
     const fc = forecast(s, f, week, { awareness: aware, interest });
     let receipts = 0;
@@ -44,10 +46,29 @@ export function planRelease(s: GameState, f: Film, regions: number[], maxMarketi
   }
   return best;
 }
+/** The release plan that should leave the most after marketing. Small films with strong reviews can earn their screens. */
+export function bestFormat(s: GameState, f: Film, regions: number[], maxMarketing: number): ReleaseType {
+  const was = f.releaseType;
+  const cr = f.reception?.critics ?? 50;
+  // Event films and series open everywhere. Only small films have the choice.
+  if (f.scope === 'epic' || f.franchiseId !== null || f.budget.physical > 30e6) return 'wide';
+  let best: ReleaseType = 'wide';
+  let v = -Infinity;
+  for (const t of ['wide', 'limited', 'platform'] as const) {
+    if (t === 'platform' && cr < 68) continue;
+    f.releaseType = t;
+    const p = planRelease(s, f, regions, maxMarketing);
+    // A slow build is worth something to a serious film: awards voters and critics keep talking about it.
+    const x = (p.receipts - p.marketing) * (t === 'platform' ? 0.9 + clamp((cr - 75) / 100, 0, 0.2) : 1);
+    if (x > v) [v, best] = [x, t];
+  }
+  f.releaseType = was;
+  return best;
+}
 /** Screens that would comfortably hold the expected opening. */
-export function idealScreens(opening: number, r: number, leverage: number): number {
+export function idealScreens(opening: number, r: number, leverage: number, f?: Pick<Film, 'releaseType'>): number {
   const need = opening / 7 / (BAL.exhibition.targetTickets * 1.05);
-  return Math.round(clamp(need * (0.75 + leverage * 0.5), BAL.exhibition.minScreens, REGIONS[r]!.screens * BAL.exhibition.maxShare * 0.95));
+  return Math.round(clamp(need * (0.75 + leverage * 0.5), BAL.exhibition.minScreens, Math.min(REGIONS[r]!.screens * BAL.exhibition.maxShare * 0.95, f ? formatCap(f, r) : Infinity)));
 }
 
 // ---------------------------------------------------------------- offers from distributors
@@ -56,8 +77,11 @@ export function bidsFor(s: GameState, f: Film, rng: Rng): DistributionOffer[] {
   const out: DistributionOffer[] = [];
   const rec = f.reception!;
   const studio = s.studios[f.studioId]!;
-  const diff = studio.isPlayer ? BAL.difficulty[s.difficulty].leverage : 0;
+  const deal = staffSkill(s, studio.id, 'distribution') * 0.022;
   const open = ALL.filter((r) => !dealFor(f, r));
+  // Buyers agree on how to release a film unless one company has already settled it.
+  const own = f.releaseType;
+  const plans = new Map<string, ReleaseType>();
   for (const d of Object.values(s.distributors)) {
     if (d.studioId === studio.id) continue;
     const owner = d.studioId !== null ? s.studios[d.studioId]! : null;
@@ -71,7 +95,12 @@ export function bidsFor(s: GameState, f: Film, rng: Rng): DistributionOffer[] {
     const read = Math.exp(noiseN(s.seedNum, d.id, f.id, 7) * 0.3);
     const taste = 1 + d.genreBias[genreIdx(f.genre)]! * 0.25 + d.prestigeTaste * clamp((rec.critics - 60) / 40, -0.6, 1) * 0.5;
     const rel = relValue(s, d.id, studio.id);
-    const plan = planRelease(s, f, regions, Math.min(d.maxMarketing, Math.max(1e6, d.cash * 0.35 + 2e6)), read * taste * 0.92);
+    const most = Math.min(d.maxMarketing, Math.max(1e6, d.cash * 0.35 + 2e6));
+    let format = f.deals.length ? own : plans.get(d.kind);
+    if (!format) plans.set(d.kind, (format = d.kind === 'major' ? 'wide' : bestFormat(s, f, regions, most)));
+    f.releaseType = format;
+    const plan = planRelease(s, f, regions, most, read * taste * 0.92);
+    f.releaseType = own;
     const need = d.kind === 'major' ? 22e6 / (1 + d.acquire * 0.4) : d.kind === 'specialty' ? 1.3e6 : d.kind === 'boutique' ? 0.12e6 : 0.05e6;
     if (plan.receipts < need * (1 - rel / 260)) continue;
     if (d.kind === 'boutique' && plan.receipts > 40e6) continue;
@@ -81,7 +110,7 @@ export function bidsFor(s: GameState, f: Film, rng: Rng): DistributionOffer[] {
     const appetite = clamp(0.25 + Math.log(plan.receipts / need) * 0.3 + rel / 200 + (taste - 1) * 0.6, 0, 0.95);
     if (!rng.chance(appetite)) continue;
     const risk = clamp(1.7 - margin * 0.35, 0, 1) * 0.07;
-    const limitFee = clamp(d.fee + risk - rel / 900 - studio.commercial / 1600 - clamp(margin - 3, 0, 4) * 0.008 - diff, 0.1, 0.4);
+    const limitFee = clamp(d.fee + risk - rel / 900 - studio.commercial / 1600 - clamp(margin - 3, 0, 4) * 0.008 - deal, 0.1, 0.4);
     const feePct = clamp(limitFee + rng.range(0.02, 0.065), 0.12, 0.42);
     const limitMarketing = plan.marketing * rng.range(1.05, 1.3);
     const net = Math.max(0, plan.receipts * (1 - feePct) - plan.marketing);
@@ -91,7 +120,7 @@ export function bidsFor(s: GameState, f: Film, rng: Rng): DistributionOffer[] {
     const limitMg = Math.min(cap, net * clamp(hot + 0.15, 0, 0.6));
     const mg = roundMoney(Math.min(cap * 0.7, net * hot * rng.range(0.45, 0.85)));
     const reach = vec();
-    for (const r of regions) reach[r] = idealScreens(plan.opening[r]!, r, d.leverage);
+    for (const r of regions) reach[r] = idealScreens(plan.opening[r]!, r, d.leverage, { releaseType: format });
     const terms: DealTerms = {
       regions,
       feePct: Math.round(feePct * 200) / 200,
@@ -100,6 +129,7 @@ export function bidsFor(s: GameState, f: Film, rng: Rng): DistributionOffer[] {
       minimumGuarantee: mg >= 50_000 ? mg : 0,
       reach,
       timing: d.kind === 'major' ? 'distributor' : 'mutual',
+      format,
       rightsYears: d.kind === 'major' ? 15 : d.kind === 'specialty' ? 12 : 7,
     };
     out.push({ id: newId(s), filmId: f.id, distributorId: d.id, terms, limitFee, limitMarketing, limitMg, countered: false, status: 'open', expires: s.week + BAL.distribution.offerWeeks, note: '' });
@@ -109,10 +139,19 @@ export function bidsFor(s: GameState, f: Film, rng: Rng): DistributionOffer[] {
 
 /** What the producer would expect to bank from an offer. Used to compare offers and by the AI. */
 export function expectedProducerNet(s: GameState, f: Film, t: DealTerms): { gross: number; receipts: number; net: number; opening: number[] } {
+  const own = f.releaseType;
+  if (!f.deals.length) f.releaseType = t.format;
+  try {
+    return producerNet(s, f, t);
+  } finally {
+    f.releaseType = own;
+  }
+}
+function producerNet(s: GameState, f: Film, t: DealTerms): { gross: number; receipts: number; net: number; opening: number[] } {
   const mix = autoMix(s, f, t.marketing);
   const c = makeCampaign(s, f, t.marketing, t.regions, 0);
   const weeks = leadWeeks(t.marketing);
-  const aware = REGIONS.map((reg, r) => (t.regions.includes(r) ? combineAwareness(baseAwareness(s, f, r), awarenessFrom(effectiveSpend(s, f, mix, (t.marketing * 0.88 * c.regions[r]!) / reg.mediaCost / weeks) * weeks * reg.mediaCost, r)) : 0));
+  const aware = REGIONS.map((reg, r) => (t.regions.includes(r) ? combineAwareness(baseAwareness(s, f, r), awarenessFrom(effectiveSpend(s, f, mix, (t.marketing * 0.88 * c.regions[r]!) / reg.mediaCost / weeks) * weeks * reg.mediaCost, r, f.releaseType)) : 0));
   const interest = REGIONS.map((_, r) => interestFor(s, f, r, c));
   const fc = forecast(s, f, f.release?.week ?? s.week + 12, { awareness: aware, interest });
   let gross = 0;
@@ -163,6 +202,7 @@ export function acceptDistribution(s: GameState, o: DistributionOffer): Deal {
   const f = s.films[o.filmId]!;
   const deal: Deal = { ...o.terms, regions: o.terms.regions.filter((r) => !dealFor(f, r)), distributorId: o.distributorId, signedWeek: s.week, receipts: 0, marketingSpent: 0, paidToProducer: 0, ancillary: 0 };
   o.status = 'accepted';
+  if (!f.deals.length) f.releaseType = deal.format;
   f.deals.push(deal);
   s.distributors[o.distributorId]!.pickups.push(s.week);
   payProducer(s, f, deal); // pays any minimum guarantee
@@ -197,7 +237,8 @@ export function scoreWeek(s: GameState, f: Film, week: number): WeekScore {
     const o = overlap(me, { seg: segmentAppeal(g), genre: g.genre, genre2: g.genre2, theme: g.theme, theme2: g.theme2 });
     const near = gap === 0 ? 1 : gap < 0 ? 0.35 / -gap : 0.62 / gap;
     const size = clamp(Math.log10(Math.max(1, g.budget.physical) / 2e6) / 1.9 + (g.franchiseId ? 0.2 : 0), 0.05, 1.2);
-    pressure += (0.24 + o * 0.95) * near * size;
+    // Even an unrelated film takes some of the week's attention and lobby space.
+    pressure += (0.24 + o * 0.95) * near * size + (gap === 0 ? 0.06 : 0);
     if (gap === 0 || (o > 0.4 && Math.abs(gap) <= 2)) rivals.push({ film: g, overlap: o });
   }
   const season = seasonDemand(week, 0);
@@ -205,8 +246,11 @@ export function scoreWeek(s: GameState, f: Film, week: number): WeekScore {
   return { week, season, fit, rivals, score: (season * fit) / (1 + pressure * 0.62) };
 }
 export function pickReleaseWeek(s: GameState, f: Film, from: number, span: number, skill: number, rng: Rng): number {
-  // Nothing opens before the first week of Year 1.
-  from = Math.max(from, s.week < 0 ? 0 : from);
+  // Nothing opens before the first week of Year 1. Films ready early are spread over its first months, not piled onto day one.
+  if (from < 0) {
+    from = Math.floor(noise01(s.seedNum, f.id, 61) * BAL.world.openingSpread);
+    span = 3;
+  }
   let best = from;
   let v = -1;
   for (let w = from; w < from + span; w++) {
@@ -239,7 +283,7 @@ export function bookingLeverage(s: GameState, f: Film, r: number, d: Distributor
   const st = s.studios[f.studioId]!;
   const chains = CHAINS_BY_REGION[r]!;
   const rel = sum(chains.map((c) => relValue(s, st.id, chainId(c)))) / chains.length;
-  return clamp((d ? d.leverage * 0.62 : st.commercial / 170 + st.recognition / 500) + rel / 330 + (f.franchiseId ? (s.franchises[f.franchiseId]!.popularity / 100) * 0.15 : 0) + clamp(((f.reception?.critics ?? 50) - 60) / 250, 0, 0.15) + marketHeat(s, f) * 0.05, 0, 1);
+  return clamp((d ? d.leverage * 0.62 : st.commercial / 170 + st.recognition / 500) + rel / 330 + (f.franchiseId ? (s.franchises[f.franchiseId]!.popularity / 100) * 0.15 : 0) + clamp(((f.reception?.critics ?? 50) - 60) / 250, 0, 0.15) + marketHeat(s, f) * 0.05 + staffSkill(s, st.id, 'distribution') * 0.08, 0, 1);
 }
 
 /** Most screens the circuits of a region could still commit to this film. The same sum used when a booking is made. */
@@ -268,7 +312,7 @@ export function autoBook(s: GameState, f: Film, rng: Rng): number {
     const d = deal ? s.distributors[deal.distributorId]! : arm !== null ? s.distributors[arm]! : null;
     const lev = bookingLeverage(s, f, r, d);
     const read = Math.exp(rng.normal(0, 0.22));
-    const screens = idealScreens(fc.opening[r]! * read, r, lev);
+    const screens = idealScreens(fc.opening[r]! * read, r, lev, f);
     if (fc.opening[r]! < 60 && r !== 0) continue;
     const [lo, hi] = REGIONS[r]!.domestic ? BAL.exhibition.shareBounds.domestic : BAL.exhibition.shareBounds.international;
     const share = Math.round(clamp(REGIONS[r]!.distributorShare + (lev - 0.45) * 0.1 + rng.normal(0, 0.008), lo, hi) * 200) / 200;
@@ -292,7 +336,7 @@ export function circuitOffers(s: GameState, f: Film): ExhibitionOffer[] {
     const lev = bookingLeverage(s, f, r, arm);
     const u = noise01(s.seedNum, f.id, r, 61);
     const read = Math.exp((u - 0.5) * 0.7) * (1 - Math.min(5, rel.moves) * 0.08);
-    const ideal = idealScreens(fc.opening[r]! * read, r, lev);
+    const ideal = idealScreens(fc.opening[r]! * read, r, lev, f);
     const weeks = guaranteeWeeks(f, ideal, r);
     // Only screens that are free for the whole run are put on the table.
     const room = Math.min(Math.round(ideal * 1.35), screensOpen(s, f, r, rel.week, weeks + 2));

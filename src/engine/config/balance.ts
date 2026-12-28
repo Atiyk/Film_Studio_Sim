@@ -6,13 +6,13 @@ import type { Difficulty } from '../types';
  * docs/SIMULATION.md explains the reasoning; `npm run sim` shows the effect.
  */
 export const BAL = {
-  world: { actors: 470, directors: 96, writers: 120, properties: 34, /** Weeks of quiet development that fill the opening pipeline. Nothing is released in them. */ pipelineWeeks: 66 },
+  world: { actors: 470, directors: 96, writers: 120, properties: 34, /** Weeks of quiet development that fill the opening pipeline. Nothing is released in them. */ pipelineWeeks: 66, /** Weeks over which films finished before Year 1 may start looking for a date. */ openingSpread: 14 },
 
   difficulty: {
-    relaxed: { cash: 9e6, credit: 1.5, aiSkill: 0.7, leverage: 0.06, interest: 0.0012, appeal: 6 },
-    standard: { cash: 5e6, credit: 1, aiSkill: 0.85, leverage: 0, interest: 0.0018, appeal: 0 },
-    tough: { cash: 3e6, credit: 0.7, aiSkill: 0.97, leverage: -0.05, interest: 0.0024, appeal: -4 },
-    brutal: { cash: 1.75e6, credit: 0.4, aiSkill: 1.05, leverage: -0.09, interest: 0.003, appeal: -8 },
+    // Money and access to money. Nothing else: the world, the people, the audience and every price are the same.
+    easy: { cash: 15e6, credit: 1.3, interest: 0.0014, investors: 0.04 },
+    normal: { cash: 10e6, credit: 1, interest: 0.0018, investors: 0 },
+    hard: { cash: 5e6, credit: 0.75, interest: 0.0023, investors: -0.04 },
   } satisfies Record<Difficulty, Record<string, number>>,
 
   talent: {
@@ -50,8 +50,11 @@ export const BAL = {
     maxAttempts: 3,
     /** Discount on small productions: talent scales down for work they want. */
     indieDiscount: 0.55,
-    /** Part of the last film's gross that people ask for on the next one in a series. Someone new gets less. */
-    seriesShare: { lead: 0.009, supporting: 0.003, minor: 0.0004, director: 0.01, writer: 0.003, newcomer: 0.2 },
+    /**
+     * Returning to a series. `premium` is added to the market price at full importance; `profit` is the part of the
+     * studio's own profit on the last film people hope to share, never more than `most` times their market price.
+     */
+    series: { premium: 0.9, profit: { lead: 0.03, supporting: 0.008, minor: 0.001, director: 0.03, writer: 0.01 }, most: 2.5 },
   },
 
   willingness: { threshold: 40 },
@@ -71,8 +74,7 @@ export const BAL = {
     postWeeks: [4, 30] as [number, number],
     /** Per-week chance that an on-set event is drawn for a shooting film. */
     eventChance: 0.075,
-    overheadPerWeek: 4_000,
-    overheadPerProject: 1_000,
+
   },
 
   quality: {
@@ -117,8 +119,15 @@ export const BAL = {
     /** Dollars (North American cost) for the awareness curve to bend: 1 - exp(-spend / k). */
     awarenessK: 28e6,
     awarenessPower: 0.53,
-    /** How the look of a film moves interest: neutral at `even` dollars on screen, in log-odds. */
-    production: { even: 14e6, slope: 0.3, low: -0.35, high: 0.06 },
+    /**
+     * How the look of a film moves interest, in log-odds. `short` is the cost of looking cheaper than the story
+     * needs. `spectacle` is what money on screen is worth per tenfold above `even`, for genres sold on it.
+     */
+    production: { short: 0.8, even: 14e6, spectacle: 0.42, top: 1.05 },
+    /** Limited and platform campaigns speak to fewer people for much less money. */
+    targeted: { cost: 0.3, cap: 0.4, pull: 0.22 },
+    /** Log-odds lost for each recent similar release by the same studio. */
+    repeat: 0.14,
     awarenessCap: 0.96,
     decay: 0.985,
     maxWeeks: 14,
@@ -128,9 +137,11 @@ export const BAL = {
     offerWeeks: 4,
     counterWalkBase: 0.12,
     /** The most a buyer advances: this many times the production cost, plus the base. */
-    advanceCap: 1.6,
-    advanceBase: 1_500_000,
+    advanceCap: 1.1,
+    advanceBase: 300_000,
   },
+  /** Opening screens and later growth for smaller release plans, as shares of a region's screens. */
+  formats: { limited: 0.012, platform: 0.0012 },
 
   exhibition: {
     maxTicketsPerDay: 250,
@@ -164,16 +175,40 @@ export const BAL = {
   },
 
   ancillary: {
-    /** Producer-side home, streaming and television value as a function of the box office and reception. */
+    /**
+     * Producer-side home, streaming and television value. `perGross` follows the box office. `base` is what buyers
+     * pay for a title people have heard of, and is earned with audience and reviews, never granted.
+     */
     perGross: 0.17,
     base: 1_000_000,
     years: 5,
     startAfter: 9,
+    /** Yearly licence value after the first window, as a share of what home release made. */
+    tail: 0.02,
   },
 
-  finance: { creditBase: 1.5e6, creditPerReputation: 90_000, distressWeeks: 10 },
+  finance: {
+    creditBase: 1.5e6,
+    creditPerReputation: 90_000,
+    distressWeeks: 10,
+    /** Lenders count part of the income films already in the library still have to deliver. */
+    library: 0.35,
+    /** Weeks to pay back a bank loan, and what a rescue costs on top of the usual interest. */
+    loanWeeks: 156,
+    rescueRate: 0.0035,
+  },
 
-  franchise: { fatiguePerFilm: 17, fatigueDecay: 0.982, popularityDecay: 0.9985 },
+  franchise: {
+    /** Fatigue added by a chapter that follows too soon, and by each point the audience score fell or missed. */
+    rush: 15,
+    restYears: 1.6,
+    decline: 11,
+    poor: 12,
+    fatigueDecay: 0.985,
+    popularityDecay: 0.9988,
+    awarenessDecay: 0.9994,
+    hypeDecay: 0.97,
+  },
 
   ai: { minCashWeeks: 20, projectOverlap: 1.9 },
 } as const;

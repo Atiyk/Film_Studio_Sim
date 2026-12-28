@@ -145,6 +145,15 @@ export function productionNeeds(f: Pick<FilmShape, 'genre' | 'genre2' | 'theme' 
 /** Diminishing returns: half the need is rough, the full need is solid, double barely helps. */
 export const adequacy = (spent: number, need: number) => 92 * (1 - Math.exp((-1.5 * spent) / Math.max(1, need)));
 
+/** How much a film like this is sold on what it looks like, 0..1. A space adventure is; a marriage drama is not. */
+export function spectacleOf(f: Pick<FilmShape, 'genre' | 'genre2' | 'theme' | 'theme2' | 'scope' | 'format'>): number {
+  const g = f.genre2 ? SPECTACLE[f.genre] * 0.7 + SPECTACLE[f.genre2] * 0.3 : SPECTACLE[f.genre];
+  const event = Math.max(0, THEME_DEFS[f.theme]!.seg[7] ?? 0) + Math.max(0, f.theme2 ? (THEME_DEFS[f.theme2]!.seg[7] ?? 0) : 0) * 0.5;
+  const x = Math.max(g + event * 1.6, f.format === 'animation' ? 0.7 : 0);
+  return clamp(x, 0, 1) * (f.scope === 'epic' ? 1 : f.scope === 'moderate' ? 0.75 : 0.3);
+}
+const SPECTACLE: Record<Film['genre'], number> = { drama: 0.1, comedy: 0.2, action: 0.85, scifi: 0.85, thriller: 0.3, horror: 0.2, musical: 0.55, documentary: 0 };
+
 export function recommendedBudget(f: Parameters<typeof productionNeeds>[0], level = 1): Budget {
   const n = productionNeeds(f);
   const physical = roundMoney(n.physical * level);

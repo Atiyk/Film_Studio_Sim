@@ -94,6 +94,9 @@ export function noteSupply(s: GameState, f: Film): void {
   if (f.theme2) m.themeLoad[themeIndex[f.theme2]!]! += w * 0.4;
   const k = `${f.genre}|${f.theme}`;
   m.comboLoad[k] = (m.comboLoad[k] ?? 0) + w;
+  const st = s.studios[f.studioId]!;
+  st.recent = st.recent.filter((x) => s.week - x.week < 104);
+  st.recent.push({ week: s.week, genre: f.genre, theme: f.theme });
 }
 
 /** Hits teach the market to want more of the same for a while. Misses do the opposite. */

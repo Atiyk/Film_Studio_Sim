@@ -5,8 +5,10 @@ import { NR, REGIONS, type RegionVec } from '../config/regions';
 import { SCOPE_DEFS, TONE_DEFS } from '../config/story';
 import { relValue, spend, sum, vec } from '../core';
 import { clamp, logistic, noiseN } from '../rng';
-import type { Angle, Campaign, Channel, Deal, Film, GameState } from '../types';
-import { castFame, genreIdx, segmentAppeal, weekMemo } from './filmmath';
+import type { Angle, Campaign, Channel, Deal, Film, GameState, ReleaseType } from '../types';
+import { audienceCeiling } from './boxoffice';
+import { staffSkill } from './staff';
+import { castFame, genreIdx, productionNeeds, segmentAppeal, spectacleOf, weekMemo } from './filmmath';
 
 // ---------------------------------------------------------------- positioning
 
@@ -113,16 +115,37 @@ export function baseAwareness(s: GameState, f: Film, r: number): number {
   let followers = 0;
   for (const c of f.characters) if (c.actorId !== null) followers += s.talent[c.actorId]!.followers * (c.importance === 'lead' ? 1 : 0.4);
   const social = 0.035 * (1 - Math.exp(-followers / 22e6));
-  return clamp(0.006 + star ** 2.2 * 0.13 + ((d?.fame ?? 0) / 100) ** 2 * 0.05 + (fr ? ((fr.popularity / 100) ** 1.6 * 0.42 * fr.regional[r]!) / 100 : 0) + (studio.recognition / 100) * (0.025 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.02) + social, 0, 0.7);
+  return clamp(0.006 + star ** 2.2 * 0.13 + ((d?.fame ?? 0) / 100) ** 2 * 0.05 + (fr ? (((fr.awareness / 100) ** 1.6 * 0.38 + (fr.hype / 100) * 0.08) * fr.regional[r]!) / 100 : 0) + (studio.recognition / 100) * (0.025 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.02) + social, 0, 0.7);
 }
-export const awarenessFrom = (reach: number, r: number) => BAL.marketing.awarenessCap * (1 - Math.exp(-Math.pow(reach / (BAL.marketing.awarenessK * REGIONS[r]!.mediaCost), BAL.marketing.awarenessPower)));
+/** `type`: small releases speak only to the people most likely to come, so the same money goes further and stops sooner. */
+export function awarenessFrom(reach: number, r: number, type: ReleaseType = 'wide'): number {
+  const M = BAL.marketing;
+  const narrow = type !== 'wide';
+  return (narrow ? M.targeted.cap : M.awarenessCap) * (1 - Math.exp(-Math.pow(reach / (M.awarenessK * (narrow ? M.targeted.cost : 1) * REGIONS[r]!.mediaCost), M.awarenessPower)));
+}
 export const combineAwareness = (base: number, bought: number) => 1 - (1 - base) * (1 - bought);
 
-/** Audiences can see the money in a trailer. Horror and documentaries are forgiven for looking cheap. */
+/**
+ * Audiences can see the money in a trailer, in two ways. A film made for less than its story needs looks cheap,
+ * which horror is half forgiven and documentaries entirely. And films sold on spectacle draw more with every
+ * tenfold on screen, up to about half again what the story needs. An intimate drama gains nothing from more.
+ */
 export function productionPull(f: Film): number {
   const P = BAL.marketing.production;
-  const pull = clamp(Math.log10(Math.max(1e5, f.budget.physical + f.budget.post) / P.even) * P.slope, P.low, P.high);
-  return pull < 0 ? pull * (f.genre === 'documentary' ? 0 : f.genre === 'horror' ? 0.75 : 1) : pull;
+  const need = productionNeeds(f);
+  const full = need.physical + need.post;
+  const spent = f.budget.physical + f.budget.post;
+  const gap = Math.max(0, 0.95 - spent / full);
+  const cheap = gap ** 1.3 * P.short * (f.genre === 'documentary' ? 0 : f.genre === 'horror' ? 0.5 : 1);
+  const seen = Math.max(1e5, Math.min(spent, full * 1.5));
+  return clamp(Math.log10(seen / P.even), -1, P.top) * P.spectacle * spectacleOf(f) - cheap;
+}
+/** How tired this studio's followers are of getting the same film again. Half fades in about seven months. */
+export function repeatDrag(s: GameState, f: Film): number {
+  let n = 0;
+  for (const x of s.studios[f.studioId]!.recent) if (x.genre === f.genre) n += Math.exp((x.week - s.week) / 44) * (x.theme === f.theme ? 1 : 0.4);
+  // A busy studio with many brands is not one voice.
+  return Math.min(2.5, Math.max(0, n - 0.6)) * BAL.marketing.repeat * (s.studios[f.studioId]!.distributorId === null ? 1 : 0.25);
 }
 /** Share of aware people who want to see it. Deterministic for a given film and market state. */
 export function interestFor(s: GameState, f: Film, r: number, campaign: Campaign | null = f.campaign): number {
@@ -134,15 +157,17 @@ export function interestFor(s: GameState, f: Film, r: number, campaign: Campaign
   let match = 0;
   const lead = f.characters.find((c) => c.importance === 'lead' && c.actorId !== null);
   if (lead) match = (s.talent[lead.actorId!]!.assoc[g]! / 100) * star;
-  let x = -2.98;
+  let x = -3.16;
   x += star * 1.15 + match * 0.35 + ((d?.fame ?? 0) / 100) * 0.3;
   x += Math.log(SCOPE_DEFS[f.scope].event) * 0.6;
   x += ((studio.regional[r]! * studio.recognition) / 1e4) * 0.18 + (studio.identity.genre[g] ?? 0) * 0.14 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.2;
-  x += productionPull(f);
-  if (fr) x += ((((fr.popularity / 100) * fr.regional[r]!) / 100) * 1.5 + (fr.loyalty / 100) * 0.25 - (fr.fatigue / 100) * 0.95) * (f.mode === 'spinoff' || f.mode === 'standalone' ? 0.7 : 1);
+  x += productionPull(f) - repeatDrag(s, f);
+  if (f.releaseType !== 'wide') x += BAL.marketing.targeted.pull;
+  if (fr) x += ((((fr.popularity / 100) * fr.regional[r]!) / 100) * 1.35 + (fr.loyalty / 100) * 0.3 + (fr.hype / 100) * 0.35 - (fr.fatigue / 100) * 1.05) * (f.mode === 'spinoff' || f.mode === 'standalone' ? 0.7 : 1);
   if (f.reception) x += (f.reception.critics - 52) * 0.0062 * (['drama', 'documentary', 'thriller'].includes(f.genre) ? 1.5 : 0.9);
   if (f.source === 'book' || f.source === 'graphic' || f.source === 'remake') x += 0.12;
   if (campaign) x += anglePull(s, f, campaign.angle) + clamp(sum(CHANNEL_IDS.map((c) => (campaign.mix[c] ?? 0) * CHANNELS[c].persuasion * Math.min(1.3, channelEffect(s, f, c)))) / 100, 0, 1) * 0.35 + campaign.buzz[r]!;
+  if (f.beats.trailer !== undefined) x += trailerPull(f) * 0.45;
   // A concept either catches or it does not; nobody can say why in advance.
   x += noiseN(s.seedNum, f.id, 41) * 0.55 + noiseN(s.seedNum, f.id, 43, r) * 0.2;
   return clamp(logistic(x), 0.02, 0.72);
@@ -181,6 +206,17 @@ export const leadWeeks = (budget: number) => Math.round(clamp(3 + Math.log10(Mat
 
 export const dealFor = (f: Film, r: number): Deal | null => f.deals.find((d) => d.regions.includes(r)) ?? null;
 
+/** Extra reach from people the studio has hired to run its own campaigns. */
+export const teamBonus = (s: GameState, studioId: number, r: number) => staffSkill(s, studioId, 'marketing') * 0.12 + (REGIONS[r]!.domestic ? 0 : staffSkill(s, studioId, 'international') * 0.2);
+/** How good the first trailer can be: what the film looks like and how people react to it. */
+export const trailerPull = (f: Film): number => clamp(((f.craft?.crowd ?? 58) - 48) / 100 + ((f.craft?.production ?? 60) - 55) / 220, -0.06, 0.32);
+/** Adds newly aware people to the audience of a film that is already playing. */
+export function reached(s: GameState, f: Film, r: number, more: number): void {
+  if (more <= 0) return;
+  const pool = f.release!.pool[r]!;
+  audienceCeiling(s, f, r).forEach((x, i) => (pool[i] = Math.round(pool[i]! + x * more * f.interest[r]!)));
+}
+
 /** One week of campaign. Each region's money comes from whoever holds that territory. */
 export function stepCampaign(s: GameState, f: Film): void {
   const c = f.campaign;
@@ -209,10 +245,13 @@ export function stepCampaign(s: GameState, f: Film): void {
       deal.marketingSpent += d;
       s.distributors[deal.distributorId]!.cash -= d;
     } else spend(s, f, 'marketing', d);
-    const before = awarenessFrom(c.reach[r]!, r);
-    c.reach[r]! += effectiveSpend(s, f, c.mix, (d / REGIONS[r]!.mediaCost) * 1) * REGIONS[r]!.mediaCost;
-    const after = awarenessFrom(c.reach[r]!, r);
-    f.awareness[r] = 1 - (1 - Math.max(f.awareness[r]!, baseAwareness(s, f, r))) * ((1 - after) / (1 - before));
+    const before = awarenessFrom(c.reach[r]!, r, f.releaseType);
+    c.reach[r]! += effectiveSpend(s, f, c.mix, d / REGIONS[r]!.mediaCost) * REGIONS[r]!.mediaCost * (deal ? 1 : 1 + teamBonus(s, f.studioId, r));
+    const after = awarenessFrom(c.reach[r]!, r, f.releaseType);
+    const was = Math.max(f.awareness[r]!, baseAwareness(s, f, r));
+    f.awareness[r] = 1 - (1 - was) * ((1 - after) / (1 - before));
+    // Once the film is out, everyone the campaign still reaches is a new possible viewer.
+    if (f.stage === 'released' && rel.pool[r]) reached(s, f, r, f.awareness[r]! - was);
   }
   refreshInterest(s, f);
 }
@@ -229,5 +268,5 @@ export function plannedAwareness(s: GameState, f: Film, c: Campaign, r: number):
   const per = d / REGIONS[r]!.mediaCost;
   const weeks = leadWeeks(c.budget);
   const reach = effectiveSpend(s, f, c.mix, per / weeks) * weeks * REGIONS[r]!.mediaCost;
-  return combineAwareness(baseAwareness(s, f, r), awarenessFrom(reach, r));
+  return combineAwareness(baseAwareness(s, f, r), awarenessFrom(reach, r, f.releaseType));
 }

@@ -35,7 +35,7 @@ export function criticsScreening(s: GameState, f: Film): void {
   const critics = clamp(Math.round(100 * phi((view - Q.criticMid - (s.market.standard.craft - 63) * Q.standardPull) / Q.criticWidth)), 1, 99);
   const reviews = Math.round((f.scope === 'epic' ? 240 : f.scope === 'moderate' ? 150 : 62) * rng.range(0.75, 1.25));
   f.screened = s.week;
-  f.reception = { critics, reviews, audience: 0, votes: 0, fans: 0, fanVotes: 0, reasons: reasonsFor(s, f) };
+  f.reception = { critics, reviews, audience: 0, votes: 0, fans: 0, fanVotes: 0, history: [], reasons: reasonsFor(s, f) };
 }
 
 function reasonsFor(s: GameState, f: Film): ReviewReason[] {
@@ -79,7 +79,35 @@ export function audienceVerdict(s: GameState, f: Film): void {
   rec.audience = Math.round(clamp(6.35 + (view - crowdBar) / 8.4, 1.2, 9.4) * 10) / 10;
   const fan = f.craft!.total * 0.55 + view * 0.35 + f.script.originality * 0.1;
   rec.fans = Math.round(clamp(3.05 + (fan - craftBar - 62) / 12, 0.6, 4.8) * 10) / 10;
+  noteRatings(s, f);
   std.craft += (f.craft!.total - std.craft) * BAL.quality.standardRate;
   std.crowd += (f.craft!.crowd - std.crowd) * BAL.quality.standardRate;
   if (mismatch > 0.45) rec.reasons.push({ key: 'misleading', good: false, weight: Math.round(mismatch * 100) / 10 });
+}
+
+/** Scores by week, until they stop moving. */
+export function noteRatings(s: GameState, f: Film): void {
+  const r = f.reception!;
+  const now = { week: s.week, critics: r.critics, audience: r.audience, fans: r.fans };
+  const last = r.history[r.history.length - 1];
+  if (last?.week === s.week) r.history.pop();
+  r.history.push(now);
+}
+/** Weeks after opening in which scores still move. Early crowds are fans; everyone else arrives later. */
+export const SETTLE_WEEKS = 8;
+/** How sure each score is: the share of its final movement still to come, 1 at the start and 0 when settled. */
+export const unsettled = (f: Film, week: number) => (f.release ? clamp(1 - (week - f.release.week) / SETTLE_WEEKS, 0, 1) : 0);
+export function driftRatings(s: GameState, f: Film, age: number, rng: ReturnType<typeof rngFor>): void {
+  const r = f.reception!;
+  if (age <= 0 || age > SETTLE_WEEKS || r.history.length === 0) return;
+  const k = 1 - age / (SETTLE_WEEKS + 1);
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  r.audience = r1(clamp(r.audience + rng.normal(f.franchiseId ? -0.03 : 0, 0.07) * k, 1.2, 9.5));
+  r.fans = r1(clamp(r.fans + rng.normal(0, 0.05) * k, 0.5, 4.8));
+  // Late reviews come from smaller outlets and pull the number toward the middle a little.
+  if (age <= 4) {
+    r.critics = Math.round(clamp(r.critics + (55 - r.critics) * 0.012 + rng.normal(0, 1.1) * k, 1, 99));
+    r.reviews += Math.round(r.reviews * 0.05 * k);
+  }
+  noteRatings(s, f);
 }

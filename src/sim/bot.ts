@@ -1,100 +1,189 @@
 /**
- * Headless players. Each one uses only the commands a human has, sees only what the interface shows,
- * and follows one simple business plan. They exist to show that several plans can work and none is automatic.
+ * Headless players. Each one uses only the commands a human has and sees only what the interface shows.
+ * They share the habits of a careful producer: never stake more than the studio can lose, finish what is
+ * started, sell for the best expected net, borrow only against income. What differs is the business plan.
  */
 import * as cmd from '../engine/commands';
 import type { Genre } from '../engine/config/genres';
 import type { Scope, Tone } from '../engine/config/story';
-import { activeFilms, creditLimit, player, rngFor, spendable, sum } from '../engine/core';
+import { activeFilms, filmCost, filmProfit, player, rngFor, spendable, sum } from '../engine/core';
+import type { Concept } from '../engine/gen/concept';
+import { plannedSpend } from '../engine/insight/finance';
+import { marketHeat } from '../engine/systems/boxoffice';
 import { dealFor } from '../engine/systems/marketing';
-import { expectedProducerNet, pickReleaseWeek, planRelease } from '../engine/systems/distribution';
+import { bestFormat, expectedProducerNet, pickReleaseWeek, planRelease } from '../engine/systems/distribution';
 import { missingRoles } from '../engine/systems/production';
 import { roleFit } from '../engine/systems/casting';
 import { type BudgetPreset, exposure, fullBudget, suggestedTotal, usualBudget } from '../engine/systems/budget';
-import type { CastStrategy, Film, GameState, TalentKind } from '../engine/types';
+import { candidates, capacity, inProduction, staffIn, weeklyPayroll } from '../engine/systems/staff';
+import { debt, loanTerms } from '../engine/systems/loans';
+import type { CastStrategy, Decision, Film, GameState, Objective, StaffRole, TalentKind } from '../engine/types';
 
 export interface Policy {
   name: string;
   genres: Genre[];
+  /** Smallest first. The largest one the studio can carry is chosen. */
   scopes: Scope[];
   themes?: string[];
   tone?: Tone;
   strategy: CastStrategy;
-  /** Budget as a multiple of what the story calls for. */
+  /** Budget as a multiple of what the story calls for, and the least worth making it for. */
   level: number;
+  least: number;
   preset: BudgetPreset;
-  /** Share of reachable cash one film may take. */
+  /** Most of the studio's free money one film may put at risk. */
   bet: number;
   slate: number;
+  /** Releases its own films when that looks close to as good. */
   self: boolean;
+  /** Most of a film's cost it will let investors carry. It asks for no more than it needs. */
   investors: number;
-  /** Hands casting to studio staff instead of scouting personally. */
+  objective: Objective;
   delegate?: boolean;
-  /** Seeks sequels to its own hits. */
   series?: boolean;
+  /** Script quality worth another draft. */
+  script: number;
+  /** Signs people it believes in to several films. */
+  pacts?: boolean;
+  /** Borrows against library income to make the next film sooner. */
+  borrows?: boolean;
 }
 export const POLICIES: Policy[] = [
-  { name: 'Low-budget horror', genres: ['horror', 'horror', 'thriller'], scopes: ['contained'], strategy: 'discovery', level: 0.9, preset: 'balanced', bet: 0.5, slate: 3, self: false, investors: 0, series: true },
-  { name: 'Feel-good romcoms', genres: ['comedy'], themes: ['romance', 'marriage', 'friendship'], tone: 'feelgood', scopes: ['contained', 'moderate'], strategy: 'balanced', level: 0.95, preset: 'balanced', bet: 0.55, slate: 3, self: false, investors: 0.2 },
-  { name: 'Diversified indie', genres: ['horror', 'comedy', 'drama', 'thriller', 'scifi'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 0.95, preset: 'balanced', bet: 0.45, slate: 4, self: false, investors: 0.3, series: true },
-  { name: 'Prestige dramas', genres: ['drama', 'documentary', 'drama'], scopes: ['contained', 'moderate'], strategy: 'craft', level: 1, preset: 'balanced', bet: 0.55, slate: 3, self: false, investors: 0.4 },
-  { name: 'Talent discovery', genres: ['drama', 'comedy', 'horror', 'thriller'], scopes: ['contained'], strategy: 'discovery', level: 1.1, preset: 'screen', bet: 0.45, slate: 4, self: false, investors: 0.2 },
-  { name: 'Franchise builder', genres: ['action', 'horror', 'comedy'], scopes: ['contained', 'moderate', 'epic'], strategy: 'balanced', level: 0.95, preset: 'balanced', bet: 0.6, slate: 3, self: false, investors: 0.4, series: true },
-  { name: 'Bigger mainstream', genres: ['action', 'comedy', 'scifi'], scopes: ['contained', 'moderate', 'epic'], strategy: 'stars', level: 1, preset: 'names', bet: 0.95, slate: 1, self: false, investors: 0.7, delegate: true, series: true },
-  { name: 'Self-releaser', genres: ['comedy', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 0.85, preset: 'balanced', bet: 0.4, slate: 3, self: true, investors: 0.2 },
+  { name: 'Low-budget horror', genres: ['horror', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'discovery', level: 1, least: 0.8, preset: 'balanced', bet: 0.3, slate: 3, self: false, investors: 0.2, objective: 'efficient', series: true, script: 62 },
+  { name: 'Feel-good romcoms', genres: ['comedy'], themes: ['romance', 'marriage', 'friendship'], tone: 'feelgood', scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.75, preset: 'balanced', bet: 0.3, slate: 3, self: false, investors: 0.4, objective: 'reach', script: 64 },
+  { name: 'Diversified indie', genres: ['horror', 'comedy', 'drama', 'thriller', 'scifi'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.27, slate: 4, self: false, investors: 0.4, objective: 'reach', series: true, script: 64 },
+  { name: 'Prestige dramas', genres: ['drama', 'drama', 'documentary', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'craft', level: 1.1, least: 0.8, preset: 'balanced', bet: 0.3, slate: 3, self: false, investors: 0.4, objective: 'prestige', script: 70 },
+  { name: 'Talent discovery', genres: ['drama', 'comedy', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'discovery', level: 1.1, least: 0.85, preset: 'screen', bet: 0.27, slate: 4, self: false, investors: 0.3, objective: 'reach', script: 66, pacts: true },
+  { name: 'Franchise builder', genres: ['action', 'horror', 'comedy', 'scifi'], scopes: ['contained', 'moderate', 'epic'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.35, slate: 3, self: false, investors: 0.5, objective: 'franchise', series: true, script: 64, pacts: true, borrows: true },
+  { name: 'Bigger mainstream', genres: ['action', 'comedy', 'scifi', 'musical'], scopes: ['contained', 'moderate', 'epic'], strategy: 'stars', level: 1, least: 0.7, preset: 'names', bet: 0.45, slate: 2, self: false, investors: 0.65, objective: 'reach', series: true, script: 66, borrows: true },
+  { name: 'Self-releaser', genres: ['comedy', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.25, slate: 3, self: true, investors: 0.35, objective: 'efficient', script: 64 },
 ];
+
+/** Money that no film already under way has a claim on. */
+export function freeMoney(s: GameState): number {
+  const live = activeFilms(s).filter((f) => f.studioId === s.playerId);
+  const claimed = sum(live.map((f) => (['preproduction', 'shooting', 'post'].includes(f.stage) ? exposure(f).committed + Math.max(0, f.budget.contingency - f.costs.overrun) * 0.5 : 0)));
+  // Investors' part of a film not yet greenlit is counted once they have agreed to it.
+  const planned = plannedSpend(s) - sum(live.filter((f) => f.stage === 'packaging').map((f) => cmd.investorCash(f)));
+  return player(s).cash - claimed - Math.max(0, planned) - (weeklyPayroll(s) + sum(s.loans.map((l) => l.payment))) * 40;
+}
 
 /** Does everything a player with this plan would do this week. */
 export function act(s: GameState, p: Policy): void {
   const me = player(s);
-  for (const d of s.decisions.slice()) cmd.decide(s, d.id, d.kind === 'distress' && d.options[0]!.id === 'library' ? 'library' : d.kind === 'distress' ? 'rescue' : d.fallback);
+  for (const d of s.decisions.slice()) answer(s, d);
   for (const f of activeFilms(s)) if (f.studioId === me.id) work(s, f, p);
   const mine = activeFilms(s).filter((f) => f.studioId === me.id && !['released', 'scheduled'].includes(f.stage));
-  const size = Math.max(0, me.cash) + creditLimit(s, me) * 0.3;
-  if (mine.length < p.slate && me.cash > 350_000 && (mine.length === 0 || me.cash > 2.5e6)) start(s, p, size);
+  const free = freeMoney(s);
+  if (s.week % 4 === 0) manage(s, p, free);
+  const slate = Math.min(capacity(s) + 1, p.slate + Math.floor(Math.max(0, me.cash) / 80e6));
+  if (mine.length < slate && free > 400_000) start(s, p, free);
 }
-function start(s: GameState, p: Policy, purse: number): void {
-  const rng = rngFor(s, 'ai');
-  if (p.series) {
-    const hit = Object.values(s.franchises).filter((x) => x.ownerId === s.playerId && x.fatigue < 40 && !x.concluded && !activeFilms(s).some((f) => f.franchiseId === x.id));
-    const best = hit.sort((a, b) => b.popularity - a.popularity)[0];
-    if (best && best.popularity > 35) {
-      const c = cmd.draftFranchiseFilm(s, best.id, 'sequel');
-      if (c.ok && usualBudget(s, c.value, p.level) < purse * p.bet) {
-        const f = cmd.createProject(s, c.value, usualBudget(s, c.value, p.level), p.preset);
-        if (f.ok) return setup(s, f.value, p);
-      }
-    }
-    for (const f of Object.values(s.films)) if (f.studioId === s.playerId && f.stage === 'library' && !f.franchiseId && (f.reception?.audience ?? 0) > 6.7 && sum(f.gross) > 15e6) cmd.startFranchise(s, f.id);
+/** Reads each decision the way a careful producer would: spend a little to protect a lot. */
+function answer(s: GameState, d: Decision): void {
+  const cash = player(s).cash;
+  const f = d.filmId === null ? null : s.films[d.filmId]!;
+  const can = (id: string) => d.options.some((o) => o.id === id);
+  let pick = d.fallback;
+  if (d.kind === 'distress') pick = can('library') ? 'library' : 'rescue';
+  else if (d.kind === 'overrun' && can('pay') && (d.data.cost ?? Infinity) < cash * 0.05) pick = 'pay';
+  else if (d.kind === 'awardpush') pick = (d.data.big ?? 2.5e6) < cash * 0.03 ? 'big' : (d.data.small ?? 4e5) < cash * 0.04 ? 'small' : 'none';
+  else if (d.kind === 'extension' && f && f.release) pick = can('accept') ? 'accept' : pick;
+  else if (d.kind === 'agreement' && can('renew') && cash > 20e6) pick = 'renew';
+  if (!can(pick)) pick = d.fallback;
+  if (!cmd.decide(s, d.id, pick).ok) cmd.decide(s, d.id, d.fallback);
+}
+/** The office: hires people once there is work for them, and handles debt. */
+function manage(s: GameState, p: Policy, free: number): void {
+  const me = player(s);
+  const want: [StaffRole, boolean][] = [
+    ['coordinator', inProduction(s) >= capacity(s) - 1 && free > 12e6],
+    ['marketing', p.self && free > 15e6],
+    ['distribution', free > 25e6],
+    ['development', free > 40e6],
+    ['international', p.self && free > 60e6],
+  ];
+  for (const [role, when] of want) {
+    if (!when || staffIn(s, role)) continue;
+    const c = candidates(s, role)[1]!;
+    cmd.hireStaff(s, role, c.name);
   }
+  if (p.self && me.distributorId === null && free > 90e6 && me.commercial >= 30) cmd.openArm(s);
+  if (free > debt(s) * 2) for (const l of s.loans.slice()) cmd.payOff(s, l.id, l.balance);
+  // Borrows only with proof that its films make money, and never more than half of what the bank offers.
+  const done = Object.values(s.films).filter((f) => f.studioId === me.id && f.stage === 'library').slice(-4);
+  if (p.borrows && !s.loans.length && done.length >= 3 && sum(done.map(filmProfit)) > 0 && free < 20e6) {
+    const { most } = loanTerms(s);
+    if (most > 2e6) cmd.borrow(s, most * 0.5);
+  }
+}
+/** A total that keeps the studio's own stake inside its limit, or null when the film cannot be made properly. */
+function affordableTotal(s: GameState, p: Policy, want: number, free: number): number | null {
+  const stake = free * p.bet;
+  const share = Math.min(p.investors, 0.18 + player(s).commercial / 160);
+  const reach = stake / (1 - share);
+  if (reach < want * p.least) return null;
+  return Math.round(Math.min(want, reach));
+}
+function start(s: GameState, p: Policy, free: number): void {
+  const rng = rngFor(s, 'ai');
+  if (p.series && sequel(s, p, free)) return;
+  // Audiences tire of a studio that repeats itself, so whatever it has made least of lately comes first.
+  const recent = [...player(s).recent, ...activeFilms(s).filter((f) => f.studioId === s.playerId)].slice(-5);
+  const fresh = (g: Genre) => 1 / (1 + recent.filter((x) => x.genre === g).length * 0.7);
   for (const scope of p.scopes.slice().reverse()) {
-    const c = cmd.draftConcept(s, { genre: rng.pick(p.genres), scope, format: 'live', ...(p.themes ? { theme: rng.pick(p.themes) } : {}), ...(p.tone ? { tone: p.tone } : {}) });
-    const want = suggestedTotal(c, p.level);
-    // A producer who wants a bigger film than the studio can carry makes it for less, down to half.
-    const reach = (purse * p.bet) / (1 - p.investors);
-    const total = Math.round(Math.max(want * 0.5, Math.min(want, reach)));
-    if (total > reach && scope !== p.scopes[0]) continue;
-    const f = cmd.createProject(s, c, total, p.preset);
+    const genre = rng.weighted(p.genres, fresh);
+    const themes = p.themes?.filter((t) => recent[recent.length - 1]?.theme !== t);
+    // Drafts are free, so it looks at a few and keeps the one the market wants most.
+    let c: Concept | null = null;
+    let best = -1;
+    for (let i = 0; i < 3; i++) {
+      const x = cmd.draftConcept(s, { genre, scope, format: 'live', ...(themes?.length ? { theme: rng.pick(themes) } : {}), ...(p.tone ? { tone: p.tone } : {}) });
+      const heat = marketHeat(s, x);
+      if (heat > best) [best, c] = [heat, x];
+    }
+    const total = affordableTotal(s, p, suggestedTotal(c!, p.level), free);
+    if (total === null) continue;
+    const f = cmd.createProject(s, c!, total, p.preset);
     if (f.ok) setup(s, f.value, p);
     return;
   }
 }
+function sequel(s: GameState, p: Policy, free: number): boolean {
+  for (const f of Object.values(s.films)) if (f.studioId === s.playerId && f.stage === 'library' && !f.franchiseId && (f.reception?.audience ?? 0) > 6.8 && sum(f.gross) > 15e6 && filmProfit(f) > 0) cmd.startFranchise(s, f.id);
+  const ready = Object.values(s.franchises).filter((x) => x.ownerId === s.playerId && x.fatigue < 35 && x.popularity > 30 && !x.concluded && s.week - x.lastRelease > 30 && !activeFilms(s).some((f) => f.franchiseId === x.id));
+  for (const best of ready.sort((a, b) => b.popularity - a.popularity)) {
+    const c = cmd.draftFranchiseFilm(s, best.id, 'sequel');
+    if (!c.ok) continue;
+    // A sequel costs what its story needs plus what the returning people will ask for.
+    const total = affordableTotal(s, p, usualBudget(s, c.value, p.level), free * 1.2);
+    if (total === null) continue;
+    const f = cmd.createProject(s, c.value, total, p.preset);
+    if (f.ok) {
+      setup(s, f.value, p);
+      return true;
+    }
+  }
+  return false;
+}
 function setup(s: GameState, f: Film, p: Policy): void {
-  cmd.setDelegation(s, f.id, { casting: !!p.delegate }, { strategy: p.strategy });
+  cmd.setDelegation(s, f.id, { casting: !!p.delegate }, { strategy: p.strategy, ...(p.objective === 'prestige' ? { style: 'awards' as const } : {}) });
 }
 function work(s: GameState, f: Film, p: Policy): void {
   if (f.stage === 'concept') {
     hire(s, f, 'writer', null, Math.max(30_000, Math.min(spendable(s, player(s)) * 0.1, f.people.development * 1.3)), p);
   } else if (f.stage === 'packaging') {
-    if (f.script.quality < 64 && f.script.drafts < 3 && f.directorId === null) cmd.commissionRevision(s, f.id);
+    if (f.script.quality < p.script && f.script.drafts < 3 && f.directorId === null && cmd.commissionRevision(s, f.id).ok) return;
     if (cmd.greenlightProblems(s, f).some((x) => x.startsWith('The shoot must'))) cmd.setShootDate(s, f.id, s.week + f.plan.preWeeks + 3);
-    if (p.investors && !f.equityFraction) cmd.setInvestors(s, f.id, Math.min(p.investors, cmd.investorTerms(s, f).maxShare));
     staff(s, f, p);
     // The people cost more than planned: move money from the shoot, or find a little more.
     const over = cmd.overBudget(f);
     if (over > 0 && f.directorId !== null) cmd.setBudget(s, f.id, { ...fullBudget(f), cast: sum(f.characters.map((c) => c.salary)), director: f.directorFee, development: Math.max(f.costs.development, 1), contingency: Math.max(0, f.budget.contingency - over) });
-    const g = cmd.greenlight(s, f.id);
-    if (!g.ok && s.week - f.created > 70) cmd.abandon(s, f.id);
+    finance(s, f, p);
+    const own = cmd.greenlightCost(f) - cmd.investorCash(f);
+    const cautious = own < Math.max(0, player(s).cash) * 0.8;
+    const g = cautious ? cmd.greenlight(s, f.id) : { ok: false };
+    if (!g.ok && s.week - f.created > 70 && !cmd.sellProject(s, f.id).ok) cmd.abandon(s, f.id);
   } else if (f.stage === 'preproduction') {
     // An overrun elsewhere can cost a film its people after the greenlight.
     if (missingRoles(f).length || f.directorId === null) {
@@ -102,6 +191,15 @@ function work(s: GameState, f: Film, p: Policy): void {
       staff(s, f, p);
     }
   } else if (f.stage === 'finished' && f.screened !== null) sell(s, f, p);
+  if (['post', 'finished', 'scheduled'].includes(f.stage) && !f.deals.length && filmCost(f) > 1.5e6) cmd.useBeat(s, f.id, 'trailer');
+}
+/** Sells only as much of the film as it takes to keep the studio's own stake inside its limit. */
+function finance(s: GameState, f: Film, p: Policy): void {
+  const cost = cmd.greenlightCost(f) - f.budget.contingency;
+  const limit = Math.max(0, freeMoney(s) + cost - cmd.investorCash(f)) * p.bet;
+  const need = Math.max(0, 1 - limit / Math.max(1, cost));
+  const share = Math.floor(Math.min(need, p.investors, cmd.investorTerms(s, f).maxShare) * 100) / 100;
+  if (Math.abs(share - (f.equityFraction ?? 0)) > 0.02) cmd.setInvestors(s, f.id, share > 0.05 ? share : 0);
 }
 function staff(s: GameState, f: Film, p: Policy): void {
   if (p.delegate || f.script.drafts === 0) return;
@@ -128,10 +226,17 @@ function hire(s: GameState, f: Film, kind: TalentKind, characterId: number | nul
       const n = a.value.negotiation!;
       const o = cmd.offer(s, f.id, t.id, characterId, Math.round(n.ask * [0.87, 0.94, 1][i]!));
       if (!o.ok) break;
-      if (o.value.accepted) return;
+      if (!o.value.accepted) continue;
+      // Someone on the rise is cheapest today.
+      if (p.pacts && kind !== 'writer' && (c === null || c.importance === 'lead') && t.fame < 60 && t.skills[0] > 62 && t.form >= 0) {
+        const deal = cmd.pactTalks(s, t.id, 'multi', 2, 1);
+        if (deal.ok && deal.value.willing && deal.value.terms.signing + deal.value.terms.penalty * 2 < player(s).cash * 0.03) cmd.signAgreement(s, t.id, 'multi', 2, 1);
+      }
+      return;
     }
   }
 }
+const ALL = [0, 1, 2, 3, 4, 5];
 function sell(s: GameState, f: Film, p: Policy): void {
   if (f.deals.length) {
     if (!f.release) cmd.setReleaseDate(s, f.id, pickReleaseWeek(s, f, s.week + 10, 14, 0.8, rngFor(s, 'ai')));
@@ -140,21 +245,21 @@ function sell(s: GameState, f: Film, p: Policy): void {
   }
   const net = (t: Parameters<typeof expectedProducerNet>[2]) => expectedProducerNet(s, f, t).net;
   const offers = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final')).sort((a, b) => net(b.terms) - net(a.terms));
-  const all = [0, 1, 2, 3, 4, 5];
-  const self = planRelease(s, f, all, Math.max(100_000, Math.min(spendable(s, player(s)) * 0.25, 20e6)), 0.75);
+  const purse = Math.max(100_000, Math.min(Math.max(0, freeMoney(s)) * 0.4, 60e6));
+  if (!f.release) cmd.setReleaseType(s, f.id, bestFormat(s, f, ALL, purse));
+  const self = planRelease(s, f, ALL, purse, 0.75);
   const selfNet = self.receipts - self.marketing * 1.05;
   const best = offers[0];
-  if (best && (!p.self || net(best.terms) > selfNet * 1.6)) {
-    if (best.status === 'open') cmd.haggleDistribution(s, best.id, { feePct: best.terms.feePct - 0.03, marketing: best.terms.marketing, minimumGuarantee: best.terms.minimumGuarantee * 1.1 });
-    if (cmd.takeDistribution(s, best.id).ok) return;
+  // Doing it alone puts the studio's own money at risk, so it has to look better by some way.
+  if (best && net(best.terms) > selfNet * (p.self ? 1.15 : 0.7)) {
+    if (best.status === 'open') cmd.haggleDistribution(s, best.id, { feePct: best.terms.feePct - 0.02, marketing: best.terms.marketing, minimumGuarantee: best.terms.minimumGuarantee * 1.05 });
+    cmd.takeDistribution(s, best.id);
     return;
   }
   if (selfNet < 60_000) return void (cmd.recut(s, f.id).ok || cmd.sellDigital(s, f.id));
   if (!f.release && !cmd.setReleaseDate(s, f.id, pickReleaseWeek(s, f, s.week + 10, 16, 0.85, rngFor(s, 'ai'))).ok) return;
-  cmd.setSelfRelease(s, f.id, all.filter((r) => !dealFor(f, r)));
-  const draft = cmd.setCampaign(s, f.id, { budget: self.marketing, angle: 'emotion', mix: cmd.suggestedMix(s, f, self.marketing), holdback: 0.12 });
-  if (!draft.ok) return void cmd.sellDigital(s, f.id);
-  cmd.setCampaign(s, f.id, { budget: self.marketing, angle: cmd.adviseAngle(s, f), mix: draft.value.mix, holdback: 0.12 });
+  cmd.setSelfRelease(s, f.id, ALL.filter((r) => !dealFor(f, r)));
+  if (!cmd.briefCampaign(s, f.id, self.marketing, p.objective).ok) return void cmd.sellDigital(s, f.id);
   cmd.askCircuits(s, f.id);
   for (const o of s.exhibitionOffers.filter((x) => x.filmId === f.id && x.status === 'open')) cmd.takeExhibition(s, o.id);
   if (!cmd.confirmRelease(s, f.id).ok) cmd.sellDigital(s, f.id);

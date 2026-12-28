@@ -4,8 +4,8 @@ import type { Franchise, GameState, Listing, Studio } from '../types';
 import { roundMoney } from './filmmath';
 import { ask, money } from './production';
 
-/** What a series is worth to someone who would keep making it. */
-export const seriesValue = (fr: Franchise) => 2.5e6 * Math.exp(fr.popularity * 0.052) * (1 - fr.fatigue / 260) * (fr.concluded ? 0.7 : 1);
+/** What a series is worth to someone who would keep making it. A name few people know is worth next to nothing. */
+export const seriesValue = (fr: Franchise) => 90e6 * (fr.popularity / 70) ** 5 * (1 - fr.fatigue / 260) * (fr.concluded ? 0.7 : 1);
 const busy = (s: GameState, fr: Franchise) => activeFilms(s).some((f) => f.franchiseId === fr.id);
 export const listingOf = (s: GameState, franchiseId: number): Listing | undefined => s.listings.find((l) => l.franchiseId === franchiseId);
 

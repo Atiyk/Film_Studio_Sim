@@ -1,11 +1,12 @@
 import { BAL } from '../config/balance';
 import { GENRE_DEFS } from '../config/genres';
 import { ARCHETYPES, IMPORTANCE, RELATION_TYPES, TRAITS } from '../config/story';
-import { ageOf, bumpRel, news, relOf, relValue, rngFor, sum } from '../core';
+import { ageOf, bumpRel, filmProfit, libraryLeft, news, relOf, relValue, rngFor, sum } from '../core';
 import { clamp, noise01, noiseN } from '../rng';
 import type { Character, Film, GameState, Negotiation, Studio, Talent, TalentKind } from '../types';
-import { dropPactUse, heldElsewhere, pactPull, pactRate, usePact } from './agreements';
+import { dropPactUse, heldElsewhere, pactFee, pactOf, pactPull, pactRate, usePact } from './agreements';
 import { genreIdx, genreProf, productionNeeds } from './filmmath';
+import { isPartnership } from './partners';
 
 // ---------------------------------------------------------------- calendars
 
@@ -122,7 +123,7 @@ export function interest(s: GameState, t: Talent, f: Film, studio: Studio, c: Ch
   const creative = t.traits.includes('creative');
   const stature = (t.kind === 'writer' ? t.reputation * 0.85 : t.fame * 0.58 + t.reputation * 0.35) * (ambitious ? 1.08 : 1);
   const pull = studio.prestige * 0.36 + studio.commercial * 0.3 + (studio.talentStanding - 50) * 0.2;
-  let score = 54 + (studio.isPlayer ? BAL.difficulty[s.difficulty].appeal : 0);
+  let score = 54;
   score -= stature * 0.78;
   score += add(pull - stature * 0.25, 'Your studio can carry a name like theirs', 'Your studio is still small for someone at this level', 6) + stature * 0.25;
   if (f.script.drafts > 0) score += add((f.script.quality - 54) * 0.62 * (creative ? 1.2 : 1), 'Admires the script', 'Unconvinced by the script');
@@ -142,12 +143,16 @@ export function interest(s: GameState, t: Talent, f: Film, studio: Studio, c: Ch
     const names = f.characters.filter((x) => x.actorId !== null && x.importance === 'lead').map((x) => s.talent[x.actorId!]!);
     if (names.length) score += add((Math.max(...names.map((n) => n.reputation)) - 50) * 0.1, 'Impressed by the cast', 'Cool on the cast');
   }
+  const mate = [f.directorId, f.script.writerId, ...f.characters.map((x) => x.actorId)].find((id) => id !== null && id !== t.id && isPartnership(s, id, t.id));
+  if (mate != null) score += add(5, `Works well with ${s.talent[mate]!.name}`, '');
   const rel = relValue(s, t.id, studio.id);
   score += add(rel * (t.traits.includes('loyal') ? 0.5 : 0.36), 'Good history with your studio', 'Bad blood with your studio');
   if (f.franchiseId) score += add(((s.franchises[f.franchiseId]?.popularity ?? 0) - 40) * 0.12, 'The franchise is a draw', 'Wary of the franchise');
   const last = Math.max(t.debut, ...t.bookings.map((b) => b.end));
   score += add(clamp((s.week - last - 26) / 9, 0, 9), 'Eager to work again', '', 3);
   score += add(pactPull(s, t, studio.id), 'Under agreement with you', 'Has an understanding with another studio');
+  // A signed multi-picture deal is a promise to turn up.
+  if (pactFee(s, t, f, 1) !== null) score += add(24, 'Promised you this film', '');
   score += add((studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 9, 'You are known for films like this', '');
   score += noiseN(s.seedNum, t.id, f.id, 3) * 5.5;
   return { score, willing: score >= BAL.willingness.threshold, reasons: reasons.slice(0, 5) };
@@ -164,19 +169,39 @@ export function marketRate(t: Talent): number {
   return t.lastSalary > 0 ? model * 0.72 + clamp(t.lastSalary, model * 0.35, model * 2.4) * 0.28 : model;
 }
 export const lastInSeries = (s: GameState, franchiseId: number | null, not = -1): Film | null => (franchiseId === null ? null : (s.franchises[franchiseId]?.films.map((id) => s.films[id]).findLast((x) => x && x.id !== not && x.release && sum(x.gross) > 0) ?? null));
-/** What the usual returning company will cost between them: a director, a writer, two leads and two supporting parts. */
+/** What the last film really left its studio, once home income is counted. The part of a hit people feel entitled to. */
+const seriesProfit = (f: Film) => Math.max(0, filmProfit(f) + libraryLeft(f));
+/** What the returning company of the last film will probably ask for between them, on top of ordinary fees. */
 export function seriesBill(s: GameState, franchiseId: number | null): number {
   const last = lastInSeries(s, franchiseId);
-  const S = BAL.salary.seriesShare;
-  return last ? sum(last.gross) * (S.director + S.writer + 2 * S.lead + 2 * S.supporting) : 0;
+  if (!last) return 0;
+  let bill = 0;
+  const add = (t: Talent | undefined, pay: number, k: number) => {
+    if (t && t.retired === null) bill += returnExtra(s, t, last, pay, k, k);
+  };
+  for (const c of last.characters) if (c.actorId !== null && c.importance !== 'minor') add(s.talent[c.actorId], IMPORTANCE[c.importance].pay, BAL.salary.series.profit[c.importance]);
+  if (last.directorId !== null) add(s.talent[last.directorId], 1, BAL.salary.series.profit.director);
+  return Math.round(bill);
 }
-/** Everyone can read the last film's gross, so the people a series depends on ask for a part of it, however small the new budget is. */
+/** Market price plus what being missed is worth. `k` is the share of the last film's profit for the job. */
+function returnExtra(s: GameState, t: Talent, last: Film, pay: number, k: number, weight: number): number {
+  const S = BAL.salary.series;
+  const rate = marketRate(t) * pay;
+  const fr = s.franchises[last.franchiseId ?? -1];
+  const known = fr?.characters.find((x) => x.actorId === t.id)?.popularity ?? 40;
+  const importance = clamp(((fr?.popularity ?? 30) / 100) * (known / 65), 0, 1.4) * clamp(weight / S.profit.lead, 0.4, 1);
+  // Someone who likes working here asks for less of it, and someone with other offers for more.
+  const ties = clamp(1.05 - relValue(s, t.id, last.studioId) / 220 + t.bookings.filter((b) => b.end > s.week).length * 0.06, 0.6, 1.3);
+  return (rate * S.premium * importance + Math.min(rate * S.most, seriesProfit(last) * k * importance)) * ties;
+}
+/** What someone adds to their price because the series needs them. Nothing for a newcomer. */
 export function seriesWorth(s: GameState, t: Talent, f: Film, c: Character | null): number {
   const last = lastInSeries(s, f.franchiseId, f.id);
-  if (!last) return 0;
-  const S = BAL.salary.seriesShare;
+  if (!last || f.mode === 'reboot') return 0;
   const back = c ? isOriginalActor(s, t, c, f) : t.kind === 'director' ? last.directorId === t.id : last.script.writerId === t.id;
-  return sum(last.gross) * (t.kind === 'actor' ? S[c?.importance ?? 'minor'] : S[t.kind]) * (back ? 1 : S.newcomer);
+  if (!back) return 0;
+  const k = BAL.salary.series.profit[t.kind === 'actor' ? (c?.importance ?? 'minor') : t.kind];
+  return returnExtra(s, t, last, c ? IMPORTANCE[c.importance].pay : 1, k, k);
 }
 /** Talent scales its price to the size of the production and to how much they want the part. */
 export function openingAsk(s: GameState, t: Talent, f: Film, studio: Studio, c: Character | null): { ask: number; floor: number } {
@@ -188,11 +213,17 @@ export function openingAsk(s: GameState, t: Talent, f: Film, studio: Studio, c: 
   const busy = 1 + Math.min(0.3, t.bookings.filter((b) => b.end > s.week).length * 0.09);
   const greed = t.traits.includes('mercenary') ? 1.18 : 1;
   const role = c ? IMPORTANCE[c.importance].pay : 1;
-  const lev = studio.isPlayer ? 1 - BAL.difficulty[s.difficulty].leverage : 1;
-  const ask = Math.max(marketRate(t) * scale * passion * busy * role, seriesWorth(s, t, f, c)) * greed * lev * pactRate(s, t, studio.id);
+  // A price agreed in advance is the price. Nobody reopens it because the last film was a hit.
+  const agreed = pactFee(s, t, f, role);
+  if (agreed !== null) return { ask: nice(agreed), floor: Math.round(nice(agreed) * 0.97) };
+  const ask = (marketRate(t) * scale * passion * busy * role + seriesWorth(s, t, f, c)) * greed * pactRate(s, t, studio.id) * (1 - backendDiscount(s, f, t));
   const gap = lerp01(BAL.salary.floorMin, BAL.salary.floorMax, noise01(s.seedNum, t.id, f.id, 21)) - (t.traits.includes('confident') ? -0.03 : 0) - clamp(relValue(s, t.id, studio.id), 0, 60) / 900;
   return { ask: nice(ask), floor: Math.round(ask * Math.min(0.97, gap)) };
 }
+/** Share of the studio's profit on this film offered to someone. */
+export const backendPct = (f: Film, talentId: number) => f.backend.find((b) => b.talentId === talentId)?.pct ?? 0;
+/** How far a profit share brings the fee down. People trust the promise more from a studio that has made money before. */
+export const backendDiscount = (s: GameState, f: Film, t: Talent) => Math.min(0.35, backendPct(f, t.id) * (1.1 + s.studios[f.studioId]!.commercial / 60));
 const lerp01 = (a: number, b: number, t: number) => a + (b - a) * t;
 export function nice(x: number): number {
   const step = x >= 5e6 ? 250_000 : x >= 1e6 ? 50_000 : x >= 100_000 ? 5_000 : 1_000;
@@ -247,6 +278,7 @@ export function makeOffer(s: GameState, n: Negotiation, offer: number, stream: '
   if (short > 0.4) bumpRel(s, t.id, f.studioId, -4);
   if (n.attempts >= S.maxAttempts) {
     n.status = 'dead';
+    f.backend = f.backend.filter((b) => b.talentId !== t.id);
     bumpRel(s, t.id, f.studioId, -3);
   }
   return false;
@@ -267,6 +299,8 @@ export function sign(s: GameState, f: Film, t: Talent, c: Character | null, fee:
   }
   if (f.stage === 'preproduction') f.castPromise = Math.max(f.costs.talent, f.castPromise) + fee;
   usePact(s, t, f.studioId, f.id);
+  const share = pactOf(s, t);
+  if (share && share.studioId === f.studioId && share.backend > 0 && share.used.includes(f.id) && !backendPct(f, t.id)) f.backend.push({ talentId: t.id, pct: share.backend });
   t.lastSalary = Math.round(fee / (c ? IMPORTANCE[c.importance].pay : 1));
   bumpRel(s, t.id, f.studioId, 1.5);
   if (t.fame > 62 && fee > 6e6 && (!c || c.importance === 'lead')) {
@@ -294,6 +328,7 @@ export function release(s: GameState, f: Film, characterId: number | null): Tale
   }
   if (t) {
     removeBooking(t, f.id);
+    f.backend = f.backend.filter((b) => b.talentId !== t!.id);
     dropPactUse(s, t, f.id);
   }
   return t;

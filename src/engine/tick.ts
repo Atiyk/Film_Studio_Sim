@@ -2,7 +2,12 @@ import { BAL } from './config/balance';
 import { weekOfYear } from './config/calendar';
 import { NG } from './config/genres';
 import { INDIE_SEEDS } from './config/studios';
-import { activeFilms, book, calendarYear, creditLimit, news, newId, rngFor, sum, vec, yearName } from './core';
+import { activeFilms, book, calendarYear, creditLimit, news, newId, rngFor, spendable, sum, vec, yearName } from './core';
+import { autoBeats } from './systems/beats';
+import { campaignFrom, planBrief } from './systems/brief';
+import { stepLoans } from './systems/loans';
+import { staffSkill, weeklyPayroll } from './systems/staff';
+import { writeYearbook } from './systems/yearbook';
 import { makeStudio } from './gen/world';
 import { clamp } from './rng';
 import type { Film, GameState, Studio } from './types';
@@ -83,6 +88,7 @@ function runWeek(s: GameState): TickReport {
 
   // 4. Campaigns run and dated films open.
   for (const f of activeFilms(s)) {
+    autoBeats(s, f);
     if (!f.release) continue;
     if (f.stage === 'scheduled') {
       prepareRelease(s, f, rngFor(s, 'ai'));
@@ -167,11 +173,23 @@ function delegateWork(s: GameState, me: Studio): void {
   const rng = rngFor(s, 'ai');
   for (const f of activeFilms(s)) {
     if (f.studioId !== me.id) continue;
-    if (f.delegate.casting && (f.stage === 'packaging' || f.stage === 'preproduction') && f.purse > 0 && (missingRoles(f).length || f.directorId === null)) castStep(s, f, f.purse, 0.92);
-    if (f.delegate.writing && f.stage === 'concept') hireWriter(s, f, Math.max(12_000, f.people.development), 0.9);
+    if (f.delegate.casting && (f.stage === 'packaging' || f.stage === 'preproduction') && f.purse > 0 && (missingRoles(f).length || f.directorId === null)) castStep(s, f, f.purse, 0.8 + staffSkill(s, me.id, 'casting') * 0.24);
+    if (f.delegate.writing && f.stage === 'concept') hireWriter(s, f, Math.max(12_000, f.people.development), 0.8 + staffSkill(s, me.id, 'development') * 0.24);
     if (f.delegate.writing && f.stage === 'packaging' && f.script.quality < 56 && f.script.drafts < 3 && f.directorId === null && f.characters.every((c) => c.actorId === null) && f.script.writerId !== null && s.talent[f.script.writerId]!.retired === null && f.costs.development + revisionCost(f) <= f.people.development * 1.02) startRevision(s, f);
+    if (f.delegate.marketing && !f.delegate.release) delegateCampaign(s, f);
     if (f.delegate.release && f.stage === 'finished' && f.screened !== null) autoRelease(s, me, f, rng);
   }
+}
+
+/** Sets the campaign from the player's brief as soon as there is a date and territories to sell. */
+export function delegateCampaign(s: GameState, f: Film): boolean {
+  if (!f.release?.selfReleased.length || (f.stage !== 'finished' && f.stage !== 'scheduled') || f.campaign) return false;
+  const p = planBrief(s, f, f.brief.budget, f.brief.objective);
+  if (spendable(s, s.studios[f.studioId]!) < p.budget) return false;
+  f.campaign = campaignFrom(s, f, p);
+  refreshInterest(s, f);
+  noteForecast(s, f, f.release.bookings.length ? 'booked' : 'plan');
+  return true;
 }
 
 function recordWeek(s: GameState, running: Film[]): void {
@@ -213,11 +231,9 @@ function recordWeek(s: GameState, running: Film[]): void {
   }
 }
 
-export const weeklyOverhead = (s: GameState, st: Studio): number => {
-  const projects = activeFilms(s).filter((f) => f.studioId === st.id).length;
-  if (st.isPlayer) return Math.round(BAL.production.overheadPerWeek * (1 + st.commercial / 9 + st.prestige / 40) + projects * BAL.production.overheadPerProject * (1 + st.commercial / 10) + (st.distributorId !== null ? 180_000 : 0));
-  return Math.round(st.ai!.slate * (4_000 + Math.exp(st.ai!.budgetMu) * 0.0013) + (st.distributorId !== null ? 150_000 + Math.exp(st.ai!.budgetMu) * 0.006 : 0));
-};
+/** What a studio's standing staff cost each week. The player pays exactly for the people they have hired. */
+export const weeklyOverhead = (s: GameState, st: Studio): number =>
+  st.isPlayer ? weeklyPayroll(s) : Math.round(st.ai!.slate * (4_000 + Math.exp(st.ai!.budgetMu) * 0.0013) + (st.distributorId !== null ? 150_000 + Math.exp(st.ai!.budgetMu) * 0.006 : 0));
 
 function overheads(s: GameState, stop: (x: Stop) => void): void {
   for (const d of Object.values(s.distributors)) {
@@ -230,8 +246,9 @@ function overheads(s: GameState, stop: (x: Stop) => void): void {
   }
   for (const st of Object.values(s.studios)) {
     if (st.closed !== null) continue;
-    book(s, st, -weeklyOverhead(s, st), 'Overhead', 'overhead');
-    if (st.cash < 0) book(s, st, st.cash * (st.isPlayer ? BAL.difficulty[s.difficulty].interest : 0.0014), 'Interest on credit', 'finance');
+    book(s, st, -weeklyOverhead(s, st), st.isPlayer ? 'Payroll' : 'Overhead', st.isPlayer ? 'payroll' : 'overhead');
+    if (st.isPlayer) stepLoans(s);
+    if (st.cash < 0) book(s, st, st.cash * (st.isPlayer ? BAL.difficulty[s.difficulty].interest : 0.0014), 'Interest on credit', 'interest');
     const limit = creditLimit(s, st);
     if (st.cash < -limit) {
       st.distressWeeks++;
@@ -256,7 +273,7 @@ function distress(s: GameState, st: Studio): void {
     body: `${st.name} is past its credit limit. Without new money the studio closes in ${BAL.finance.distressWeeks - st.distressWeeks + 1} weeks.`,
     options: [
       ...(lib.length ? [{ id: 'library', label: `Sell future library income`, detail: `Raises $${(value / 1e6).toFixed(1)}M now. You keep the films, not what they earn from here.` }] : []),
-      { id: 'rescue', label: 'Take a rescue loan', detail: 'Clears the debt to half your limit. Costs a fifth of your reputation. Harder to get each time.' },
+      { id: 'rescue', label: 'Take a rescue loan', detail: 'Clears the overdraft to half your limit. You repay it weekly over three years at a high rate, and lose a fifth of your reputation.' },
       { id: 'hold', label: 'Hold on', detail: 'Bet on money already on its way.' },
     ],
     fallback: 'hold',
@@ -267,6 +284,7 @@ function distress(s: GameState, st: Studio): void {
 
 /** Year end: people age, studios rise, fail and arrive, and old records are trimmed. */
 function endYear(s: GameState): void {
+  writeYearbook(s);
   yearlyTalent(s);
   const rng = rngFor(s, 'ai');
   for (const st of Object.values(s.studios)) {
@@ -368,6 +386,7 @@ function prune(s: GameState): void {
     f.release.promised = [];
     f.release.chainScreens = [];
     f.tracking = f.tracking.slice(-24);
+    if (f.reception && f.studioId !== s.playerId && f.reception.history.length > 2 && old > 20) f.reception.history = [f.reception.history[0]!, f.reception.history[f.reception.history.length - 1]!];
     if (old > 52 && f.studioId !== s.playerId) {
       f.release.daily = f.release.daily.slice(0, 7);
       f.incidents = f.incidents.slice(-2);

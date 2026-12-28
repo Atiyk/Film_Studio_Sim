@@ -5,6 +5,7 @@ import { TRAIT_IDS, type Trait } from '../config/story';
 import { ageOf, bumpRel, news, newId, rngFor, sum } from '../core';
 import { personName } from '../gen/names';
 import { clamp, type Rng } from '../rng';
+import { isPartnership, noteTeam } from './partners';
 import type { Film, GameState, Gender, Talent, TalentKind } from '../types';
 import { genreIdx } from './filmmath';
 
@@ -170,7 +171,13 @@ export function careerEffects(s: GameState, film: Film): void {
   const mood = film.environment * 9 + clamp(hit, -1, 1.5) * 4 + (rec.critics - 50) * 0.06;
   for (const { t, weight } of people) if (weight > 0.2) bumpRel(s, t.id, studio, mood * (0.6 + weight * 0.4) * (t.traits.includes('loyal') ? 1.35 : 1) + 2, 1);
   const core = people.filter((p) => p.weight > 0.3);
-  for (let i = 0; i < core.length; i++) for (let j = i + 1; j < core.length; j++) bumpRel(s, core[i]!.t.id, core[j]!.t.id, film.environment * 11 + clamp(hit, -0.6, 1) * 3 + rng.normal(0, 5) + (core[i]!.t.traits.includes('reserved') ? -1 : 1.5), 1);
+  for (let i = 0; i < core.length; i++)
+    for (let j = i + 1; j < core.length; j++) {
+      const [a, b] = [core[i]!.t.id, core[j]!.t.id];
+      const was = isPartnership(s, a, b);
+      bumpRel(s, a, b, film.environment * 11 + clamp(hit, -0.6, 1) * 3 + rng.normal(0, 5) + (core[i]!.t.traits.includes('reserved') ? -1 : 1.5), 1);
+      noteTeam(s, film, a, b, was);
+    }
 }
 
 /** Once a year: aging, drift, fading fame, retirements and arrivals. */

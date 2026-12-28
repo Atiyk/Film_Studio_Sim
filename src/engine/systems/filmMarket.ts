@@ -33,7 +33,7 @@ export function bidAsOffer(s: GameState, f: Film): DistributionOffer | null {
   const plan = planRelease(s, f, regions, Math.max(1e5, m.bid.marketing), 1);
   const reach: DistributionOffer['terms']['reach'] = [0, 0, 0, 0, 0, 0];
   for (const r of regions) reach[r] = idealScreens(plan.opening[r]!, r, d.leverage);
-  return { id: newId(s), filmId: f.id, distributorId: d.id, terms: { regions, feePct: m.bid.feePct, marketing: m.bid.marketing, recoupPct: 1, minimumGuarantee: m.bid.minimumGuarantee, reach, timing: 'distributor', rightsYears: 12 }, limitFee: 0, limitMarketing: 0, limitMg: 0, countered: false, status: 'open', expires: s.week + 1, note: '' };
+  return { id: newId(s), filmId: f.id, distributorId: d.id, terms: { regions, feePct: m.bid.feePct, marketing: m.bid.marketing, recoupPct: 1, minimumGuarantee: m.bid.minimumGuarantee, reach, timing: 'distributor', format: 'wide', rightsYears: 12 }, limitFee: 0, limitMarketing: 0, limitMg: 0, countered: false, status: 'open', expires: s.week + 1, note: '' };
 }
 /** Clears a film off the market and says how the player's bid went. */
 export function closeListing(s: GameState, f: Film): void {

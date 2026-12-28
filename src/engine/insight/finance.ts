@@ -1,12 +1,16 @@
 import { REGIONS } from '../config/regions';
-import { activeFilms, creditLimit, filmCost, filmProfit, player, sum } from '../core';
+import { activeFilms, creditLimit, filmCost, filmProfit, libraryLeft, player, sum } from '../core';
+import { projectValue } from '../commands';
+import { debt } from '../systems/loans';
+import { seriesValue } from '../systems/rights';
+import { weeklyPayroll } from '../systems/staff';
 import { entitlement, forecast } from '../systems/boxoffice';
 import { exposure } from '../systems/budget';
 import { talentCommitments } from '../systems/casting';
 import { pactPenalty } from '../systems/agreements';
 import { dealFor } from '../systems/marketing';
-import { libraryBy, projectedAncillary } from '../systems/results';
-import type { Film, GameState } from '../types';
+import { libraryBy, projectedAncillary, yearlyLicence } from '../systems/results';
+import type { Film, GameState, LedgerKind } from '../types';
 
 export interface Horizon {
   /** Weeks from now, in steps of `step`. */
@@ -17,7 +21,9 @@ export interface Horizon {
   retainers: number;
   /** Penalties due if promised multi-picture films are never made. */
   penalties: number;
-  overhead: number;
+  payroll: number;
+  /** Loan payments, interest included. */
+  loans: number;
   theatrical: number;
   distribution: number;
   library: number;
@@ -58,7 +64,7 @@ const STEP = 4;
  * Cash over the next year if every commitment is met, nothing new is started and films perform as the trade
  * expects. Expected money is an estimate and is never mixed into the ledger.
  */
-export function outlook(s: GameState, overheadPerWeek: number, weeks = 52): Horizon {
+export function outlook(s: GameState, weeks = 52): Horizon {
   const st = player(s);
   const n = Math.ceil(weeks / STEP);
   const flow = Array.from({ length: n }, () => 0);
@@ -67,8 +73,16 @@ export function outlook(s: GameState, overheadPerWeek: number, weeks = 52): Hori
     const b = Math.max(a + 1, to - s.week);
     for (let w = a; w < b; w++) if (w < n * STEP) flow[Math.floor(w / STEP)]! += amount / (b - a);
   };
-  const h: Horizon = { points: [], step: STEP, production: 0, marketing: 0, retainers: 0, penalties: 0, overhead: overheadPerWeek * weeks, theatrical: 0, distribution: 0, library: 0, low: { week: s.week, cash: st.cash } };
-  put(-h.overhead, s.week, s.week + weeks);
+  const h: Horizon = { points: [], step: STEP, production: 0, marketing: 0, retainers: 0, penalties: 0, payroll: weeklyPayroll(s) * weeks, loans: 0, theatrical: 0, distribution: 0, library: 0, low: { week: s.week, cash: st.cash } };
+  put(-h.payroll, s.week, s.week + weeks);
+  if (s.loans.length) {
+    // Close enough for a forecast: level payments until each loan is gone.
+    for (const l of s.loans) {
+      const left = Math.min(weeks, Math.ceil(l.balance / Math.max(1, l.payment - l.balance * l.rate * 0.5)));
+      h.loans += l.payment * left;
+      put(-l.payment * left, s.week, s.week + left);
+    }
+  }
   for (const a of Object.values(s.agreements)) {
     if (a.studioId !== s.playerId) continue;
     const left = Math.max(0, Math.min(weeks, a.end - s.week));
@@ -164,3 +178,43 @@ export function trouble(s: GameState, h: Horizon): 'limit' | 'credit' | null {
 }
 /** What the player has promised to spend on films that are not greenlit yet. Nothing is owed until they are. */
 export const plannedSpend = (s: GameState) => sum(activeFilms(s).filter((f) => f.studioId === s.playerId && ['concept', 'writing', 'packaging'].includes(f.stage)).map((f) => Math.max(0, (f.authorized ?? 0) - f.costs.development) + Math.max(0, talentCommitments(f) - f.people.director - f.people.cast)));
+
+export interface Worth {
+  cash: number;
+  /** Bank loans and money drawn on the credit line. */
+  debt: number;
+  /** Home income finished films still owe, plus what old favorites keep earning. */
+  catalogue: number;
+  series: number;
+  /** Scripts and rights nobody has filmed yet, at what a buyer would pay. */
+  scripts: number;
+  total: number;
+}
+/** Years of licence income a buyer pays for. */
+const LICENCE_YEARS = 6;
+export const catalogueValue = (f: Film): number => Math.round(libraryLeft(f) * 0.8 + yearlyLicence(f) * LICENCE_YEARS * (1 - f.equity.share));
+/** What the studio would fetch today. Films still being made count for nothing until they earn, which is how lenders see it. */
+export function worth(s: GameState): Worth {
+  const cash = Math.max(0, player(s).cash);
+  const owed = debt(s);
+  let catalogue = 0;
+  let scripts = 0;
+  for (const f of Object.values(s.films)) {
+    if (f.studioId !== s.playerId) continue;
+    catalogue += catalogueValue(f);
+    if (f.stage === 'packaging' && f.script.drafts > 0) scripts += projectValue(s, f);
+  }
+  const series = sum(Object.values(s.franchises).filter((x) => x.ownerId === s.playerId).map((x) => seriesValue(x)));
+  return { cash, debt: owed, catalogue, series, scripts, total: cash - owed + catalogue + series + scripts };
+}
+/**
+ * Production money the studio could put up every year without borrowing: a year of ordinary income, less what
+ * it pays whether or not it makes films, plus a third of the cash it holds. Null until there is a year to judge.
+ */
+export function sustainableSpend(s: GameState): number | null {
+  const last = s.books.slice(-5, -1);
+  if (last.length < 4) return null;
+  const flow = (k: LedgerKind) => sum(last.map((q) => q.flows[k] ?? 0));
+  const income = flow('receipts') + flow('library') + flow('payout') + flow('participation') + flow('marketing');
+  return Math.max(0, Math.round((income + flow('payroll') + flow('interest') + flow('overhead') + Math.max(0, player(s).cash) / 3) / 1e5) * 1e5);
+}
