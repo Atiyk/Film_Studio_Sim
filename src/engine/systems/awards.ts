@@ -1,114 +1,212 @@
 import { yearIndex } from '../config/calendar';
-
+import type { Genre } from '../config/genres';
 import { bumpRel, calendarYear, news, rngFor, sum } from '../core';
-import { clamp } from '../rng';
-import type { AwardRecord, Film, GameState } from '../types';
+import { clamp, noiseN, type Rng } from '../rng';
+import type { AwardRecord, AwardShow, Film, GameState } from '../types';
 import { ask } from './production';
 
-export const CEREMONY = 'The Lanterns';
-
 type Nominee = { filmId: number; talentId: number | null };
-const inYear = (f: Film, y: number) => f.release !== null && f.reception !== null && f.release.weeks.length > 0 && yearIndex(f.release.week) === y;
+interface ShowDef {
+  name: string;
+  short: string;
+  /** Week of the year the nominees are named, and the week of the ceremony. */
+  nominations: number;
+  ceremony: number;
+  /** How much a win moves careers and studios. */
+  weight: number;
+  /** Extra points by genre, for a film's tone, and for being widely seen. */
+  taste: Partial<Record<Genre, number>>;
+  seen: number;
+  original: number;
+  franchise: number;
+  campaign: [number, number];
+}
+/**
+ * Two ceremonies honour the previous calendar year. Both judge the same work, so strong films tend to do
+ * well at both, but the voters differ: the Meridians like films people saw, the Laurels like daring ones.
+ */
+export const SHOWS: Record<'meridian' | 'laurel', ShowDef> = {
+  meridian: { name: 'Meridian Awards', short: 'Meridians', nominations: 52, ceremony: 2, weight: 0.6, taste: { drama: 2, musical: 2, comedy: 1 }, seen: 1, original: 0.03, franchise: -1.5, campaign: [250_000, 1_200_000] },
+  laurel: { name: 'Laurel Awards', short: 'Laurels', nominations: 5, ceremony: 11, weight: 1, taste: { drama: 4, musical: 1, documentary: 1, thriller: 0, scifi: -1.5, comedy: -2.5, action: -4, horror: -4 }, seen: 0.45, original: 0.09, franchise: -4, campaign: [400_000, 2_500_000] },
+};
+export const showName = (x: AwardShow) => (x === 'lanterns' ? 'The Lanterns' : SHOWS[x].name);
+const TOP = new Set(['Best Picture', 'Best Drama', 'Best Comedy or Musical', 'Best Director']);
 
-/** Nominations for the previous year's releases. Winners are drawn at the ceremony. */
-export function nominate(s: GameState): void {
-  const y = yearIndex(s.week) - 1;
+const inYear = (f: Film, y: number) => f.release !== null && f.reception !== null && f.release.weeks.length > 0 && yearIndex(f.release.week) === y;
+/** Comedy or musical by content, as the Meridians divide them: genre first, then how the film plays. */
+export const isLight = (f: Film) => f.genre === 'musical' || f.genre === 'comedy' || (f.genre2 === 'comedy' && ['feelgood', 'satirical'].includes(f.tone)) || (f.genre2 === 'musical' && f.tone === 'feelgood');
+export const isAdapted = (f: Film) => ['book', 'graphic', 'remake', 'franchise'].includes(f.source);
+const isFeature = (f: Film) => f.genre !== 'documentary' && f.format === 'live';
+
+/** Films already eligible for the next ceremony of this show, for the calendar. */
+export function nextDates(week: number): { show: 'meridian' | 'laurel'; what: 'nominations' | 'ceremony'; week: number }[] {
+  const y = yearIndex(week);
+  const out: ReturnType<typeof nextDates> = [];
+  for (const show of ['meridian', 'laurel'] as const)
+    for (const what of ['nominations', 'ceremony'] as const)
+      for (let k = 0; k < 3; k++) {
+        const w = (y + k) * 52 + SHOWS[show][what] - 1;
+        // Honours need a finished year behind them: nothing happens before the end of Year 1.
+        if (w >= week && w >= 51) {
+          out.push({ show, what, week: w });
+          break;
+        }
+      }
+  return out.sort((a, b) => a.week - b.week);
+}
+
+export function nominate(s: GameState, show: 'meridian' | 'laurel'): AwardRecord | null {
+  const D = SHOWS[show];
+  // The Meridians name their nominees in the last week of the year itself.
+  const y = D.nominations > D.ceremony ? yearIndex(s.week) : yearIndex(s.week) - 1;
   const films = Object.values(s.films).filter((f) => inYear(f, y) && !f.archival && f.craft);
-  if (films.length < 8) return;
-  const rng = rngFor(s, 'reception');
-  const lean = (f: Film) => ({ drama: 5, musical: 2, documentary: 1, thriller: 0, scifi: -2, comedy: -3, action: -5, horror: -6 })[f.genre] + (['serious', 'inspirational'].includes(f.tone) ? 2 : 0) + (f.franchiseId ? -4 : 0);
-  const seen = (f: Film) => clamp(Math.log10(Math.max(1, sum(f.gross)) / 1e6) * 2, -2, 5);
-  const top = <T extends Nominee>(list: { n: T; v: number }[], k = 5): Nominee[] => list.sort((a, b) => b.v - a.v).slice(0, k).map((x) => ({ filmId: x.n.filmId, talentId: x.n.talentId }));
-  const film = (score: (f: Film) => number, filter: (f: Film) => boolean = () => true) => top(films.filter(filter).map((f) => ({ n: { filmId: f.id, talentId: null }, v: score(f) + rng.normal(0, 3) })));
-  const roles = (importance: 'lead' | 'supporting', gender: 'f' | 'm') =>
-    top(
-      films.flatMap((f) =>
-        f.characters
-          .filter((c) => c.importance === importance && c.actorId !== null && s.talent[c.actorId]!.gender === gender && f.format === 'live' && f.genre !== 'documentary')
-          .map((c) => ({ n: { filmId: f.id, talentId: c.actorId }, v: (c.perf ?? 0) + (f.reception!.critics - 50) * 0.14 + lean(f) * 0.7 + s.talent[c.actorId!]!.reputation * 0.06 + rng.normal(0, 3) })),
-      ),
-    );
-  const quality = (f: Film) => f.craft!.total + (f.reception!.critics - 50) * 0.22 + lean(f) + seen(f);
-  const cats: [string, Nominee[]][] = [
-    ['Best Picture', film(quality, (f) => f.genre !== 'documentary')],
-    ['Best Director', top(films.map((f) => ({ n: { filmId: f.id, talentId: f.directorId }, v: f.craft!.direction + quality(f) * 0.25 + rng.normal(0, 3) })))],
-    ['Best Actor', roles('lead', 'm')],
-    ['Best Actress', roles('lead', 'f')],
-    ['Best Supporting Actor', roles('supporting', 'm')],
-    ['Best Supporting Actress', roles('supporting', 'f')],
-    ['Best Screenplay', top(films.map((f) => ({ n: { filmId: f.id, talentId: f.script.writerId }, v: f.script.quality + f.script.originality * 0.12 + lean(f) * 0.5 + rng.normal(0, 3) })))],
-    ['Best Documentary', film(quality, (f) => f.genre === 'documentary')],
-    ['Best Animated Feature', film(quality, (f) => f.format === 'animation')],
-    ['Best Comedy', film((f) => f.craft!.total * 0.5 + f.craft!.crowd * 0.5, (f) => f.genre === 'comedy' || f.genre2 === 'comedy')],
-    ['Best Action Film', film((f) => f.craft!.total * 0.5 + f.craft!.crowd * 0.5, (f) => f.genre === 'action')],
-    ["People's Choice", film((f) => f.reception!.audience * 8 + Math.log10(Math.max(10, sum(f.gross))) * 6)],
-    ['Breakout Performer', top(films.flatMap((f) => f.characters.filter((c) => c.importance !== 'minor' && c.actorId !== null && s.week - s.talent[c.actorId]!.debut < 52 * 7).map((c) => ({ n: { filmId: f.id, talentId: c.actorId }, v: (c.perf ?? 0) + seen(f) * 1.5 + rng.normal(0, 4) }))))],
-  ];
-  const rec: AwardRecord = { year: calendarYear(s) - 1, week: s.week, categories: [] };
+  if (films.length < 25) return null;
+  const salt = show === 'meridian' ? 811 : 977;
+  /** Buzz the whole season shares, plus this body's own view. Same work, different voters. */
+  const mood = (id: number, k: number) => noiseN(s.seedNum, id, 700 + k) * 1.8 + noiseN(s.seedNum, id, salt + k) * 1.9;
+  const seen = (f: Film) => clamp(Math.log10(Math.max(1, sum(f.gross)) / 1e6) * 2, -2, 5) * D.seen;
+  const lean = (f: Film) => (D.taste[f.genre] ?? 0) + (['serious', 'inspirational'].includes(f.tone) ? 1.5 : 0) + (f.franchiseId ? D.franchise : 0) + (f.script.originality - 50) * D.original;
+  const quality = (f: Film) => f.craft!.total + (f.reception!.critics - 50) * 0.2 + lean(f) + seen(f) + mood(f.id, 0) + push(f);
+  const push = (f: Film) => (s.studios[f.studioId]!.ai ? (s.studios[f.studioId]!.ai!.taste - 0.4) * 2 : 0);
+  const pick = (list: { n: Nominee; v: number }[]): Nominee[] => {
+    const out: Nominee[] = [];
+    for (const { n } of list.sort((a, b) => b.v - a.v)) {
+      if (out.some((m) => (n.talentId !== null ? m.talentId === n.talentId : m.filmId === n.filmId))) continue;
+      out.push(n);
+      if (out.length === 5) break;
+    }
+    return out;
+  };
+  const film = (fits: (f: Film) => boolean, score: (f: Film) => number = quality) => pick(films.filter(fits).map((f) => ({ n: { filmId: f.id, talentId: null }, v: score(f) })));
+  const person = (get: (f: Film) => number | null, score: (f: Film) => number, k: number, fits: (f: Film) => boolean = () => true) => pick(films.filter((f) => fits(f) && get(f) !== null).map((f) => ({ n: { filmId: f.id, talentId: get(f) }, v: score(f) + quality(f) * 0.25 + mood(get(f)!, k) })));
+  const role = (importance: 'lead' | 'supporting', gender: 'f' | 'm', fits: (f: Film) => boolean = () => true) =>
+    pick(films.filter((f) => isFeature(f) && fits(f)).flatMap((f) => f.characters.filter((c) => c.importance === importance && c.actorId !== null && s.talent[c.actorId]?.gender === gender).map((c) => ({ n: { filmId: f.id, talentId: c.actorId }, v: (c.perf ?? 0) + (f.reception!.critics - 50) * 0.13 + lean(f) * 0.6 + s.talent[c.actorId!]!.reputation * 0.05 + mood(c.actorId!, 3) }))));
+  const fresh = pick(films.flatMap((f) => f.characters.filter((c) => c.importance !== 'minor' && c.actorId !== null && s.week - s.talent[c.actorId]!.debut < 52 * 6).map((c) => ({ n: { filmId: f.id, talentId: c.actorId }, v: (c.perf ?? 0) + seen(f) * 1.5 + mood(c.actorId!, 5) }))));
+  const director = person((f) => f.directorId, (f) => f.craft!.direction, 1);
+  const script = (fits: (f: Film) => boolean) => person((f) => f.script.writerId, (f) => f.script.quality + (f.script.originality - 50) * 0.1 + lean(f) * 0.4, 2, fits);
+  const any = () => true;
+  const animated = film((f) => f.format === 'animation');
+  const foreign = film((f) => f.origin !== 0 && f.genre !== 'documentary');
+  const factual = film((f) => f.genre === 'documentary');
+  const cats: [string, Nominee[]][] =
+    show === 'meridian'
+      ? [
+          ['Best Drama', film((f) => isFeature(f) && !isLight(f))],
+          ['Best Comedy or Musical', film((f) => isFeature(f) && isLight(f), (f) => quality(f) * 0.6 + f.craft!.crowd * 0.45)],
+          ['Best Animated Film', animated],
+          ['Best International Film', foreign],
+          ['Best Documentary', factual],
+          ['Best Actor, Drama', role('lead', 'm', (f) => !isLight(f))],
+          ['Best Actress, Drama', role('lead', 'f', (f) => !isLight(f))],
+          ['Best Actor, Comedy or Musical', role('lead', 'm', isLight)],
+          ['Best Actress, Comedy or Musical', role('lead', 'f', isLight)],
+          ['Best Supporting Actor', role('supporting', 'm')],
+          ['Best Supporting Actress', role('supporting', 'f')],
+          ['Best Director', director],
+          ['Best Screenplay', script(any)],
+          ['Best Ensemble', film(isFeature, (f) => f.craft!.cast + Math.min(6, f.characters.filter((c) => c.importance !== 'minor').length) + mood(f.id, 4))],
+          ['Breakthrough Performer', fresh],
+          ['Outstanding Commercial Achievement', film(any, (f) => Math.log10(Math.max(10, sum(f.gross))) * 9 + f.reception!.audience * 2.5)],
+        ]
+      : [
+          ['Best Picture', film((f) => f.genre !== 'documentary')],
+          ['Best Director', director],
+          ['Best Actor', role('lead', 'm')],
+          ['Best Actress', role('lead', 'f')],
+          ['Best Supporting Actor', role('supporting', 'm')],
+          ['Best Supporting Actress', role('supporting', 'f')],
+          ['Best Original Screenplay', script((f) => !isAdapted(f))],
+          ['Best Adapted Screenplay', script(isAdapted)],
+          ['Best Animated Film', animated],
+          ['Best Documentary', factual],
+          ['Best International Film', foreign],
+        ];
+  const rec: AwardRecord = { show, year: calendarYear(s, y * 52), week: s.week, categories: [] };
   for (const [name, list] of cats) {
-    const uniq = list.filter((n, i) => list.findIndex((m) => (n.talentId !== null ? m.talentId === n.talentId : m.filmId === n.filmId)) === i);
-    if (uniq.length < 2) continue;
-    rec.categories.push({ name, nominees: uniq, winner: -1 });
-    for (const n of uniq) s.films[n.filmId]!.awards.push({ year: rec.year, category: name, talentId: n.talentId, won: false });
+    // A category with nothing to choose between is not given that year.
+    if (list.length < 2) continue;
+    rec.categories.push({ name, nominees: list, winner: -1 });
+    for (const n of list) s.films[n.filmId]!.awards.push({ show, year: rec.year, category: name, talentId: n.talentId, won: false });
   }
   s.awards.push(rec);
-  const pic = rec.categories.find((c) => c.name === 'Best Picture');
-  if (pic) news(s, { kind: 'award', text: `Nominations for ${CEREMONY} are out. ${s.films[pic.nominees[0]!.filmId]!.title} leads the Best Picture field.`, filmId: pic.nominees[0]!.filmId, weight: 2 });
+  const lead = rec.categories.find((c) => c.name === 'Best Picture') ?? rec.categories[0];
+  if (lead) news(s, { kind: 'award', text: `${D.name} nominations are out. ${s.films[lead.nominees[0]!.filmId]!.title} leads the field for ${lead.name}.`, filmId: lead.nominees[0]!.filmId, weight: 2 });
+  offerPush(s, rec, show);
+  return rec;
+}
+function offerPush(s: GameState, rec: AwardRecord, show: 'meridian' | 'laurel'): void {
+  const D = SHOWS[show];
   const mine = new Map<number, number>();
   for (const c of rec.categories) for (const n of c.nominees) if (s.films[n.filmId]!.studioId === s.playerId) mine.set(n.filmId, (mine.get(n.filmId) ?? 0) + 1);
+  const usd = (x: number) => (x >= 1e6 ? `$${(x / 1e6).toFixed(1).replace('.0', '')}M` : `$${x / 1000}K`);
+  const wait = show === 'meridian' ? 1 : D.ceremony - D.nominations;
   for (const [id, count] of mine) {
     const f = s.films[id]!;
     ask(s, {
       kind: 'awardpush',
       film: f,
-      title: `${f.title} has ${count} nomination${count > 1 ? 's' : ''}`,
-      body: `Voters decide in six weeks. A campaign puts the film and its people in front of them, but rivals are spending too.`,
+      title: `${f.title} has ${count} ${D.short.slice(0, -1)} nomination${count > 1 ? 's' : ''}`,
+      body: `The ${D.name} are handed out in ${wait === 1 ? 'two weeks' : `${wait} weeks`}. A campaign puts the film in front of voters. It helps a close race. It does not win a lost one.`,
       options: [
-        { id: 'big', label: 'Full campaign, $2.5M', detail: 'Screenings, ads and dinners. The best odds money can buy.' },
-        { id: 'small', label: 'Modest campaign, $400K', detail: 'Screeners and a few interviews.' },
+        { id: 'small', label: `Modest campaign, ${usd(D.campaign[0])}`, detail: 'Screeners and a few interviews.' },
+        { id: 'big', label: `Full campaign, ${usd(D.campaign[1])}`, detail: 'Screenings, ads and dinners.' },
         { id: 'none', label: 'Let the work speak', detail: 'No cost.' },
       ],
       fallback: 'none',
-      weeks: 5,
+      weeks: Math.max(1, wait - 1),
+      data: { small: D.campaign[0], big: D.campaign[1] },
     });
   }
 }
 
-export function ceremony(s: GameState): AwardRecord | null {
-  const rec = s.awards[s.awards.length - 1];
+export function ceremony(s: GameState, show: 'meridian' | 'laurel'): AwardRecord | null {
+  const rec = s.awards.findLast((x) => x.show === show);
   if (!rec || rec.categories.every((c) => c.winner >= 0)) return null;
-  const rng = rngFor(s, 'reception');
+  const D = SHOWS[show];
+  const rng: Rng = rngFor(s, 'reception');
+  const scale = (x: number, top: number) => x * D.weight * (1 - x / 400) * top;
   for (const c of rec.categories) {
     const v = c.nominees.map((n, i) => {
       const f = s.films[n.filmId]!;
-      const rich = s.studios[f.studioId]!.ai ? clamp(s.studios[f.studioId]!.prestige / 60, 0, 1.4) : 0;
-      return (c.nominees.length - i) * 1.5 + (f.awardPush + rich) * 2.1 + rng.normal(0, 3.4);
+      const ai = s.studios[f.studioId]!.ai;
+      const rich = ai ? clamp(s.studios[f.studioId]!.prestige / 80, 0, 0.9) : 0;
+      // Nominees are listed in order of standing, so the favourite usually, not always, wins.
+      return (c.nominees.length - i) * 1.9 + (f.awardPush + rich) * 1.5 + rng.normal(0, 2.9);
     });
     c.winner = v.indexOf(Math.max(...v));
     const w = c.nominees[c.winner]!;
     const f = s.films[w.filmId]!;
     const st = s.studios[f.studioId]!;
-    const entry = f.awards.find((a) => a.category === c.name && a.year === rec.year && a.talentId === w.talentId);
+    const entry = f.awards.find((a) => a.show === show && a.category === c.name && a.year === rec.year && a.talentId === w.talentId);
     if (entry) entry.won = true;
-    const major = ['Best Picture', 'Best Director', 'Best Actor', 'Best Actress', 'Best Screenplay'].includes(c.name);
-    st.prestige = clamp(st.prestige + (c.name === 'Best Picture' ? 6 : major ? 2.4 : 1.2) * (1 - st.prestige / 120), 0, 100);
+    const major = TOP.has(c.name) || c.name.startsWith('Best Act') || c.name.includes('Screenplay');
+    st.prestige = clamp(st.prestige + scale(TOP.has(c.name) ? 5.5 : major ? 2.4 : 1.4, 1 - st.prestige / 120), 0, 100);
     if (w.talentId !== null) {
       const t = s.talent[w.talentId]!;
-      t.reputation = clamp(t.reputation + (major ? 8 : 5) * (1 - t.reputation / 115), 0, 99);
-      t.fame = clamp(t.fame + (major ? 6 : 3) * (1 - t.fame / 110), 0, 99);
-      bumpRel(s, t.id, f.studioId, 6);
-      t.log.push({ week: s.week, text: `Won ${c.name} for ${f.title}.` });
+      t.reputation = clamp(t.reputation + scale(major ? 8 : 5, 1 - t.reputation / 115), 0, 99);
+      t.fame = clamp(t.fame + scale(major ? 6 : 3, 1 - t.fame / 110), 0, 99);
+      bumpRel(s, t.id, f.studioId, 6 * D.weight);
+      t.log.push({ week: s.week, text: `Won ${c.name} at the ${D.name} for ${f.title}.` });
     }
   }
-  for (const c of rec.categories) for (const n of c.nominees) {
-    const st = s.studios[s.films[n.filmId]!.studioId]!;
-    st.prestige = clamp(st.prestige + 0.25 * (1 - st.prestige / 110), 0, 100);
-    if (n.talentId !== null) s.talent[n.talentId]!.reputation = clamp(s.talent[n.talentId]!.reputation + 0.8, 0, 99);
-  }
-  const pic = rec.categories.find((c) => c.name === 'Best Picture');
-  if (pic) {
-    const f = s.films[pic.nominees[pic.winner]!.filmId]!;
-    news(s, { kind: 'award', text: `${f.title} wins Best Picture at ${CEREMONY}.`, filmId: f.id, studioId: f.studioId, weight: 4 });
+  for (const c of rec.categories)
+    for (const n of c.nominees) {
+      const st = s.studios[s.films[n.filmId]!.studioId]!;
+      st.prestige = clamp(st.prestige + 0.22 * D.weight * (1 - st.prestige / 110), 0, 100);
+      if (n.talentId !== null) s.talent[n.talentId]!.reputation = clamp(s.talent[n.talentId]!.reputation + 0.8 * D.weight, 0, 99);
+      s.films[n.filmId]!.awardPush = 0;
+    }
+  const top = rec.categories.find((c) => c.name === 'Best Picture') ?? rec.categories.find((c) => c.name === 'Best Drama');
+  if (top) {
+    const f = s.films[top.nominees[top.winner]!.filmId]!;
+    news(s, { kind: 'award', text: `${f.title} wins ${top.name} at the ${D.name}.`, filmId: f.id, studioId: f.studioId, weight: show === 'laurel' ? 4 : 3 });
   }
   return rec;
+}
+/** Wins and nominations for a person, by ceremony. */
+export function honours(s: GameState, talentId: number, films: number[]): { show: AwardShow; year: number; category: string; won: boolean; film: Film }[] {
+  return films.flatMap((id) => {
+    const f = s.films[id];
+    return f ? f.awards.filter((a) => a.talentId === talentId).map((a) => ({ show: a.show, year: a.year, category: a.category, won: a.won, film: f })) : [];
+  });
 }

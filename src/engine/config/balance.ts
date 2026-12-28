@@ -6,7 +6,7 @@ import type { Difficulty } from '../types';
  * docs/SIMULATION.md explains the reasoning; `npm run sim` shows the effect.
  */
 export const BAL = {
-  world: { actors: 420, directors: 78, writers: 96, historyYears: 8, properties: 26, startYear: 2026 },
+  world: { actors: 470, directors: 96, writers: 120, properties: 34, /** Weeks of quiet development that fill the opening pipeline. Nothing is released in them. */ pipelineWeeks: 66 },
 
   difficulty: {
     relaxed: { cash: 9e6, credit: 1.5, aiSkill: 0.7, leverage: 0.06, interest: 0.0012, appeal: 6 },
@@ -17,7 +17,9 @@ export const BAL = {
 
   talent: {
     /** Annual share of the actor pool replaced by newcomers. */
-    entrantsPerYear: { actor: 24, director: 5, writer: 6 },
+    entrantsPerYear: { actor: 33, director: 5, writer: 8 },
+    /** Fewest and most in any one year, whatever the population needs. */
+    entrantRange: { actor: [25, 45], director: [3, 7], writer: [5, 12] },
     retireFrom: 58,
     /** Development per film, before modifiers. */
     growth: 2.5,
@@ -88,8 +90,15 @@ export const BAL = {
 
   market: {
     /** Weekly pull of demand back to its target. */
-    revert: 0.022,
-    shock: 0.0085,
+    revert: 0.03,
+    shock: 0.0035,
+    /** Long-run targets: how much of last week's drift carries on, the pull home, and fresh drift. */
+    driftKeep: 0.985,
+    driftHome: 0.00006,
+    driftShock: 0.00042,
+    /** Decayed wide releases each genre normally has in the market, and the cost of each one above that. */
+    usualLoad: [3.4, 4.2, 5, 3, 3.6, 4.2, 1.4, 0.4],
+    fatigue: 0.024,
     min: 0.62,
     max: 1.42,
     loadDecay: 0.93,

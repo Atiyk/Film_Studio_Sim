@@ -68,6 +68,7 @@ export function makeTalent(s: GameState, rng: Rng, kind: TalentKind, opts: { age
     films: [],
     awayUntil: 0,
     log: [],
+    pact: null,
     prev: [0, 0, 0, 0, 0],
   };
   t.followers = followersFor(t, rng.range(0.4, 1.8));
@@ -216,7 +217,7 @@ export function yearlyTalent(s: GameState): void {
   }
   const targets: Record<TalentKind, number> = { actor: BAL.world.actors, director: BAL.world.directors, writer: BAL.world.writers };
   for (const kind of ['actor', 'director', 'writer'] as const) {
-    const n = Math.max(Math.round(T.entrantsPerYear[kind] * 0.4), Math.min(T.entrantsPerYear[kind] * 2, targets[kind] - counts[kind]));
+    const n = Math.max(T.entrantRange[kind][0], Math.min(T.entrantRange[kind][1], Math.round((targets[kind] - counts[kind]) * 0.5 + T.entrantsPerYear[kind] * 0.5)));
     for (let i = 0; i < n; i++) makeTalent(s, rng, kind, { newcomer: rng.chance(0.86) });
   }
 }

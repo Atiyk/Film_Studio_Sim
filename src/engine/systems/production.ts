@@ -5,6 +5,8 @@ import { bumpRel, news, newId, relOf, relValue, rngFor, spend, sum } from '../co
 import { clamp, type Rng } from '../rng';
 import type { Decision, DecisionKind, DecisionOption, Film, GameState, Talent } from '../types';
 import { addBooking, castChemistry, chemistry, compatibility, earliestFree, isFree, release, removeBooking, roleFit, shootPeople, shootWindow, talentCommitments } from './casting';
+import { usePact } from './agreements';
+import { absorb, approveMore, exposure } from './budget';
 import { adequacy, complexity, complexityEffect, crowding, genreIdx, genreProf, planDurations, productionNeeds, teamCapacity } from './filmmath';
 import { developFromFilm } from './talent';
 
@@ -32,6 +34,7 @@ export function startWriting(s: GameState, f: Film, writer: Talent, fee: number)
   f.script.writerId = writer.id;
   f.script.writerFee = fee;
   writer.lastSalary = fee;
+  usePact(s, writer, f.studioId, f.id);
   f.weeksLeft = weeks;
   f.stage = 'writing';
   f.revision = false;
@@ -161,7 +164,7 @@ export function resolveConflict(s: GameState, g: Film, talentId: number, how: st
       g.characters.find((c) => c.id === k.characterId)!.lateFrom = from;
       g.adjust.production -= 1.5;
       g.environment -= 0.08;
-      spend(s, g, 'overrun', g.budget.physical * 0.03);
+      absorb(s, g, g.budget.physical * 0.03);
       incident(s, g, `Shot around ${t.name}'s late arrival.`, false);
       return;
     }
@@ -269,8 +272,8 @@ const EVENTS: EventDef[] = [
       const weeks = rng.weighted([1, 2, 3, 4], (w) => 5 - w);
       const why = rng.pick(['Weather', 'A location falling through', 'A set rebuild', 'Technical failures', 'A permit dispute']);
       extendShoot(s, f, weeks);
-      spend(s, f, 'overrun', (f.budget.physical / f.plan.shootWeeks) * weeks * 0.55);
-      incident(s, f, `${why} added ${weeks} week${weeks > 1 ? 's' : ''} to the shoot.`, false);
+      const cut = absorb(s, f, (f.budget.physical / f.plan.shootWeeks) * weeks * 0.55);
+      incident(s, f, `${why} added ${weeks} week${weeks > 1 ? 's' : ''} to the shoot.${cut > 0 ? ' Scenes were cut to stay inside the approved budget.' : ''}`, false);
       if (weeks >= 3 && f.budget.physical > 40e6) news(s, { kind: 'delay', text: `${f.title} is running ${weeks} weeks behind schedule.`, filmId: f.id, studioId: f.studioId, weight: 1 });
     },
   },
@@ -284,7 +287,7 @@ const EVENTS: EventDef[] = [
           kind: 'overrun',
           film: f,
           title: `${f.title} needs more money`,
-          body: `The unit manager says the remaining scenes cannot be shot as written for what is left. They want ${money(cost)}.`,
+          body: `The unit manager says the remaining scenes cannot be shot as written for what is left. They want ${money(cost)}. ${coverNote(f, cost)}`,
           options: [
             { id: 'pay', label: `Approve ${money(cost)}`, detail: 'Protects the production as planned.' },
             { id: 'trim', label: 'Simplify the scenes', detail: 'No extra cost. The film loses some scale.' },
@@ -293,8 +296,8 @@ const EVENTS: EventDef[] = [
           data: { cost },
         });
       } else {
-        spend(s, f, 'overrun', cost);
-        incident(s, f, 'Costs ran over on the main unit.', false);
+        const cut = absorb(s, f, cost);
+        incident(s, f, cut > 0 ? 'Scenes were simplified to stay inside the approved budget.' : 'Costs ran over on the main unit.', false);
       }
     },
   },
@@ -342,6 +345,18 @@ const EVENTS: EventDef[] = [
     },
   },
 ];
+/** Says how much of an extra cost the approved budget already covers. */
+export function coverNote(f: Film, cost: number): string {
+  const { room, authorized } = exposure(f);
+  if (authorized === null) return '';
+  if (room >= cost) return `The contingency covers it, with ${money(room - cost)} left.`;
+  return room > 0 ? `The contingency covers ${money(room)} of it. Approving adds ${money(cost - room)} to the budget.` : `The contingency is gone. Approving adds ${money(cost)} to the budget.`;
+}
+/** An extra cost the player has just agreed to. */
+export function payAgreed(s: GameState, f: Film, cost: number): void {
+  approveMore(f, cost - exposure(f).room);
+  spend(s, f, 'overrun', cost);
+}
 export const money = (x: number) => (Math.abs(x) >= 1e6 ? `$${(x / 1e6).toFixed(Math.abs(x) >= 1e8 ? 0 : 1).replace(/\.0$/, '')}M` : `$${Math.round(x / 1000)}K`);
 
 export function applyDispute(s: GameState, f: Film, a: number, b: number, how: string): void {
@@ -375,7 +390,7 @@ export function applyInjury(s: GameState, f: Film, id: number, weeks: number, ho
   const t = s.talent[id]!;
   if (how === 'wait') {
     extendShoot(s, f, weeks);
-    spend(s, f, 'overrun', (f.budget.physical / f.plan.shootWeeks) * weeks * 0.35);
+    absorb(s, f, (f.budget.physical / f.plan.shootWeeks) * weeks * 0.35);
     bumpRel(s, id, f.studioId, 8);
     s.studios[f.studioId]!.talentStanding = clamp(s.studios[f.studioId]!.talentStanding + 1.5, 0, 100);
     incident(s, f, `Production paused ${weeks} weeks while ${t.name} recovered.`, false);
@@ -459,7 +474,7 @@ function testScreening(s: GameState, f: Film, rng: Rng): void {
       kind: 'testscreening',
       film: f,
       title: `A test audience did not love ${f.title}`,
-      body: 'The third act lost the room. The director wants a week of reshoots. The editor thinks a tighter cut would do.',
+      body: `The third act lost the room. The director wants reshoots. The editor thinks a tighter cut would do. ${coverNote(f, cost)}`,
       options: [
         { id: 'reshoot', label: `Reshoot for ${money(cost)}`, detail: 'Adds three weeks. Usually helps, sometimes muddies the film.' },
         { id: 'recut', label: 'Recut it', detail: 'Adds a week. A smaller, safer improvement.' },
@@ -468,12 +483,16 @@ function testScreening(s: GameState, f: Film, rng: Rng): void {
       fallback: 'keep',
       data: { cost },
     });
-  } else applyTest(s, f, cost, rng.pick(['reshoot', 'recut', 'keep']));
+  } else {
+    // Staff may not promise money that has not been approved.
+    const how = rng.pick(['reshoot', 'recut', 'keep']);
+    applyTest(s, f, cost, how === 'reshoot' && exposure(f).room < cost ? 'recut' : how);
+  }
 }
 export function applyTest(s: GameState, f: Film, cost: number, how: string): void {
   const rng = rngFor(s, 'production');
   if (how === 'reshoot') {
-    spend(s, f, 'overrun', cost);
+    payAgreed(s, f, cost);
     f.weeksLeft += 3;
     const d = rng.normal(3, 3);
     f.adjust.script += d;

@@ -1,25 +1,32 @@
 import { BAL } from './config/balance';
-import { AWARDS_WEEK, NOMINATIONS_WEEK, weekOfYear } from './config/calendar';
-import { STUDIO_SEEDS } from './config/studios';
-import { activeFilms, book, calendarYear, creditLimit, news, rngFor, sum, vec } from './core';
+import { weekOfYear } from './config/calendar';
+import { NG } from './config/genres';
+import { INDIE_SEEDS } from './config/studios';
+import { activeFilms, book, calendarYear, creditLimit, news, newId, rngFor, sum, vec, yearName } from './core';
 import { makeStudio } from './gen/world';
 import { clamp } from './rng';
 import type { Film, GameState, Studio } from './types';
-import { autoRelease, castStep, prepareRelease, stepStudio } from './systems/ai';
-import { ceremony, nominate } from './systems/awards';
-import { forecast, openPools, runBoxOffice } from './systems/boxoffice';
-import { announce, bidsFor, reviewRuns } from './systems/distribution';
-import { memoWeek } from './systems/filmmath';
+import { autoRelease, castStep, hireWriter, prepareRelease, stepStudio } from './systems/ai';
+import { stepAgreements } from './systems/agreements';
+import { ceremony, nominate, SHOWS } from './systems/awards';
+import { campaignEvents } from './systems/buzz';
+import { openPools, runBoxOffice } from './systems/boxoffice';
+import { announce, bidsFor, refreshOffer, reviewRuns } from './systems/distribution';
+import { genreIdx, memoWeek } from './systems/filmmath';
 import { stepWorldEvents } from './systems/events';
 import { stepFranchises } from './systems/franchise';
 import { noteSupply, stepMarket } from './systems/market';
 import { refreshInterest, stepCampaign } from './systems/marketing';
-import { ask, missingRoles, stepProduction } from './systems/production';
+import { ask, missingRoles, revisionCost, startRevision, stepProduction } from './systems/production';
 import { stepProperties } from './systems/properties';
 import { audienceVerdict, criticsScreening } from './systems/reception';
 import { closeRun, openingNews, stepLibrary } from './systems/results';
 import { REGIONS } from './config/regions';
+import { stepRights } from './systems/rights';
+import { stepRoadmaps } from './systems/roadmap';
+import { releasedBy } from './systems/shares';
 import { yearlyTalent } from './systems/talent';
+import { currentForecast, noteForecast, track } from './systems/tracking';
 import { applyDecision, extensionAsk } from './systems/decisions';
 
 export interface Stop {
@@ -54,6 +61,7 @@ function runWeek(s: GameState): TickReport {
   if (me) delegateWork(s, me);
 
   stepWorldEvents(s);
+  stepAgreements(s);
 
   // 3. Productions advance.
   for (const f of activeFilms(s)) {
@@ -78,9 +86,15 @@ function runWeek(s: GameState): TickReport {
     if (!f.release) continue;
     if (f.stage === 'scheduled') {
       prepareRelease(s, f, rngFor(s, 'ai'));
+      campaignEvents(s, f);
       stepCampaign(s, f);
+      if (f.studioId === s.playerId) track(s, f);
       if (s.week >= f.release.week) open(s, f, stop);
-    } else if (f.stage === 'released') stepCampaign(s, f);
+    } else if (f.stage === 'released') {
+      campaignEvents(s, f);
+      stepCampaign(s, f);
+      if (f.studioId === s.playerId) track(s, f);
+    }
     else if (s.week >= f.release.week - 3 && f.studioId !== s.playerId) {
       announce(s, f, s.week + f.weeksLeft + 14);
       if (f.budget.physical > 40e6) news(s, { kind: 'delay', text: `${f.title} will not make its date and has been pushed back.`, filmId: f.id, studioId: f.studioId, weight: 2 });
@@ -106,13 +120,17 @@ function runWeek(s: GameState): TickReport {
   stepLibrary(s);
   stepFranchises(s);
   stepProperties(s, BAL.world.properties);
+  stepRoadmaps(s);
+  stepRights(s);
+  s.filmMarket = s.filmMarket.filter((m) => s.films[m.filmId]?.stage === 'finished');
   overheads(s, stop);
-  if (w === NOMINATIONS_WEEK) nominate(s);
-  if (w === AWARDS_WEEK) {
-    const rec = ceremony(s);
-    if (rec && me && rec.categories.some((c) => c.nominees.some((n) => s.films[n.filmId]!.studioId === me.id))) stop({ kind: 'awards', text: 'The Lanterns have been handed out.' });
+  for (const show of ['meridian', 'laurel'] as const) {
+    const D = SHOWS[show];
+    const rec = w === D.nominations ? nominate(s, show) : w === D.ceremony ? ceremony(s, show) : null;
+    if (rec && me && rec.categories.some((c) => c.nominees.some((n) => s.films[n.filmId]!.studioId === me.id))) stop({ kind: 'awards', text: w === D.ceremony ? `The ${D.name} have been handed out.` : `You have ${D.name} nominations.` });
   }
   for (const o of s.distributionOffers) if ((o.status === 'open' || o.status === 'final') && o.expires < s.week) o.status = 'withdrawn';
+  for (const o of s.exhibitionOffers) refreshOffer(s, o);
   if (w === 52) endYear(s);
   if (s.news.length > 900) s.news = s.news.filter((n, i) => i > s.news.length - 500 || n.weight >= 3 || n.studioId === s.playerId);
 
@@ -137,8 +155,8 @@ function open(s: GameState, f: Film, stop: (x: Stop) => void): void {
   }
   refreshInterest(s, f);
   audienceVerdict(s, f);
-  const e = forecast(s, f, s.week, { awareness: f.awareness, interest: f.interest });
-  f.expected = e.opening.reduce((a, x, r) => a + (rel.bookings.some((b) => b.region === r) ? x * REGIONS[r]!.ticketPrice : 0), 0);
+  // Results are judged against this: the plan as it really stood on opening day, with real tracking and real screens.
+  f.expected = f.studioId === s.playerId ? noteForecast(s, f, 'final').opening : currentForecast(s, f, 'final').opening;
   openPools(s, f);
   noteSupply(s, f);
   f.stage = 'released';
@@ -150,6 +168,8 @@ function delegateWork(s: GameState, me: Studio): void {
   for (const f of activeFilms(s)) {
     if (f.studioId !== me.id) continue;
     if (f.delegate.casting && (f.stage === 'packaging' || f.stage === 'preproduction') && f.purse > 0 && (missingRoles(f).length || f.directorId === null)) castStep(s, f, f.purse, 0.92);
+    if (f.delegate.writing && f.stage === 'concept') hireWriter(s, f, Math.max(12_000, f.people.development), 0.9);
+    if (f.delegate.writing && f.stage === 'packaging' && f.script.quality < 56 && f.script.drafts < 3 && f.directorId === null && f.characters.every((c) => c.actorId === null) && f.script.writerId !== null && s.talent[f.script.writerId]!.retired === null && f.costs.development + revisionCost(f) <= f.people.development * 1.02) startRevision(s, f);
     if (f.delegate.release && f.stage === 'finished' && f.screened !== null) autoRelease(s, me, f, rng);
   }
 }
@@ -168,13 +188,22 @@ function recordWeek(s: GameState, running: Film[]): void {
   if (s.market.totalHistory.length > 52 * 12) s.market.totalHistory.shift();
   const year = calendarYear(s);
   let y = s.years[s.years.length - 1];
-  if (!y || y.year !== year) s.years.push((y = { year, gross: vec(), tickets: 0, films: 0, studioGross: {} }));
+  if (!y || y.year !== year) s.years.push((y = { year, gross: vec(), tickets: 0, films: 0, studioGross: {}, distGross: {}, distFilms: {}, genreGross: Array.from({ length: NG }, () => 0), genreFilms: Array.from({ length: NG }, () => 0) }));
   for (let r = 0; r < 6; r++) y.gross[r]! += gross[r]!;
   y.tickets += tickets;
   for (const f of running) {
     const res = f.release!.weeks[f.release!.weeks.length - 1]!;
     if (f.release!.weeks.length === 1) y.films++;
     y.studioGross[f.studioId] = (y.studioGross[f.studioId] ?? 0) + sum(res.gross);
+    const g = genreIdx(f.genre);
+    y.genreGross[g]! += sum(res.gross);
+    if (f.release!.weeks.length === 1) y.genreFilms[g]!++;
+    // Whoever put it in North American theatres gets the credit, once.
+    if (res.gross[0]) {
+      const k = releasedBy(s, f);
+      y.distGross[k] = (y.distGross[k] ?? 0) + res.gross[0];
+      if (f.release!.weeks.length === 1) y.distFilms[k] = (y.distFilms[k] ?? 0) + 1;
+    }
     const st = s.studios[f.studioId]!;
     const last = st.yearly[st.yearly.length - 1];
     if (last && last.year === year) {
@@ -209,7 +238,7 @@ function overheads(s: GameState, stop: (x: Stop) => void): void {
       if (st.isPlayer) {
         if (st.distressWeeks === 1 || st.distressWeeks % 4 === 0) distress(s, st);
         if (st.distressWeeks > BAL.finance.distressWeeks) {
-          s.gameOver = `${st.name} could not pay its creditors and closed in ${calendarYear(s)}.`;
+          s.gameOver = `${st.name} could not pay its creditors and closed in ${yearName(s, calendarYear(s))}.`;
           stop({ kind: 'over', text: s.gameOver });
         }
       }
@@ -250,16 +279,19 @@ function endYear(s: GameState): void {
     const profit = last ? last.revenue - last.costs : 0;
     if (st.cash < -limit * 0.5 && ai.strategyShift < s.week - 40) {
       ai.slate = Math.max(2, ai.slate * 0.75);
-      ai.budgetMu -= 0.28;
+      ai.budgetMu = Math.max(Math.log(0.8e6), ai.budgetMu - 0.28);
+      ai.range = [ai.range[0] * 0.8, ai.range[1] * 0.8];
       ai.strategyShift = s.week;
       news(s, { kind: 'distress', text: `${st.name} is cutting its slate after a run of losses.`, studioId: st.id, weight: 3 });
     } else if (st.cash > limit * 2.5 && profit > 0 && rng.chance(0.5)) {
-      ai.slate = Math.min(14, ai.slate * 1.05 + 0.1);
-      ai.budgetMu = Math.min(Math.log(95e6), ai.budgetMu + 0.05);
+      ai.slate = Math.min(22, ai.slate * 1.03 + 0.08);
+      ai.budgetMu = Math.min(Math.log(130e6), ai.budgetMu + 0.04);
+      ai.range = [ai.range[0], Math.min(280e6, ai.range[1] * 1.05)];
     }
     // Cash beyond what the slate can use goes back to owners.
     const comfortable = Math.exp(ai.budgetMu) * ai.slate * 1.9;
     if (st.cash > comfortable) book(s, st, -(st.cash - comfortable) * 0.7, 'Dividends', 'finance');
+    if (st.distributorId === null && st.cash > 240e6 && st.commercial > 58 && rng.chance(0.3)) openRivalArm(s, st);
     if (rng.chance(0.07)) {
       const g = rng.int(0, ai.genreBias.length - 1);
       ai.genreBias[g] = Math.max(...ai.genreBias) * rng.range(0.5, 1);
@@ -276,11 +308,22 @@ function endYear(s: GameState): void {
     }
   }
   const alive = Object.values(s.studios).filter((x) => x.closed === null && x.ai).length;
-  if (alive < 12 || (alive < 18 && rng.chance(0.16))) {
-    const st = makeStudio(s, rng, rng.pick(STUDIO_SEEDS.slice(5)), 0.6);
+  if (alive < 17 || (alive < 25 && rng.chance(0.3))) {
+    const st = makeStudio(s, rng, rng.pick(INDIE_SEEDS), true);
     news(s, { kind: 'studio', text: `${st.name}, a new ${st.tag.toLowerCase()}, has opened its doors.`, studioId: st.id, weight: 2 });
   }
   prune(s);
+}
+/** An independent that has grown large enough sets up its own nationwide releasing operation. */
+function openRivalArm(s: GameState, st: Studio): void {
+  const cost = 45e6;
+  book(s, st, -cost, 'Opened a distribution arm', 'other');
+  const id = newId(s);
+  const top = Math.max(...st.ai!.genreBias);
+  s.distributors[id] = { id, name: `${st.name} Distribution`, kind: 'specialty', studioId: st.id, leverage: 0.5, regions: [0, 1, 2, 3, 4, 5], genreBias: st.ai!.genreBias.map((g) => clamp(g / top - 0.45, -0.6, 0.5)), prestigeTaste: st.ai!.taste - 0.35, fee: 0.22, maxMarketing: 34e6, cash: 0, acquire: 3, pickups: [] };
+  st.distributorId = id;
+  st.ai!.strategyShift = s.week;
+  news(s, { kind: 'studio', text: `${st.name} will now release its own films, and is looking for others.`, studioId: st.id, weight: 3 });
 }
 function closeStudio(s: GameState, st: Studio): void {
   st.closed = s.week;
@@ -322,6 +365,7 @@ function prune(s: GameState): void {
     f.release.pool = [];
     f.release.promised = [];
     f.release.chainScreens = [];
+    f.tracking = f.tracking.slice(-24);
     if (old > 52 && f.studioId !== s.playerId) {
       f.release.daily = f.release.daily.slice(0, 7);
       f.incidents = f.incidents.slice(-2);

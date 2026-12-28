@@ -4,6 +4,7 @@ import { ARCHETYPES, IMPORTANCE, RELATION_TYPES, TRAITS } from '../config/story'
 import { ageOf, bumpRel, news, relOf, relValue, rngFor, sum } from '../core';
 import { clamp, noise01, noiseN } from '../rng';
 import type { Character, Film, GameState, Negotiation, Studio, Talent, TalentKind } from '../types';
+import { dropPactUse, heldElsewhere, pactPull, pactRate, usePact } from './agreements';
 import { genreIdx, genreProf, productionNeeds } from './filmmath';
 
 // ---------------------------------------------------------------- calendars
@@ -146,6 +147,8 @@ export function interest(s: GameState, t: Talent, f: Film, studio: Studio, c: Ch
   if (f.franchiseId) score += add(((s.franchises[f.franchiseId]?.popularity ?? 0) - 40) * 0.12, 'The franchise is a draw', 'Wary of the franchise');
   const last = Math.max(t.debut, ...t.bookings.map((b) => b.end));
   score += add(clamp((s.week - last - 26) / 9, 0, 9), 'Eager to work again', '', 3);
+  score += add(pactPull(s, t, studio.id), 'Under agreement with you', 'Has an understanding with another studio');
+  score += add((studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 9, 'You are known for films like this', '');
   score += noiseN(s.seedNum, t.id, f.id, 3) * 5.5;
   return { score, willing: score >= BAL.willingness.threshold, reasons: reasons.slice(0, 5) };
 }
@@ -171,7 +174,7 @@ export function openingAsk(s: GameState, t: Talent, f: Film, studio: Studio, c: 
   const greed = t.traits.includes('mercenary') ? 1.18 : 1;
   const role = c ? IMPORTANCE[c.importance].pay : 1;
   const lev = studio.isPlayer ? 1 - BAL.difficulty[s.difficulty].leverage : 1;
-  const ask = marketRate(t) * scale * passion * busy * greed * role * lev;
+  const ask = marketRate(t) * scale * passion * busy * greed * role * lev * pactRate(s, t, studio.id);
   const gap = lerp01(BAL.salary.floorMin, BAL.salary.floorMax, noise01(s.seedNum, t.id, f.id, 21)) - (t.traits.includes('confident') ? -0.03 : 0) - clamp(relValue(s, t.id, studio.id), 0, 60) / 900;
   return { ask: nice(ask), floor: Math.round(ask * Math.min(0.97, gap)) };
 }
@@ -247,6 +250,8 @@ export function sign(s: GameState, f: Film, t: Talent, c: Character | null, fee:
     f.directorId = t.id;
     f.directorFee = fee;
   }
+  if (f.stage === 'preproduction') f.castPromise = Math.max(f.costs.talent, f.castPromise) + fee;
+  usePact(s, t, f.studioId, f.id);
   t.lastSalary = Math.round(fee / (c ? IMPORTANCE[c.importance].pay : 1));
   bumpRel(s, t.id, f.studioId, 1.5);
   if (t.fame > 62 && fee > 6e6 && (!c || c.importance === 'lead')) {
@@ -256,6 +261,9 @@ export function sign(s: GameState, f: Film, t: Talent, c: Character | null, fee:
 /** Removes someone from a film and frees their calendar. */
 export function release(s: GameState, f: Film, characterId: number | null): Talent | null {
   let t: Talent | null = null;
+  const fee = characterId === null ? f.directorFee : (f.characters.find((x) => x.id === characterId)?.salary ?? 0);
+  // What was already paid stays paid, and counts toward the replacement.
+  if (f.stage === 'preproduction') f.castPromise = Math.max(f.costs.talent, f.castPromise - fee);
   if (characterId === null) {
     if (f.directorId !== null) t = s.talent[f.directorId]!;
     f.directorId = null;
@@ -269,7 +277,10 @@ export function release(s: GameState, f: Film, characterId: number | null): Tale
       delete c.lateFrom;
     }
   }
-  if (t) removeBooking(t, f.id);
+  if (t) {
+    removeBooking(t, f.id);
+    dropPactUse(s, t, f.id);
+  }
   return t;
 }
 
@@ -296,14 +307,14 @@ export function autoHire(
   const scored: { t: Talent; v: number }[] = [];
   for (const t of opts.pool ?? Object.values(s.talent)) {
     if (t.kind !== kind || t.retired !== null || opts.avoid?.has(t.id)) continue;
-    if (!isFree(t, a, b)) continue;
+    if (!isFree(t, a, b) || heldElsewhere(s, t, studio.id)) continue;
     if (s.negotiations[negKey(f.id, t.id)]?.status === 'dead') continue;
     const fit = kind === 'actor' ? roleFit(s, t, c!, f) : t.skills[0] * 0.55 + t.skills[1] * 0.15 + (kind === 'director' ? t.skills[2] * 0.1 : 0) + t.prof[g]! * 0.2;
     if (fit <= 0) continue;
     const rate = marketRate(t) * (c ? IMPORTANCE[c.importance].pay : 1);
     if (rate * 0.4 > opts.cap) continue;
-    const star = kind === 'writer' ? 0 : t.fame * (strat === 'stars' ? 0.62 : strat === 'craft' ? 0.12 : strat === 'discovery' ? -0.3 : 0.32) * (c ? IMPORTANCE[c.importance].weight ** 0.5 : 1);
-    const price = (rate / opts.cap) * (strat === 'discovery' ? 24 : 18);
+    const star = kind === 'writer' ? 0 : t.fame * (strat === 'stars' ? 0.62 : strat === 'craft' ? 0.12 : strat === 'discovery' ? -0.3 : strat === 'thrift' ? 0.16 : 0.32) * (c ? IMPORTANCE[c.importance].weight ** 0.5 : 1);
+    const price = (rate / opts.cap) * (strat === 'thrift' ? 34 : strat === 'discovery' ? 24 : 18);
     const v = fit * (strat === 'craft' ? 1.25 : 1) + star - price + relValue(s, t.id, studio.id) * 0.12 + (f.directorId !== null && kind === 'actor' ? relValue(s, t.id, f.directorId) * 0.06 : 0) + rng.normal(0, blind) + (c && isOriginalActor(s, t, c, f) ? 45 : 0);
     scored.push({ t, v });
   }

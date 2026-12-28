@@ -10,6 +10,7 @@ import { genreIdx, regionShare } from './filmmath';
 import { canFound, foundFranchise, franchiseResult } from './franchise';
 import { noteResult } from './market';
 import { careerEffects } from './talent';
+import { careerNews } from './events';
 import { money } from './production';
 
 export function openingNews(s: GameState, f: Film): void {
@@ -46,6 +47,11 @@ export function studioResult(s: GameState, f: Film): void {
   for (let i = 0; i < NG; i++) st.identity.genre[i] = clamp(st.identity.genre[i]! * 0.93 + (i === g ? 0.16 * (0.35 + liked) : f.genre2 && i === genreIdx(f.genre2) ? 0.05 * liked : 0), 0, 1);
   for (const k in st.identity.theme) if ((st.identity.theme[k]! *= 0.93) < 0.03) delete st.identity.theme[k];
   st.identity.theme[f.theme] = clamp((st.identity.theme[f.theme] ?? 0) + 0.16 * (0.35 + liked), 0, 1);
+  // A name for a particular kind of film comes only from films people liked, and fades slowly. Several can be held at once.
+  const pair = `${f.genre}|${f.theme}`;
+  for (const k in st.identity.pair) if (k !== pair && (st.identity.pair[k] = Math.round(st.identity.pair[k]! * 975) / 1000) < 0.03) delete st.identity.pair[k];
+  const loved = clamp((rec.audience - 6.3) / 2.2, 0, 1) * (0.4 + size * 0.6);
+  if (loved > 0) st.identity.pair[pair] = Math.round(clamp((st.identity.pair[pair] ?? 0) + loved * 0.34, 0, 1) * 1000) / 1000;
   st.talentStanding = clamp(st.talentStanding + f.environment * 3 + clamp(roi, -0.5, 1) * 0.6, 0, 100);
   if (gross > 1e6) {
     const share = regionShare(f.gross);
@@ -133,8 +139,9 @@ export function closeRun(s: GameState, f: Film): void {
     const r = f.gross.indexOf(Math.max(...f.gross));
     news(s, { kind: 'hit', text: `${f.title} found its real audience in ${REGIONS[r]!.name}, which supplied ${Math.round((f.gross[r]! / gross) * 100)}% of its gross.`, ...base, weight: 1 });
   }
+  careerNews(s, f);
   // Rival studios turn their own successes into series.
-  if (st.ai && canFound(s, f) && gross > 200e6 && f.reception!.audience > 6.6 && rngFor(s, 'ai').chance(0.24)) {
+  if (st.ai && canFound(s, f) && gross > Math.max(60e6, all * 3) && f.reception!.audience > 6.6 && rngFor(s, 'ai').chance(0.1 + st.ai.series * 0.35)) {
     const fr = foundFranchise(s, f);
     news(s, { kind: 'franchise', text: `${st.name} plans to build a series around ${f.title}.`, ...base, franchiseId: fr.id, weight: 2 });
   }

@@ -1,6 +1,8 @@
 import { BAL } from '../config/balance';
 import { DAY_SHAPE_HOLD, DAY_SHAPE_OPENING, SEASON_DEMAND, weekOfYear } from '../config/calendar';
 import { GENRE_DEFS, NS } from '../config/genres';
+import { COUNTRIES_BY_REGION } from '../config/countries';
+import { comboDemand, GENRE_DEMAND, THEME_DEMAND, themeRegion } from '../config/demand';
 import { CHAINS, CHAINS_BY_REGION, NC, NR, REGIONS } from '../config/regions';
 import { SCOPE_DEFS } from '../config/story';
 import { THEME_DEFS, themeIndex } from '../config/themes';
@@ -13,17 +15,21 @@ import { dealFor, plannedAwareness } from './marketing';
 /** Share of each region's moviegoers in each audience segment. */
 export const SEG_SHARE = [0.18, 0.13, 0.16, 0.13, 0.1, 0.16, 0.07, 0.07];
 
-export const seasonDemand = (week: number, r: number) => 1 + (SEASON_DEMAND[weekOfYear(week) - 1]! - 1) * REGIONS[r]!.seasonality;
+/** Attendance that week: the shared calendar, softened abroad, plus each region's own holidays. */
+export const seasonDemand = (week: number, r: number) => 1 + (SEASON_DEMAND[weekOfYear(week) - 1]! - 1) * REGIONS[r]!.seasonality + LOCAL[r]![weekOfYear(week) - 1]!;
+const LOCAL = COUNTRIES_BY_REGION.map((list) => Array.from({ length: 52 }, (_, i) => sum(list.map((c) => c.share * sum(c.holidays.map((h) => (i + 1 >= h.from && i + 1 <= h.to ? h.boost : 0)))))));
 
+const themeLevel = (s: GameState, t: string) => s.market.theme[themeIndex[t]!]! * (THEME_DEMAND[t] ?? 1);
 /** What the market currently thinks of this kind of film: genre, theme and the specific combination. */
 export function marketHeat(s: GameState, f: Pick<Film, 'genre' | 'genre2' | 'theme' | 'theme2'>): number {
   const m = s.market;
   const g = genreIdx(f.genre);
   const gd = f.genre2 ? m.genre[g]! * 0.75 + m.genre[genreIdx(f.genre2)]! * 0.25 : m.genre[g]!;
-  const td = m.theme[themeIndex[f.theme]!]!;
+  const td = themeLevel(s, f.theme) * (f.theme2 ? 0.8 + themeLevel(s, f.theme2) * 0.2 : 1);
   const sat = 1 / (1 + (m.comboLoad[`${f.genre}|${f.theme}`] ?? 0) * BAL.market.comboSaturation + m.genreLoad[g]! * BAL.market.saturation * 0.35 + m.themeLoad[themeIndex[f.theme]!]! * BAL.market.saturation * 0.6);
   const heat = 1 + (m.comboHeat[`${f.genre}|${f.theme}`] ?? 0);
-  return gd * (0.5 + td * 0.5) * clamp(sat, 0.55, 1) * heat;
+  const base = f.genre2 ? GENRE_DEMAND[f.genre] * 0.75 + GENRE_DEMAND[f.genre2] * 0.25 : GENRE_DEMAND[f.genre];
+  return base * comboDemand(f.genre, f.theme) * gd * (0.4 + td * 0.6) * clamp(sat, 0.55, 1) * heat;
 }
 
 /** Everyone in a region who would enjoy this film, by segment, if they all knew and cared. */
@@ -32,7 +38,8 @@ export function audienceCeiling(s: GameState, f: Film, r: number, seg = segmentA
   const g = genreIdx(f.genre);
   const th = THEME_DEFS[f.theme]!;
   const travel = reg.domestic ? 1 : GENRE_DEFS[f.genre].travel * (th.travel ?? 1) * (f.format === 'animation' ? 1.12 : 1) * (SCOPE_DEFS[f.scope].event * 0.45 + 0.52);
-  const k = reg.population * s.market.taste[r]![g]! * marketHeat(s, f) * travel;
+  const home = f.origin ? (f.origin === r ? 1.45 : r === 0 ? 0.72 : 0.9) : 1;
+  const k = reg.population * home * themeRegion(f.theme, r) * s.market.taste[r]![g]! * marketHeat(s, f) * travel;
   return seg.map((x, i) => k * SEG_SHARE[i]! * Math.min(1, x));
 }
 
@@ -70,7 +77,8 @@ export function commitment(f: Film, chain: number, week: number): number {
   if (!b || b.closed || week < rel.week || week >= b.until) return 0;
   const p = rel.promised[chain] ?? 0;
   if (week === b.fullWeek) return p;
-  return Math.floor(Math.min(p, (p * b.floor) / Math.max(1, b.base)));
+  // Rounded up in every circuit, so the region never falls below the minimum it agreed to.
+  return Math.ceil(Math.min(p, (p * b.floor) / Math.max(1, b.base)) - 1e-9);
 }
 export function circuitRoom(s: GameState, chain: number, week: number, weeks: number, ignore?: number, booked = bookedFilms(s, CHAINS[chain]!.region)): number {
   let worst = 0;
@@ -95,7 +103,7 @@ export function splitAcrossCircuits(s: GameState, f: Film, r: number, screens: n
   const booked = bookedFilms(s, r);
   const cap = chains.map((c) => Math.min(circuitRoom(s, c, week, weeks, f.id, booked), Math.floor(CHAINS[c]!.screens * BAL.exhibition.maxShare)));
   const w = chains.map((c) => CHAINS[c]!.screens * circuitTaste(s, f, c) ** 2);
-  let left = Math.min(screens, sum(cap));
+  let left = Math.min(Math.round(screens), sum(cap));
   const got = chains.map(() => 0);
   for (let pass = 0; pass < 4 && left > 0.5; pass++) {
     const open = chains.map((_, i) => (got[i]! < cap[i]! ? w[i]! : 0));
@@ -108,7 +116,21 @@ export function splitAcrossCircuits(s: GameState, f: Film, r: number, screens: n
       left -= add;
     });
   }
-  chains.forEach((_, i) => out.push(Math.floor(got[i]!)));
+  // Whole screens that add up to exactly what was ordered, or to everything there is.
+  chains.forEach((_, i) => out.push(Math.floor(got[i]! + 1e-9)));
+  let short = Math.round(Math.min(screens, sum(cap))) - sum(out);
+  for (const i of chains.map((_, k) => k).sort((x, y) => got[y]! - out[y]! - (got[x]! - out[x]!) || x - y)) {
+    const add = Math.min(short, cap[i]! - out[i]!);
+    if (add <= 0) continue;
+    const take = Math.min(add, 1);
+    out[i]! += take;
+    short -= take;
+  }
+  for (let i = 0; i < out.length && short > 0; i++) {
+    const add = Math.min(short, cap[i]! - out[i]!);
+    out[i]! += add;
+    short -= add;
+  }
   return out;
 }
 

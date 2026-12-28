@@ -1,61 +1,85 @@
 import { BAL } from '../config/balance';
-import { GENRES, GENRE_DEFS, NG } from '../config/genres';
+import { comboDemand, GENRE_DEMAND, genreRegion, THEME_DEMAND } from '../config/demand';
+import { type Genre, GENRES, GENRE_DEFS, NG } from '../config/genres';
 import { NR } from '../config/regions';
 import { THEME_DEFS, THEME_IDS, themeIndex } from '../config/themes';
 import { news, rngFor, sum } from '../core';
-import { clamp, type Rng } from '../rng';
+import { clamp } from '../rng';
 import type { Film, GameState, Market } from '../types';
 import { genreIdx } from './filmmath';
 
-export function newMarket(rng: Rng): Market {
+/** Films a market of this size is used to. Every game starts with its audience neither starved nor tired. */
+const usualLoad = (g: number) => BAL.market.usualLoad[g]!;
+export function newMarket(): Market {
   return {
-    genre: GENRES.map(() => clamp(rng.normal(1, 0.12), 0.75, 1.28)),
-    genreTarget: GENRES.map(() => clamp(rng.normal(1, 0.1), 0.8, 1.22)),
-    theme: THEME_IDS.map(() => clamp(rng.normal(1, 0.13), 0.7, 1.35)),
-    genreLoad: GENRES.map(() => 0),
-    themeLoad: THEME_IDS.map(() => 0),
+    genre: GENRES.map(() => 1),
+    genreTarget: GENRES.map(() => 1),
+    genreDrift: GENRES.map(() => 0),
+    theme: THEME_IDS.map(() => 1),
+    themeTarget: THEME_IDS.map(() => 1),
+    themeDrift: THEME_IDS.map(() => 0),
+    genreLoad: GENRES.map((_, g) => usualLoad(g)),
+    themeLoad: THEME_IDS.map(() => 0.5),
     comboLoad: {},
     comboHeat: {},
-    taste: Array.from({ length: NR }, () => GENRES.map(() => clamp(rng.normal(1, 0.16), 0.62, 1.45))),
+    taste: Array.from({ length: NR }, (_, r) => GENRES.map((_, g) => genreRegion(g, r))),
     history: [],
+    told: GENRES.map(() => -999),
     standard: { craft: 63, crowd: 64 },
     totalHistory: [],
   };
 }
 
+/**
+ * Demand has three speeds. Targets drift for years (structural). The level follows its target and sinks
+ * under sustained oversupply (fatigue). What is playing this month is handled in the box office, not here.
+ */
 export function stepMarket(s: GameState): void {
   const M = BAL.market;
   const m = s.market;
   const rng = rngFor(s, 'market');
+  const wander = (target: number[], drift: number[], i: number, k: number, lo: number, hi: number) => {
+    drift[i] = drift[i]! * M.driftKeep + (1 - target[i]!) * M.driftHome + rng.normal(0, M.driftShock * k);
+    target[i] = clamp(target[i]! + drift[i]!, lo, hi);
+    if (target[i] === lo || target[i] === hi) drift[i] = 0;
+  };
   for (let g = 0; g < NG; g++) {
     m.genreLoad[g]! *= M.loadDecay;
-    // Sustained oversupply drags demand below its long-run level; absence lets it recover above.
-    const fatigue = (m.genreLoad[g]! - 3.2) * 0.028;
-    m.genre[g] = clamp(m.genre[g]! + (m.genreTarget[g]! - fatigue - m.genre[g]!) * M.revert + rng.normal(0, M.shock), M.min, M.max);
-    m.genreTarget[g] = clamp(m.genreTarget[g]! + (1 - m.genreTarget[g]!) * 0.004 + rng.normal(0, 0.006), 0.78, 1.25);
+    wander(m.genreTarget, m.genreDrift, g, 1, 0.74, 1.3);
+    m.genre[g] = clamp(m.genre[g]! + (m.genreTarget[g]! - fatigueOf(s, g) - m.genre[g]!) * M.revert + rng.normal(0, M.shock), M.min, M.max);
   }
   for (let t = 0; t < THEME_IDS.length; t++) {
     m.themeLoad[t]! *= M.loadDecay;
-    m.theme[t] = clamp(m.theme[t]! + (1 - m.themeLoad[t]! * 0.05 - m.theme[t]!) * 0.012 + rng.normal(0, 0.011), 0.6, 1.5);
+    wander(m.themeTarget, m.themeDrift, t, 1.3, 0.68, 1.38);
+    m.theme[t] = clamp(m.theme[t]! + (m.themeTarget[t]! - Math.max(0, m.themeLoad[t]! - 1.2) * 0.05 - m.theme[t]!) * M.revert + rng.normal(0, M.shock), 0.6, 1.5);
   }
   for (const k in m.comboLoad) if ((m.comboLoad[k]! *= 0.95) < 0.05) delete m.comboLoad[k];
   for (const k in m.comboHeat) if (Math.abs((m.comboHeat[k]! *= M.heatDecay)) < 0.01) delete m.comboHeat[k];
-  if (s.week % 4 === 0) {
-    for (let r = 0; r < NR; r++) {
-      const g = rng.int(0, NG - 1);
-      m.taste[r]![g] = clamp(m.taste[r]![g]! + (1 - m.taste[r]![g]!) * 0.04 + rng.normal(0, 0.06), 0.55, 1.5);
-    }
-    m.history.push({ week: s.week, genre: m.genre.map((x) => Math.round(x * 100) / 100) });
-    if (m.history.length > 13 * 25) m.history.shift();
-  }
-  // Rare sudden swings, always announced so the player can act on them.
-  if (rng.chance(0.012)) {
+  if (s.week % 4 !== 0) return;
+  for (let r = 0; r < NR; r++) {
     const g = rng.int(0, NG - 1);
-    const up = rng.chance(0.5);
-    m.genreTarget[g] = clamp(m.genreTarget[g]! + (up ? 0.16 : -0.14), 0.75, 1.28);
-    m.genre[g] = clamp(m.genre[g]! + (up ? 0.09 : -0.08), M.min, M.max);
-    const label = GENRE_DEFS[GENRES[g]!].label.toLowerCase();
-    news(s, { kind: 'trend', text: up ? `Audiences are rediscovering ${label}. Exhibitors want more of it.` : `Interest in ${label} is cooling faster than anyone planned for.`, weight: 2 });
+    m.taste[r]![g] = clamp(m.taste[r]![g]! + (genreRegion(g, r) - m.taste[r]![g]!) * 0.05 + rng.normal(0, 0.025), 0.6, 1.5);
+  }
+  m.history.push({ week: s.week, genre: m.genre.map(r2), theme: m.theme.map(r2) });
+  if (m.history.length > 13 * 31) m.history.shift();
+  if (s.week % 12 === 0) reportTrends(s);
+}
+const r2 = (x: number) => Math.round(x * 100) / 100;
+/** How far sustained oversupply is holding a genre below its long-run level. Negative when it has been scarce. */
+export const fatigueOf = (s: GameState, g: number) => clamp((s.market.genreLoad[g]! - usualLoad(g)) * BAL.market.fatigue, -0.08, 0.3);
+
+/** Tells the trade about a trend once it has been building for a year, so it is news and never a surprise. */
+function reportTrends(s: GameState): void {
+  const m = s.market;
+  const then = m.history[m.history.length - 14];
+  if (!then) return;
+  for (let g = 0; g < NG; g++) {
+    const move = m.genre[g]! - then.genre[g]!;
+    if (Math.abs(move) < 0.08 || s.week - m.told[g]! < 78) continue;
+    m.told[g] = s.week;
+    const label = GENRE_DEFS[GENRES[g]!].label;
+    const tired = fatigueOf(s, g) > 0.06;
+    news(s, { kind: 'trend', text: move > 0 ? `${label} has been gaining ground for a year. Interest is up about ${Math.round((move / then.genre[g]!) * 100)}%.` : tired ? `${label} is wearing thin after a crowded year. Interest is down about ${Math.round((-move / then.genre[g]!) * 100)}%.` : `Audiences are slowly drifting away from ${label.toLowerCase()}. Interest is down about ${Math.round((-move / then.genre[g]!) * 100)}% on last year.`, weight: 2 });
   }
 }
 
@@ -78,10 +102,12 @@ export function noteResult(s: GameState, f: Film, ratio: number): void {
   const x = clamp(Math.log(Math.max(0.05, ratio)), -1.2, 1.5);
   const m = s.market;
   const g = genreIdx(f.genre);
-  m.genre[g] = clamp(m.genre[g]! + x * 0.022 * w, BAL.market.min, BAL.market.max);
-  m.theme[themeIndex[f.theme]!] = clamp(m.theme[themeIndex[f.theme]!]! + x * 0.05 * w, 0.6, 1.5);
+  // A result nudges where demand is heading. The level follows over the coming months.
+  m.genreTarget[g] = clamp(m.genreTarget[g]! + x * 0.012 * w, 0.74, 1.3);
+  const t = themeIndex[f.theme]!;
+  m.themeTarget[t] = clamp(m.themeTarget[t]! + x * 0.03 * w, 0.68, 1.38);
   const k = `${f.genre}|${f.theme}`;
-  m.comboHeat[k] = clamp((m.comboHeat[k] ?? 0) + x * 0.09 * (0.4 + w), -0.3, 0.35);
+  m.comboHeat[k] = clamp((m.comboHeat[k] ?? 0) + x * 0.06 * (0.4 + w), -0.25, 0.25);
 }
 
 export type Climate = 'hot' | 'rising' | 'steady' | 'crowded' | 'cold';
@@ -90,8 +116,8 @@ export function comboClimate(s: GameState, genre: string, theme: string): Climat
   const m = s.market;
   const load = m.comboLoad[`${genre}|${theme}`] ?? 0;
   const heat = m.comboHeat[`${genre}|${theme}`] ?? 0;
-  const th = m.theme[themeIndex[theme]!]!;
-  const g = m.genre[genreIdx(genre)]!;
+  const th = m.theme[themeIndex[theme]!]! * (THEME_DEMAND[theme] ?? 1) * comboDemand(genre, theme);
+  const g = m.genre[genreIdx(genre)]! * GENRE_DEMAND[genre as Genre];
   if (load > 1.6) return 'crowded';
   if (heat > 0.1 || th * g > 1.28) return 'hot';
   if (th * g > 1.1) return 'rising';

@@ -8,6 +8,8 @@ export const rngFor = (s: GameState, stream: StreamName) => new Rng(s.rng[stream
 export const newId = (s: GameState) => s.nextId++;
 export const player = (s: GameState): Studio => s.studios[s.playerId]!;
 export const calendarYear = (s: GameState, week = s.week) => s.epoch + yearIndex(week);
+/** The year as people in the game say it. Saves from before the shared world keep their calendar years. */
+export const yearName = (s: Pick<GameState, 'epoch'>, year: number) => (s.epoch < 1000 ? `Year ${year}` : String(year));
 export const woy = weekOfYear;
 export const ageOf = (s: GameState, t: Talent) => Math.floor((s.week - t.born) / 52);
 export const activeFilms = (s: GameState): Film[] => s.active.map((id) => s.films[id]!);

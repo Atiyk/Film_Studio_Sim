@@ -5,7 +5,7 @@ import { newId } from '../core';
 import { clamp, type Rng } from '../rng';
 import type { CharRelation, Character, FranchiseMode, GameState, Gender, Source } from '../types';
 import { characterName, surnameOf } from './names';
-import { synopsis } from './synopsis';
+import { relink, synopsis } from './synopsis';
 import { movieTitle } from './titles';
 
 export interface Concept {
@@ -27,6 +27,8 @@ export interface Concept {
   franchiseId?: number | null;
   mode?: FranchiseMode | null;
   baseTitle?: string | null;
+  /** Region whose industry and language the film comes from. */
+  origin?: number;
 }
 export type ConceptPrefs = Partial<Omit<Concept, 'characters' | 'relations'>>;
 
@@ -93,15 +95,29 @@ export function makeCharacter(state: GameState, rng: Rng, archetype: Archetype, 
   };
 }
 
-export function castFromStructure(state: GameState, rng: Rng, structure: string, theme: string): { characters: Character[]; relations: CharRelation[] } {
+/** `keep`: characters already in the story. Anyone who still has a part stays, with the same id and name. */
+export function castFromStructure(state: GameState, rng: Rng, structure: string, theme: string, keep: readonly Character[] = []): { characters: Character[]; relations: CharRelation[] } {
   const def = STRUCTURES[structure]!;
   const teen = theme === 'school' || theme === 'comingofage';
-  const characters = def.roles.map(([a, i]) => makeCharacter(state, rng, a, i, { teen }));
+  const left = keep.slice();
+  const kept = new Set<number>();
+  const take = (fits: (c: Character) => boolean): Character | null => {
+    const i = left.findIndex(fits);
+    return i < 0 ? null : left.splice(i, 1)[0]!;
+  };
+  const found = def.roles.map(([a]) => take((c) => c.archetype === a));
+  const characters = def.roles.map(([a, i], k) => {
+    const old = found[k] ?? take((c) => c.importance === i);
+    if (!old) return makeCharacter(state, rng, a, i, { teen });
+    kept.add(old.id);
+    return { ...old, archetype: a, importance: i };
+  });
   // Romantic pairs default to different names and compatible ages; family members share a surname.
   const relations: CharRelation[] = def.rel.map(([x, y, type]) => ({ a: characters[x]!.id, b: characters[y]!.id, type }));
   for (const [x, y, type] of def.rel) {
     const a = characters[x]!;
     const b = characters[y]!;
+    if (kept.has(b.id)) continue;
     if (type === 'family') b.name = `${b.name.split(' ')[0]} ${surnameOf(a.name)}`;
     if (type === 'romanticInterest' || type === 'romanticPartner') {
       b.ageMin = a.ageMin;
@@ -112,7 +128,7 @@ export function castFromStructure(state: GameState, rng: Rng, structure: string,
   }
   const names = new Set<string>();
   for (const c of characters) {
-    while (names.has(c.name.split(' ')[0]!)) c.name = characterName(rng, c.gender, surnameOf(c.name));
+    while (!kept.has(c.id) && names.has(c.name.split(' ')[0]!)) c.name = characterName(rng, c.gender, surnameOf(c.name));
     names.add(c.name.split(' ')[0]!);
   }
   return { characters, relations };
@@ -125,6 +141,19 @@ export function pickStructure(rng: Rng, genre: Genre, theme: string): string {
     (id) => 0.35 + (STRUCTURES[id]!.bias?.[genre] ?? 0) + (id === 'romance' && theme === 'romance' ? 6 : 0) + (id === 'coming' && (theme === 'comingofage' || theme === 'school') ? 5 : 0) + (id === 'mystery' && (theme === 'mystery' || theme === 'detective') ? 5 : 0) + (id === 'underdog' && theme === 'sports' ? 5 : 0),
   );
 }
+
+/** Swaps the story shape while keeping everyone who still fits, and keeps the premise pointing at real people. */
+export function reshape<T extends Pick<Concept, 'theme' | 'synopsis' | 'characters' | 'relations' | 'structure'>>(state: GameState, rng: Rng, c: T, structure: string): Pick<T, 'structure' | 'characters' | 'relations' | 'synopsis'> {
+  const next = castFromStructure(state, rng, structure, c.theme, c.characters);
+  return { structure, ...next, synopsis: relink(c.synopsis, c.characters, next.characters) };
+}
+/** Fresh faces in the same story: same roles, new people. Franchise characters stay who they are. */
+export function newFaces<T extends Pick<Concept, 'theme' | 'synopsis' | 'characters' | 'relations' | 'structure'>>(state: GameState, rng: Rng, c: T): Pick<T, 'structure' | 'characters' | 'relations' | 'synopsis'> {
+  const next = castFromStructure(state, rng, c.structure, c.theme, c.characters.filter((x) => x.originId !== null || x.actorId !== null));
+  return { structure: c.structure, ...next, synopsis: relink(c.synopsis, c.characters, next.characters) };
+}
+/** A new premise for the same film and the same people. */
+export const newPremise = (rng: Rng, c: Pick<Concept, 'genre' | 'theme' | 'structure' | 'characters'>): string => synopsis(rng, c.genre, c.theme, c.structure, c.characters);
 
 export function generateConcept(state: GameState, rng: Rng, prefs: ConceptPrefs = {}): Concept {
   const genre = prefs.genre ?? rng.pick(GENRES);
@@ -147,7 +176,7 @@ export function generateConcept(state: GameState, rng: Rng, prefs: ConceptPrefs 
   }
   return {
     title: prefs.title ?? movieTitle(rng, genre, theme, state.usedTitles),
-    synopsis: prefs.synopsis ?? synopsis(rng, genre, theme, structure, characters.map((c) => c.name)),
+    synopsis: prefs.synopsis ?? synopsis(rng, genre, theme, structure, characters),
     genre,
     genre2,
     theme,
@@ -164,5 +193,6 @@ export function generateConcept(state: GameState, rng: Rng, prefs: ConceptPrefs 
     franchiseId: prefs.franchiseId ?? null,
     mode: prefs.mode ?? null,
     baseTitle: prefs.baseTitle ?? null,
+    ...(prefs.origin !== undefined ? { origin: prefs.origin } : {}),
   };
 }
