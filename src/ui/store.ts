@@ -44,7 +44,7 @@ export function useGame(): { s: GameState; v: number } {
 let toastId = 0;
 export function toast(text: string, tone: Toast['tone'] = 'plain'): void {
   const t = { id: ++toastId, text, tone };
-  set({ toasts: [...app.toasts.slice(-2), t] });
+  set({ toasts: [t] }); // one at a time: a stack would hide the page underneath
   setTimeout(() => dismissToast(t.id), tone === 'bad' ? 6500 : 4200);
 }
 export const dismissToast = (id: number) => set({ toasts: app.toasts.filter((t) => t.id !== id) });

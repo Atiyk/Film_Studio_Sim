@@ -30,7 +30,7 @@ export function ReportSheet({ digest, onClose, onDecide }: { digest: Digest; onC
   const films = (l: Stop[]) => [...new Set(l.map((x) => x.filmId))].filter((x): x is number => x !== undefined).map((id) => s.films[id]!);
   const title = awards ? CEREMONY : reviews.length ? 'The reviews are in' : opened.length ? 'Opening results' : has('run').length ? 'End of the run' : `Week of ${dateShort(s, digest.to)}`;
   return (
-    <Sheet title={title} wide={awards} onClose={onClose} footer={<div className="actions">{decisions > 0 ? <Button kind="primary" onClick={onDecide}>See {decisions === 1 ? 'the decision' : `${decisions} decisions`}</Button> : <Button kind="primary" onClick={onClose}>Continue</Button>}{decisions > 0 && <Button onClick={onClose}>Later</Button>}</div>}>
+    <Sheet title={title} wide={awards} onClose={onClose} footer={<div className="actions">{decisions > 0 ? <Button kind="primary" onClick={onDecide}>See {decisions === 1 ? 'the decision' : `${decisions} decisions`}</Button> : <Button kind={reviews.length ? '' : 'primary'} onClick={onClose}>Continue</Button>}{decisions > 0 && <Button onClick={onClose}>Later</Button>}</div>}>
       <div className="stack s20">
         {awards && <AwardsTable rec={s.awards[s.awards.length - 1]!} />}
         {films(reviews).map((f) => <Reviews key={f.id} f={f} onClose={onClose} />)}
@@ -92,7 +92,7 @@ function Opening({ f, onClose }: { f: Film; onClose: () => void }) {
         <Poster f={f} />
         <div className="stack">
           <h1>{f.title}</h1>
-          <Facts items={[['Opening day', usd(f.release!.openingDay)], ['Opening weekend', usd(f.release!.openingWeekend)], ['Week, worldwide', usd(all)], ['Chart', w.rank ? `No. ${w.rank}` : 'Unranked']]} />
+          <Facts items={[['Domestic opening day', usd(f.release!.openingDay)], ['Domestic weekend', usd(f.release!.openingWeekend)], ['Week, worldwide', usd(all)], ['Chart', w.rank ? `No. ${w.rank}` : 'Unranked']]} />
         </div>
       </div>
       <p><span className="strong">{word}</span> {w.screens[0]! > 0 ? `${num(w.screens[0]!)} North American screens. ` : ''}Audiences give it {f.reception!.audience.toFixed(1)} out of 10.</p>

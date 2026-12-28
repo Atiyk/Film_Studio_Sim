@@ -134,7 +134,7 @@ export function Shape({ c, set, restructure, locked }: { c: ShapeOf; set: (p: Pa
         <Select label="Format" value={c.format} disabled={doc} onChange={(format: Format) => set({ format })} options={[{ id: 'live', label: 'Live action' }, { id: 'animation', label: 'Animation' }]} />
       </div>
       <Select label="Story structure" value={c.structure} disabled={!!locked} onChange={restructure} options={STRUCTURE_IDS.filter((x) => isDocStructure(x) === doc).map((x) => ({ id: x, label: STRUCTURES[x]!.label }))} hint={locked ? undefined! : 'Changing this replaces the characters.'} />
-      <Slider label="Running time" value={c.runtime} min={c.format === 'animation' ? 75 : 78} max={200} onChange={(runtime) => set({ runtime })} show={(v) => `${v} minutes`} note={c.runtime > 150 ? 'Long films lose showings each day.' : undefined} />
+      <Slider label="Running time" value={c.runtime} min={c.format === 'animation' ? 75 : 78} max={200} onChange={(runtime) => set({ runtime })} show={(v) => `${v} minutes`} note={c.runtime > 150 ? 'A longer film costs more to shoot.' : undefined} />
     </div>
   );
 }

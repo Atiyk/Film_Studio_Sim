@@ -127,7 +127,7 @@ const M: Record<string, Draw> = {
       <circle cx={100 + (r(20) - 0.5) * 70} cy="84" r="36" fill={p[2]} />
       {range(11).map((i) => {
         const x = i * 20 - 2 + r(i) * 8;
-        return <path key={i} d={`M${x} 226 V${26 + r(i + 5) * 70} l${3 + r(i) * 5} -10 v${240}z M${x + 2} ${90 + r(i) * 50} l${r(i + 3) > 0.5 ? 20 : -18} -20 1 3 -${r(i + 3) > 0.5 ? 18 : -17} 22z`} fill={i % 3 ? p[3] : p[1]} opacity={i % 3 ? 0.9 : 1} />;
+        return <path key={i} d={`M${x} 226 V${26 + r(i + 5) * 70} l${3 + r(i) * 5} -10 v${240}z M${x + 2} ${90 + r(i) * 50} l${r(i + 3) > 0.5 ? 20 : -18} -20 1 3 ${r(i + 3) > 0.5 ? -18 : 17} 22z`} fill={i % 3 ? p[3] : p[1]} opacity={i % 3 ? 0.9 : 1} />;
       })}
       <path d="M94 226 l2 -34 h8 l2 34z M100 178 a6 7 0 1 0 .1 0z" fill={p[2]} />
     </>
@@ -182,14 +182,16 @@ function wrap(title: string, max: number): string[] {
 }
 export interface PosterSubject {
   id: number;
+  art?: number;
   title: string;
   genre: string;
   theme: string;
 }
 export function Poster({ f, width, className = '' }: { f: PosterSubject; width?: number; className?: string }) {
-  const h = hashString(`${f.id}:${f.theme}`);
+  const seed = f.art ?? f.id;
+  const h = hashString(`${seed}:${f.theme}`);
   const r = (i: number) => (hashString(`${h}:${i}`) % 10_000) / 10_000;
-  const p = paletteFor(f.genre, f.id);
+  const p = paletteFor(f.genre, seed);
   const list = f.genre === 'documentary' ? ['film', ...(BY_THEME[f.theme] ?? [])] : (BY_THEME[f.theme] ?? ['sunset']);
   const draw = M[list[h % list.length]!]!;
   const serif = ['drama', 'horror', 'documentary', 'musical'].includes(f.genre) && r(90) > 0.25;

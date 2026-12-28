@@ -7,7 +7,7 @@ import { player, spendable, sum } from '../../../engine/core';
 import { forecast } from '../../../engine/systems/boxoffice';
 import { expectedProducerNet, planRelease, scoreWeek } from '../../../engine/systems/distribution';
 import { angleFit, dealFor, leadWeeks, plannedAwareness } from '../../../engine/systems/marketing';
-import { digitalValue } from '../../../engine/systems/results';
+import { digitalValue, expectedHome } from '../../../engine/systems/results';
 import type { Angle, Channel, DistributionOffer, Film } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { Button, Check, Confirm, Empty, KV, MoneyInput, neat, Note, Section, Select, Sheet, Slider, Table } from '../../components/ui';
@@ -36,8 +36,9 @@ function Shelf({ f }: { f: Film }) {
 }
 function Planning({ f }: { f: Film }) {
   const { s } = useGame();
+  const [all, setAll] = useState(false);
   const [gone, setGone] = useState<'recut' | 'shelve' | null>(null);
-  const offers = s.distributionOffers.filter((o) => o.filmId === f.id && live(o)).map((o) => ({ o, e: expectedProducerNet(s, f, o.terms) })).sort((a, b) => b.e.net - a.e.net);
+  const offers = s.distributionOffers.filter((o) => o.filmId === f.id && live(o)).map((o) => { const e = expectedProducerNet(s, f, o.terms); return { o, net: e.net, gross: e.gross, home: expectedHome(f, e.gross, e.receipts, o.terms) }; }).sort((a, b) => b.net + b.home - a.net - a.home);
   const own = uncovered(f);
   const fresh = !f.deals.length;
   return (
@@ -46,7 +47,7 @@ function Planning({ f }: { f: Film }) {
       {f.deals.length > 0 && <Deals f={f} />}
       {own.length > 0 && (
         <Section title="Distribution offers">
-          {offers.length ? <div className="stack">{offers.map(({ o, e }, i) => <Offer key={o.id} f={f} o={o} net={e.net} gross={e.gross} best={i === 0 && offers.length > 1} />)}</div> : (
+          {offers.length ? <div className="stack"><div className="offers">{offers.slice(0, all ? undefined : 4).map(({ o, net, gross, home }, i) => <Offer key={o.id} f={f} o={o} net={net} gross={gross} home={home} best={i === 0 && offers.length > 1} />)}</div>{offers.length > 4 && !all && <div><Button onClick={() => setAll(true)}>Show {plural(offers.length - 4, 'more offer')}</Button></div>}</div> : (
             <div className="panel"><Empty title={fresh ? 'No distributor is bidding' : 'No other bids'}>{fresh ? 'They did not see enough upside for the risk. You can release it yourself in a few theatres, sell it to a digital service, or try a recut.' : 'You can release the unsold territories yourself.'}</Empty></div>
           )}
         </Section>
@@ -70,7 +71,7 @@ function Digital({ f, v }: { f: Film; v: number }) {
   return (
     <>
       <Button onClick={() => setAsk(true)}>Sell to digital for {usd(v)}</Button>
-      {ask && <Confirm title="Skip theatres?" yes={`Take ${usd(v)}`} onClose={() => setAsk(false)} onYes={() => act((g) => sellDigital(g, f.id), (x) => `Sold for ${usd(x)}.`)}><p>A single payment and no box office. It does little for your reputation with theatres.</p></Confirm>}
+      {ask && <Confirm title="Skip theatres?" yes={`Take ${usd(v)}`} onClose={() => setAsk(false)} onYes={() => act((g) => sellDigital(g, f.id), (x) => `Sold for ${usd(x)}.`)}><p>A single payment, no box office, and very little home income afterwards. It does little for your reputation with theatres.</p></Confirm>}
     </>
   );
 }
@@ -89,7 +90,7 @@ function Deals({ f }: { f: Film }) {
     </Section>
   );
 }
-function Offer({ f, o, net, gross, best }: { f: Film; o: DistributionOffer; net: number; gross: number; best: boolean }) {
+function Offer({ f, o, net, gross, home, best }: { f: Film; o: DistributionOffer; net: number; gross: number; home: number; best: boolean }) {
   const { s } = useGame();
   const [talk, setTalk] = useState(false);
   const [sure, setSure] = useState(false);
@@ -97,14 +98,14 @@ function Offer({ f, o, net, gross, best }: { f: Film; o: DistributionOffer; net:
   const t = o.terms;
   const owner = d.studioId !== null ? s.studios[d.studioId]! : null;
   return (
-    <article className="panel pad stack">
+    <article className="panel pad stack offer">
       <div className="row">
         {owner && <Mark st={owner} size={30} />}
         <div className="grow"><h3 style={{ fontSize: 17 }}>{d.name}</h3><div className="small dim">{names(t.regions)}. Until {dateShort(s, o.expires)}</div></div>
         {best && <span className="tag accent">Best expected return</span>}
       </div>
-      <KV items={[['Guarantee, paid on signing', t.minimumGuarantee ? usd(t.minimumGuarantee) : 'None'], ['Their fee', pct(t.feePct, 1)], ['Marketing they put in', usd(t.marketing)], ['Theatres they aim for', `${num(sum(t.reach))} screens`], ['Release date', t.timing === 'distributor' ? 'They choose' : 'You choose'], ['They hold the rights', `${t.rightsYears} years`], ['Trade estimate reaching you', usd(net), 'total']]} />
-      <p className="small dim">Estimate assumes {usd(gross)} at the box office. They keep their fee, then recover {t.recoupPct >= 1 ? 'all' : pct(t.recoupPct)} of the marketing, before anything beyond the guarantee reaches you. Real results often land at half or double.</p>
+      <KV items={[['Guarantee, paid on signing', t.minimumGuarantee ? usd(t.minimumGuarantee) : 'None'], ['Their fee', pct(t.feePct, 1)], ['Marketing they put in', usd(t.marketing)], ['Theatres they aim for', `${num(sum(t.reach))} screens`], ['Release date', t.timing === 'distributor' ? 'They choose' : 'You choose'], ['They hold the rights', `${t.rightsYears} years`], ['Estimate from theatres', usd(net)], ['Estimate from home release', usd(home)], ['Trade estimate reaching you', usd(net + home), 'total']]} />
+      <p className="small dim">Estimate assumes {usd(gross)} at the box office. From theatres, they keep their fee, then recover {t.recoupPct >= 1 ? 'all' : pct(t.recoupPct)} of the marketing, before anything beyond the guarantee reaches you. Real results often land at half or double.</p>
       {o.note && <Note tone="good">{o.note}</Note>}
       <div className="actions">
         <Button kind="primary" onClick={() => setSure(true)}>Accept</Button>
@@ -131,7 +132,7 @@ function Talk({ o, name, onClose }: { o: DistributionOffer; name: string; onClos
         <Slider label="Their fee" value={fee} min={Math.max(0.05, t.feePct - 0.15)} max={t.feePct} step={0.005} onChange={setFee} show={(x) => pct(x, 1)} note={`Offered ${pct(t.feePct, 1)}`} />
         <Slider label="Marketing they commit" value={mkt} min={t.marketing} max={t.marketing * 2} step={Math.max(5000, neat(t.marketing / 40))} onChange={(x) => setMkt(neat(x))} show={usd} note={`Offered ${usd(t.marketing)}`} />
         <MoneyInput label="Guarantee" value={mg} onChange={setMg} hint={`Offered ${t.minimumGuarantee ? usd(t.minimumGuarantee) : 'none'}`} />
-        <KV items={[['Trade estimate reaching you', usd(est.net), 'total']]} />
+        <KV items={[['Trade estimate reaching you', usd(est.net + expectedHome(f, est.gross, est.receipts, { ...t, feePct: fee, marketing: mkt, minimumGuarantee: mg })), 'total']]} />
       </div>
     </Sheet>
   );
@@ -154,7 +155,7 @@ function SelfRelease({ f }: { f: Film }) {
     <>
       <Section title={sold ? 'Release date' : 'Release it yourself'}>
         <div className="panel pad stack">
-          {!sold && <p className="dim">You pay for the campaign and the bookings, and keep the full distributor's share. You can do this in any territory you have not sold.{advice && advice.receipts > 0 && ` For ${own.length ? 'the territories below' : 'everything unsold'}, the trade would spend about ${usd(advice.marketing)} and expect ${usd(advice.receipts)} back.`}</p>}
+          {!sold && <p className="dim">You pay for the campaign and the bookings, and keep the full distributor's share. You can do this in any territory you have not sold.{advice && advice.receipts > 0 && ` For ${own.length ? 'the territories below' : 'everything unsold'}, the trade would spend about ${usd(advice.marketing)} and expect ${usd(advice.receipts)} back from theatres. Home release comes on top.`}</p>}
           <div className="row between wrap"><div><div className="small dim">Opening</div><div className="strong" style={{ fontSize: 18 }}>{rel ? dateShort(s, rel.week) : 'No date yet'}</div></div>{!boss ? <Button kind={rel ? '' : 'primary'} icon="calendar" onClick={() => setPick(true)}>{rel ? 'Change date' : 'Pick a date'}</Button> : <span className="small dim">Set by your distributor</span>}</div>
           {rel && !sold && (
             <fieldset className="stack s4">
@@ -258,9 +259,9 @@ function CampaignEditor({ f, own, advised }: { f: Film; own: number[]; advised: 
             { id: 'r', label: 'Territory', left: true, show: (r) => REGIONS[r]!.name },
             { id: 'a', label: 'Will know it', show: (r) => pct(Math.max(f.awareness[r]!, plannedAwareness(s, f, c, r))) },
             { id: 'i', label: 'Will want it', show: (r) => pct(f.interest[r]!) },
-            { id: 'o', label: 'Opening week', show: (r) => { const g = fc.opening[r]! * REGIONS[r]!.ticketPrice; return `${usd(g * 0.6)} to ${usd(g * 1.7)}`; } },
+            { id: 'o', label: 'Opening week', show: (r) => { const g = fc.opening[r]! * REGIONS[r]!.ticketPrice; return `About ${usd(g)}`; } },
           ]} />
-          <p className="small dim pad" style={{ paddingTop: 4 }}>Trade estimate: {usd(sum(open) * 0.6)} to {usd(sum(open) * 1.7)} in the opening week, and about {usd(total)} to you over the run, before the {usd(mine)} campaign. {booked ? 'Uses the screens you have booked.' : 'Assumes you book enough screens.'}</p>
+          <p className="small dim pad" style={{ paddingTop: 4 }}>Trade estimate: {usd(sum(open) * 0.6)} to {usd(sum(open) * 1.7)} in the opening week, and about {usd(total)} to you over the run, before the {usd(mine)} campaign. Home release comes on top. {booked ? 'Uses the screens you have booked.' : 'Assumes you book enough screens.'}</p>
         </div>
       </div>
     </Section>

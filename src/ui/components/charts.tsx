@@ -1,12 +1,25 @@
-import { type ReactNode, useState } from 'react';
-
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
 export interface Series {
   name: string;
   color: string;
   points: (number | null)[];
 }
-const W = 600;
+/** Charts are drawn at the size they appear, so labels stay readable on a phone. */
+function useWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(600);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => el.clientWidth && setWidth(el.clientWidth);
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
 function ticks(max: number, min = 0): number[] {
   const span = max - min || 1;
   const raw = span / 3;
@@ -19,6 +32,7 @@ function ticks(max: number, min = 0): number[] {
 /** Lines share one axis. Hovering or touching reads every series at that point. */
 export function LineChart({ series, labels, show, height = 190, floor = 0, label, base }: { series: Series[]; labels: string[]; show: (v: number) => string; height?: number; floor?: number; label: string; base?: number }) {
   const [at, setAt] = useState<number | null>(null);
+  const [box, W] = useWidth();
   const n = labels.length;
   const all = series.flatMap((s) => s.points.filter((p): p is number => p !== null));
   const top = Math.max(...all, floor + 1e-9);
@@ -29,14 +43,14 @@ export function LineChart({ series, labels, show, height = 190, floor = 0, label
   const x = (i: number) => l + (n > 1 ? (i / (n - 1)) * (W - l - r) : (W - l - r) / 2);
   const y = (v: number) => t + (1 - (v - min) / (hi - min || 1)) * (height - t - b);
   const move = (e: React.PointerEvent<SVGSVGElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    const px = ((e.clientX - box.left) / box.width) * W;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - rect.left) / rect.width) * W;
     setAt(Math.max(0, Math.min(n - 1, Math.round(((px - l) / (W - l - r)) * (n - 1)))));
   };
-  const every = Math.max(1, Math.ceil(n / 7));
+  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(W / 85))));
   return (
     <figure className="stack s8">
-      <div className="chart">
+      <div className="chart" ref={box}>
         <svg viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)} style={{ touchAction: 'pan-y' }}>
           {tk.map((v) => (
             <g key={v}>
@@ -70,6 +84,7 @@ export const Legend = ({ items, square }: { items: { name: string; color: string
 /** Stacked columns with a table underneath the picture for exact values. */
 export function Columns({ series, labels, show, height = 190, label }: { series: Series[]; labels: string[]; show: (v: number) => string; height?: number; label: string }) {
   const [at, setAt] = useState<number | null>(null);
+  const [box, W] = useWidth();
   const n = labels.length;
   const totals = labels.map((_, i) => series.reduce((a, s) => a + (s.points[i] ?? 0), 0));
   const tk = ticks(Math.max(...totals, 1));
@@ -78,10 +93,10 @@ export function Columns({ series, labels, show, height = 190, label }: { series:
   const slot = (W - l) / n;
   const bw = Math.min(24, slot * 0.66);
   const y = (v: number) => (v / hi) * (height - t - b);
-  const every = Math.max(1, Math.ceil(n / 12));
+  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(W / 50))));
   return (
     <figure className="stack s8">
-      <div className="chart">
+      <div className="chart" ref={box}>
         <svg viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label} onPointerLeave={() => setAt(null)}>
           {tk.map((v) => (
             <g key={v}>

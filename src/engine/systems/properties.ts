@@ -109,6 +109,7 @@ export const OPTION_WEEKS = 52;
 export function developProperty(s: GameState, rng: Rng, p: Property, studioId: number, price: number): Film {
   const c: Concept = generateConcept(s, rng, { title: p.title, synopsis: p.synopsis, genre: p.genre, genre2: p.genre2, theme: p.theme, theme2: p.theme2, tone: p.tone, structure: p.structure, scope: p.scope, source: p.kind === 'franchise' ? 'franchise' : p.kind });
   const f = createFilm(s, studioId, c);
+  f.art = p.id;
   spend(s, f, 'rights', price);
   p.ownerId = studioId;
   f.script.originality = p.originality;

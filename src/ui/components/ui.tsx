@@ -57,43 +57,48 @@ export function SubTabs<T extends string>({ value, tabs, onChange, label }: { va
     </div>
   );
 }
-export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+/** The control names itself with aria-label and points at the hint, so neither runs into its value. */
+export function Field({ label, hint, hintId, children }: { label: string; hint?: ReactNode; hintId?: string; children: ReactNode }) {
   return (
     <label className="field">
       <span>{label}</span>
       {children}
-      {hint && <span className="small dim">{hint}</span>}
+      {hint && <span className="small dim" id={hintId}>{hint}</span>}
     </label>
   );
 }
 export function Text({ label, value, onChange, placeholder, maxLength = 60, disabled, area, hint }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; maxLength?: number; disabled?: boolean; area?: boolean; hint?: string }) {
-  const props = { className: 'input', value, placeholder, maxLength, disabled, onChange: (e: { target: { value: string } }) => onChange(e.target.value) };
-  return <Field label={label} hint={hint}>{area ? <textarea {...props} /> : <input type="text" autoComplete="off" {...props} />}</Field>;
+  const hintId = useId();
+  const props = { className: 'input', 'aria-label': label, 'aria-describedby': hint ? hintId : undefined, value, placeholder, maxLength, disabled, onChange: (e: { target: { value: string } }) => onChange(e.target.value) };
+  return <Field label={label} hint={hint} hintId={hintId}>{area ? <textarea {...props} /> : <input type="text" autoComplete="off" {...props} />}</Field>;
 }
 export function Select<T extends string | number>({ label, value, options, onChange, disabled, hideLabel, hint }: { label: string; value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; disabled?: boolean; hideLabel?: boolean; hint?: string }) {
+  const hintId = useId();
   const num = typeof value === 'number';
   const el = (
-    <select className="input" value={value} disabled={disabled} aria-label={hideLabel ? label : undefined} onChange={(e) => onChange((num ? Number(e.target.value) : e.target.value) as T)}>
+    <select className="input" value={value} disabled={disabled} aria-label={label} aria-describedby={hint ? hintId : undefined} onChange={(e) => onChange((num ? Number(e.target.value) : e.target.value) as T)}>
       {options.map((o) => (
         <option key={o.id} value={o.id}>{o.label}</option>
       ))}
     </select>
   );
-  return hideLabel ? el : <Field label={label} hint={hint}>{el}</Field>;
+  return hideLabel ? el : <Field label={label} hint={hint} hintId={hintId}>{el}</Field>;
 }
 export function Check({ label, note, checked, onChange, disabled }: { label: ReactNode; note?: ReactNode; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  const id = useId();
   return (
     <label className="check">
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" aria-labelledby={`${id}l`} aria-describedby={note ? `${id}n` : undefined} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span>
-        {label}
-        {note && <span className="small dim" style={{ display: 'block' }}>{note}</span>}
+        <span id={`${id}l`}>{label}</span>
+        {note && <span id={`${id}n`} className="small dim" style={{ display: 'block' }}>{note}</span>}
       </span>
     </label>
   );
 }
 /** A slider over an arbitrary scale. `log` suits money, where the first million matters more than the fiftieth. */
 export function Slider({ label, value, min, max, step = 1, onChange, show, log, disabled, note }: { label: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void; show: (v: number) => string; log?: boolean; disabled?: boolean; note?: ReactNode }) {
+  const noteId = useId();
   const off = Math.max(1, (max - min) / 400);
   const to = (v: number) => (log ? (Math.log((v - min) / off + 1) / Math.log((max - min) / off + 1)) * 1000 : v);
   const from = (x: number) => (log ? min + (Math.exp((x / 1000) * Math.log((max - min) / off + 1)) - 1) * off : x);
@@ -105,8 +110,8 @@ export function Slider({ label, value, min, max, step = 1, onChange, show, log, 
         <span className="flabel">{label}</span>
         <b>{show(value)}</b>
       </span>
-      <input type="range" min={lo} max={hi} step={st} value={pos} disabled={disabled} aria-valuetext={show(value)} style={{ '--fill': `${hi > lo ? ((pos - lo) / (hi - lo)) * 100 : 0}%` } as React.CSSProperties} onChange={(e) => { const x = from(Number(e.target.value)); onChange(log ? Math.min(max, Math.max(min, neat(x))) : x); }} />
-      {note && <span className="small dim">{note}</span>}
+      <input type="range" min={lo} max={hi} step={st} value={pos} disabled={disabled} aria-label={label} aria-valuetext={show(value)} aria-describedby={note ? noteId : undefined} style={{ '--fill': `${hi > lo ? ((pos - lo) / (hi - lo)) * 100 : 0}%` } as React.CSSProperties} onChange={(e) => { const x = from(Number(e.target.value)); onChange(log ? Math.min(max, Math.max(min, neat(x))) : x); }} />
+      {note && <span className="small dim" id={noteId}>{note}</span>}
     </label>
   );
 }
@@ -116,6 +121,7 @@ export function neat(x: number): number {
 }
 /** Exact money entry in thousands or millions, with the parsed amount echoed. */
 export function MoneyInput({ label, value, onChange, hint }: { label: string; value: number; onChange: (v: number) => void; hint?: ReactNode }) {
+  const hintId = useId();
   const [text, setText] = useState<string | null>(null);
   const parse = (t: string) => {
     const m = /^\s*\$?\s*([\d,]*\.?\d*)\s*([kmb]?)/i.exec(t);
@@ -123,8 +129,8 @@ export function MoneyInput({ label, value, onChange, hint }: { label: string; va
     return Number(m[1].replace(/,/g, '')) * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]!.toLowerCase()] ?? 1);
   };
   return (
-    <Field label={label} hint={hint}>
-      <input className="input num" inputMode="text" autoComplete="off" value={text ?? Math.round(value).toLocaleString('en-US')} onFocus={(e) => e.target.select()} onChange={(e) => { setText(e.target.value); const n = parse(e.target.value); if (Number.isFinite(n)) onChange(Math.round(n)); }} onBlur={() => setText(null)} />
+    <Field label={label} hint={hint} hintId={hintId}>
+      <input aria-label={label} aria-describedby={hint ? hintId : undefined} className="input num" inputMode="text" autoComplete="off" value={text ?? Math.round(value).toLocaleString('en-US')} onFocus={(e) => e.target.select()} onChange={(e) => { setText(e.target.value); const n = parse(e.target.value); if (Number.isFinite(n)) onChange(Math.round(n)); }} onBlur={() => setText(null)} />
     </Field>
   );
 }

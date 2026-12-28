@@ -1,4 +1,3 @@
-import { GENRE_DEFS } from '../engine/config/genres';
 import { TONE_DEFS } from '../engine/config/story';
 import { hashString } from '../engine/rng';
 import type { Film, GameState, ReviewReason } from '../engine/types';
@@ -17,10 +16,12 @@ const OUTLETS = ['The Marquee', 'Second Reel', 'Aisle Seat Weekly', 'Projection'
 const BYLINES = ['Odile Marchetti', 'Bram Okonkwo', 'Tess Valdivia', 'Ruben Halloran', 'Mina Farrow-Cho', 'Ignace Bell', 'Priya Lindqvist', 'Desmond Ayre', 'Carla Wrenfield', 'Yusuf Tarrant', 'Helene Bascombe', 'Otto Nakagawa'];
 const HANDLES = ['reelpenny', 'backrow_ines', 'marlow.watches', 'twotickets', 'celluloidkid', 'popcorn_ethics', 'nightshift_nora', 'ozwald', 'filmgran', 'latecomer', 'quietcar', 'jun_at_the_movies'];
 
+const NOUN: Record<Film['genre'], string> = { drama: 'a drama', comedy: 'a comedy', action: 'an action film', scifi: 'a science fiction film', thriller: 'a thriller', horror: 'a horror film', musical: 'a musical', documentary: 'a documentary' };
+
 type Line = (x: { a: string; b: string; genre: string; tone: string; title: string }) => string;
 const CRITIC: Record<ReviewReason['key'], { good: Line[]; bad: Line[] }> = {
   script: {
-    good: [() => 'The screenplay never wastes a scene, and the last act lands exactly as hard as it should.', (x) => `A sharply written ${x.genre} that trusts its audience to keep up.`, () => 'You could put this script on a stage with two chairs and it would still work.'],
+    good: [() => 'The screenplay never wastes a scene, and the last act lands exactly as hard as it should.', (x) => `Sharply written, this is ${x.genre} that trusts its audience to keep up.`, () => 'You could put this script on a stage with two chairs and it would still work.'],
     bad: [() => 'The script gives its characters a great deal to say and very little to do.', () => 'Every turn in the story arrives a scene after you have guessed it.', (x) => `Somewhere inside ${x.title} is a better draft.`],
   },
   direction: {
@@ -49,8 +50,8 @@ const CRITIC: Record<ReviewReason['key'], { good: Line[]; bad: Line[] }> = {
   },
   crowded: { good: [], bad: [() => 'Too many characters, too many threads, not enough film to hold them.', () => 'Overstuffed. Two of these subplots belong in a different picture.'] },
   originality: {
-    good: [(x) => `A ${x.genre} that does not feel like anything else this year.`, () => 'Strange, specific and all the better for it.'],
-    bad: [(x) => `A ${x.genre} assembled from other people's leftovers.`, () => 'You have seen this one before, probably recently.'],
+    good: [(x) => `Here is ${x.genre} that does not feel like anything else this year.`, () => 'Strange, specific and all the better for it.'],
+    bad: [(x) => `This is ${x.genre} assembled from other people's leftovers.`, () => 'You have seen this one before, probably recently.'],
   },
   misleading: { good: [], bad: [() => 'The trailers sold a different movie. This is not it.', () => 'Nothing like what was advertised.'] },
   recast: { good: [], bad: [() => 'The new face in a familiar role is a distraction the film never gets past.', () => 'Recasting a beloved part was a gamble, and it did not pay.'] },
@@ -58,8 +59,12 @@ const CRITIC: Record<ReviewReason['key'], { good: Line[]; bad: Line[] }> = {
   tone: { good: [(x) => `Finds a ${x.tone} register and holds it.`], bad: [(x) => `The ${x.tone} tone wobbles from scene to scene.`] },
 };
 const MILD = {
-  good: [() => 'Solid, unshowy work. It does what it sets out to do.', (x: { genre: string }) => `A perfectly good night out for anyone who likes a ${x.genre}.`],
+  good: [() => 'Solid, unshowy work. It does what it sets out to do.', (x: { genre: string }) => `A perfectly good night out for anyone in the mood for ${x.genre}.`],
   bad: [() => 'Competent, and gone from the mind by the car park.', () => 'Nothing here is terrible. Nothing here is necessary.'],
+};
+const CASUAL = {
+  good: [() => 'had a good time, no notes', () => 'glad i went'],
+  bad: [() => 'it was fine i guess', () => 'would not rush out for it'],
 };
 const PUBLIC: Partial<Record<ReviewReason['key'], { good: Line[]; bad: Line[] }>> = {
   script: { good: [() => 'the writing!! i want the screenplay framed'], bad: [() => 'story went nowhere and took its time getting there'] },
@@ -79,7 +84,7 @@ function write(s: GameState, f: Film, kind: 'critic' | 'public', approve: number
   const rec = f.reception;
   if (!rec) return [];
   const h = (k: string) => hashString(`${f.id}:${kind}:${k}`);
-  const x = { genre: GENRE_DEFS[f.genre].label.toLowerCase(), tone: TONE_DEFS[f.tone].label.toLowerCase(), title: f.title };
+  const x = { genre: NOUN[f.genre], tone: TONE_DEFS[f.tone].label.toLowerCase(), title: f.title };
   const nPos = Math.round(n * approve);
   const pool = { good: rec.reasons.filter((r) => r.good), bad: rec.reasons.filter((r) => !r.good) };
   const at = { good: 0, bad: 0 };
@@ -92,7 +97,7 @@ function write(s: GameState, f: Film, kind: 'critic' | 'public', approve: number
     let text = '';
     while (!text) {
       const r = pool[side][at[side]++];
-      const lines = r ? ((kind === 'critic' ? CRITIC[r.key] : PUBLIC[r.key])?.[side] ?? []) : MILD[side];
+      const lines = r ? ((kind === 'critic' ? CRITIC[r.key] : PUBLIC[r.key])?.[side] ?? []) : (kind === 'critic' ? MILD : CASUAL)[side];
       const name = (id: number | undefined, or: string) => (id !== undefined ? (s.talent[id]?.name ?? or) : or);
       const line = lines.length ? lines[h(`${side}${at[side]}`) % lines.length]! : null;
       if (line) {

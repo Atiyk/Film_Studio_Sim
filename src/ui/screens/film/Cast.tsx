@@ -68,7 +68,7 @@ export function CastTab({ f }: { f: Film }) {
       {t ? <Portrait s={s} t={t} size={44} /> : <span className="portrait" style={{ width: 44, height: 44, display: 'grid', placeItems: 'center', background: 'var(--sunken)', color: 'var(--ink-3)' }}><Icon name="talent" /></span>}
       <div className="grow">
         <div className="strong clip">{t ? <a href={href('person', t.id)}>{t.name}</a> : title}</div>
-        <div className="small dim">{t ? `${title}. ${line}` : line}</div>
+        <div className="small dim">{t && line ? `${title}. ${line}` : t ? title : line}</div>
       </div>
       {t ? (
         <div className="row s4"><span className="num">{usd(fee)}</span>{open && <button type="button" className="iconbtn" aria-label={`Let ${t.name} go`} onClick={() => setDrop({ id, t, fee })}><Icon name="close" size={18} /></button>}</div>
@@ -80,7 +80,7 @@ export function CastTab({ f }: { f: Film }) {
       <Section title={open ? 'Director and cast' : 'Director and cast'} action={open ? <span className="small dim">Shooting {dateShort(s, a)} to {dateShort(s, b)}</span> : undefined}>
         {early && <div style={{ marginBottom: 12 }}><Note>Nobody signs on to a blank page. Casting opens when the script is finished.</Note></div>}
         <div className="panel rows">
-          {seat('d', director, 'Director', director ? 'Runs the set' : 'Not hired', f.directorFee, () => setJob({ film: f, kind: 'director', role: null }), null)}
+          {seat('d', director, 'Director', director ? '' : 'Not hired', f.directorFee, () => setJob({ film: f, kind: 'director', role: null }), null)}
           {f.characters.map((c) => seat(c.id, c.actorId !== null ? s.talent[c.actorId]! : null, c.name, c.actorId === null && c.importance === 'minor' ? `${roleLine(c)}. Filled by a day player if left open` : roleLine(c), c.salary, () => setJob({ film: f, kind: 'actor', role: c }), c.id, c.importance === 'minor'))}
         </div>
       </Section>

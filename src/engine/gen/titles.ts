@@ -75,10 +75,10 @@ export function movieTitle(rng: Rng, genre: Genre, theme: string, used: Record<s
       .replaceAll('{c}', rng.pick(FIRST))
       .replaceAll('{k}', rng.pick(KEYS));
     title = title
-      .replace(/\bA ([AEIO])/g, 'An $1')
+      .replace(/\b([Aa]) ([AEIO])/g, '$1n $2')
       .replace(/(\w)ys\b/g, (m, c: string) => (/[aeiou]/.test(c) ? m : `${c}ies`))
       .replace(/(ch|sh|ss|x)s\b/g, '$1es')
-      .replace(/([^s])s’?s\b/g, '$1s')
+      .replace(/([^saeiou])s’?s\b/g, '$1s')
       .replace(/\b(\w+) \1\b/g, '$1')
       .replace(/^the /, 'The ');
     const words = title.toLowerCase().split(/\W+/).filter((w) => w.length > 3);

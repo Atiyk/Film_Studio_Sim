@@ -91,7 +91,7 @@ function Line({ r, job, sort, genre, onPick }: { r: Row; job: Job | null; sort: 
       <Portrait s={s} t={t} size={44} />
       <span className="grow">
         <span className="strong clip" style={{ display: 'block' }}>{t.name}</span>
-        <span className="small dim clip" style={{ display: 'block' }}>{r.age}, {GENRE_DEFS[best].label.toLowerCase()}, {a.toLowerCase()} {Math.round(t.skills[0])}, fame {Math.round(t.fame)}</span>
+        <span className="small dim clip" style={{ display: 'block' }}>{r.age}, {GENRE_DEFS[best].label.toLowerCase()}, {a.toLowerCase()} {Math.round(t.skills[0])}{k !== 'Fame' && <>, fame {Math.round(t.fame)}</>}</span>
         {(status || r.returning) && <span className={`small ${status ? 'warn' : 'good'}`}>{status ?? 'Played this part before'}</span>}
       </span>
       <span style={{ textAlign: 'right' }} className="nowrap">

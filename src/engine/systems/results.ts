@@ -3,14 +3,13 @@ import { NG } from '../config/genres';
 import { CHAINS_BY_REGION, NR, REGIONS } from '../config/regions';
 import { bumpRel, chainId, domestic, filmCost, filmProfit, international, news, receive, rngFor, sum } from '../core';
 import { clamp } from '../rng';
-import type { Film, GameState } from '../types';
+import type { Deal, Film, GameState } from '../types';
 import { payProducer } from './boxoffice';
 import { deactivate } from './film';
 import { genreIdx, regionShare } from './filmmath';
 import { canFound, foundFranchise, franchiseResult } from './franchise';
 import { noteResult } from './market';
 import { careerEffects } from './talent';
-import { dealFor } from './marketing';
 import { money } from './production';
 
 export function openingNews(s: GameState, f: Film): void {
@@ -67,9 +66,10 @@ export function studioResult(s: GameState, f: Film): void {
 
 // ---------------------------------------------------------------- after theatres
 
-export function projectedAncillary(f: Film): number {
+type HomeTerms = Pick<Deal, 'regions' | 'feePct' | 'marketing' | 'recoupPct' | 'minimumGuarantee'>;
+/** What home release, streaming and television should bring the producer after a given box office. */
+function homeValue(f: Film, gross: number, deals: (HomeTerms & { spent: number; receipts: number })[]): number {
   const A = BAL.ancillary;
-  const gross = sum(f.gross);
   const aud = f.reception?.audience ?? 5.5;
   const cr = f.reception?.critics ?? 45;
   const love = clamp(0.38 + (aud - 5) * 0.27 + (cr - 45) / 150, 0.15, 2.2);
@@ -80,14 +80,17 @@ export function projectedAncillary(f: Film): number {
   let keep = 0;
   for (let r = 0; r < NR; r++) {
     const w = [0.52, 0.18, 0.13, 0.04, 0.07, 0.06][r]!;
-    const d = dealFor(f, r);
+    const d = deals.find((x) => x.regions.includes(r));
     keep += w * (d ? 1 - d.feePct * 0.6 : 0.94);
   }
   // Marketing the distributor never recouped from theatres comes out of its share of home revenue first.
   let owed = 0;
-  for (const d of f.deals) owed += Math.max(0, d.marketingSpent * d.recoupPct + Math.max(0, d.minimumGuarantee) - d.receipts * (1 - d.feePct));
+  for (const d of deals) owed += Math.max(0, d.spent * d.recoupPct + Math.max(0, d.minimumGuarantee) - d.receipts * (1 - d.feePct));
   return Math.max(0, Math.round(value * keep - owed * 0.5));
 }
+export const projectedAncillary = (f: Film) => homeValue(f, sum(f.gross), f.deals.map((d) => ({ ...d, spent: d.marketingSpent })));
+/** The same estimate before a release, for weighing theatres against a flat digital sale. */
+export const expectedHome = (f: Film, gross: number, receipts: number, terms: HomeTerms | null) => homeValue(f, gross, terms ? [{ ...terms, spent: terms.marketing, receipts }] : []);
 
 /** Library income arrives every four weeks, steeply at first, then a long tail. */
 export function stepLibrary(s: GameState): void {

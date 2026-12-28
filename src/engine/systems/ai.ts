@@ -15,7 +15,7 @@ import { acceptDistribution, announce, autoBook, bidsFor, expectedProducerNet, p
 import { leadWeeks, makeCampaign, refreshInterest } from './marketing';
 import { availableProperties, developProperty } from './properties';
 import { beginPreproduction, missingRoles, moveShoot, recalcPlan, resolveConflict, revisionCost, startRevision, startWriting } from './production';
-import { digitalValue, toLibrary } from './results';
+import { digitalValue, expectedHome, toLibrary } from './results';
 
 
 const ALL = REGIONS.map((_, r) => r);
@@ -178,11 +178,14 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated
     ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
     f.release!.selfReleased = ALL.slice();
   } else {
-    const bids = bidsFor(s, f, rng);
+    // Offers already on the player's desk stand. A delegate works from those before looking for new ones.
+    const standing = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final'));
+    const bids = standing.length ? standing : bidsFor(s, f, rng);
     let best = null as (typeof bids)[number] | null;
     let v = 0;
     for (const b of bids) {
-      const e = expectedProducerNet(s, f, b.terms).net * Math.exp(rng.normal(0, 0.25)) + b.terms.minimumGuarantee * 0.6;
+      const x = expectedProducerNet(s, f, b.terms);
+      const e = (x.net + expectedHome(f, x.gross, x.receipts, b.terms)) * Math.exp(rng.normal(0, 0.25)) + b.terms.minimumGuarantee * 0.6;
       if (e > v) [v, best] = [e, b];
     }
     const flat = digitalValue(s, f);
@@ -191,8 +194,8 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated
       spendPlan = best.terms.marketing;
       ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
     } else {
-      const plan = planRelease(s, f, [0], Math.max(6e4, Math.min(st.cash * 0.2, 2.5e6)), 0.9);
-      if (plan.receipts - plan.marketing > flat && plan.receipts > 3e5) {
+      const plan = planRelease(s, f, [0], Math.max(6e4, Math.min(st.cash * 0.2, 2.5e6 + f.budget.physical * 0.25)), 0.9);
+      if (plan.receipts - plan.marketing + expectedHome(f, plan.receipts / REGIONS[0]!.distributorShare, plan.receipts, null) > flat && plan.receipts > 1e5) {
         spendPlan = plan.marketing;
         ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
         f.release!.selfReleased = [0];

@@ -110,7 +110,8 @@ function Overview({ f }: { f: Film }) {
           <Section title="Reception">
             <div className="stack">
               <Scores f={f} />
-              {rec.votes > 0 && <p className="small dim">{Math.abs(rec.critics / 10 - rec.audience) > 2 ? (rec.critics / 10 > rec.audience ? 'Critics liked it far more than the public did.' : 'The public liked it far more than critics did.') : ''}</p>}
+              {rec.votes > 0 && rec.critics >= 65 && rec.audience < 6 && <p className="small dim">Critics liked it far more than the public did.</p>}
+              {rec.votes > 0 && rec.critics < 50 && rec.audience >= 7 && <p className="small dim">The public liked it far more than critics did.</p>}
               {rec.reasons.length > 0 && <div className="chips">{[...rec.reasons].sort((a, b) => b.weight - a.weight).map((r, i) => <span key={i} className={`tag ${r.good ? 'good' : 'bad'}`}><Icon name={r.good ? 'up' : 'down'} size={13} />{reasonLabel(s, r)}</span>)}</div>}
               <Quotes list={criticQuotes(s, f, 4)} />
               {rec.votes > 0 && <><h3>On Framebook</h3><Quotes list={publicQuotes(s, f, 3)} /></>}

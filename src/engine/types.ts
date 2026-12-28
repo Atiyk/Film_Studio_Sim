@@ -288,6 +288,8 @@ export interface FilmDelegation {
 
 export interface Film {
   id: number;
+  /** Seeds the poster, so a film keeps the art it was shown with before it had an id. */
+  art?: number;
   title: string;
   synopsis: string;
   studioId: number;

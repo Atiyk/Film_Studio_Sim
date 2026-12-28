@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import * as cmd from '../src/engine/commands';
+import { CHANNEL_IDS } from '../src/engine/config/marketing';
+import { rngFor, sum } from '../src/engine/core';
+import { autoRelease } from '../src/engine/systems/ai';
+import { bidsFor } from '../src/engine/systems/distribution';
+import { movieTitle } from '../src/engine/gen/titles';
+import { Rng, seedState } from '../src/engine/rng';
+import { lab, must, run, world } from './helpers';
+
+describe('shaping a concept', () => {
+  it('swaps the characters when the structure changes, and only before writing starts', () => {
+    const s = world();
+    const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama', structure: 'hero' })));
+    const before = f.characters.map((c) => c.id);
+    must(cmd.restructure(s, f.id, 'triangle'));
+    expect(f.structure).toBe('triangle');
+    expect(f.characters.some((c) => before.includes(c.id))).toBe(false);
+    expect(f.characters.some((c) => c.importance === 'lead')).toBe(true);
+    const ids = new Set(f.characters.map((c) => c.id));
+    expect(f.relations.every((r) => ids.has(r.a) && ids.has(r.b))).toBe(true);
+    expect(cmd.restructure(s, f.id, 'portrait').ok).toBe(false);
+    f.stage = 'packaging';
+    expect(cmd.restructure(s, f.id, 'hero').ok).toBe(false);
+  });
+  it('keeps the poster it was drawn with in the editor', () => {
+    const s = world();
+    const c = cmd.draftConcept(s, { genre: 'horror' });
+    expect(must(cmd.createProject(s, c)).art).toBe(c.characters[0]!.id);
+  });
+  it('leaves words that end in a double s alone', () => {
+    const seen = new Set<string>();
+    const rng = new Rng(seedState('titles'));
+    for (let i = 0; i < 4000; i++) seen.add(movieTitle(rng, 'action', ['ambition', 'summer'][i % 2]!, {}));
+    const all = [...seen].join(' ');
+    expect(all).toMatch(/Ruthless|Endless/);
+    expect(all).not.toMatch(/\b(Ruthles|Endles)\b/);
+    expect(all).not.toMatch(/\ba [AEIO]/);
+  });
+});
+
+describe('campaigns', () => {
+  it('treats channel sliders as shares, so turning everything up buys nothing', () => {
+    const s = world();
+    const f = lab(s, { marketing: 5e6, week: s.week + 14, regions: [0] });
+    const plan = { budget: 5e6, angle: f.campaign!.angle, holdback: 0.1 };
+    must(cmd.setCampaign(s, f.id, { ...plan, mix: Object.fromEntries(CHANNEL_IDS.map((c) => [c, 100])) }));
+    const loud = [...f.interest];
+    expect(sum(Object.values(f.campaign!.mix))).toBeCloseTo(100);
+    must(cmd.setCampaign(s, f.id, { ...plan, mix: Object.fromEntries(CHANNEL_IDS.map((c) => [c, 1])) }));
+    expect(f.interest).toEqual(loud);
+  });
+});
+
+describe('handing over the release', () => {
+  it('works from the offers already on the desk', () => {
+    const s = world('test', 4);
+    const f = lab(s, { quality: 78, marketing: 0, week: s.week + 20 });
+    Object.assign(f, { stage: 'finished', release: null, campaign: null, deals: [] });
+    let tries = 0;
+    while (!s.distributionOffers.some((o) => o.filmId === f.id) && tries++ < 20) s.distributionOffers.push(...bidsFor(s, f, rngFor(s, 'negotiation')));
+    const desk = s.distributionOffers.filter((o) => o.filmId === f.id);
+    expect(desk.length).toBeGreaterThan(0);
+    expect(autoRelease(s, s.studios[s.playerId]!, f, rngFor(s, 'ai'))).toBe('dated');
+    expect(desk.filter((o) => o.status === 'accepted')).toHaveLength(1);
+    run(s, 1);
+  });
+});

@@ -1,0 +1,106 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+
+/** Drives the game the way a player does: visible labels and buttons only. */
+export class Game {
+  readonly errors: string[] = [];
+  constructor(readonly page: Page) {
+    page.on('pageerror', (e) => this.errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && this.errors.push(m.text()));
+  }
+  button = (name: string | RegExp, exact = typeof name === 'string') => this.page.getByRole('button', { name, exact }).filter({ visible: true });
+  get dialog(): Locator { return this.page.getByRole('dialog').last(); }
+  get main(): Locator { return this.page.locator('main'); }
+  text = () => this.main.innerText();
+
+  async found(seed: string, o: { name?: string; rich?: boolean } = {}) {
+    const name = o.name ?? 'Low Tide Pictures';
+    await this.page.goto('/');
+    await this.button('New studio').click();
+    await this.page.getByLabel('Studio name').fill(name);
+    await this.page.getByLabel('World seed').fill(seed);
+    if (o.rich) {
+      await this.page.getByLabel('Starting capital').focus();
+      await this.page.keyboard.press('End');
+    }
+    await this.button('Open the studio').click();
+    await expect(this.page.getByRole('heading', { name, level: 1 })).toBeVisible({ timeout: 40_000 });
+  }
+  async open(path: string) {
+    await this.page.evaluate((x) => { location.hash = `#/${x}`; }, path);
+    await this.settled();
+  }
+  /** Two frames, so React has rendered whatever just changed. */
+  settled = () => this.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  async tab(name: string) {
+    await this.page.getByRole('tab', { name }).click();
+    await this.settled();
+  }
+  /** Nothing may stick out sideways at any size. */
+  async fits() {
+    expect(await this.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `sideways scroll at ${this.page.url()}`).toBeLessThanOrEqual(0);
+  }
+  /** Works through whatever the week brought. Returns the titles of the sheets it saw. */
+  async clear(choose?: (title: string) => string | undefined): Promise<string[]> {
+    const seen: string[] = [];
+    for (let i = 0; i < 20 && (await this.page.getByRole('dialog').count()); i++) {
+      const d = this.dialog;
+      seen.push(await d.innerText());
+      const picks = d.locator('.pick');
+      const see = d.getByRole('button', { name: /^See (the decision|\d+ decisions)/ });
+      if (await picks.count()) {
+        const want = choose?.(seen[seen.length - 1]!);
+        await (want ? picks.filter({ hasText: want }) : picks).first().click();
+      } else if (await see.count()) await see.click();
+      else await d.getByRole('button', { name: /^(Continue|Done|Look around|Close)$/ }).first().click();
+      await this.settled();
+    }
+    return seen;
+  }
+  /** Advances until the condition holds. Fails loudly if it never does. */
+  async until(what: string, done: () => Promise<boolean>, max = 60, choose?: (title: string) => string | undefined): Promise<string[]> {
+    const seen: string[] = [];
+    for (let i = 0; i < max; i++) {
+      if (await done()) return seen;
+      await this.button('Next week').first().click();
+      await this.settled();
+      seen.push(...(await this.clear(choose)));
+    }
+    if (await done()) return seen;
+    throw new Error(`Never reached: ${what}`);
+  }
+  stage = (n: number) => async () => (await this.text()).includes(`step ${n} of 10`);
+
+  async concept(genre: string, title: string, scale = 'Contained') {
+    await this.open('new');
+    await this.button(genre).click();
+    await this.page.getByRole('radio', { name: scale }).or(this.button(scale)).first().click();
+    await this.button('Generate a concept').click();
+    await this.page.getByLabel('Title', { exact: true }).fill(title);
+  }
+  /** Signs the nth person on the recommended list at the asking price. */
+  async sign(opener: Locator): Promise<string> {
+    await opener.click();
+    const n = await this.dialog.locator('.item').count();
+    for (let k = 0; k < Math.min(n, 8); k++) {
+      await this.dialog.locator('.item').nth(k).click();
+      const name = await this.dialog.getByRole('heading').first().innerText();
+      const ask = this.dialog.getByRole('button', { name: 'Match the ask' });
+      if (await ask.count()) {
+        await ask.click();
+        await this.dialog.getByRole('button', { name: /^Offer/ }).click();
+        await expect(this.page.getByRole('dialog')).toHaveCount(0);
+        return name.replace(/^.*: /, '');
+      }
+      await this.dialog.getByRole('button', { name: 'Close' }).first().click();
+    }
+    throw new Error('Nobody would sign');
+  }
+  async greenlight() {
+    await this.tab('Budget and dates');
+    const move = this.button(/^Move it to/);
+    if (await move.count()) await move.click();
+    await this.button('Greenlight').click();
+    await this.dialog.getByRole('button', { name: 'Greenlight' }).click();
+    await expect(this.main).toContainText('step 4 of 10');
+  }
+}

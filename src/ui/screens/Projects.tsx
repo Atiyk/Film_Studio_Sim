@@ -92,7 +92,7 @@ function Stripboard({ films }: { films: Film[] }) {
         {rows.map(({ f, strips: list }) => (
           <a key={f.id} className="board-row" href={href('film', f.id)}>
             <span className="name clip">{f.title}</span>
-            {list.length === 0 && <span className="small dim" style={{ position: 'absolute', left: 12, bottom: 5 }}>Needs a writer</span>}
+            {list.length === 0 && <span className="small dim" style={{ position: 'absolute', left: 12, bottom: 5 }}>{nextStep(s, f).title}</span>}
             {list.map((b) => b.to > from && b.from < to && <span key={b.kind} className={`strip ${b.kind}${b.est ? ' est' : ''}`} title={`${b.label}: ${dateShort(s, b.from)} to ${dateShort(s, b.to)}${b.est ? ' (planned)' : ''}`} style={{ left: x(b.from), width: `calc(${x(b.to)} - ${x(b.from)} - 2px)` }}>{b.label}</span>)}
           </a>
         ))}

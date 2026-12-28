@@ -68,6 +68,13 @@ export function StudioScreen() {
               </div>
             </Section>
           )}
+          {films.length === 0 && !none && (
+            <div className="nextup">
+              <h2>Nothing in development</h2>
+              <p>The studio costs {usd(burn)} a week whether or not a film is moving.</p>
+              <div><LinkButton kind="primary" to={href('new')}>Create a film</LinkButton></div>
+            </div>
+          )}
           {offers.length > 0 && !none && <a className="panel item" href={href('projects', 'desk')}><Icon name="news" /><span className="grow"><span className="strong">{plural(offers.length, 'script', 'scripts')} on your desk</span>{optionsHeld(s).length > 0 && <span className="small dim"> and {plural(optionsHeld(s).length, 'option')} held</span>}</span><Icon name="right" size={18} /></a>}
           <Section title="Industry news" action={<a className="link small" href={href('industry')}>More</a>}>
             <NewsList items={news} />

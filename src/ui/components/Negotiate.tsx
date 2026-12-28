@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { approach, offer } from '../../engine/commands';
+import { approach, offer, setShootDate } from '../../engine/commands';
 import { player, relValue, spendable } from '../../engine/core';
 import { knownChemistry, compatibility, shootWindow } from '../../engine/systems/casting';
 import { genreIndex, GENRE_DEFS } from '../../engine/config/genres';
@@ -52,6 +52,7 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
           </div>
         </div>
         {!r.ok && <Note tone="warn">{r.error}{!row.free && t.kind !== 'writer' && ` Your shoot is ${dateShort(s, a)} to ${dateShort(s, b)}. They are next free for that long from ${dateShort(s, row.freeFrom)}.`}</Note>}
+        {!r.ok && !row.free && t.kind !== 'writer' && row.freeFrom - s.week <= 156 && <div className="stack s4"><div><Button icon="calendar" onClick={() => act((g) => setShootDate(g, f.id, row.freeFrom), `Shooting now starts ${dateShort(s, row.freeFrom)}.`)}>Move the shoot to {dateShort(s, row.freeFrom)}</Button></div><span className="small dim">Works only if everyone already signed is free then too.</span></div>}
         {r.ok && n?.status === 'dead' && <Note tone="bad">Talks broke down. {t.name} will not discuss this film again.</Note>}
         {r.ok && !r.value.willing && n?.status !== 'dead' && <Note tone="warn">{t.name} is not interested in this one.</Note>}
         {open && (

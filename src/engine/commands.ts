@@ -47,6 +47,7 @@ export function createProject(s: GameState, c: Concept): Result<Film> {
   if (!c.characters.some((x) => x.importance === 'lead')) return no('At least one character must be a lead.');
   const f = createFilm(s, s.playerId, { ...c, title: c.title.trim() });
   s.usedTitles[f.title] = 1;
+  if (c.characters[0]) f.art = c.characters[0].id;
   f.purse = roundMoney(productionNeeds(f).physical * 0.35);
   return ok(f);
 }

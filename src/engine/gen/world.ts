@@ -80,7 +80,8 @@ export function makeStudio(s: GameState, rng: Rng, seed: StudioSeed, scale = 1):
     tag: seed.archetype,
     color: STUDIO_COLORS[Object.keys(s.studios).length % STUDIO_COLORS.length]!,
     mark: rng.int(0, 11),
-    founded: s.week,
+    // Studios that exist when the world begins have a past; later ones start fresh.
+    founded: s.week === 0 ? -52 * (6 + ((id * 37) % 61)) : s.week,
     closed: null,
     isPlayer: false,
     cash: Math.round(seed.cash * scale * rng.range(0.85, 1.2)),
