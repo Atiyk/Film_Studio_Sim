@@ -1,30 +1,28 @@
 # Progress
 
-Version 0.1.0. The full loop is playable, from concept to library, with no placeholder screens.
+Version 0.2.0. The full loop is playable, from concept to library, with no placeholder screens. [SPRINT.md](SPRINT.md) maps the last production brief to the code.
 
 ## Done
 
-- **World:** 15 starting rivals, about 600 working people, 6 distributors, 17 circuits, 6 regions, 8 genres and 8 simulated years of history.
-- **Development:** original and generated concepts, character and relationship editing, incoming scripts and rights, options, purchase and sale, revisions.
-- **People:** separate skill and fame, role fit, calendars, three-attempt negotiation, relationships, organic careers, breakthroughs, retirement.
-- **Production:** budgets, schedules, overruns, injuries, disputes, conflicts between shoots, test screenings, one recut.
-- **Release:** distributor offers with one counteroffer, self-release by territory, mixed deals, digital licence, shelving, eight channels, nine positions, regional awareness and interest, circuit bookings, extensions. Circuits that turn a film down flat can be asked again with a stronger campaign.
-- **Results:** critics, audience and fan scores with reasons, daily and weekly box office, contract-by-contract settlement, home income.
-- **Long game:** seven kinds of series film with continuity and fatigue, 13 award categories, studio identity, own distribution arm, four difficulty settings, delegation.
-- **Industry:** news from real events, daily to all-time charts, release calendar, market demand, studio, film, person and series profiles.
-- **Saves:** autosave, several slots, export and import, checksum, a previous copy of each slot, schema migrations.
+- **World:** one shared start in Year 1, Week 1. 21 rival studios, six more distributors, about 690 people and 230 films already in the works, so that something opens in week one. No invented history.
+- **Market:** demand for 8 genres, 41 themes and their pairs, worldwide and in 6 regions, that drifts over years. Six seasonal windows. Research screens for genres, themes, pairs, dates and gaps in the market.
+- **Development:** original and generated concepts, characters with roles and relationships, reader reports, revisions, scripts and rights to buy.
+- **People:** separate skill, fame and charisma, search and shortlist, three-offer talks, three kinds of long-term agreement, careers that rise and fade, chemistry from working together.
+- **Production:** budgets approved to the dollar, delivery dates, overruns that are paid from the reserve or cut from the film, injuries, disputes, one recut.
+- **Release:** distributors with real capacity, a film market for finished films, self-release by region, exact screen contracts, campaigns by channel and message, tracking and dated forecasts.
+- **Results:** reviews with reasons, daily box office, a postmortem that ranks what helped and hurt.
+- **Long game:** series and roadmaps, series rights bought and sold, two awards shows, studio reputation, own distribution arm.
+- **Money:** ledger, year ahead, film-by-film books, credit, investors.
+- **Industry:** news from real events, charts, records, calendar, deals, a page for every studio, person, film and series.
+- **Saves:** autosave, several slots, export and import, checksum, a previous copy of each slot, migrations that keep the original.
 - **Interface:** phone and desktop layouts, light and dark themes, keyboard and screen reader names on controls, offline play.
 
 ## Known limitations
 
-- **Hard for beginners on Standard.** Following only the recommended buttons with everything delegated loses money on the median film. Relaxed is a better first game.
-- **Outcomes vary widely.** In the last comparison 10 of 30 automated studios ended six years in debt, though none closed. Most of them were near break-even; two made more than $20M.
-- **Late-game saves grow.** One 50-year world was 37 MB in memory and 8.3 MB saved. A phone could run low on browser storage with several very long careers, so export important ones.
-- **Late-game weeks slow down.** About 12 ms per week in year 5 and 64 ms in year 50 on the development machine. Phones will be slower and were not measured.
+- **Starting plans are not equally viable.** Over eight years and eight worlds, automated studios making low-budget horror ended with a median of $153M. Those making prestige drama, big mainstream films, a mixed slate or betting on newcomers ended close to zero. None closed. The bots do not adapt, so treat this as a warning rather than a verdict.
+- **Later decades are tougher.** The median film's return slips from about 12% over five years to about -10% over twenty, and horror and comedy gain a few points of share at the expense of science fiction.
+- **The leader starts too strong.** Crownlight takes about 33% in the first year against an expected 26%, and Atlas about 15% against 20%. Both settle close to expectations over five to ten years.
+- **Old careers save slowly.** Packing a 20-year game blocks for about 0.3 s on the development machine, after the new week is drawn. On a phone it could be over a second.
 - **Browser coverage.** Tested in Chromium at phone and desktop sizes. Not tested in Safari or Firefox, or on a physical phone.
-- **No poaching of signed talent,** no multi-picture contracts, and no influencer, podcast or brand partnership channels.
-- **Viral moments** happen to people, not to a film's campaign.
-- **Templates.** Titles, loglines, reviews and news are generated from word lists, so some titles read oddly and phrases repeat.
+- **Templates.** Titles, loglines, reviews and news come from word lists, so phrases repeat and some titles read oddly.
 - **Portraits and posters** are drawn in code. They are consistent and original, not photographic.
-- **Restarted seeds.** A changed balance constant gives a different world for the same seed. Existing saves are unaffected.
-- **Not deployed.** There is no hosted copy, backend, account system or multiplayer.

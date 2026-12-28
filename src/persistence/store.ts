@@ -1,7 +1,8 @@
 /** Save slots in IndexedDB. Every write keeps the slot's previous contents, so a bad write never costs a career. */
 import { calendarYear, player } from '../engine/core';
 import type { GameState } from '../engine/types';
-import { decode, encode } from './codec';
+import { SCHEMA } from '../engine/gen/world';
+import { decode, encode, unpack } from './codec';
 import { SaveError } from './migrations';
 
 export interface SlotMeta {
@@ -86,17 +87,35 @@ export async function writeSave(s: GameState, slot: Pick<SlotMeta, 'id' | 'caree
   await done(t);
   return meta;
 }
+const ORIGINAL = ':original';
+/**
+ * The first time an older game is opened, its file is copied to a slot of its own exactly as it was. Playing on
+ * then overwrites the working save as usual, and the original can still be exported.
+ */
+async function keepOriginal(id: string, bytes: Uint8Array): Promise<boolean> {
+  const db = await open();
+  const meta = await ask(db.transaction('meta').objectStore('meta').get(id) as IDBRequest<SlotMeta | undefined>);
+  if (!meta || id.endsWith(ORIGINAL)) return false;
+  const t = db.transaction(['meta', 'data'], 'readwrite');
+  t.objectStore('data').put(bytes, id + ORIGINAL);
+  t.objectStore('meta').put({ ...meta, id: id + ORIGINAL, kind: 'manual', label: 'Before the update' } satisfies SlotMeta);
+  await done(t);
+  return true;
+}
 /** Loads a slot. When its newest copy is damaged, falls back to the one before it and says so. */
-export async function readSave(id: string): Promise<{ state: GameState; recovered: boolean }> {
+export async function readSave(id: string): Promise<{ state: GameState; recovered: boolean; kept: boolean }> {
   const db = await open();
   const get = (key: string) => ask(db.transaction('data').objectStore('data').get(key) as IDBRequest<Uint8Array | undefined>);
   const bytes = await get(id);
   try {
     if (!bytes) throw new SaveError('This save no longer exists.');
-    return { state: await decode(bytes), recovered: false };
+    const { state, from } = await unpack(bytes);
+    // Failing to make the copy must never stop someone from opening their game.
+    const kept = from < SCHEMA && (await keepOriginal(id, bytes).catch(() => false));
+    return { state, recovered: false, kept };
   } catch (e) {
     const before = await get(`${id}:previous`);
-    if (before) return { state: await decode(before), recovered: true };
+    if (before) return { state: await decode(before), recovered: true, kept: false };
     throw e;
   }
 }

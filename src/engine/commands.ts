@@ -4,23 +4,31 @@
  */
 import { BAL } from './config/balance';
 import { CHANNEL_IDS } from './config/marketing';
-import { REGIONS, type RegionVec } from './config/regions';
+import { CHAINS_BY_REGION, REGIONS, type RegionVec } from './config/regions';
 import { ARCHETYPES, isDocStructure, type RelationType, STRUCTURES } from './config/story';
-import { activeFilms, bumpRel, creditLimit, book, newId, news, player, relValue, rngFor, spend, spendable, sum, vec } from './core';
-import { type Concept, type ConceptPrefs, castFromStructure, generateConcept, makeCharacter } from './gen/concept';
+import { activeFilms, bumpRel, creditLimit, book, newId, news, player, receive, relValue, rngFor, spend, spendable, sum, vec } from './core';
+import { type Concept, type ConceptPrefs, generateConcept, makeCharacter, newFaces, newPremise, reshape } from './gen/concept';
+import { linkNames, relink } from './gen/synopsis';
 import { clamp, noise01 } from './rng';
 import { cancelFilm, goDigital } from './systems/ai';
-import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistribution, counterExhibition, passedOver, pickReleaseWeek } from './systems/distribution';
+import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistribution, counterExhibition, passedOver, pickReleaseWeek, rebooking, refreshOffer } from './systems/distribution';
 import { interest, isFree, makeOffer, negotiationOf, openNegotiation, release, shootPeople, shootWindow, sign, talentCommitments } from './systems/casting';
-import { acceptExtension, applyDecision, declineExtension } from './systems/decisions';
+import { endPact, heldElsewhere, pactInterest, type PactKind, pactOf, pactTerms, type PactTerms, signPact } from './systems/agreements';
+import { addMoney } from './systems/buzz';
+import { allocate, applyBudget, approveMore, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, budgetTotal, exposure, type FullBudget, MIN_BUDGET, usualBudget } from './systems/budget';
+import { acceptExtension, applyDecision, declineExtension, extensionAsk } from './systems/decisions';
+import { canAcquire, valuation } from './systems/filmMarket';
+import { franchisePrice, haggleSeries, list, listingOf, seriesValue, transfer } from './systems/rights';
+import { announceChapter, cancelChapter, linkChapter, planChapter } from './systems/roadmap';
+import { noteForecast } from './systems/tracking';
 import { createFilm } from './systems/film';
-import { castFame, productionNeeds, roundMoney } from './systems/filmmath';
+import { castFame, roundMoney } from './systems/filmmath';
 import { canFound, foundFranchise, franchiseConcept, modesFor } from './systems/franchise';
-import { angleMismatch, autoMix, dealFor, leadWeeks, makeCampaign, refreshInterest } from './systems/marketing';
+import { angleMismatch, autoMix, dealFor, leadWeeks, jointCampaign, refreshInterest } from './systems/marketing';
 import { beginPreproduction, missingRoles, moveShoot, recalcPlan, revisionCost, startRevision, startWriting, writingWeeks } from './systems/production';
 import { developProperty, OPTION_WEEKS, optionPrice } from './systems/properties';
 import { digitalValue } from './systems/results';
-import type { Angle, Budget, Campaign, Channel, Character, Film, FilmDelegation, Franchise, FranchiseMode, GameState, Negotiation, Settings, Talent } from './types';
+import type { Angle, Campaign, CastStrategy, Channel, Character, Film, FilmDelegation, Franchise, FranchiseMode, GameState, Negotiation, ReleaseStyle, RoadmapItem, Settings, Talent } from './types';
 
 export type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
@@ -34,6 +42,7 @@ function mine(s: GameState, id: number): Film {
 }
 const affordable = (s: GameState, cost: number) => spendable(s, player(s)) >= cost;
 const broke = (s: GameState, cost: number) => no(`You need ${usd(cost)} and can reach ${usd(Math.max(0, spendable(s, player(s))))}, credit included.`);
+export const MAX_BUDGET = 400e6;
 const usd = (x: number) => (x >= 1e6 ? `$${(x / 1e6).toFixed(1).replace(/\.0$/, '')}M` : `$${Math.round(x / 1000).toLocaleString('en-US')}K`);
 
 // ---------------------------------------------------------------- projects
@@ -41,14 +50,23 @@ const usd = (x: number) => (x >= 1e6 ? `$${(x / 1e6).toFixed(1).replace(/\.0$/, 
 /** Draws a concept from the player's preferences without creating a project yet. */
 export const draftConcept = (s: GameState, prefs: ConceptPrefs): Concept => generateConcept(s, rngFor(s, 'names'), prefs);
 
-export function createProject(s: GameState, c: Concept): Result<Film> {
+/** Changes to a concept that is not a project yet. The premise always follows its characters. */
+export const reshapeDraft = (s: GameState, c: Concept, structure: string): Concept => ({ ...c, ...reshape(s, rngFor(s, 'names'), c, structure) });
+export const recastDraft = (s: GameState, c: Concept): Concept => ({ ...c, ...newFaces(s, rngFor(s, 'names'), c) });
+export const repremiseDraft = (s: GameState, c: Concept): Concept => ({ ...c, synopsis: newPremise(rngFor(s, 'names'), c) });
+export const editDraftCast = (c: Concept, characters: Character[], relations: Concept['relations']): Concept => ({ ...c, characters, relations, synopsis: relink(c.synopsis, c.characters, characters) });
+
+/** `total`: the exact production budget. Left out, the film gets what its story calls for. */
+export function createProject(s: GameState, c: Concept, total?: number, preset: BudgetPreset = 'balanced'): Result<Film> {
   if (!c.title.trim()) return no('Give the film a title.');
   if (!c.characters.length) return no('Add at least one character.');
   if (!c.characters.some((x) => x.importance === 'lead')) return no('At least one character must be a lead.');
+  if (total !== undefined && !(total >= MIN_BUDGET && total <= MAX_BUDGET)) return no(`Enter a budget between ${usd(MIN_BUDGET)} and ${usd(MAX_BUDGET)}.`);
   const f = createFilm(s, s.playerId, { ...c, title: c.title.trim() });
   s.usedTitles[f.title] = 1;
   if (c.characters[0]) f.art = c.characters[0].id;
-  f.purse = roundMoney(productionNeeds(f).physical * 0.35);
+  applyBudget(f, allocate(total ?? usualBudget(s, f), f, preset));
+  recalcPlan(s, f);
   return ok(f);
 }
 export type ProjectPatch = Partial<Pick<Film, 'title' | 'synopsis' | 'genre' | 'genre2' | 'theme' | 'theme2' | 'tone' | 'structure' | 'runtime' | 'rating' | 'format' | 'scope'>>;
@@ -59,12 +77,10 @@ export function editProject(s: GameState, id: number, patch: ProjectPatch): Resu
   if (f.stage !== 'concept' && SHAPE.some((k) => k in patch && patch[k] !== f[k])) return no('The screenplay is written around these choices now.');
   if (patch.title !== undefined && !patch.title.trim()) return no('Give the film a title.');
   Object.assign(f, patch);
+  if (patch.synopsis !== undefined) f.synopsis = linkNames(patch.synopsis, f.characters);
   if (f.genre2 === f.genre) f.genre2 = null;
   if (f.theme2 === f.theme) f.theme2 = null;
-  if (f.stage === 'concept') {
-    const n = productionNeeds(f);
-    f.budget = { physical: roundMoney(n.physical), post: roundMoney(n.post), contingency: roundMoney((n.physical + n.post) * 0.1) };
-  }
+  // The approved budget stays exactly as entered. The film page says when it no longer suits the story.
   recalcPlan(s, f);
   return fine;
 }
@@ -73,11 +89,22 @@ export function restructure(s: GameState, id: number, structure: string): Result
   const f = mine(s, id);
   if (f.stage !== 'concept') return no('The screenplay is written around this structure now.');
   if (!STRUCTURES[structure] || isDocStructure(structure) !== (f.genre === 'documentary')) return no('That structure does not suit this kind of film.');
-  f.structure = structure;
-  const c = castFromStructure(s, rngFor(s, 'names'), structure, f.theme);
-  f.characters = c.characters;
-  f.relations = c.relations;
+  Object.assign(f, reshape(s, rngFor(s, 'names'), f, structure));
   return editProject(s, id, {});
+}
+/** New people in the same parts. The premise follows them. */
+export function recastStory(s: GameState, id: number): Result {
+  const f = mine(s, id);
+  if (f.stage !== 'concept') return no('The screenplay is written around these characters now.');
+  Object.assign(f, newFaces(s, rngFor(s, 'names'), f));
+  return fine;
+}
+/** A new premise about the same people. */
+export function rewritePremise(s: GameState, id: number): Result {
+  const f = mine(s, id);
+  if (f.stage !== 'concept') return no('The screenplay is written around this premise now.');
+  f.synopsis = newPremise(rngFor(s, 'names'), f);
+  return fine;
 }
 export function addCharacter(s: GameState, id: number): Result<Character> {
   const f = mine(s, id);
@@ -106,7 +133,9 @@ export function removeCharacter(s: GameState, id: number, characterId: number): 
   if (!c) return no('No such character.');
   if (f.stage !== 'concept') return no('Characters can only be cut before the script is written.');
   if (c.importance === 'lead' && f.characters.filter((x) => x.importance === 'lead').length === 1) return no('The film needs at least one lead.');
+  const before = f.characters;
   f.characters = f.characters.filter((x) => x !== c);
+  f.synopsis = relink(f.synopsis, before, f.characters);
   f.relations = f.relations.filter((r) => r.a !== characterId && r.b !== characterId);
   return fine;
 }
@@ -142,6 +171,7 @@ export function approach(s: GameState, filmId: number, talentId: number, charact
 }
 function blocked(s: GameState, f: Film, t: Talent, c: Character | null): string | null {
   if (t.retired !== null) return `${t.name} has retired.`;
+  if (heldElsewhere(s, t, s.playerId)) return `${t.name} works only for ${s.studios[pactOf(s, t)!.studioId]!.name}.`;
   if (t.kind === 'writer') {
     if (f.stage !== 'concept' && !(f.stage === 'packaging' && !f.directorId && f.characters.every((x) => x.actorId === null))) return 'The script is not open for a new writer.';
     if (!isFree(t, s.week, s.week + writingWeeks(f, t))) return `${t.name} is writing something else.`;
@@ -168,12 +198,13 @@ export function offer(s: GameState, filmId: number, talentId: number, characterI
   const f = mine(s, filmId);
   const t = s.talent[talentId]!;
   if (t.kind === 'writer' && !affordable(s, amount)) return broke(s, amount);
+  const room = t.kind !== 'writer' && f.stage === 'preproduction' ? exposure(f).room : Infinity;
+  if (amount > room) return no(`Only ${usd(room)} is left in the approved budget. Raise the budget or offer less.`);
   const accepted = makeOffer(s, n, amount);
   if (accepted) {
     if (t.kind === 'writer') startWriting(s, f, t, amount);
     else {
       sign(s, f, t, characterId === null ? null : f.characters.find((x) => x.id === characterId)!, amount);
-      if (f.stage === 'preproduction') f.castPromise = Math.max(f.costs.talent, f.castPromise) + amount;
     }
   }
   return ok({ accepted, negotiation: n });
@@ -186,10 +217,10 @@ export function dismiss(s: GameState, filmId: number, characterId: number | null
   const t = release(s, f, characterId);
   if (!t) return no('Nobody holds that job.');
   spend(s, f, 'talent', fee * 0.1);
-  if (f.stage === 'preproduction') f.castPromise = Math.max(f.costs.talent, f.castPromise - fee);
   bumpRel(s, t.id, s.playerId, -16);
   const n = negotiationOf(s, filmId, t.id);
   if (n) n.status = 'dead';
+  s.decisions = s.decisions.filter((d) => !(d.kind === 'talent' && d.filmId === f.id && d.data.talentId === t.id));
   return fine;
 }
 export function commissionRevision(s: GameState, filmId: number): Result<number> {
@@ -202,13 +233,48 @@ export function commissionRevision(s: GameState, filmId: number): Result<number>
   return ok(startRevision(s, f));
 }
 
+/** Lets the writer go and hands the draft to whoever is hired next. The draft is their starting point. */
+export function replaceWriter(s: GameState, filmId: number): Result {
+  const f = mine(s, filmId);
+  if (f.stage !== 'packaging') return no('There is no finished draft to hand over.');
+  if (f.directorId !== null || f.characters.some((c) => c.actorId !== null)) return no('People have signed on to this draft. Change writers before casting.');
+  if (f.script.writerId !== null) bumpRel(s, f.script.writerId, s.playerId, -4);
+  f.script.writerId = null;
+  f.stage = 'concept';
+  return fine;
+}
+
 // ---------------------------------------------------------------- package and greenlight
 
-export function setBudget(s: GameState, filmId: number, b: Budget): Result {
+/** Sets every part of the budget to the dollar. The approved total is their sum. */
+export function setBudget(s: GameState, filmId: number, b: FullBudget): Result {
   const f = mine(s, filmId);
   if (!['concept', 'writing', 'packaging'].includes(f.stage)) return no('The budget is locked once pre-production begins.');
-  f.budget = { physical: Math.max(50_000, Math.round(b.physical)), post: Math.max(20_000, Math.round(b.post)), contingency: Math.max(0, Math.round(b.contingency)) };
+  for (const k of BUDGET_KEYS) if (!Number.isFinite(b[k]) || b[k] < 0) return no(`Enter an amount for ${BUDGET_LABEL[k].toLowerCase()}.`);
+  if (b.physical < 20_000 || b.post < 5_000) return no('Production and post-production both need some money.');
+  const total = sum(BUDGET_KEYS.map((k) => Math.round(b[k])));
+  if (total > MAX_BUDGET) return no(`No film can cost more than ${usd(MAX_BUDGET)}.`);
+  applyBudget(f, b);
   recalcPlan(s, f);
+  return fine;
+}
+/** Splits an exact total by preset. */
+export function setBudgetTotal(s: GameState, filmId: number, total: number, preset: BudgetPreset = 'balanced'): Result {
+  const f = mine(s, filmId);
+  if (!Number.isFinite(total) || total < MIN_BUDGET || total > MAX_BUDGET) return no(`Enter a budget between ${usd(MIN_BUDGET)} and ${usd(MAX_BUDGET)}.`);
+  return setBudget(s, filmId, allocate(total, f, preset));
+}
+/** Adds to the reserve of a film already in production. Budgets grow only this way or when an overrun is approved. */
+export function raiseBudget(s: GameState, filmId: number, amount: number): Result {
+  const f = mine(s, filmId);
+  if (!['preproduction', 'shooting', 'post'].includes(f.stage)) return no('Change the budget itself while the film is not yet in production.');
+  if (!(amount > 0)) return no('Enter an amount.');
+  if (budgetTotal(f) + amount > MAX_BUDGET) return no(`No film can cost more than ${usd(MAX_BUDGET)}.`);
+  // What was promised before and not yet spent still has to be found as well.
+  const promised = amount + Math.max(0, f.budget.contingency - f.costs.overrun);
+  if (!affordable(s, promised)) return broke(s, promised);
+  if (f.authorized === null) f.authorized = exposure(f).projected;
+  approveMore(f, amount);
   return fine;
 }
 export function setShootDate(s: GameState, filmId: number, start: number): Result {
@@ -222,11 +288,11 @@ export function setShootDate(s: GameState, filmId: number, start: number): Resul
   if (f.stage === 'preproduction') f.weeksLeft = start - s.week;
   return fine;
 }
-export function setDelegation(s: GameState, filmId: number, patch: Partial<FilmDelegation>, opts: { purse?: number; strategy?: Film['castStrategy'] } = {}): Result {
+export function setDelegation(s: GameState, filmId: number, patch: Partial<FilmDelegation>, opts: { strategy?: CastStrategy; style?: ReleaseStyle } = {}): Result {
   const f = mine(s, filmId);
   Object.assign(f.delegate, patch);
-  if (opts.purse !== undefined) f.purse = Math.max(0, Math.round(opts.purse));
   if (opts.strategy) f.castStrategy = opts.strategy;
+  if (opts.style) f.releaseStyle = opts.style;
   return fine;
 }
 
@@ -246,7 +312,11 @@ export function setInvestors(s: GameState, filmId: number, fraction: number): Re
   f.equityFraction = fraction;
   return fine;
 }
+/** Investors pay their part of the planned costs up front. The contingency may never be spent, so it stays the studio's to find. */
+export const investorCash = (f: Film) => Math.round((greenlightCost(f) - f.budget.contingency) * (f.equityFraction ?? 0));
 export const greenlightCost = (f: Film) => f.budget.physical + f.budget.post + f.budget.contingency + talentCommitments(f);
+/** How far the script, the signed fees and the planned shoot exceed the approved total. */
+export const overBudget = (f: Film) => (f.authorized === null ? 0 : Math.max(0, f.costs.development + greenlightCost(f) - f.authorized));
 export function greenlightProblems(s: GameState, f: Film): string[] {
   const out: string[] = [];
   if (f.script.drafts === 0) out.push('The screenplay is not finished.');
@@ -254,7 +324,9 @@ export function greenlightProblems(s: GameState, f: Film): string[] {
   for (const c of missingRoles(f)) out.push(`${c.name} is not cast.`);
   if (f.conflicts.length) out.push('A scheduling conflict is unresolved.');
   if (f.plan.start < s.week + f.plan.preWeeks) out.push(`The shoot must start at least ${f.plan.preWeeks} weeks from now.`);
-  const cost = greenlightCost(f) * (1 - (f.equityFraction ?? 0));
+  const over = overBudget(f);
+  if (over > 0) out.push(`The package costs ${usd(over)} more than the ${usd(f.authorized!)} you approved. Raise the budget or trim it.`);
+  const cost = greenlightCost(f) - investorCash(f);
   if (!affordable(s, cost)) out.push(`You need ${usd(cost)} and can reach ${usd(Math.max(0, spendable(s, player(s))))}, credit included.`);
   return out;
 }
@@ -264,7 +336,7 @@ export function greenlight(s: GameState, filmId: number): Result {
   const p = greenlightProblems(s, f);
   if (p.length) return no(p[0]!);
   if (f.equityFraction) {
-    f.equity.amount = Math.round(greenlightCost(f) * f.equityFraction);
+    f.equity.amount = investorCash(f);
     book(s, player(s), f.equity.amount, 'Investor money', 'finance', f);
   }
   beginPreproduction(s, f);
@@ -301,7 +373,7 @@ export function sellProject(s: GameState, filmId: number): Result<number> {
   if (!a.ok) return a;
   book(s, player(s), v, 'Project sold', 'other', f);
   const id = newId(s);
-  s.properties[id] = { id, kind: 'turnaround', title: f.title, synopsis: f.synopsis, genre: f.genre, genre2: f.genre2, theme: f.theme, theme2: f.theme2, tone: f.tone, structure: f.structure, scope: f.scope, following: 0, quality: Math.round(f.script.quality), reader: Math.round(f.script.quality), originality: f.script.originality, ask: Math.max(10_000, v), ownerId: null, optionUntil: null, optionedBy: null, optionPaid: 0, created: s.week, writerId: f.script.writerId, sourceFilmId: null, franchiseId: null };
+  s.properties[id] = { id, kind: 'turnaround', title: f.title, synopsis: f.synopsis, characters: f.characters.map((x) => ({ ...x, actorId: null, salary: 0 })), relations: f.relations.map((x) => ({ ...x })), genre: f.genre, genre2: f.genre2, theme: f.theme, theme2: f.theme2, tone: f.tone, structure: f.structure, scope: f.scope, following: 0, quality: Math.round(f.script.quality), reader: Math.round(f.script.quality), originality: f.script.originality, ask: Math.max(10_000, v), ownerId: null, optionUntil: null, optionedBy: null, optionPaid: 0, created: s.week, writerId: f.script.writerId, sourceFilmId: null, franchiseId: null };
   return ok(v);
 }
 
@@ -343,6 +415,10 @@ export function setSelfRelease(s: GameState, filmId: number, regions: number[]):
   if (f.stage !== 'finished') return no('The release plan is locked.');
   if (!f.release) return no('Pick a release date first.');
   const next = regions.filter((r) => !dealFor(f, r));
+  // Leaving a territory gives its screens back, so it can be booked again from the start.
+  const left = f.release.selfReleased.filter((r) => !next.includes(r));
+  s.exhibitionOffers = s.exhibitionOffers.filter((o) => !(o.filmId === f.id && left.includes(o.region)));
+  for (const r of left) for (const c of CHAINS_BY_REGION[r]!) f.release.promised[c] = 0;
   f.release.bookings = f.release.bookings.filter((b) => next.includes(b.region));
   f.release.selfReleased = next;
   if (f.campaign) f.campaign = null;
@@ -368,16 +444,24 @@ export function setReleaseDate(s: GameState, filmId: number, week: number): Resu
     player(s).reliability = Math.max(0, player(s).reliability - 3);
     for (const d of f.deals) bumpRel(s, d.distributorId, s.playerId, -4);
   }
-  const rel = f.release;
-  const wanted = rel?.bookings.map((b) => ({ ...b })) ?? [];
+  const wanted = f.release?.bookings.map((b) => ({ ...b })) ?? [];
+  // Exactly what the preview showed: contracts move in full wherever the new week has room for them.
+  const plan = rebooking(s, f, week);
   announce(s, f, week);
-  // Booked theatres move with the film, as far as they have room in the new week.
   f.release!.bookings = [];
-  for (const b of wanted) bookRegion(s, f, b.region, Math.round(b.openingScreens * 0.92), b.share, b.guaranteeWeeks);
+  f.release!.promised.fill(0);
+  for (const b of wanted) {
+    const open = plan.find((x) => x.region === b.region)!.open;
+    if (open > 0) bookRegion(s, f, b.region, open, b.share, b.guaranteeWeeks, Math.floor((b.floor / Math.max(1, b.base)) * open));
+  }
   if (f.campaign) f.campaign.startWeek = Math.max(s.week, week - leadWeeks(f.campaign.budget));
   // Circuits quoted for the old week, so anything not yet booked is quoted again.
   s.exhibitionOffers = s.exhibitionOffers.filter((o) => o.filmId !== f.id || o.kind !== 'opening' || o.status === 'accepted');
   for (const o of s.exhibitionOffers) if (o.filmId === f.id && o.kind === 'opening') o.expires = week;
+  if (f.campaign) {
+    refreshInterest(s, f);
+    noteForecast(s, f, f.release!.bookings.length ? 'booked' : 'plan');
+  }
   return fine;
 }
 /** Invites circuits in the self-released territories to bid for the date. Each region answers once per film. */
@@ -396,6 +480,8 @@ export function takeExhibition(s: GameState, offerId: number): Result<number> {
   const o = openOffer(s.exhibitionOffers, offerId);
   if (!o || (o.status !== 'open' && o.status !== 'final')) return no('That offer is no longer available.');
   const f = mine(s, o.filmId);
+  // The number on the table is the number you get. If the theatres changed, the offer changes first.
+  if (refreshOffer(s, o)) return no(o.note);
   if (o.kind === 'extension') {
     acceptExtension(s, o);
     return ok(o.screens);
@@ -403,21 +489,20 @@ export function takeExhibition(s: GameState, offerId: number): Result<number> {
   if (!f.release) return no('Pick a release date first.');
   const cost = bookingFee(s, o.screens);
   if (!affordable(s, cost)) return broke(s, cost);
-  const got = bookRegion(s, f, o.region, o.screens, o.share, o.weeks);
-  if (!got) return no('Those screens have gone to another film.');
+  const got = bookRegion(s, f, o.region, o.screens, o.share, o.weeks, o.floor);
   spend(s, f, 'marketing', cost);
   o.status = 'accepted';
-  o.screens = got;
+  noteForecast(s, f, 'booked');
   return ok(got);
 }
-export function haggleExhibition(s: GameState, offerId: number, ask: { screens: number; share: number; weeks: number }): Result<string> {
+export function haggleExhibition(s: GameState, offerId: number, ask: { screens: number; share: number; weeks: number; floor?: number }): Result<string> {
   const o = openOffer(s.exhibitionOffers, offerId);
   if (!o || o.status !== 'open') return no('There is no counteroffer left to make.');
   const f = mine(s, o.filmId);
   const answer = counterExhibition(s, o, ask);
   if (answer === 'withdrawn' && o.kind === 'extension') {
     declineExtension(s, o);
-    o.note = 'The circuits pulled the offer. The run ends here.';
+    o.note = o.extra ? 'The circuits pulled the offer. Your current booking stands.' : 'The circuits pulled the offer. The run ends here.';
   } else if (o.kind === 'extension') {
     const d = s.decisions.find((x) => x.data.offerId === o.id);
     if (d) d.body = `Final terms: ${o.screens.toLocaleString('en-US')} screens for ${o.weeks} more week${o.weeks > 1 ? 's' : ''} of ${f.title}, with ${Math.round(o.share * 1000) / 10}% of the gross to you.`;
@@ -448,36 +533,26 @@ export function setCampaign(s: GameState, filmId: number, p: CampaignPlan): Resu
   const own = f.release.selfReleased;
   if (!own.length) return no('Your distributor is running this campaign.');
   if (f.stage !== 'finished' && f.stage !== 'scheduled') return no('The film is already out. Add to the campaign instead.');
-  const spent = f.campaign?.spent ?? 0;
-  const theirs = sum(f.deals.map((d) => d.marketing));
   if (p.budget < 0 || !Number.isFinite(p.budget)) return no('Enter a budget.');
-  if (p.budget + theirs < spent) return no('You have already spent more than that.');
+  if (f.campaign && p.budget < f.campaign.spent - sum(f.deals.map((d) => d.marketingSpent)) - 1) return no('You have already spent more than that.');
   if (!affordable(s, p.budget)) return broke(s, p.budget);
   const channels = sum(CHANNEL_IDS.map((c) => Math.max(0, p.mix[c] ?? 0)));
   if (channels <= 0) return no('Choose at least one channel.');
-  const base = makeCampaign(s, f, Math.max(1, p.budget), own, f.release.week - s.week);
-  const share = p.regions && sum(own.map((r) => p.regions![r]!)) > 0 ? p.regions.map((x, r) => (own.includes(r) ? x : 0)) : base.regions;
-  const t = sum(share) || 1;
-  const dollars = share.map((x) => (x / t) * p.budget);
-  for (const d of f.deals) {
-    const dc = makeCampaign(s, f, Math.max(1, d.marketing), d.regions, 0);
-    d.regions.forEach((r) => (dollars[r]! += dc.regions[r]! * d.marketing));
-  }
-  const budget = sum(dollars);
+  const base = jointCampaign(s, f, p.budget, own, f.release.week - s.week, p.regions);
   f.campaign = {
     ...base,
-    budget,
-    spent,
     angle: p.angle,
     // Shares of spend, whatever scale they were entered on.
     mix: Object.fromEntries(CHANNEL_IDS.filter((c) => (p.mix[c] ?? 0) > 0).map((c) => [c, (p.mix[c]! / channels) * 100])),
-    regions: (budget > 0 ? dollars.map((x) => x / budget) : base.regions) as RegionVec,
     holdback: clamp(p.holdback, 0, 0.5),
     mismatch: angleMismatch(s, f, p.angle),
     reach: f.campaign?.reach ?? vec(),
-    startWeek: f.stage === 'scheduled' ? (f.campaign?.startWeek ?? base.startWeek) : Math.max(s.week, f.release.week - leadWeeks(budget)),
+    buzz: f.campaign?.buzz ?? vec(),
+    log: f.campaign?.log ?? [],
+    startWeek: f.stage === 'scheduled' ? (f.campaign?.startWeek ?? base.startWeek) : Math.max(s.week, f.release.week - leadWeeks(base.budget)),
   };
   refreshInterest(s, f);
+  noteForecast(s, f, f.release.bookings.length ? 'booked' : 'plan');
   return ok(f.campaign);
 }
 export const suggestedMix = (s: GameState, f: Film, budget: number) => autoMix(s, f, budget);
@@ -487,15 +562,13 @@ export function boostCampaign(s: GameState, filmId: number, amount: number): Res
   if (f.stage !== 'released' || !f.campaign || !f.release) return no('The film is not in theatres.');
   if (!f.release.selfReleased.length) return no('Your distributor is running this campaign.');
   if (s.week - f.release.week > 3) return no('Paid marketing stops helping after the first month.');
+  if (!(amount > 0)) return no('Enter an amount.');
   if (!affordable(s, amount)) return broke(s, amount);
   const c = f.campaign;
   const left = c.budget - c.spent;
-  const own = c.regions.map((x, r) => (f.release!.selfReleased.includes(r) ? x : 0));
-  const t = sum(own) || 1;
-  const dollars = c.regions.map((x, r) => x * left + (own[r]! / t) * amount);
-  c.budget = c.spent + left + amount;
-  c.regions = dollars.map((x) => x / Math.max(1, left + amount)) as RegionVec;
+  addMoney(f, Math.round(amount));
   c.holdback = Math.max(c.holdback, Math.min(1, (left + amount) / c.budget));
+  c.log.push({ week: s.week, kind: 'spend', text: `Added ${usd(amount)} after opening.`, good: true });
   return fine;
 }
 
@@ -516,18 +589,9 @@ export function confirmRelease(s: GameState, filmId: number): Result {
   const p = releaseProblems(s, f);
   if (p.length) return no(p[0]!);
   const rel = f.release!;
-  if (!f.campaign) {
-    const budget = sum(f.deals.map((d) => d.marketing));
-    const c = makeCampaign(s, f, budget, f.deals.flatMap((d) => d.regions), rel.week - s.week);
-    const dollars = vec();
-    for (const d of f.deals) {
-      const dc = makeCampaign(s, f, d.marketing, d.regions, 0);
-      d.regions.forEach((r) => (dollars[r]! += dc.regions[r]! * d.marketing));
-    }
-    c.regions = dollars.map((x) => x / Math.max(1, budget)) as RegionVec;
-    f.campaign = c;
-  }
+  f.campaign ??= jointCampaign(s, f, 0, [], rel.week - s.week);
   f.stage = 'scheduled';
+  noteForecast(s, f, rel.bookings.length ? 'booked' : 'plan');
   for (const o of s.distributionOffers) if (o.filmId === f.id && (o.status === 'open' || o.status === 'final')) o.status = 'declined';
   news(s, { kind: 'release', text: `${player(s).name} dates ${f.title}.`, filmId: f.id, studioId: s.playerId, weight: 1 });
   return fine;
@@ -601,7 +665,8 @@ function purchase(s: GameState, propertyId: number, price: number, done: () => v
   if (!affordable(s, cost)) return broke(s, cost);
   done();
   const f = developProperty(s, rngFor(s, 'names'), p, s.playerId, cost);
-  f.purse = roundMoney(productionNeeds(f).physical * 0.35);
+  applyBudget(f, allocate(usualBudget(s, f), f));
+  recalcPlan(s, f);
   return ok(f);
 }
 /** One counteroffer, like every company-to-company negotiation. */
@@ -662,15 +727,7 @@ export function draftFranchiseFilm(s: GameState, franchiseId: number, mode: Fran
   if (!modesFor(s, fr).includes(mode)) return no('The story so far does not allow that.');
   return ok(franchiseConcept(s, rngFor(s, 'names'), fr, mode));
 }
-/** Price another studio would take for a series, or null when it is not for sale. */
-export function franchisePrice(s: GameState, fr: Franchise): number | null {
-  const owner = s.studios[fr.ownerId]!;
-  if (owner.isPlayer) return null;
-  const value = 2.5e6 * Math.exp(fr.popularity * 0.052) * (1 - fr.fatigue / 260);
-  const eager = owner.cash < 0 || fr.popularity < 38 || s.week - fr.lastRelease > 52 * 6;
-  if (!eager && fr.popularity > 60) return null;
-  return roundMoney(value * (eager ? 1.05 : 1.9));
-}
+export { franchisePrice };
 export function buyFranchise(s: GameState, franchiseId: number): Result {
   const fr = s.franchises[franchiseId]!;
   const price = franchisePrice(s, fr);
@@ -678,12 +735,188 @@ export function buyFranchise(s: GameState, franchiseId: number): Result {
   if (activeFilms(s).some((f) => f.franchiseId === fr.id)) return no('The owner has a new chapter in the works.');
   if (relValue(s, fr.ownerId, s.playerId) < -40) return no('The owner will not deal with you.');
   if (!affordable(s, price)) return broke(s, price);
-  book(s, player(s), -price, `Bought ${fr.name}`, 'rights');
-  book(s, s.studios[fr.ownerId]!, price, `Sold ${fr.name}`, 'rights');
-  bumpRel(s, fr.ownerId, s.playerId, 6);
-  fr.ownerId = s.playerId;
-  news(s, { kind: 'franchise', text: `${player(s).name} buys the ${fr.name} series.`, franchiseId: fr.id, studioId: s.playerId, weight: 3 });
+  transfer(s, fr, player(s), price);
   return fine;
+}
+/** One counteroffer on a series, like every company-to-company negotiation. */
+export function haggleFranchise(s: GameState, franchiseId: number, amount: number): Result<string> {
+  const fr = s.franchises[franchiseId]!;
+  if (franchisePrice(s, fr) === null) return no('The owner will not sell.');
+  if (listingOf(s, fr.id)?.countered) return no('There is no counteroffer left to make.');
+  if (!(amount > 0)) return no('Enter an amount.');
+  return ok(haggleSeries(s, fr, amount).note);
+}
+export function listFranchise(s: GameState, franchiseId: number, ask: number): Result {
+  const fr = s.franchises[franchiseId];
+  if (!fr || fr.ownerId !== s.playerId) return no('You do not own this series.');
+  if (listingOf(s, fr.id)) return no('This series is already on the market.');
+  if (activeFilms(s).some((f) => f.franchiseId === fr.id)) return no('Finish the chapter you are making first.');
+  if (!(ask > 0)) return no('Enter an asking price.');
+  if (ask > seriesValue(fr) * 6) return no('Nobody will call at that price.');
+  list(s, fr, ask, `${player(s).name} is open to offers.`);
+  return fine;
+}
+export function unlistFranchise(s: GameState, franchiseId: number): Result {
+  if (s.franchises[franchiseId]?.ownerId !== s.playerId) return no('You do not own this series.');
+  s.listings = s.listings.filter((l) => l.franchiseId !== franchiseId);
+  s.decisions = s.decisions.filter((d) => !(d.kind === 'rights' && d.data.franchiseId === franchiseId));
+  return fine;
+}
+
+// ---------------------------------------------------------------- series roadmaps
+
+function chapter(s: GameState, id: number): RoadmapItem {
+  const i = s.roadmap.find((x) => x.id === id);
+  if (!i || s.franchises[i.franchiseId]?.ownerId !== s.playerId) throw new Error('Not your roadmap');
+  return i;
+}
+export function addChapter(s: GameState, franchiseId: number, mode: FranchiseMode, target: number, title?: string): Result<RoadmapItem> {
+  const fr = s.franchises[franchiseId];
+  if (!fr || fr.ownerId !== s.playerId) return no('You do not own this series.');
+  if (!modesFor(s, fr).includes(mode)) return no('The story so far does not allow that.');
+  if (target < s.week + 30) return no('A film needs at least 30 weeks. Pick a later date.');
+  if (s.roadmap.filter((x) => x.franchiseId === fr.id && x.status === 'planned').length >= 8) return no('Eight planned chapters is the limit.');
+  return ok(planChapter(s, rngFor(s, 'names'), fr, mode, target, title?.trim() || undefined));
+}
+export function editChapter(s: GameState, id: number, patch: Partial<Pick<RoadmapItem, 'title' | 'mode' | 'target' | 'note'>>): Result {
+  const i = chapter(s, id);
+  if (i.status !== 'planned') return no('This chapter is already under way. Change the film itself.');
+  if (patch.title !== undefined && !patch.title.trim()) return no('Give the chapter a title.');
+  if (patch.target !== undefined && patch.target < s.week + 30) return no('A film needs at least 30 weeks. Pick a later date.');
+  if (patch.mode && !modesFor(s, s.franchises[i.franchiseId]!).includes(patch.mode)) return no('The story so far does not allow that.');
+  // Fans notice when an announced film slips.
+  if (i.announced && patch.target !== undefined && patch.target > i.target + 8) {
+    const fr = s.franchises[i.franchiseId]!;
+    fr.loyalty = Math.max(0, fr.loyalty - 1.5);
+    news(s, { kind: 'franchise', text: `${player(s).name} has pushed back ${i.title}.`, franchiseId: fr.id, studioId: s.playerId, weight: 1 });
+  }
+  Object.assign(i, patch);
+  return fine;
+}
+export function publishChapter(s: GameState, id: number): Result {
+  const i = chapter(s, id);
+  if (i.status === 'cancelled') return no('This chapter was cancelled.');
+  if (i.announced) return no('It has already been announced.');
+  announceChapter(s, i);
+  return fine;
+}
+export function dropChapter(s: GameState, id: number): Result {
+  const i = chapter(s, id);
+  if (i.status !== 'planned') return no('This chapter is already under way. Abandon the film instead.');
+  if (i.announced) cancelChapter(s, i);
+  else s.roadmap = s.roadmap.filter((x) => x !== i);
+  return fine;
+}
+/** Draws the concept for a planned chapter. createFromChapter turns it into a project. */
+export function draftChapter(s: GameState, id: number): Result<Concept> {
+  const i = chapter(s, id);
+  if (i.status !== 'planned') return no('This chapter is already under way.');
+  const fr = s.franchises[i.franchiseId]!;
+  if (!modesFor(s, fr).includes(i.mode)) return no('The story so far no longer allows that. Change the type of film first.');
+  return ok({ ...franchiseConcept(s, rngFor(s, 'names'), fr, i.mode), title: i.title });
+}
+export function createFromChapter(s: GameState, id: number, c: Concept, total?: number, preset?: BudgetPreset): Result<Film> {
+  const i = chapter(s, id);
+  if (i.status !== 'planned') return no('This chapter is already under way.');
+  const r = createProject(s, c, total, preset);
+  if (r.ok) linkChapter(i, r.value);
+  return r;
+}
+
+// ---------------------------------------------------------------- talent agreements and shortlist
+
+export interface PactTalks {
+  terms: PactTerms;
+  willing: boolean;
+  reasons: { good: boolean; text: string }[];
+}
+export function pactTalks(s: GameState, talentId: number, kind: PactKind, films = 2, sweeten = 1): Result<PactTalks> {
+  const t = s.talent[talentId]!;
+  if (t.retired !== null) return no(`${t.name} has retired.`);
+  if (t.pact !== null) return no(pactOf(s, t)?.studioId === s.playerId ? 'You already have an agreement.' : `${t.name} has an agreement with another studio.`);
+  if (Object.values(s.agreements).filter((a) => a.studioId === s.playerId).length >= 12) return no('Twelve agreements at once is the limit.');
+  sweeten = clamp(sweeten, 1, 1.5);
+  const i = pactInterest(s, t, player(s), kind, sweeten);
+  return ok({ terms: pactTerms(t, kind, films, sweeten), willing: i.willing, reasons: i.reasons });
+}
+export function signAgreement(s: GameState, talentId: number, kind: PactKind, films = 2, sweeten = 1): Result {
+  const r = pactTalks(s, talentId, kind, films, sweeten);
+  if (!r.ok) return r;
+  if (!r.value.willing) return no('They are not interested in that arrangement.');
+  if (!affordable(s, r.value.terms.signing)) return broke(s, r.value.terms.signing);
+  signPact(s, player(s), s.talent[talentId]!, r.value.terms);
+  return fine;
+}
+export function cancelAgreement(s: GameState, agreementId: number): Result {
+  const a = s.agreements[agreementId];
+  if (!a || a.studioId !== s.playerId) return no('That agreement has ended.');
+  endPact(s, a, true);
+  s.decisions = s.decisions.filter((d) => d.data.agreementId !== a.id);
+  return fine;
+}
+export function toggleShortlist(s: GameState, talentId: number): Result {
+  if (s.shortlist.includes(talentId)) s.shortlist = s.shortlist.filter((x) => x !== talentId);
+  else if (s.shortlist.length >= 60) return no('Sixty people is the limit. Remove someone first.');
+  else s.shortlist.push(talentId);
+  return fine;
+}
+
+// ---------------------------------------------------------------- other producers' films, and the end of a film's life
+
+export function bidForFilm(s: GameState, filmId: number, bid: { feePct: number; marketing: number; minimumGuarantee: number; regions: number[] }): Result {
+  const m = s.filmMarket.find((x) => x.filmId === filmId);
+  if (!m || s.films[filmId]?.stage !== 'finished') return no('The film has been sold.');
+  if (!canAcquire(s)) return no('Producers want a distributor. Open a distribution arm first.');
+  if (!bid.regions.length) return no('Choose at least one territory.');
+  if (!(bid.marketing >= 60_000)) return no(`Commit at least ${usd(60_000)} to marketing.`);
+  if (!(bid.minimumGuarantee >= 0)) return no('Enter a guarantee, or zero.');
+  const cost = bid.marketing + bid.minimumGuarantee;
+  if (!affordable(s, cost)) return broke(s, cost);
+  m.bid = { feePct: Math.round(clamp(bid.feePct, 0.05, 0.4) * 200) / 200, marketing: Math.round(bid.marketing), minimumGuarantee: Math.round(bid.minimumGuarantee), regions: [...new Set(bid.regions)].sort((a, b) => a - b) };
+  return fine;
+}
+export function withdrawBid(s: GameState, filmId: number): Result {
+  const m = s.filmMarket.find((x) => x.filmId === filmId);
+  if (m) m.bid = null;
+  return fine;
+}
+export { valuation as filmValuation };
+/** What a buyer would pay today for everything a film still has to earn at home. */
+export function homeRightsValue(s: GameState, f: Film): number {
+  if (!f.library || f.stage !== 'library') return 0;
+  const left = f.library.total - f.library.paid;
+  return left < 40_000 ? 0 : Math.round((left * (0.72 + noise01(s.seedNum, f.id, 17) * 0.12)) / 1000) * 1000;
+}
+export function sellHomeRights(s: GameState, filmId: number): Result<number> {
+  const f = mine(s, filmId);
+  const v = homeRightsValue(s, f);
+  if (!v) return no('There is nothing left to sell.');
+  f.library!.total = f.library!.paid;
+  receive(s, f, v, 'ancillary', 'Home rights sold');
+  return ok(v);
+}
+/** Asks circuits for more room while a film is selling well. */
+export function askExpansion(s: GameState, filmId: number, region: number): Result {
+  const f = mine(s, filmId);
+  const b = f.release?.bookings.find((x) => x.region === region && !x.closed);
+  const last = f.release?.weeks[f.release.weeks.length - 1];
+  if (f.stage !== 'released' || !b || !last) return no('The film is not playing there.');
+  if (!f.release!.selfReleased.includes(region)) return no('Your distributor handles these theatres.');
+  if (s.exhibitionOffers.some((o) => o.filmId === f.id && o.region === region && o.kind === 'extension' && (o.status === 'open' || o.status === 'final'))) return no('There is already an offer on the table.');
+  const screens = last.screens[region]!;
+  const per = screens ? last.tickets[region]! / 7 / screens : 0;
+  const target = BAL.exhibition.targetTickets;
+  if (per < target * 0.8) return no(`Theatres are selling ${Math.round(per)} tickets a screen each day. They want about ${Math.round(target * 0.8)} before they add more.`);
+  const o = extensionAsk(s, f, region, Math.round(screens * clamp(per / target + 0.25, 1.1, 2.2)), Math.max(2, b.until - s.week), true);
+  if (o.screens <= screens * 1.03) {
+    declineQuietly(s, o.id);
+    return no('Every other screen is booked. Ask again when something closes.');
+  }
+  return fine;
+}
+function declineQuietly(s: GameState, offerId: number): void {
+  s.exhibitionOffers = s.exhibitionOffers.filter((o) => o.id !== offerId);
+  s.decisions = s.decisions.filter((d) => d.data.offerId !== offerId);
 }
 
 export const ARM_COST = 18e6;
@@ -695,7 +928,7 @@ export function openArm(s: GameState): Result {
   if (st.cash < ARM_COST) return no(`Opening an arm costs ${usd(ARM_COST)} in cash.`);
   book(s, st, -ARM_COST, 'Opened a distribution arm', 'other');
   const id = newId(s);
-  s.distributors[id] = { id, name: `${st.name} Distribution`, kind: 'specialty', studioId: st.id, leverage: 0.5, regions: [0, 1, 2, 3, 4, 5], genreBias: Array.from({ length: 8 }, () => 0), prestigeTaste: 0, fee: 0.22, maxMarketing: 0, cash: 0 };
+  s.distributors[id] = { id, name: `${st.name} Distribution`, kind: 'specialty', studioId: st.id, leverage: 0.5, regions: [0, 1, 2, 3, 4, 5], genreBias: Array.from({ length: 8 }, () => 0), prestigeTaste: 0, fee: 0.22, maxMarketing: 0, cash: 0, acquire: 0, pickups: [] };
   st.distributorId = id;
   return fine;
 }
@@ -703,6 +936,8 @@ export function openArm(s: GameState): Result {
 export function decide(s: GameState, decisionId: number, option: string): Result {
   const d = s.decisions.find((x) => x.id === decisionId);
   if (!d) return no('That decision has passed.');
+  const o = d.kind === 'extension' && option === 'accept' ? s.exhibitionOffers.find((x) => x.id === d.data.offerId) : undefined;
+  if (o && refreshOffer(s, o)) return no(o.note);
   applyDecision(s, decisionId, option);
   return fine;
 }

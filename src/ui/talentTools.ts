@@ -65,6 +65,7 @@ export function shortlist(s: GameState, job: Job): { row: Row; why: string }[] {
   const rows = rowsFor(s, job.kind, job).filter((r) => r.suggested > -500).sort((a, b) => b.suggested - a.suggested);
   const out: { row: Row; why: string }[] = [];
   const add = (r: Row | undefined, why: string) => r && !out.some((o) => o.row === r) && out.push({ row: r, why });
+  add(rows.find((r) => r.returning), 'Played this part before');
   add(rows[0], 'Best all round for this film');
   const near = rows.slice(0, 60);
   add([...near].sort((a, b) => b.fit! - a.fit!)[0], 'Strongest in the job');
@@ -91,14 +92,15 @@ export interface Filters {
   rel: number;
   free: boolean;
   willing: boolean;
+  listed: boolean;
 }
-export const NO_FILTERS: Filters = { q: '', gender: '', ageMin: 16, ageMax: 90, skill: 0, second: 0, genre: '', prof: 0, fameMin: 0, fameMax: 100, rep: 0, followers: 0, ask: 0, fit: 0, rel: -100, free: false, willing: false };
-export function applyFilters(rows: Row[], f: Filters): Row[] {
+export const NO_FILTERS: Filters = { q: '', gender: '', ageMin: 16, ageMax: 90, skill: 0, second: 0, genre: '', prof: 0, fameMin: 0, fameMax: 100, rep: 0, followers: 0, ask: 0, fit: 0, rel: -100, free: false, willing: false, listed: false };
+export function applyFilters(rows: Row[], f: Filters, shortlisted: readonly number[]): Row[] {
   const q = f.q.trim().toLowerCase();
   const g = f.genre ? genreIndex[f.genre] : -1;
   return rows.filter((r) => {
     const t = r.t;
-    return (!q || t.name.toLowerCase().includes(q)) && (!f.gender || t.gender === f.gender) && r.age >= f.ageMin && r.age <= f.ageMax && t.skills[0] >= f.skill && t.skills[1] >= f.second && (g < 0 || t.prof[g]! >= f.prof) && t.fame >= f.fameMin && t.fame <= f.fameMax && t.reputation >= f.rep && t.followers >= f.followers && (!f.ask || r.ask <= f.ask) && (r.fit === null || r.fit >= f.fit) && r.rel >= f.rel && (!f.free || r.free) && (!f.willing || r.willing !== false);
+    return (!f.listed || shortlisted.includes(t.id)) && (!q || t.name.toLowerCase().includes(q)) && (!f.gender || t.gender === f.gender) && r.age >= f.ageMin && r.age <= f.ageMax && t.skills[0] >= f.skill && t.skills[1] >= f.second && (g < 0 || t.prof[g]! >= f.prof) && t.fame >= f.fameMin && t.fame <= f.fameMax && t.reputation >= f.rep && t.followers >= f.followers && (!f.ask || r.ask <= f.ask) && (r.fit === null || r.fit >= f.fit) && r.rel >= f.rel && (!f.free || r.free) && (!f.willing || r.willing !== false);
   });
 }
 export type SortId = 'suggested' | 'fit' | 'skill' | 'second' | 'prof' | 'fame' | 'rep' | 'followers' | 'ask' | 'age' | 'rel' | 'free' | 'willing' | 'name';

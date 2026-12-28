@@ -2,13 +2,16 @@ import type { AwardRecord } from '../../engine/types';
 import { FilmLink, TalentLink } from '../lib';
 import { Icon } from '../components/Icon';
 import { useGame } from '../store';
+import { nextDates } from '../../engine/systems/awards';
+import { dateShort } from '../format';
 
 export function AwardsTable({ rec }: { rec: AwardRecord }) {
   const { s } = useGame();
+  const night = nextDates(s.week).find((x) => x.show === rec.show && x.what === 'ceremony');
   const done = rec.categories.some((c) => c.winner >= 0);
   return (
     <div className="stack">
-      {!done && <p className="dim">The nominees are out. Winners are named in March.</p>}
+      {!done && night && <p className="dim">The nominees are out. Winners are named {dateShort(s, night.week)}.</p>}
       <div className="panel rows">
         {rec.categories.map((c) => {
           const order = c.nominees.map((n, i) => ({ n, won: i === c.winner })).sort((a, b) => Number(b.won) - Number(a.won));

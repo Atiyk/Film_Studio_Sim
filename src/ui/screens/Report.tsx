@@ -1,8 +1,9 @@
-import { CEREMONY } from '../../engine/systems/awards';
+import { showName } from '../../engine/systems/awards';
+import { FORECAST_LABEL, finalForecast, forecastRange } from '../../engine/systems/tracking';
 import { decide, haggleExhibition } from '../../engine/commands';
 import { player, sum } from '../../engine/core';
 import type { Decision, ExhibitionOffer, Film } from '../../engine/types';
-import type { Stop } from '../../engine/game';
+import type { Stop } from '../../engine/tick';
 import { Button, Facts, Note, Sheet, Slider } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { Poster } from '../components/Poster';
@@ -23,16 +24,17 @@ export function ReportSheet({ digest, onClose, onDecide }: { digest: Digest; onC
   const has = (k: Stop['kind']) => digest.stops.filter((x) => x.kind === k);
   if (s.gameOver) return <Closed onClose={onClose} />;
   const awards = has('awards').length > 0;
+  const night = s.awards[s.awards.length - 1];
   const reviews = has('reviews');
   const opened = has('release');
   const rest = digest.stops.filter((x) => !['awards', 'reviews', 'release', 'decision', 'offers'].includes(x.kind));
   const decisions = s.decisions.length;
   const films = (l: Stop[]) => [...new Set(l.map((x) => x.filmId))].filter((x): x is number => x !== undefined).map((id) => s.films[id]!);
-  const title = awards ? CEREMONY : reviews.length ? 'The reviews are in' : opened.length ? 'Opening results' : has('run').length ? 'End of the run' : `Week of ${dateShort(s, digest.to)}`;
+  const title = awards && night ? showName(night.show) : reviews.length ? 'The reviews are in' : opened.length ? 'Opening results' : has('run').length ? 'End of the run' : `Week of ${dateShort(s, digest.to)}`;
   return (
     <Sheet title={title} wide={awards} onClose={onClose} footer={<div className="actions">{decisions > 0 ? <Button kind="primary" onClick={onDecide}>See {decisions === 1 ? 'the decision' : `${decisions} decisions`}</Button> : <Button kind={reviews.length ? '' : 'primary'} onClick={onClose}>Continue</Button>}{decisions > 0 && <Button onClick={onClose}>Later</Button>}</div>}>
       <div className="stack s20">
-        {awards && <AwardsTable rec={s.awards[s.awards.length - 1]!} />}
+        {awards && night && <AwardsTable rec={night} />}
         {films(reviews).map((f) => <Reviews key={f.id} f={f} onClose={onClose} />)}
         {opened.map((x) => {
           const f = x.filmId !== undefined ? s.films[x.filmId] : undefined;
@@ -84,8 +86,9 @@ export const Quotes = ({ list }: { list: { text: string; by: string; outlet: str
 function Opening({ f, onClose }: { f: Film; onClose: () => void }) {
   const w = f.release!.weeks[0]!;
   const all = sum(w.gross);
-  const vs = f.expected > 0 ? all / f.expected : 1;
-  const word = vs > 1.6 ? 'Far above what the trade expected.' : vs > 1.15 ? 'Ahead of expectations.' : vs > 0.85 ? 'In line with expectations.' : vs > 0.5 ? 'Below expectations.' : 'Far below expectations.';
+  const fc = finalForecast(f);
+  const [lo, hi] = fc ? forecastRange(fc) : [0, 0];
+  const word = !fc ? '' : all > hi ? 'Above the forecast.' : all < lo ? 'Below the forecast.' : 'Within the forecast.';
   return (
     <div className="stack">
       <div className="hero" style={{ marginBottom: 0 }}>
@@ -95,7 +98,8 @@ function Opening({ f, onClose }: { f: Film; onClose: () => void }) {
           <Facts items={[['Domestic opening day', usd(f.release!.openingDay)], ['Domestic weekend', usd(f.release!.openingWeekend)], ['Week, worldwide', usd(all)], ['Chart', w.rank ? `No. ${w.rank}` : 'Unranked']]} />
         </div>
       </div>
-      <p><span className="strong">{word}</span> {w.screens[0]! > 0 ? `${num(w.screens[0]!)} North American screens. ` : ''}Audiences give it {f.reception!.audience.toFixed(1)} out of 10.</p>
+      {fc && <p><span className="strong">{word}</span> The {FORECAST_LABEL[fc.kind].toLowerCase()} was {usd(lo)} to {usd(hi)} for the first week, worldwide.</p>}
+      <p>{w.screens[0]! > 0 ? `${num(w.screens[0]!)} North American screens. ` : ''}Audiences give it {f.reception!.audience.toFixed(1)} out of 10.</p>
       <a className="btn" href={href('film', f.id, 'results')} onClick={onClose}>See the full results</a>
     </div>
   );
@@ -155,14 +159,17 @@ export function Counter({ o }: { o: ExhibitionOffer }) {
   const [screens, setScreens] = useState(Math.round(o.screens * 1.1));
   const [share, setShare] = useState(Math.round(o.share * 100) + 1);
   const [wk, setWk] = useState(o.weeks);
+  const [floor, setFloor] = useState(o.floor);
+  const held = Math.min(floor, screens);
   if (!open) return <div><Button small icon="swap" onClick={() => setOpen(true)}>Make a counteroffer</Button></div>;
   return (
     <div className="stack">
       <Slider label="Screens" value={screens} min={Math.max(5, Math.round(o.screens * 0.5))} max={Math.round(o.screens * 1.8) + 5} step={o.screens > 400 ? 25 : 5} onChange={setScreens} show={num} />
       <Slider label="Your share of the gross" value={share} min={Math.round(o.share * 100) - 4} max={Math.round(o.share * 100) + 8} onChange={setShare} show={(v) => `${v}%`} />
       <Slider label="Guaranteed run" value={wk} min={1} max={o.weeks + 3} onChange={setWk} show={weeks} />
-      <p className="small dim">You get one counter. They may agree, hold firm, or walk away. Against {num(o.screens)} screens, {pct(o.share, 1)}, {weeks(o.weeks)}.</p>
-      <div className="actions"><Button kind="primary" onClick={() => { act((g) => haggleExhibition(g, o.id, { screens, share: share / 100, weeks: wk }), (n) => n); setOpen(false); }}>Send counteroffer</Button><Button onClick={() => setOpen(false)}>Cancel</Button></div>
+      <Slider label="Screens they cannot take back" value={held} min={0} max={Math.round(screens * 0.9)} step={o.screens > 400 ? 25 : 1} onChange={setFloor} show={num} note="The run and the screens are separate promises. This is the floor for every guaranteed week." />
+      <p className="small dim">You get one counter. They may agree, hold firm, or walk away. Against {num(o.screens)} screens, {pct(o.share, 1)}, {weeks(o.weeks)}, and a floor of {num(o.floor)}.</p>
+      <div className="actions"><Button kind="primary" onClick={() => { act((g) => haggleExhibition(g, o.id, { screens, share: share / 100, weeks: wk, floor: held }), (n) => n); setOpen(false); }}>Send counteroffer</Button><Button onClick={() => setOpen(false)}>Cancel</Button></div>
     </div>
   );
 }

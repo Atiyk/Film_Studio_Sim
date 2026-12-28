@@ -5,7 +5,7 @@ import { player, sum } from '../src/engine/core';
 import { marketHeat } from '../src/engine/systems/boxoffice';
 import { seasonBoost } from '../src/engine/systems/filmmath';
 import { weekOfYear } from '../src/engine/config/calendar';
-import { byFame, compare, gross, lab, must, play, total, world } from './helpers';
+import { byFame, compare, copy, gross, lab, must, play, run, total, world } from './helpers';
 
 const opening = (f: { release: { weeks: { gross: number[] }[] } | null }) => sum(f.release!.weeks[0]!.gross);
 
@@ -52,8 +52,9 @@ describe('what sells a film', () => {
     const r = compare(
       (s) => ({ prefs: drama, quality: 68, marketing: 15e6, angle: 'action', week: s.week + 14 }),
       (s) => ({ prefs: drama, quality: 68, marketing: 15e6, angle: 'emotion', week: s.week + 14 }),
+      ['lab1', 'lab2', 'lab3', 'lab4', 'lab5', 'lab6', 'lab7', 'lab8'],
     );
-    expect(sum(r.map((x) => x.a.reception!.audience))).toBeLessThan(sum(r.map((x) => x.b.reception!.audience)) - 1.5);
+    expect(sum(r.map((x) => x.a.reception!.audience))).toBeLessThan(sum(r.map((x) => x.b.reception!.audience)) - 2.4);
     for (const { a } of r) expect(a.reception!.reasons.some((x) => x.key === 'misleading')).toBe(true);
   });
   it('good reviews alone do not make a hit, and critics and audiences disagree', () => {
@@ -69,18 +70,29 @@ describe('what sells a film', () => {
 });
 
 describe('competition and seasons', () => {
+  /** One opening week replayed with and without a big rival on the same date, with the luck of the week averaged out. */
   function against(kind: 'same' | 'different' | 'none') {
-    return sum(['lab1', 'lab2', 'lab3', 'lab4'].map((seed) => {
-      const s = world(seed);
-      const week = s.week + 14;
-      const f = lab(s, { prefs: { title: 'Subject' }, marketing: 20e6, quality: 66, week });
-      if (kind !== 'none') lab(s, { prefs: kind === 'same' ? { title: 'Rival' } : { title: 'Rival', genre: 'musical', theme: 'animals', tone: 'feelgood', rating: 'PG', structure: 'coming' }, marketing: 90e6, quality: 78, week });
-      return gross(play(s, f));
+    const s = world('lab2');
+    const week = s.week + 14;
+    const f = lab(s, { prefs: { title: 'Subject' }, marketing: 20e6, quality: 66, week });
+    const g = lab(s, { prefs: { title: 'Rival' }, marketing: 90e6, quality: 78, week });
+    run(s, 13);
+    Object.assign(g.budget, { physical: 60e6, post: 20e6 });
+    g.awareness.fill(0.85);
+    if (kind === 'different') Object.assign(g, { genre: 'musical', theme: 'animals', tone: 'feelgood', rating: 'PG' });
+    if (kind === 'none') g.release!.week += 30;
+    return sum(Array.from({ length: 12 }, (_, i) => {
+      const x = copy(s);
+      x.rng.market![0]! += i * 7919;
+      run(x, 1);
+      if (!x.films[f.id]!.release!.weeks.length) run(x, 1);
+      return opening(x.films[f.id]!);
     }));
   }
   it('a rival chasing the same audience hurts more than an unrelated one', () => {
     const [same, different, none] = [against('same'), against('different'), against('none')];
     expect(same).toBeLessThan(different);
+    expect(different).toBeLessThan(none);
     expect(same).toBeLessThan(none * 0.95);
   });
   it('the right holiday helps the right film within a fixed cap', () => {
@@ -99,6 +111,7 @@ describe('competition and seasons', () => {
   it('flooding the market with one combination wears it out, and rest restores it', () => {
     const s = world();
     const tag = { genre: 'thriller', genre2: null, theme: 'mystery', theme2: null } as const;
+    delete s.market.comboLoad['thriller|mystery'];
     const before = marketHeat(s, tag);
     s.market.comboLoad['thriller|mystery'] = 5;
     s.market.genreLoad[4]! += 4;

@@ -1,9 +1,12 @@
 /** Rules the simulation must never break, whatever the player or the seed does. Returns a description of each breach. */
 import { CHAINS } from '../engine/config/regions';
 import { filmCost, sum } from '../engine/core';
+import { exposure } from '../engine/systems/budget';
+import { TOKENS } from '../engine/gen/synopsis';
 import type { GameState } from '../engine/types';
 import { entitlement } from '../engine/systems/boxoffice';
 
+export const violations = (s: GameState) => checkInvariants(s);
 export function checkInvariants(s: GameState): string[] {
   const bad: string[] = [];
   const say = (ok: boolean, text: string) => {
@@ -24,18 +27,40 @@ export function checkInvariants(s: GameState): string[] {
     say(Object.values(f.costs).every((x) => x >= 0), `${f.title} has a negative cost`);
     say(f.characters.every((c, i) => c.actorId === null || f.characters.findIndex((x) => x.actorId === c.actorId) === i), `${f.title} has one actor in two roles`);
     if (!f.archival) say(f.receipts === f.theatrical + f.ancillary, `${f.title} receipts do not add up`);
+    // A premise may only mention people who are in the film.
+    for (const m of f.synopsis.matchAll(TOKENS)) say(f.characters.some((c) => c.id === Number(m[1])), `${f.title} has a premise about someone who is not in it`);
+    for (const r of f.relations) say(f.characters.some((c) => c.id === r.a) && f.characters.some((c) => c.id === r.b), `${f.title} has a relationship with nobody at one end`);
+    if (f.authorized !== null && f.stage !== 'abandoned') {
+      const x = exposure(f);
+      say(!['shooting', 'post', 'finished', 'scheduled', 'released'].includes(f.stage) || f.costs.development + f.costs.talent + f.costs.physical + f.costs.overrun + Math.min(f.costs.post, f.budget.post) <= f.authorized + 6, `${f.title} spent ${Math.round(x.spent)} of an approved ${f.authorized}`);
+    }
     say(f.investorPaid <= f.receipts * f.equity.share + f.equity.amount + 400, `${f.title} overpaid its investors`);
+    for (let r = 0; r < 6; r++) say(f.deals.filter((d) => d.regions.includes(r)).length <= 1, `${f.title} was sold twice in one territory`);
     for (const d of f.deals) say(d.paidToProducer <= entitlement(d, true) + 1, `${f.title} was paid more than its deal allows`);
     if (f.release?.weeks.length && !f.archival) {
       say(f.release.weeks.every((w, i, a) => i === 0 || w.week === a[i - 1]!.week + 1), `${f.title} has a gap in its run`);
       say(Math.abs(sum(f.release.weeks.map((w) => sum(w.gross))) - sum(f.gross)) < 1, `${f.title} gross does not match its weeks`);
       const caps = f.release.weeks.every((w) => w.tickets.every((x, r) => x <= w.screens[r]! * 7 * 250 + 1));
       say(caps, `${f.title} sold more tickets than its seats`);
+      // Contracts are honoured: the full count in the first week, never fewer than the minimum after it.
+      const now = f.release.weeks[f.release.weeks.length - 1]!;
+      for (const b of f.release.bookings) {
+        if (b.closed || f.stage !== 'released') continue;
+        const first = f.release.weeks[0]!;
+        if (f.release.weeks.length === 1 && first.week === b.fullWeek) say(first.screens[b.region]! >= b.openingScreens, `${f.title} opened on ${first.screens[b.region]} of ${b.openingScreens} agreed screens`);
+        else if (now.week < b.until && now.week > b.fullWeek) say(now.screens[b.region]! >= b.floor, `${f.title} fell below its guaranteed screens`);
+      }
       if (f.stage === 'released') f.release.chainScreens.forEach((x, c) => (used[c]! += x));
     }
     if (f.stage === 'library' && !f.archival) say(filmCost(f) > 0, `${f.title} cost nothing`);
   }
   CHAINS.forEach((c, i) => say(used[i]! <= c.screens, `${c.name} is running ${used[i]} of ${c.screens} screens`));
+  const pacts = Object.values(s.agreements);
+  for (const a of pacts) say(s.talent[a.talentId]?.pact === a.id, `agreement ${a.id} is not held by its person`);
+  for (const t of Object.values(s.talent)) say(t.pact === null || s.agreements[t.pact] !== undefined, `${t.name} points at an agreement that has ended`);
+  for (const x of s.roadmap) say(s.franchises[x.franchiseId] !== undefined, `chapter ${x.title} has no series`);
+  for (const l of s.listings) say(s.franchises[l.franchiseId]?.ownerId === l.sellerId, `listing ${l.id} is not by the owner`);
+  for (const y of s.years) say(sum(Object.values(y.distGross)) <= y.gross[0] + 1, `year ${y.year} credits more North American gross than was taken`);
   for (const id of s.active) say(!['library', 'abandoned', 'shelved'].includes(s.films[id]?.stage ?? 'abandoned'), `film ${id} is active but finished`);
   return bad;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../src/engine/commands';
+import { STRUCTURES } from '../src/engine/config/story';
 import { CHANNEL_IDS } from '../src/engine/config/marketing';
 import { rngFor, sum } from '../src/engine/core';
 import { autoRelease } from '../src/engine/systems/ai';
@@ -9,15 +10,15 @@ import { Rng, seedState } from '../src/engine/rng';
 import { lab, must, run, world } from './helpers';
 
 describe('shaping a concept', () => {
-  it('swaps the characters when the structure changes, and only before writing starts', () => {
+  it('reshapes the cast when the structure changes, and only before writing starts', () => {
     const s = world();
     const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama', structure: 'hero' })));
-    const before = f.characters.map((c) => c.id);
     must(cmd.restructure(s, f.id, 'triangle'));
     expect(f.structure).toBe('triangle');
-    expect(f.characters.some((c) => before.includes(c.id))).toBe(false);
+    expect(f.characters.map((c) => c.archetype)).toEqual(STRUCTURES.triangle!.roles.map(([a]) => a));
     expect(f.characters.some((c) => c.importance === 'lead')).toBe(true);
     const ids = new Set(f.characters.map((c) => c.id));
+    expect(ids.size).toBe(f.characters.length);
     expect(f.relations.every((r) => ids.has(r.a) && ids.has(r.b))).toBe(true);
     expect(cmd.restructure(s, f.id, 'portrait').ok).toBe(false);
     f.stage = 'packaging';
@@ -99,8 +100,12 @@ describe('keeping a film in theatres', () => {
 describe('a film no circuit wants', () => {
   it('gets the same answer to the same plan, and a new one to a stronger plan', () => {
     const s = world();
-    const f = lab(s, { quality: 52, marketing: 0, week: s.week + 12, regions: [0] });
-    Object.assign(f, { stage: 'finished', awareness: f.awareness.map(() => 0.001) });
+    const f = lab(s, { prefs: { genre: 'documentary', theme: 'political', structure: 'portrait', tone: 'serious', scope: 'contained' }, quality: 30, critics: 5, marketing: 0, week: s.week + 12, regions: [0] });
+    // A studio nobody has heard of, with unknown faces and too little on screen.
+    Object.assign(s.studios[s.playerId]!, { recognition: 0, commercial: 0 });
+    for (const c of f.characters) c.actorId = null;
+    Object.assign(f.budget, { physical: 60_000, post: 20_000 });
+    Object.assign(f, { stage: 'finished', awareness: f.awareness.map(() => 0.0001) });
     f.release!.bookings = [];
     const plan = (budget: number) => must(cmd.setCampaign(s, f.id, { budget, angle: 'suspense', mix: cmd.suggestedMix(s, f, budget), holdback: 0 }));
     const answer = () => {

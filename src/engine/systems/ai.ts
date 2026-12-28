@@ -3,19 +3,24 @@ import { GENRES, type Genre } from '../config/genres';
 import { REGIONS } from '../config/regions';
 import type { Scope } from '../config/story';
 import { GENRE_THEMES, themeIndex } from '../config/themes';
-import { activeFilms, creditLimit, filmCost, news, receive, rngFor, sum } from '../core';
+import { THEME_DEMAND } from '../config/demand';
+import { activeFilms, bumpRel, creditLimit, filmCost, news, receive, rngFor, spend, sum } from '../core';
 import { generateConcept } from '../gen/concept';
 import { clamp, type Rng } from '../rng';
-import type { Character, Film, GameState, Studio } from '../types';
+import type { Character, Film, GameState, ReleaseStyle, Studio } from '../types';
+import { weekOfYear } from '../config/calendar';
 import { autoHire, release, shootPeople, shootWindow, sign } from './casting';
 import { createFilm, deactivate } from './film';
 import { genreIdx, productionNeeds, roundMoney } from './filmmath';
+import { bidAsOffer, closeListing, showToPlayer } from './filmMarket';
 import { franchiseConcept, modesFor } from './franchise';
-import { acceptDistribution, announce, autoBook, bidsFor, expectedProducerNet, pickReleaseWeek, planRelease } from './distribution';
-import { leadWeeks, makeCampaign, refreshInterest } from './marketing';
+import { linkChapter, nextChapter } from './roadmap';
+import { acceptDistribution, announce, autoBook, bidsFor, expectedProducerNet, pickReleaseWeek, planRelease, scoreWeek } from './distribution';
+import { dealFor, jointCampaign, leadWeeks, refreshInterest } from './marketing';
 import { availableProperties, developProperty } from './properties';
 import { beginPreproduction, missingRoles, moveShoot, recalcPlan, resolveConflict, revisionCost, startRevision, startWriting } from './production';
 import { digitalValue, expectedHome, toLibrary } from './results';
+import { exposure } from './budget';
 
 
 const ALL = REGIONS.map((_, r) => r);
@@ -28,11 +33,11 @@ function chooseGenre(s: GameState, st: Studio, rng: Rng): Genre {
     const i = genreIdx(g);
     // Identity first, then a noisy reading of the market. Chasing a trend is how trends get crowded.
     const read = s.market.genre[i]! - s.market.genreLoad[i]! * 0.012 + rng.normal(0, 0.12 * (1.3 - ai.skill));
-    return ai.genreBias[i]! * Math.exp((read - 1) * 3.2) * (0.75 + st.identity.genre[i]! * 0.6);
+    return ai.genreBias[i]! * Math.exp((read - 1) * 3.4) * (0.75 + st.identity.genre[i]! * 0.6);
   });
 }
 function chooseTheme(s: GameState, g: Genre, st: Studio, rng: Rng): string {
-  return rng.weighted(GENRE_THEMES[g]!, (t) => Math.exp((s.market.theme[themeIndex[t]!]! - 1) * 2.6 + (s.market.comboHeat[`${g}|${t}`] ?? 0) * 5 - (s.market.comboLoad[`${g}|${t}`] ?? 0) * 0.35) * (1 + (st.identity.theme[t] ?? 0)));
+  return rng.weighted(GENRE_THEMES[g]!, (t) => Math.exp((s.market.theme[themeIndex[t]!]! - 1) * 2.6 + (s.market.comboHeat[`${g}|${t}`] ?? 0) * 5 - (s.market.comboLoad[`${g}|${t}`] ?? 0) * 0.35) * (1 + (st.identity.theme[t] ?? 0)) * (st.ai!.themes.includes(t) ? 2.4 : 1) * (THEME_DEMAND[t] ?? 1));
 }
 
 export function originate(s: GameState, st: Studio): Film | null {
@@ -40,26 +45,32 @@ export function originate(s: GameState, st: Studio): Film | null {
   const ai = st.ai!;
   const purse = Math.max(0, st.cash + creditLimit(s, st) * 0.3);
   let total = Math.exp(rng.normal(ai.budgetMu, ai.budgetSigma));
-  total = Math.min(total, purse * (0.14 + ai.risk * 0.22), 330e6);
+  total = Math.min(clamp(total, ai.range[0], ai.range[1]), purse * (0.14 + ai.risk * 0.22));
   if (total < 0.6e6) return null;
   let f: Film;
   const mine = Object.values(s.franchises).filter((x) => x.ownerId === st.id && !x.films.some((id) => s.active.includes(id)) && !activeFilms(s).some((y) => y.franchiseId === x.id));
   const ripe = mine.filter((x) => s.week - x.lastRelease > 40 && (x.popularity > 30 || x.fatigue < 15));
   const series = ripe.length ? rng.weighted(ripe, (x) => Math.max(0.1, x.popularity - x.fatigue * 0.75) ** 1.5) : null;
   const appetite = series ? clamp((series.popularity - series.fatigue * 0.7) / 105, 0.02, 0.85) * (ai.taste > 0.7 ? 0.35 : 1) : 0;
-  if (series && total > 6e6 && rng.chance(appetite)) {
+  // A chapter already on a roadmap comes first; otherwise the series has to earn its next film.
+  const planned = ripe.map((x) => nextChapter(s, x)).find((x) => x !== undefined) ?? null;
+  const pick = planned ? s.franchises[planned.franchiseId]! : series;
+  if (pick && total > 2e6 && (planned || rng.chance(appetite * (0.5 + ai.series)))) {
+    const series = pick;
     const options = modesFor(s, series);
-    const mode = rng.weighted(options, (m) => ({ sequel: series.concluded ? 0.2 : 6, prequel: 0.8, spinoff: 1.4, crossover: series.popularity > 65 ? 0.8 : 0, reboot: series.fatigue > 55 || s.week - series.lastRelease > 52 * 6 ? 4 : 0.05, finale: series.fatigue > 45 ? 1.6 : 0.1, standalone: 0.4 })[m]);
+    const mode = planned && options.includes(planned.mode) ? planned.mode : rng.weighted(options, (m) => ({ sequel: series.concluded ? 0.2 : 6, prequel: 0.8, spinoff: 1.4, crossover: series.popularity > 65 ? 0.8 : 0, reboot: series.fatigue > 55 || s.week - series.lastRelease > 52 * 6 ? 4 : 0.05, finale: series.fatigue > 45 ? 1.6 : 0.1, standalone: 0.4 })[m]);
     const c = franchiseConcept(s, rng, series, mode);
-    total = Math.max(total, Math.min(purse * 0.35, 25e6 + series.popularity * 1.5e6));
+    total = Math.max(total, Math.min(purse * 0.35, ai.range[1] * 1.1, Math.exp(ai.budgetMu) * (0.6 + series.popularity / 60)));
     c.scope = scopeFor(total, rng);
+    if (planned) c.title = planned.title;
     f = createFilm(s, st.id, c);
+    if (planned) linkChapter(planned, f);
     if (series.popularity > 45) news(s, { kind: 'franchise', text: `${st.name} is developing ${f.title}.`, filmId: f.id, studioId: st.id, franchiseId: series.id, weight: 1 });
   } else {
     const g = chooseGenre(s, st, rng);
     const props = availableProperties(s).filter((p) => p.genre === g && p.ask < total * 0.12);
-    if (props.length && rng.chance(0.4)) f = developProperty(s, rng, rng.weighted(props, (p) => Math.exp((p.reader - 55) / 12 + p.following / 40)), st.id, props[0]!.ask);
-    else f = createFilm(s, st.id, generateConcept(s, rng, { genre: g, theme: chooseTheme(s, g, st, rng), scope: scopeFor(total, rng), source: 'original' }));
+    if (props.length && rng.chance(0.1 + ai.adapt * 0.75)) f = developProperty(s, rng, rng.weighted(props, (p) => Math.exp((p.reader - 55) / 12 + p.following / 40)), st.id, props[0]!.ask);
+    else f = createFilm(s, st.id, generateConcept(s, rng, { genre: g, theme: chooseTheme(s, g, st, rng), scope: scopeFor(total, rng), source: 'original', ...(DRAWN.includes(g) && total > 3e6 && rng.chance(ai.animation) ? { format: 'animation' as const } : {}) }));
     if (f.scope !== scopeFor(total, rng) && f.script.drafts > 0) total = Math.max(total, productionNeeds(f).physical);
   }
   const need = productionNeeds(f);
@@ -69,11 +80,13 @@ export function originate(s: GameState, st: Studio): Film | null {
   const k = clamp(below / (need.physical + need.post), 0.45, 1.7);
   f.budget = { physical: roundMoney(need.physical * k), post: roundMoney(need.post * k), contingency: roundMoney((need.physical + need.post) * k * 0.08) };
   f.castStrategy = rng.weighted(['balanced', 'craft', 'stars', 'discovery'] as const, (x) => ({ balanced: 4, craft: 1 + ai.taste * 4, stars: 3 * (1 - ai.taste) + (total > 60e6 ? 1.5 : 0), discovery: total < 12e6 ? 2 : 0.4 })[x]);
-  f.delegate = { casting: true, production: true, release: true };
+  f.delegate = { writing: true, casting: true, production: true, release: true };
   f.purse = total * starShare;
   recalcPlan(s, f);
   return f;
 }
+/** Genres that studios animate. */
+const DRAWN: Genre[] = ['comedy', 'action', 'scifi', 'musical', 'drama'];
 const scopeFor = (total: number, rng: Rng): Scope => (total < 7e6 ? 'contained' : total < 24e6 ? (rng.chance(0.3) ? 'contained' : 'moderate') : total < 62e6 ? 'moderate' : total < 95e6 ? (rng.chance(0.5) ? 'moderate' : 'epic') : 'epic');
 
 // ---------------------------------------------------------------- packaging, shared by AI studios and the player's delegated casting
@@ -90,8 +103,10 @@ export function castStep(s: GameState, f: Film, purse: number, skill: number, op
   let units = f.directorId === null ? 0.9 : 0;
   for (const c of open) units += IMPORTANCE_SHARE[c.importance];
   let left = Math.max(purse * 0.05, purse - spent);
+  // Once production has begun, a replacement has to fit what is left of the approved budget.
+  const room = () => (f.stage === 'preproduction' ? exposure(f).room : Infinity);
   if (f.directorId === null && opts.includeDirector) {
-    const hit = autoHire(s, f, 'director', null, { cap: Math.max(20_000, (left * 0.9) / units) * 1.15, strategy: f.castStrategy === 'stars' ? 'balanced' : f.castStrategy, skill, window });
+    const hit = autoHire(s, f, 'director', null, { cap: Math.min(room(), Math.max(20_000, (left * 0.9) / units) * 1.15), strategy: f.castStrategy === 'stars' ? 'balanced' : f.castStrategy, skill, window });
     if (!hit) return false;
     sign(s, f, hit.t, null, hit.fee);
     left -= hit.fee;
@@ -101,7 +116,7 @@ export function castStep(s: GameState, f: Film, purse: number, skill: number, op
   for (const c of open.sort((a, b) => IMPORTANCE_SHARE[b.importance] - IMPORTANCE_SHARE[a.importance])) {
     if (budget-- <= 0) return false;
     const share = IMPORTANCE_SHARE[c.importance];
-    const cap = Math.max(4_000, (left * share) / Math.max(share, units)) * 1.2;
+    const cap = Math.min(room(), Math.max(4_000, (left * share) / Math.max(share, units)) * 1.2);
     const hit = autoHire(s, f, 'actor', c, { cap, strategy: f.castStrategy, skill, window, avoid: taken });
     if (!hit) {
       loosen(c);
@@ -166,21 +181,26 @@ function packageAi(s: GameState, st: Studio, f: Film, rng: Rng): void {
 // ---------------------------------------------------------------- release
 
 /** Distribution, date and campaign for a finished film, decided by an AI studio or by the player's delegate. */
-export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated' | 'digital' {
+export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated' | 'digital' | 'waiting' {
   const skill = st.ai?.skill ?? BAL.difficulty[s.difficulty].aiSkill;
   const lean = st.ai?.marketingLean ?? 1;
   refreshInterest(s, f);
+  // Producers without a distributor of their own show the film around before they decide.
+  if (st.ai && showToPlayer(s, st, f)) return 'waiting';
+  const style = STYLES[f.releaseStyle];
   let spendPlan = 0;
   if (st.distributorId !== null) {
-    const plan = planRelease(s, f, ALL, Math.max(3e5, Math.min(170e6, st.cash * 0.45 + creditLimit(s, st) * 0.3)), Math.exp(rng.normal(0, 0.22 * (1.3 - skill))) * lean);
+    const plan = planRelease(s, f, ALL, Math.max(3e5, Math.min(170e6, st.cash * 0.45 + creditLimit(s, st) * 0.3)), Math.exp(rng.normal(0, 0.22 * (1.3 - skill))) * lean * style.push);
     if (plan.receipts < 0.5e6 || plan.receipts < plan.marketing * 1.05) return goDigital(s, f);
-    spendPlan = plan.marketing;
+    spendPlan = plan.marketing * (st.isPlayer ? style.spend : 1);
     ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
     f.release!.selfReleased = ALL.slice();
   } else {
     // Offers already on the player's desk stand. A delegate works from those before looking for new ones.
     const standing = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final'));
     const bids = standing.length ? standing : bidsFor(s, f, rng);
+    const mine = st.ai ? bidAsOffer(s, f) : null;
+    if (mine) bids.push(mine);
     let best = null as (typeof bids)[number] | null;
     let v = 0;
     for (const b of bids) {
@@ -202,17 +222,38 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated
       } else return goDigital(s, f);
     }
   }
-  const covered = ALL.filter((r) => f.release!.selfReleased.includes(r) || f.deals.some((d) => d.regions.includes(r)));
-  f.campaign = makeCampaign(s, f, spendPlan, covered, f.release!.week - s.week);
+  if (st.ai) closeListing(s, f);
+  const own = f.release!.selfReleased.filter((r) => !dealFor(f, r));
+  f.campaign = jointCampaign(s, f, own.length ? spendPlan : 0, own, f.release!.week - s.week);
+  if (style.abroad !== 1) tilt(f, style.abroad);
   f.stage = 'scheduled';
   return 'dated';
 }
 function ensureDate(s: GameState, st: Studio, f: Film, rng: Rng, lead: number): void {
   const min = s.week + lead;
   if (f.release && f.release.week >= min) return;
-  announce(s, f, pickReleaseWeek(s, f, min, f.budget.physical > 30e6 ? 22 : 16, st.ai?.skill ?? 0.9, rng));
+  const span = f.budget.physical > 30e6 ? 22 : 16;
+  // Awards campaigns want the last quarter of the year, if it is close enough to wait for.
+  const autumn = min + ((41 - weekOfYear(min) + 52) % 52);
+  if (st.isPlayer && f.releaseStyle === 'awards' && autumn - min < 34) announce(s, f, pickReleaseWeek(s, f, weekOfYear(min) > 41 && weekOfYear(min) < 49 ? min : autumn, 8, 0.9, rng));
+  else announce(s, f, pickReleaseWeek(s, f, min, span, st.ai?.skill ?? 0.9, rng));
+}
+/** How each release style leans on money and markets. Rivals always use the first one. */
+export const STYLES: Record<ReleaseStyle, { label: string; note: string; push: number; spend: number; abroad: number }> = {
+  return: { label: 'Best expected return', note: 'Spends until the next dollar would not come back.', push: 1, spend: 1, abroad: 1 },
+  awareness: { label: 'Reach as many as possible', note: 'Spends about 40% more to be the film everyone has heard of.', push: 1.25, spend: 1.4, abroad: 1 },
+  conservative: { label: 'Spend carefully', note: 'Spends about 40% less and relies on word of mouth.', push: 0.85, spend: 0.6, abroad: 1 },
+  international: { label: 'Look abroad', note: 'Moves money from North America to the rest of the world.', push: 1, spend: 1, abroad: 1.7 },
+  awards: { label: 'Awards season', note: 'Waits for autumn when it can and spends a little less.', push: 0.95, spend: 0.85, abroad: 1 },
+};
+function tilt(f: Film, abroad: number): void {
+  const c = f.campaign!;
+  const w = c.regions.map((x, r) => x * (r === 0 ? 1 : abroad));
+  const t = sum(w) || 1;
+  c.regions = w.map((x) => x / t) as typeof c.regions;
 }
 export function goDigital(s: GameState, f: Film): 'digital' {
+  closeListing(s, f);
   const v = digitalValue(s, f);
   f.release = null;
   f.digitalOnly = true;
@@ -226,18 +267,33 @@ export function goDigital(s: GameState, f: Film): 'digital' {
   return 'digital';
 }
 
-/** Rivals watch the calendar and get out of the way, or decide not to. */
+/**
+ * Rivals watch the calendar. They leave a crowded week, take an opening that suits the film better, or
+ * wait when the campaign is not landing. Moving loses part of what was spent and unsettles partners.
+ */
 function reconsiderDate(s: GameState, st: Studio, f: Film, rng: Rng): void {
   const rel = f.release!;
   const until = rel.week - s.week;
-  if (until < 9 || until > 40 || rel.moves > 1 || !rng.chance(0.05)) return;
+  if (until < 7 || until > 40 || rel.moves > 1 || !rng.chance(0.06)) return;
+  const skill = st.ai!.skill;
   const rival = activeFilms(s).find((g) => g.id !== f.id && g.release?.week === rel.week && g.budget.physical > f.budget.physical * 0.8 && (g.genre === f.genre || g.theme === f.theme || g.franchiseId !== null));
-  if (!rival || rng.chance(0.4 * st.ai!.risk + 0.2)) return;
-  const next = pickReleaseWeek(s, f, Math.max(s.week + 8, rel.week - 5), 16, st.ai!.skill, rng);
+  const next = pickReleaseWeek(s, f, Math.max(s.week + 7, rel.week - 6), 18, skill, rng);
   if (next === rel.week) return;
+  const gain = scoreWeek(s, f, next).score / scoreWeek(s, f, rel.week).score - 1;
+  const cold = until < 12 && f.campaign !== null && s.week > f.campaign.startWeek + 1 && f.awareness[0] < 0.25 && f.interest[0] < 0.16;
+  let why: string | null = null;
+  if (rival && !rng.chance(0.4 * st.ai!.risk + 0.2)) why = `out of the way of ${rival.title}`;
+  else if (cold && next > rel.week && rng.chance(0.5)) why = 'back to give its campaign more time';
+  else if (gain > 0.16 && rng.chance(0.4 * skill)) why = next < rel.week ? 'up to take a clearer week' : 'to a clearer week';
+  if (!why) return;
   announce(s, f, next);
-  if (f.campaign) f.campaign.startWeek = Math.max(s.week, next - leadWeeks(f.campaign.budget));
-  news(s, { kind: 'release', text: `${st.name} moves ${f.title} out of the way of ${rival.title}.`, filmId: f.id, studioId: st.id, weight: 2 });
+  if (f.campaign) {
+    f.campaign.startWeek = Math.max(s.week, next - leadWeeks(f.campaign.budget));
+    // Bookings, trailers and posters with the old date on them.
+    if (!f.deals.length) spend(s, f, 'marketing', Math.min(st.cash * 0.05, f.campaign.spent * 0.25 + (until < 10 ? 60_000 : 15_000)));
+  }
+  for (const d of f.deals) bumpRel(s, d.distributorId, st.id, -3);
+  if (f.budget.physical > 15e6 || rival?.studioId === s.playerId) news(s, { kind: 'release', text: `${st.name} moves ${f.title} ${why}.`, filmId: f.id, studioId: st.id, weight: f.budget.physical > 50e6 || rival?.studioId === s.playerId ? 2 : 1 });
 }
 
 // ---------------------------------------------------------------- the weekly routine

@@ -8,6 +8,8 @@ export const rngFor = (s: GameState, stream: StreamName) => new Rng(s.rng[stream
 export const newId = (s: GameState) => s.nextId++;
 export const player = (s: GameState): Studio => s.studios[s.playerId]!;
 export const calendarYear = (s: GameState, week = s.week) => s.epoch + yearIndex(week);
+/** The year as people in the game say it. Saves from before the shared world keep their calendar years. */
+export const yearName = (s: Pick<GameState, 'epoch'>, year: number) => (s.epoch < 1000 ? `Year ${year}` : String(year));
 export const woy = weekOfYear;
 export const ageOf = (s: GameState, t: Talent) => Math.floor((s.week - t.born) / 52);
 export const activeFilms = (s: GameState): Film[] => s.active.map((id) => s.films[id]!);
@@ -90,6 +92,9 @@ export function spend(s: GameState, film: Film, category: keyof CostSheet, amoun
   book(s, s.studios[film.studioId]!, -amount, label, kind, film);
 }
 export const filmCost = (f: Film) => sum(Object.values(f.costs));
+/** Films the trade already knows about. Rival scripts in development stay private. */
+export const isPublic = (f: Film) => ['preproduction', 'shooting', 'post', 'finished', 'scheduled', 'released', 'library'].includes(f.stage);
+export const isOut = (f: Film) => f.stage === 'released' || f.stage === 'library';
 export const productionCost = (f: Film) => filmCost(f) - f.costs.marketing;
 
 /** Producer-side income. Investors are paid their share out of it in the same step. */

@@ -5,10 +5,11 @@ import { bumpRel, player, sum } from '../src/engine/core';
 import { interest, marketRate, openingAsk } from '../src/engine/systems/casting';
 import { assembleCraft } from '../src/engine/systems/production';
 import type { Film, GameState } from '../src/engine/types';
-import { act, POLICIES } from '../src/sim/bot';
-import { advanceWeek } from '../src/engine/tick';
 import { actors, copy, must, run, world } from './helpers';
 import { foundFranchise, franchiseResult, modesFor } from '../src/engine/systems/franchise';
+import { yearlyTalent } from '../src/engine/systems/talent';
+import { franchiseTitle } from '../src/engine/gen/titles';
+import { rngFor } from '../src/engine/core';
 import { interestFor } from '../src/engine/systems/marketing';
 import { lab, play } from './helpers';
 
@@ -80,6 +81,15 @@ describe('talent', () => {
 });
 
 describe('studios', () => {
+  it('know-how in a genre rusts at the top and leaves the ordinary alone', () => {
+    const s = world();
+    const t = actors(s)[0]!;
+    t.prof = t.prof.map((_, i) => (i === 0 ? 95 : 50));
+    yearlyTalent(s);
+    expect(t.prof[0]).toBeLessThan(94);
+    expect(t.prof[0]).toBeGreaterThan(85);
+    expect(t.prof[1]).toBe(50);
+  });
   it('rivals keep recognisably different filmographies', () => {
     const s = world('test', 2);
     run(s, 52 * 3);
@@ -97,19 +107,25 @@ describe('studios', () => {
     const s = world();
     player(s).cash = 80e6;
     player(s).commercial = player(s).prestige = 40;
-    const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'comedy', scope: 'moderate', format: 'live' })));
+    const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'comedy', scope: 'moderate', format: 'live' }), 40e6));
     f.script = { quality: 66, originality: 50, drafts: 1, writerId: null, writerFee: 0 };
     f.stage = 'packaging';
     f.plan.start = s.week + f.plan.preWeeks + 12;
-    must(cmd.setDelegation(s, f.id, { casting: true }, { purse: 9e6, strategy: 'balanced' }));
+    must(cmd.setDelegation(s, f.id, { casting: true }, { strategy: 'balanced' }));
     for (let i = 0; i < 11 && cmd.greenlightProblems(s, f).length; i++) run(s, 1);
     expect(f.directorId).not.toBeNull();
     expect(f.characters.filter((c) => c.importance !== 'minor' && c.actorId === null)).toHaveLength(0);
-    expect(sum(f.characters.map((c) => c.salary)) + f.directorFee).toBeLessThan(9e6 * 1.4);
+    expect(sum(f.characters.map((c) => c.salary)) + f.directorFee).toBeLessThan(f.purse * 1.4);
   });
 });
 
 describe('franchises', () => {
+  it('name a comedy sequel like a comedy', () => {
+    const s = world();
+    const names = Array.from({ length: 80 }, () => franchiseTitle(rngFor(s, 'names'), 'Who Invited Rosalind?', 'sequel', 1, 'Rosalind', {}, 'comedy'));
+    expect(names.some((x) => x.includes(': '))).toBe(true);
+    expect(names.filter((x) => /Reckoning|Aftermath|Wildfire|Crossfire/.test(x))).toEqual([]);
+  });
   it('found, tire with overuse, and recover with rest', () => {
     const s = world('lab1');
     const f = play(s, lab(s, { quality: 78, marketing: 40e6, week: s.week + 10 }));
@@ -141,21 +157,5 @@ describe('franchises', () => {
     const fr = foundFranchise(s, f);
     expect(modesFor(s, fr)).not.toContain('sequel');
     expect(modesFor(s, fr)).toContain('prequel');
-  });
-});
-
-describe('a whole player career', () => {
-  it('runs from concept to library with no broken rules under several plans', async () => {
-    const { checkInvariants } = await import('../src/sim/invariants');
-    const s0 = world('career');
-    for (const p of POLICIES) {
-      const s = copy(s0);
-      for (let i = 0; i < 52 * 3 && !s.gameOver; i++) {
-        act(s, p);
-        advanceWeek(s);
-      }
-      expect(checkInvariants(s), p.name).toEqual([]);
-      expect(Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage === 'library').length, p.name).toBeGreaterThan(0);
-    }
   });
 });

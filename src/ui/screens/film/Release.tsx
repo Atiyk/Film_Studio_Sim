@@ -1,20 +1,24 @@
 import { useState } from 'react';
 import { adviseAngle, askCircuits, bookingFee, boostCampaign, confirmRelease, haggleDistribution, recut, recutCost, refuseDistribution, refuseExhibition, releaseProblems, rescheduleCost, sellDigital, setCampaign, setDelegation, setReleaseDate, setSelfRelease, shelve, suggestedMix, takeDistribution, takeExhibition, uncovered, unshelve } from '../../../engine/commands';
-import { HOLIDAYS, weekOfYear, WINDOWS } from '../../../engine/config/calendar';
+import { HOLIDAYS, weekOfYear } from '../../../engine/config/calendar';
 import { ANGLE_IDS, ANGLES, CHANNEL_IDS, CHANNELS } from '../../../engine/config/marketing';
 import { REGIONS } from '../../../engine/config/regions';
 import { player, spendable, sum } from '../../../engine/core';
+import { crowdWord, lookAt } from '../../../engine/insight/dates';
+import { channelValues } from '../../../engine/insight/marketing';
+import { STYLES } from '../../../engine/systems/ai';
 import { forecast } from '../../../engine/systems/boxoffice';
-import { expectedProducerNet, passedOver, planRelease, scoreWeek } from '../../../engine/systems/distribution';
+import { expectedProducerNet, passedOver, planRelease, rebooking, scoreWeek } from '../../../engine/systems/distribution';
 import { angleFit, dealFor, leadWeeks, plannedAwareness } from '../../../engine/systems/marketing';
 import { digitalValue, expectedHome } from '../../../engine/systems/results';
-import type { Angle, Channel, DistributionOffer, Film } from '../../../engine/types';
+import type { Angle, Channel, DistributionOffer, Film, ReleaseStyle } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { Button, Check, Confirm, Empty, KV, MoneyInput, neat, Note, Section, Select, Sheet, Slider, Table } from '../../components/ui';
-import { dateShort, num, pct, plural, usd, weeks } from '../../format';
+import { dateShort, exact, num, pct, plural, usd, weeks } from '../../format';
 import { FilmLink, genreName, Mark } from '../../lib';
 import { act, useGame } from '../../store';
 import { Counter } from '../Report';
+import { CampaignLog, Forecasts, range, TrackingCharts } from './Forecasts';
 
 const live = (o: { status: string }) => o.status === 'open' || o.status === 'final';
 const names = (rs: number[]) => (rs.length === 6 ? 'Worldwide' : rs.length === 5 && !rs.includes(0) ? 'International' : rs.map((r) => REGIONS[r]!.name).join(', '));
@@ -43,11 +47,24 @@ function Planning({ f }: { f: Film }) {
   const fresh = !f.deals.length;
   return (
     <div className="stack s28">
-      <Check label="Let my team arrange the release" note="They take the strongest deal or book it themselves, set the date and run the campaign." checked={f.delegate.release} onChange={(release) => act((g) => setDelegation(g, f.id, { release }))} />
+      <div className="stack s8">
+        <Check label="Let my team arrange the release" note="They take the strongest deal or book it themselves, set the date and run the campaign." checked={f.delegate.release} onChange={(release) => act((g) => setDelegation(g, f.id, { release }))} />
+        {f.delegate.release && <div style={{ maxWidth: 420 }}><Select label="What they aim for" value={f.releaseStyle} onChange={(style: ReleaseStyle) => act((g) => setDelegation(g, f.id, {}, { style }))} options={(Object.keys(STYLES) as ReleaseStyle[]).map((k) => ({ id: k, label: STYLES[k].label }))} hint={STYLES[f.releaseStyle].note} /></div>}
+      </div>
       {f.deals.length > 0 && <Deals f={f} />}
       {own.length > 0 && (
         <Section title="Distribution offers">
-          {offers.length ? <div className="stack"><div className="offers">{offers.slice(0, all ? undefined : 4).map(({ o, net, gross, home }, i) => <Offer key={o.id} f={f} o={o} net={net} gross={gross} home={home} best={i === 0 && offers.length > 1} />)}</div>{offers.length > 4 && !all && <div><Button onClick={() => setAll(true)}>Show {plural(offers.length - 4, 'more offer')}</Button></div>}</div> : (
+          {offers.length ? <div className="stack">{offers.length > 1 && (
+            <div className="panel"><Table label="Offers side by side" sort="t" rows={offers} step={8} id={(x) => x.o.id} columns={[
+              { id: 'n', label: 'Distributor', left: true, main: true, show: ({ o }) => <span className="strong">{s.distributors[o.distributorId]!.name}</span> },
+              { id: 'r', label: 'Territories', left: true, hide: true, show: ({ o }) => names(o.terms.regions) },
+              { id: 'g', label: 'Guarantee', key: ({ o }) => o.terms.minimumGuarantee, show: ({ o }) => usd(o.terms.minimumGuarantee) },
+              { id: 'f', label: 'Fee', up: true, key: ({ o }) => o.terms.feePct, show: ({ o }) => pct(o.terms.feePct, 1) },
+              { id: 'm', label: 'Marketing', key: ({ o }) => o.terms.marketing, show: ({ o }) => usd(o.terms.marketing) },
+              { id: 's', label: 'Screens', hide: true, key: ({ o }) => sum(o.terms.reach), show: ({ o }) => num(sum(o.terms.reach)) },
+              { id: 't', label: 'Estimate to you', key: (x) => x.net + x.home, show: (x) => <b>{usd(x.net + x.home)}</b> },
+            ]} /></div>
+          )}<div className="offers">{offers.slice(0, all ? undefined : 4).map(({ o, net, gross, home }, i) => <Offer key={o.id} f={f} o={o} net={net} gross={gross} home={home} best={i === 0 && offers.length > 1} />)}</div>{offers.length > 4 && !all && <div><Button onClick={() => setAll(true)}>Show {plural(offers.length - 4, 'more offer')}</Button></div>}</div> : (
             <div className="panel"><Empty title={fresh ? 'No distributor is bidding' : 'No other bids'}>{fresh ? 'They did not see enough upside for the risk. You can release it yourself in a few theatres, sell it to a digital service, or try a recut.' : 'You can release the unsold territories yourself.'}</Empty></div>
           )}
         </Section>
@@ -112,7 +129,7 @@ function Offer({ f, o, net, gross, home, best }: { f: Film; o: DistributionOffer
         {o.status === 'open' && <Button icon="swap" onClick={() => setTalk(true)}>Negotiate</Button>}
         <Button kind="quiet" onClick={() => act((g) => refuseDistribution(g, o.id))}>Decline</Button>
       </div>
-      {sure && <Confirm title={`Sign with ${d.name}?`} yes="Sign" onClose={() => setSure(false)} onYes={() => act((g) => takeDistribution(g, o.id), `${d.name} has ${f.title}.`)}><p>{names(t.regions)} for {t.rightsYears} years.{t.minimumGuarantee > 0 && ` ${usd(t.minimumGuarantee)} is paid today.`} {t.timing === 'distributor' ? 'They set the date and run the campaign.' : 'You set the date. They run the campaign.'}</p></Confirm>}
+      {sure && <Confirm title={`Sign with ${d.name}?`} yes="Sign" onClose={() => setSure(false)} onYes={() => act((g) => takeDistribution(g, o.id), `${d.name} has ${f.title}.`)}><p>{names(t.regions)} for {t.rightsYears} years. They keep {pct(t.feePct, 1)} and spend {exact(t.marketing)} on marketing, recovered first.{t.minimumGuarantee > 0 && ` ${exact(t.minimumGuarantee)} is paid today.`} {t.timing === 'distributor' ? 'They set the date and run the campaign.' : 'You set the date. They run the campaign.'}</p></Confirm>}
       {talk && <Talk o={o} name={d.name} onClose={() => setTalk(false)} />}
     </article>
   );
@@ -168,6 +185,7 @@ function SelfRelease({ f }: { f: Film }) {
       </Section>
       {rel && own.length > 0 && <CampaignEditor f={f} own={own} advised={advice?.marketing ?? 0} />}
       {rel && own.length > 0 && f.campaign && <Circuits f={f} own={own} />}
+      {rel && <Forecasts f={f} />}
       {rel && (own.length > 0 || f.deals.length > 0) && (
         <div className="nextup">
           <h2>{problems.length ? 'Before you commit' : 'Ready to announce'}</h2>
@@ -179,31 +197,33 @@ function SelfRelease({ f }: { f: Film }) {
     </>
   );
 }
-/** Weeks ahead, with the crowd, the season and everyone else who wants it. */
+/** Weeks ahead, with the crowd, the season and everyone else who wants it. Opening a week shows all that is known about it. */
 function DatePicker({ f, onClose }: { f: Film; onClose: () => void }) {
   const { s } = useGame();
   const [n, setN] = useState(26);
-  const list = Array.from({ length: n }, (_, i) => scoreWeek(s, f, s.week + 3 + i));
+  const [open, setOpen] = useState<number | null>(f.release && f.release.week >= s.week + 3 ? f.release.week : null);
+  const list = Array.from({ length: Math.max(n, (open ?? 0) - s.week - 2) }, (_, i) => scoreWeek(s, f, s.week + 3 + i));
   const best = [...list].sort((a, b) => b.score - a.score)[2]!.score;
-  const cost = rescheduleCost(s, f);
   return (
     <Sheet title="Pick a release date" wide onClose={onClose}>
-      {cost > 0 && <div style={{ marginBottom: 12 }}><Note tone="warn">Moving the date now costs {usd(cost)} and annoys your partners.</Note></div>}
       <div className="panel rows">
         {list.map((w) => {
           const woy = weekOfYear(w.week);
-          const season = WINDOWS.filter((x) => woy >= x.from && woy <= x.to && ((x.boosts[f.genre] ?? 0) + (x.boosts[f.theme] ?? 0) > 0)).map((x) => x.name);
           const now = f.release?.week === w.week;
           return (
-            <button key={w.week} type="button" className="item" onClick={() => { if (now || act((g) => setReleaseDate(g, f.id, w.week), `Opening ${dateShort(s, w.week)}.`)) onClose(); }}>
-              <span style={{ width: 58 }} className="strong num">{dateShort(s, w.week).replace(/, \d+$/, '')}</span>
-              <span className="grow">
-                <span className="row s6 wrap">{HOLIDAYS[woy] && <span className="strong">{HOLIDAYS[woy]}</span>}<span className="dim small">{w.season > 1.12 ? 'Big crowds' : w.season > 0.95 ? 'Average crowds' : 'Quiet week'}</span>{season.length > 0 && <span className="small good">suits {season[0] === HOLIDAYS[woy] ? 'the holiday' : season[0]!.toLowerCase().includes('season') ? season[0]!.toLowerCase() : season[0]}</span>}{now && <span className="tag accent">Current</span>}</span>
-                <span className="small dim">{w.rivals.length ? `Against ${w.rivals.sort((a, b) => b.overlap - a.overlap).slice(0, 2).map((r) => r.film.title).join(' and ')}${w.rivals.length > 2 ? ` and ${w.rivals.length - 2} more` : ''}` : 'No direct rivals yet'}</span>
-              </span>
-              {w.score >= best && <span className="tag good">Strong</span>}
-              {w.score < best * 0.68 && <span className="tag warn">Tough</span>}
-            </button>
+            <div key={w.week} className={open === w.week ? 'on item-open' : undefined}>
+              <button type="button" className="item" aria-expanded={open === w.week} onClick={() => setOpen(open === w.week ? null : w.week)}>
+                <span style={{ width: 58 }} className="strong num">{dateShort(s, w.week).replace(/, .+$/, '')}</span>
+                <span className="grow">
+                  <span className="row s6 wrap">{HOLIDAYS[woy] && <span className="strong">{HOLIDAYS[woy]}</span>}<span className="dim small">{w.season > 1.12 ? 'Big crowds' : w.season > 0.95 ? 'Average crowds' : 'Quiet week'}</span>{w.fit > 1.02 && <span className="small good">suits this film</span>}{now && <span className="tag accent">Current</span>}</span>
+                  <span className="small dim">{w.rivals.length ? `Against ${[...w.rivals].sort((a, b) => b.overlap - a.overlap).slice(0, 2).map((r) => r.film.title).join(' and ')}${w.rivals.length > 2 ? ` and ${w.rivals.length - 2} more` : ''}` : 'No direct rivals yet'}</span>
+                </span>
+                {w.score >= best && <span className="tag good">Strong</span>}
+                {w.score < best * 0.68 && <span className="tag warn">Tough</span>}
+                <Icon name={open === w.week ? 'up' : 'down'} size={16} />
+              </button>
+              {open === w.week && <WeekDetail f={f} week={w.week} onPick={() => { if (now || act((g) => setReleaseDate(g, f.id, w.week), `Opening ${dateShort(s, w.week)}.`)) onClose(); }} />}
+            </div>
           );
         })}
       </div>
@@ -212,6 +232,30 @@ function DatePicker({ f, onClose }: { f: Film; onClose: () => void }) {
     </Sheet>
   );
 }
+function WeekDetail({ f, week, onPick }: { f: Film; week: number; onPick: () => void }) {
+  const { s } = useGame();
+  const x = lookAt(s, f, week);
+  const now = f.release?.week === week;
+  const cost = now ? 0 : rescheduleCost(s, f);
+  const moved = now ? [] : rebooking(s, f, week);
+  const lost = moved.filter((b) => b.open < b.had);
+  return (
+    <div className="pad stack s12" style={{ paddingTop: 2 }}>
+      <KV items={[
+        ['Theatre attendance', `${x.season >= 1 ? '+' : ''}${pct(x.season - 1)} against an average week`],
+        ['Season', x.suits ? `${x.suits}, +${pct(x.fit - 1)} for this film` : 'No special season for this film'],
+        ['North American screens still free', num(x.screens)],
+        ['First week, worldwide', range(x.opening)],
+      ]} />
+      {x.rivals.length > 0 && <div className="stack s4"><h3>Opening around then</h3>{[...x.rivals].sort((a, b) => b.overlap - a.overlap).slice(0, 5).map((r) => <div key={r.film.id} className="row between base"><span className="grow">{r.film.title} <span className="small dim">{genreName(r.film).toLowerCase()}, {hype(s.films[r.film.id]!)}</span></span><span className="small dim">{dateShort(s, r.film.release!.week)}, {crowdWord(r.overlap)}</span></div>)}</div>}
+      {x.holdovers.length > 0 && <div className="stack s4"><h3>Still playing strongly</h3>{x.holdovers.slice(0, 3).map((h) => <div key={h.film.id} className="row between base"><span>{h.film.title}</span><span className="small dim">about {usd(h.gross)} that week, {crowdWord(h.overlap)}</span></div>)}</div>}
+      {cost > 0 && <Note tone="warn">Moving costs {usd(cost)} and annoys your partners.</Note>}
+      {moved.length > 0 && <Note tone={lost.length ? 'warn' : 'good'}>{lost.length ? `Theatres cannot move every booking. ${lost.map((b) => `${REGIONS[b.region]!.name} drops from ${num(b.had)} to ${num(b.open)} screens`).join(', ')}.` : 'Every theatre booking moves with you in full.'}</Note>}
+      <div><Button kind="primary" onClick={onPick}>{now ? 'Keep this date' : `Open ${dateShort(s, week)}`}</Button></div>
+    </div>
+  );
+}
+const hype = (f: Film) => { const x = f.awareness[0] * (0.4 + f.interest[0] * 2); return x > 0.38 ? 'heavy buzz' : x > 0.16 ? 'some buzz' : 'little buzz so far'; };
 function CampaignEditor({ f, own, advised }: { f: Film; own: number[]; advised: number }) {
   const { s } = useGame();
   const [deep, setDeep] = useState(false);
@@ -237,11 +281,12 @@ function CampaignEditor({ f, own, advised }: { f: Film; own: number[]; advised: 
   const total = own.reduce((a, r) => a + fc.total[r]! * REGIONS[r]!.ticketPrice * REGIONS[r]!.distributorShare, 0);
   const fits = ANGLE_IDS.filter((a) => a !== 'franchise' || f.franchiseId !== null).map((a) => ({ a, fit: angleFit(s, f, a) })).sort((x, y) => y.fit - x.fit);
   const lead = leadWeeks(c.budget);
+  const values = channelValues(s, f, c.mix, mine);
   return (
     <Section title="Campaign">
       <div className="stack">
         <div className="panel pad stack">
-          <Slider label="Your spend" log value={mine} min={20_000} max={Math.max(mine, Math.min(150e6, Math.max(500_000, cash)))} onChange={(budget) => set({ budget })} show={usd} note={`${c.spent > 0 ? `${usd(c.spent)} already spent. ` : ''}Runs about ${weeks(lead)} before opening.${f.release!.week - s.week < lead - 2 ? ' There is less time than that, so money will go out fast.' : ''}`} />
+          <MoneyInput label="Your campaign budget" value={Math.round(mine)} min={20_000} max={Math.max(mine, 20_000, Math.floor(cash))} onChange={(budget) => set({ budget })} hint={`${c.spent > 0 ? `${usd(c.spent)} already spent. ` : ''}Runs about ${weeks(lead)} before opening.${f.release!.week - s.week < lead - 2 ? ' There is less time than that, so money will go out fast.' : ''}`} />
           <Select label="Sell it on" value={c.angle} onChange={(angle: Angle) => set({ angle })} options={fits.map(({ a, fit }) => ({ id: a, label: `${ANGLES[a].label}${fit >= 0.7 ? ' (true to the film)' : fit < 0.4 ? ' (a stretch)' : ''}` }))} hint={ANGLES[c.angle].note} />
           {c.mismatch > 0.35 && <Note tone="warn">The film is not really this. More people may come, and more of them will feel misled.</Note>}
           <Slider label="Held back for after opening" value={c.holdback} min={0} max={0.5} step={0.01} onChange={(holdback) => set({ holdback })} show={pct} />
@@ -249,7 +294,8 @@ function CampaignEditor({ f, own, advised }: { f: Film; own: number[]; advised: 
           {deep && (
             <div className="stack">
               <div className="row between"><h3>Channels</h3><Button small onClick={() => set({ mix: suggestedMix(s, f, mine) })}>Use the suggested mix</Button></div>
-              {CHANNEL_IDS.map((ch) => <Slider key={ch} label={CHANNELS[ch].label} value={Math.round(c.mix[ch] ?? 0)} min={0} max={100} onChange={(x) => { const rest = sum(CHANNEL_IDS.filter((k) => k !== ch).map((k) => c.mix[k] ?? 0)); if (rest <= 0 && x <= 0) return; const k = rest > 0 ? (100 - x) / rest : 0; set({ mix: Object.fromEntries(CHANNEL_IDS.map((y) => [y, y === ch ? Math.max(x, rest > 0 ? 0 : 1) : (c.mix[y] ?? 0) * k])) }); }} show={(x) => `${x}%`} note={CHANNELS[ch].note} />)}
+              <p className="small dim">Every channel fades as you put more into it, and some suit this film better than others.{c.spent > 0 && ' Changes apply to the money not yet spent.'}</p>
+              {CHANNEL_IDS.map((ch) => <Slider key={ch} label={CHANNELS[ch].label} value={Math.round(c.mix[ch] ?? 0)} min={0} max={100} onChange={(x) => { const rest = sum(CHANNEL_IDS.filter((k) => k !== ch).map((k) => c.mix[k] ?? 0)); if (rest <= 0 && x <= 0) return; const k = rest > 0 ? (100 - x) / rest : 0; set({ mix: Object.fromEntries(CHANNEL_IDS.map((y) => [y, y === ch ? Math.max(x, rest > 0 ? 0 : 1) : (c.mix[y] ?? 0) * k])) }); }} show={(x) => `${x}%, ${usd((x / 100) * mine)}`} note={<ChannelNote v={values.find((y) => y.ch === ch)!} />} />)}
               {own.length > 1 && <><h3>Regions</h3>{own.map((r) => <Slider key={r} label={REGIONS[r]!.name} value={Math.round((weights[r]! / (sum(weights) || 1)) * 100)} min={0} max={100} onChange={(x) => { const rest = sum(own.filter((k) => k !== r).map((k) => weights[k]!)); const k = rest > 0 ? (100 - x) / rest : 0; set({ regions: REGIONS.map((_, q) => (q === r ? x : own.includes(q) ? weights[q]! * k : 0)) }); }} show={(x) => `${x}%, ${usd((x / 100) * mine)}`} />)}</>}
             </div>
           )}
@@ -267,6 +313,9 @@ function CampaignEditor({ f, own, advised }: { f: Film; own: number[]; advised: 
     </Section>
   );
 }
+const ChannelNote = ({ v }: { v: ReturnType<typeof channelValues>[number] }) => (
+  <>{CHANNELS[v.ch].note} {v.spend > 0 && <span className={v.word === 'Working hard' ? 'good' : v.word === 'Poor value' ? 'warn' : ''}>{v.word}, about {pct(v.part)} of your reach.</span>}</>
+);
 function Circuits({ f, own }: { f: Film; own: number[] }) {
   const { s } = useGame();
   const offers = s.exhibitionOffers.filter((o) => o.filmId === f.id && o.kind === 'opening');
@@ -284,9 +333,9 @@ function Circuits({ f, own }: { f: Film; own: number[] }) {
           return (
             <article key={r} className="panel pad stack s8">
               <div className="row between base"><h3>{REGIONS[r]!.name}</h3>{b ? <span className="tag good">Booked</span> : o && !live(o) ? <span className="tag bad">{o.status === 'declined' ? 'Declined' : 'No deal'}</span> : <span className="tag accent">Offer</span>}</div>
-              {b ? <p>{num(b.openingScreens)} screens for {weeks(b.guaranteeWeeks)}, with {pct(b.share, 1)} of the gross to you.</p> : o && live(o) ? (
+              {b ? <p>{num(b.openingScreens)} screens for {weeks(b.guaranteeWeeks)}, with {pct(b.share, 1)} of the gross to you. At least {num(b.floor)} stay yours for the whole guarantee.</p> : o && live(o) ? (
                 <>
-                  <KV items={[['Screens', num(o.screens)], ['Your share of the gross', pct(o.share, 1)], ['Guaranteed run', weeks(o.weeks)], ['Booking costs', bookingFee(s, o.screens) ? usd(bookingFee(s, o.screens)) : 'None, your arm books it']]} />
+                  <KV items={[['Screens', num(o.screens)], ['Your share of the gross', pct(o.share, 1)], ['Guaranteed run', weeks(o.weeks)], ['Screens they cannot take back', num(o.floor)], ['Booking costs', bookingFee(s, o.screens) ? usd(bookingFee(s, o.screens)) : 'None, your arm books it']]} />
                   {o.note && <Note tone="good">{o.note}</Note>}
                   <div className="actions"><Button kind="primary" small onClick={() => act((g) => takeExhibition(g, o.id), (n) => `Booked on ${num(n)} screens.`)}>Accept</Button><Button kind="quiet" small onClick={() => act((g) => refuseExhibition(g, o.id))}>Decline</Button></div>
                   {o.status === 'open' && <Counter o={o} />}
@@ -311,7 +360,7 @@ function Dated({ f }: { f: Film }) {
       <Section title={`Opens ${dateShort(s, rel.week)}`} action={boss ? undefined : <Button small onClick={() => setMove(true)}>Move the date</Button>}>
         <div className="panel pad stack">
           <p>{plural(rel.week - s.week, 'week')} to go. {w.season > 1.12 ? 'Big crowds are expected that week.' : w.season < 0.92 ? 'It is a quiet week for theatres.' : 'An average week for theatres.'}</p>
-          {w.rivals.length > 0 ? <div className="stack s4"><h3>Fighting for the same audience</h3>{w.rivals.sort((a, b) => b.overlap - a.overlap).slice(0, 5).map((r) => <div key={r.film.id} className="row between"><FilmLink f={r.film} /><span className="small dim">{dateShort(s, r.film.release!.week)}, {r.overlap > 0.75 ? 'much the same crowd' : r.overlap > 0.5 ? 'some shared crowd' : 'mostly different crowd'}</span></div>)}</div> : <p className="dim">No direct rivals so far.</p>}
+          {w.rivals.length > 0 ? <div className="stack s4"><h3>Fighting for the same audience</h3>{w.rivals.sort((a, b) => b.overlap - a.overlap).slice(0, 5).map((r) => <div key={r.film.id} className="row between"><FilmLink f={r.film} /><span className="small dim">{dateShort(s, r.film.release!.week)}, {crowdWord(r.overlap)}</span></div>)}</div> : <p className="dim">No direct rivals so far.</p>}
           {boss && <p className="small dim">Your distributor controls the date.</p>}
         </div>
       </Section>
@@ -327,6 +376,9 @@ function Dated({ f }: { f: Film }) {
         </div>
         {f.campaign && <p className="small dim" style={{ marginTop: 8 }}>Campaign: {usd(f.campaign.spent)} of {usd(f.campaign.budget)} spent, selling {ANGLES[f.campaign.angle].label.toLowerCase()}.</p>}
       </Section>
+      <TrackingCharts f={f} />
+      <Forecasts f={f} />
+      <CampaignLog f={f} />
       {own.length > 0 && <CampaignEditor f={f} own={own} advised={0} />}
       {own.length > 0 && <Circuits f={f} own={own} />}
       {f.deals.length > 0 && <Deals f={f} />}
@@ -342,8 +394,8 @@ export function Boost({ f }: { f: Film }) {
   return (
     <Section title="Keep the campaign going">
       <div className="panel pad stack">
-        <Slider label="Extra spend" log value={x} min={20_000} max={Math.max(100_000, spendable(s, player(s)))} onChange={setX} show={usd} note="Spread over the next few weeks. Worth it when audiences like the film and few have heard of it." />
-        <div><Button onClick={() => act((g) => boostCampaign(g, f.id, x), `${usd(x)} added to the campaign.`)}>Add {usd(x)}</Button></div>
+        <MoneyInput label="Extra spend" value={x} min={1_000} max={Math.max(1_000, Math.floor(spendable(s, player(s))))} onChange={setX} hint="Spread over the next few weeks. Worth it when audiences like the film and few have heard of it." />
+        <div><Button onClick={() => act((g) => boostCampaign(g, f.id, x), `${usd(x)} added to the campaign.`)}>Add {exact(x)}</Button></div>
       </div>
     </Section>
   );

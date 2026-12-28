@@ -113,11 +113,17 @@ export function baseAwareness(s: GameState, f: Film, r: number): number {
   let followers = 0;
   for (const c of f.characters) if (c.actorId !== null) followers += s.talent[c.actorId]!.followers * (c.importance === 'lead' ? 1 : 0.4);
   const social = 0.035 * (1 - Math.exp(-followers / 22e6));
-  return clamp(0.006 + star ** 2.2 * 0.13 + ((d?.fame ?? 0) / 100) ** 2 * 0.05 + (fr ? ((fr.popularity / 100) ** 1.6 * 0.42 * fr.regional[r]!) / 100 : 0) + (studio.recognition / 100) * 0.025 + social, 0, 0.7);
+  return clamp(0.006 + star ** 2.2 * 0.13 + ((d?.fame ?? 0) / 100) ** 2 * 0.05 + (fr ? ((fr.popularity / 100) ** 1.6 * 0.42 * fr.regional[r]!) / 100 : 0) + (studio.recognition / 100) * (0.025 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.02) + social, 0, 0.7);
 }
 export const awarenessFrom = (reach: number, r: number) => BAL.marketing.awarenessCap * (1 - Math.exp(-Math.pow(reach / (BAL.marketing.awarenessK * REGIONS[r]!.mediaCost), BAL.marketing.awarenessPower)));
 export const combineAwareness = (base: number, bought: number) => 1 - (1 - base) * (1 - bought);
 
+/** Audiences can see the money in a trailer. Horror and documentaries are forgiven for looking cheap. */
+export function productionPull(f: Film): number {
+  const P = BAL.marketing.production;
+  const pull = clamp(Math.log10(Math.max(1e5, f.budget.physical + f.budget.post) / P.even) * P.slope, P.low, P.high);
+  return pull < 0 ? pull * (f.genre === 'documentary' ? 0 : f.genre === 'horror' ? 0.75 : 1) : pull;
+}
 /** Share of aware people who want to see it. Deterministic for a given film and market state. */
 export function interestFor(s: GameState, f: Film, r: number, campaign: Campaign | null = f.campaign): number {
   const g = genreIdx(f.genre);
@@ -131,11 +137,12 @@ export function interestFor(s: GameState, f: Film, r: number, campaign: Campaign
   let x = -2.98;
   x += star * 1.15 + match * 0.35 + ((d?.fame ?? 0) / 100) * 0.3;
   x += Math.log(SCOPE_DEFS[f.scope].event) * 0.6;
-  x += ((studio.regional[r]! * studio.recognition) / 1e4) * 0.18 + (studio.identity.genre[g] ?? 0) * 0.2;
+  x += ((studio.regional[r]! * studio.recognition) / 1e4) * 0.18 + (studio.identity.genre[g] ?? 0) * 0.14 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.2;
+  x += productionPull(f);
   if (fr) x += ((((fr.popularity / 100) * fr.regional[r]!) / 100) * 1.5 + (fr.loyalty / 100) * 0.25 - (fr.fatigue / 100) * 0.95) * (f.mode === 'spinoff' || f.mode === 'standalone' ? 0.7 : 1);
   if (f.reception) x += (f.reception.critics - 52) * 0.0062 * (['drama', 'documentary', 'thriller'].includes(f.genre) ? 1.5 : 0.9);
   if (f.source === 'book' || f.source === 'graphic' || f.source === 'remake') x += 0.12;
-  if (campaign) x += anglePull(s, f, campaign.angle) + clamp(sum(CHANNEL_IDS.map((c) => (campaign.mix[c] ?? 0) * CHANNELS[c].persuasion * Math.min(1.3, channelEffect(s, f, c)))) / 100, 0, 1) * 0.35;
+  if (campaign) x += anglePull(s, f, campaign.angle) + clamp(sum(CHANNEL_IDS.map((c) => (campaign.mix[c] ?? 0) * CHANNELS[c].persuasion * Math.min(1.3, channelEffect(s, f, c)))) / 100, 0, 1) * 0.35 + campaign.buzz[r]!;
   // A concept either catches or it does not; nobody can say why in advance.
   x += noiseN(s.seedNum, f.id, 41) * 0.55 + noiseN(s.seedNum, f.id, 43, r) * 0.2;
   return clamp(logistic(x), 0.02, 0.72);
@@ -148,7 +155,27 @@ export function makeCampaign(s: GameState, f: Film, budget: number, regions: num
   const g = genreIdx(f.genre);
   const w = REGIONS.map((x, r) => (regions.includes(r) ? x.population * x.ticketPrice * x.distributorShare * s.market.taste[r]![g]! * (x.domestic ? 1 : GENRE_DEFS[f.genre].travel) * 0.5 : 0));
   const t = sum(w) || 1;
-  return { angle, budget, spent: 0, mix: autoMix(s, f, budget), regions: w.map((x) => x / t) as RegionVec, startWeek: s.week + Math.max(0, weeksOut - leadWeeks(budget)), holdback: 0.12, mismatch: angleMismatch(s, f, angle), reach: vec() };
+  return { angle, budget, spent: 0, mix: autoMix(s, f, budget), regions: w.map((x) => x / t) as RegionVec, startWeek: s.week + Math.max(0, weeksOut - leadWeeks(budget)), holdback: 0.12, mismatch: angleMismatch(s, f, angle), reach: vec(), buzz: vec(), log: [] };
+}
+/**
+ * One campaign for a film whose territories belong to different companies. Each partner brings what it promised
+ * and has not spent yet, and only to its own territories; the studio's money goes to the rest.
+ */
+export function jointCampaign(s: GameState, f: Film, own: number, ownRegions: number[], weeksOut: number, weights?: RegionVec): Campaign {
+  const theirs = sum(f.deals.map((d) => d.marketingSpent));
+  const spent = f.campaign?.spent ?? theirs;
+  const dollars = vec();
+  const put = (amount: number, regions: number[], w?: RegionVec) => {
+    if (amount <= 0 || !regions.length) return;
+    const share = w && sum(regions.map((r) => w[r]!)) > 0 ? w : makeCampaign(s, f, Math.max(1, amount), regions, 0).regions;
+    const t = sum(regions.map((r) => share[r]!)) || 1;
+    for (const r of regions) dollars[r]! += (share[r]! / t) * amount;
+  };
+  put(own - (spent - theirs), ownRegions, weights);
+  for (const d of f.deals) put(d.marketing - d.marketingSpent, d.regions);
+  const left = sum(dollars);
+  const c = makeCampaign(s, f, Math.max(1, spent + left), [...ownRegions, ...f.deals.flatMap((d) => d.regions)], weeksOut);
+  return { ...c, budget: spent + left, spent, regions: left > 0 ? (dollars.map((x) => x / left) as RegionVec) : c.regions };
 }
 export const leadWeeks = (budget: number) => Math.round(clamp(3 + Math.log10(Math.max(1, budget / 2e5)) * 3, 3, BAL.marketing.maxWeeks));
 

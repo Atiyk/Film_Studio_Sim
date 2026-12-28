@@ -2,8 +2,16 @@ import { REGIONS } from '../config/regions';
 import { book, bumpRel, chainId, creditLimit, news, newId, player, spend } from '../core';
 import { CHAINS_BY_REGION } from '../config/regions';
 import type { ExhibitionOffer, Film, GameState } from '../types';
-import { bookingLeverage, extendRun } from './distribution';
-import { applyDispute, applyInjury, applyTest, ask, resolveConflict } from './production';
+import { BAL } from '../config/balance';
+import { bookingLeverage, extendRun, screensOpen } from './distribution';
+import { endPact, pactTerms, signPact } from './agreements';
+import { absorb } from './budget';
+import { answerCampaign } from './buzz';
+import { answerTalent } from './events';
+import { libraryValue } from './results';
+import { answerRights } from './rights';
+import { applyDispute, applyInjury, applyTest, ask, displace, moveShoot, payAgreed, resolveConflict } from './production';
+import { earliestFree, isFree, shootPeople } from './casting';
 
 /** Carries out the player's choice, or the stated default when they did not make one. */
 export function applyDecision(s: GameState, id: number, choice: string): void {
@@ -20,7 +28,7 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
       return;
     case 'overrun':
       if (choice === 'pay') {
-        spend(s, f!, 'overrun', d.data.cost!);
+        payAgreed(s, f!, d.data.cost!);
         f!.incidents.push({ week: s.week, text: 'Approved extra money for the main unit.', good: true });
       } else {
         f!.adjust.production -= 3.5;
@@ -41,9 +49,23 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
       return;
     }
     case 'awardpush': {
-      const cost = choice === 'big' ? 2_500_000 : choice === 'small' ? 400_000 : 0;
-      f!.awardPush = choice === 'big' ? 1.3 : choice === 'small' ? 0.55 : 0;
+      const cost = choice === 'big' ? (d.data.big ?? 2_500_000) : choice === 'small' ? (d.data.small ?? 400_000) : 0;
+      f!.awardPush = choice === 'big' ? 1.7 : choice === 'small' ? 0.8 : 0;
       if (cost) spend(s, f!, 'marketing', cost);
+      return;
+    }
+    case 'campaign':
+      return answerCampaign(s, f!, d.data, choice);
+    case 'talent':
+      return answerTalent(s, f!, d.data, choice, (x, weeks) => postponeShoot(s, x, weeks), (x) => absorb(s, x, 60_000));
+    case 'rights':
+      return answerRights(s, d.data, choice);
+    case 'agreement': {
+      const a = s.agreements[d.data.agreementId!];
+      if (!a || choice !== 'renew') return;
+      const t = s.talent[a.talentId]!;
+      endPact(s, a);
+      signPact(s, player(s), t, pactTerms(t, a.kind, a.films || 2));
       return;
     }
     case 'controversy':
@@ -51,8 +73,10 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
     case 'distress': {
       const st = player(s);
       if (choice === 'library') {
+        // Priced again today: home rights may have been sold film by film since the bank called.
+        const value = libraryValue(s, st);
         for (const x of Object.values(s.films)) if (x.studioId === st.id && x.library) x.library.total = x.library.paid;
-        book(s, st, d.data.value!, 'Library income sold', 'finance');
+        if (value) book(s, st, value, 'Library income sold', 'finance');
       } else if (choice === 'rescue') {
         const limit = creditLimit(s, st);
         const need = Math.max(0, -limit * 0.5 - st.cash);
@@ -68,41 +92,54 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
   }
 }
 
-export function extensionAsk(s: GameState, f: Film, r: number, screens: number, weeks: number): void {
+/** Pushes an unstarted shoot. Anyone who cannot make the new dates becomes a scheduling question of their own. */
+function postponeShoot(s: GameState, f: Film, weeks: number): void {
+  const start = f.plan.start + weeks;
+  if (moveShoot(s, f, start).ok) return;
+  const stuck = shootPeople(s, f).filter((p) => !isFree(p.t, start, start + f.plan.shootWeeks, f.id));
+  for (const p of stuck) displace(s, f, p.t, earliestFree(p.t, start, f.plan.shootWeeks, f.id), null);
+}
+
+export function extensionAsk(s: GameState, f: Film, r: number, screens: number, weeks: number, extra = false): ExhibitionOffer {
   const b = f.release!.bookings.find((x) => x.region === r)!;
   const last = f.release!.weeks[f.release!.weeks.length - 1]!.screens[r]!;
   const lev = bookingLeverage(s, f, r, null);
-  const o: ExhibitionOffer = { id: newId(s), filmId: f.id, region: r, kind: 'extension', screens, share: b.share, weeks, limitScreens: Math.round(screens * (1.08 + lev * 0.4)), limitShare: b.share + 0.01 + lev * 0.02, limitWeeks: weeks + 1, countered: false, status: 'open', expires: s.week + 1, note: '' };
+  // Between weeks the clock already points at the next one; during a week it does not.
+  const from = extra ? s.week : s.week + 1;
+  screens = Math.max(1, Math.min(screens, screensOpen(s, f, r, from, weeks)));
+  const o: ExhibitionOffer = { id: newId(s), filmId: f.id, region: r, kind: 'extension', screens, share: b.share, weeks, limitScreens: Math.round(screens * (1.08 + lev * 0.4)), limitShare: b.share + 0.01 + lev * 0.02, limitWeeks: weeks + 1, floor: Math.floor(screens * BAL.exhibition.guaranteeFloor), limitFloor: BAL.exhibition.guaranteeFloor + 0.06 + lev * 0.28, countered: false, status: 'open', expires: s.week + 1, note: '', ...(extra ? { extra: true as const } : {}) };
   s.exhibitionOffers.push(o);
   // The run continues at the offered terms from next week unless the player says otherwise.
   const shape = screens > last * 1.08 ? `expand from ${last.toLocaleString('en-US')} to ${screens.toLocaleString('en-US')} screens` : screens < last * 0.92 ? `continue on ${screens.toLocaleString('en-US')} screens, down from ${last.toLocaleString('en-US')}` : `hold ${screens.toLocaleString('en-US')} screens`;
   ask(s, {
     kind: 'extension',
     film: f,
-    title: `${REGIONS[r]!.name} wants more of ${f.title}`,
-    body: `The initial run is ending. Circuits offer to ${shape} for ${weeks} more week${weeks > 1 ? 's' : ''}.`,
+    title: extra ? `More screens for ${f.title} in ${REGIONS[r]!.name}` : `${REGIONS[r]!.name} wants more of ${f.title}`,
+    body: `${extra ? 'You asked for more room.' : 'The initial run is ending.'} Circuits offer to ${shape} for ${weeks} more week${weeks > 1 ? 's' : ''}.`,
     options: [
       { id: 'accept', label: 'Accept', detail: `${Math.round(b.share * 100)}% of the gross stays with you.` },
-      { id: 'end', label: 'End the run here', detail: 'The film leaves this region and moves toward home release.' },
+      extra ? { id: 'keep', label: 'Keep the run as it is', detail: 'The current booking and its guarantees stand.' } : { id: 'end', label: 'End the run here', detail: 'The film leaves this region and moves toward home release.' },
     ],
-    fallback: 'accept',
+    fallback: extra ? 'keep' : 'accept',
     weeks: 1,
     data: { offerId: o.id, region: r },
   });
-  b.until = s.week + 2; // holds the door open while the offer stands
+  // The run is held for one week while the offer stands, on screens nobody else has taken.
+  if (!extra) extendRun(s, f, r, last, 1, s.week + 1, Math.min(last, screens));
+  return o;
 }
 export function acceptExtension(s: GameState, o: ExhibitionOffer): void {
   const f = s.films[o.filmId]!;
   const b = f.release!.bookings.find((x) => x.region === o.region)!;
   b.share = o.share;
-  extendRun(s, f, o.region, o.screens, o.weeks, s.week);
+  extendRun(s, f, o.region, o.screens, o.weeks, s.week, o.floor);
   o.status = 'accepted';
   for (const c of CHAINS_BY_REGION[o.region]!) bumpRel(s, f.studioId, chainId(c), 1);
   s.decisions = s.decisions.filter((d) => d.data.offerId !== o.id);
 }
 export function declineExtension(s: GameState, o: ExhibitionOffer): void {
   const b = s.films[o.filmId]!.release!.bookings.find((x) => x.region === o.region)!;
-  b.closed = true;
+  if (!o.extra) b.closed = true;
   o.status = 'declined';
   s.decisions = s.decisions.filter((d) => d.data.offerId !== o.id);
 }

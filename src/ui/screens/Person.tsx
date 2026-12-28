@@ -1,3 +1,10 @@
+import { useState } from 'react';
+import { career, multipleOf } from '../../engine/insight/people';
+import { PACT_DEFS, pactOf } from '../../engine/systems/agreements';
+import { showName } from '../../engine/systems/awards';
+import { tieOf } from '../../engine/systems/events';
+import { StarButton } from '../components/Compare';
+import { PactSheet } from '../components/PactSheet';
 import { GENRE_DEFS, GENRES } from '../../engine/config/genres';
 import { REGIONS } from '../../engine/config/regions';
 import { IMPORTANCE, TRAITS } from '../../engine/config/story';
@@ -8,8 +15,8 @@ import { Back } from '../components/Back';
 import { Bars } from '../components/charts';
 import { Icon } from '../components/Icon';
 import { Portrait } from '../components/Portrait';
-import { Empty, Facts, Meter, Note, Section, Table } from '../components/ui';
-import { date, dateShort, short, usd, yearOf } from '../format';
+import { Button, Empty, Facts, KV, Meter, Note, Section, Table } from '../components/ui';
+import { date, dateShort, short, usd, yearAt, yearText } from '../format';
 import { FilmLink, isOut, isPublic, relationWord, TalentItem, waitingFilms, worldwide } from '../lib';
 import { href } from '../router';
 import { useGame } from '../store';
@@ -28,6 +35,10 @@ export function Person({ t }: { t: Talent }) {
   for (const f of films) for (const id of new Set([f.directorId, f.script.writerId, ...f.characters.map((c) => c.actorId)])) if (id !== null && id !== t.id && s.talent[id]) mates.set(id, (mates.get(id) ?? 0) + 1);
   const known = [...mates].map(([id, n]) => ({ o: s.talent[id]!, n, v: relValue(s, t.id, id) })).filter((x) => x.n > 1 || Math.abs(x.v) >= 12).sort((a, b) => b.v - a.v);
   const casting = waitingFilms(s).filter((f) => f.stage === (t.kind === 'writer' ? 'concept' : 'packaging'));
+  const c = career(s, t);
+  const pact = pactOf(s, t);
+  const tie = tieOf(s, t);
+  const [deal, setDeal] = useState(false);
   const drift = t.skills.map((x, i) => x - t.prev[i]!);
   return (
     <>
@@ -36,9 +47,10 @@ export function Person({ t }: { t: Talent }) {
         <Portrait s={s} t={t} size={104} />
         <div className="stack s8 grow">
           <h1>{t.name}</h1>
-          <p className="dim">{KIND_NAME[t.kind][0]}, {ageOf(s, t)}. Working since {yearOf(s, t.debut)}.{t.retired !== null && ` Retired ${yearOf(s, t.retired)}.`}</p>
+          <p className="dim">{KIND_NAME[t.kind][0]}, {ageOf(s, t)}. {t.debut < 0 ? 'Working since before Year 1.' : `Working since ${yearAt(s, t.debut)}.`}{t.retired !== null && ` Retired in ${yearAt(s, t.retired)}.`}</p>
           <p>{t.traits.map((x) => TRAITS[x].label).join(', ')}</p>
         </div>
+        <StarButton id={t.id} name={t.name} />
       </div>
       <Facts items={[['Fame', Math.round(t.fame)], ['Reputation', Math.round(t.reputation)], ['Followers', short(t.followers)], ['Usual fee', usd(marketRate(t))], ['With your studio', relationWord(rel?.v ?? 0)]]} />
       <div className="two" style={{ marginTop: 24 }}>
@@ -56,11 +68,12 @@ export function Person({ t }: { t: Talent }) {
             <div className="panel">
               {films.length ? (
                 <Table label="Filmography" rows={films} step={20} go={(f) => href('film', f.id)} id={(f) => f.id} columns={[
-                  { id: 'y', label: 'Year', left: true, key: (f) => f.release?.week ?? 1e9, show: (f) => (f.release && isOut(f) ? yearOf(s, f.release.week) : 'Coming') },
+                  { id: 'y', label: 'Year', left: true, key: (f) => f.release?.week ?? 1e9, show: (f) => (isOut(f) ? yearAt(s, f.release?.week ?? f.created) : 'Coming') },
                   { id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{roleIn(f)}</div></> },
                   { id: 'c', label: 'Critics', key: (f) => f.reception?.critics ?? -1, show: (f) => (f.reception ? `${f.reception.critics}%` : '') },
                   ...(t.kind === 'actor' ? [{ id: 'p', label: 'Performance', hide: true, key: (f: Film) => perfOf(f) ?? -1, show: (f: Film) => (isOut(f) && perfOf(f) ? Math.round(perfOf(f)!) : '') }] : []),
                   { id: 'g', label: 'Worldwide', key: worldwide, show: (f) => (worldwide(f) ? usd(worldwide(f)) : '') },
+                  { id: 'm', label: 'Over budget', hide: true, key: (f) => (isOut(f) ? multipleOf(s, f) : -1), show: (f) => (isOut(f) && worldwide(f) ? `${multipleOf(s, f).toFixed(1)}x` : '') },
                 ]} />
               ) : <Empty title="No credits yet">Everyone starts somewhere.</Empty>}
             </div>
@@ -68,6 +81,21 @@ export function Person({ t }: { t: Talent }) {
           {t.log.length > 0 && <Section title="Career"><ul className="panel rows">{[...t.log].reverse().slice(0, 12).map((x, i) => <li key={i} className="pad" style={{ paddingBlock: 9 }}><span className="dim small num">{date(s, x.week)}</span><div>{x.text}</div></li>)}</ul></Section>}
         </div>
         <div className="stack s28">
+          {c.films.length > 0 && (
+            <Section title="Track record">
+              <div className="panel pad"><KV items={[['Released films', c.films.length], t.kind === 'actor' && ['Leads and supporting', `${c.leads} and ${c.supporting}`], ['Career box office', usd(c.gross)], c.best && ['Biggest film', <FilmLink key="b" f={c.best} />], c.critics !== null && ['Critics, on average', `${Math.round(c.critics)}%`], c.audience !== null && ['Audience, on average', c.audience.toFixed(1)], t.kind !== 'actor' && c.budget !== null && ['Usual budget', usd(c.budget)], ['Earned from films', usd(c.earned)], c.nominations > 0 && ['Awards', `${c.wins} from ${c.nominations} nomination${c.nominations === 1 ? '' : 's'}`], c.genres.length > 0 && ['Mostly makes', c.genres.slice(0, 2).map((g) => `${GENRE_DEFS[g.genre].label} (${g.n})`).join(', ')]]} /></div>
+            </Section>
+          )}
+          {t.retired === null && (
+            <Section title="Working together">
+              <div className="panel pad stack">
+                {tie && tie.film.studioId === s.playerId && <p>On <FilmLink f={tie.film} /> now.</p>}
+                {pact ? <p>{PACT_DEFS[pact.kind].label} agreement with {pact.studioId === s.playerId ? 'you' : s.studios[pact.studioId]!.name}, until {dateShort(s, pact.end)}.{pact.studioId !== s.playerId && pact.kind === 'exclusive' && ' They cannot work for anyone else.'}</p> : <p className="dim">No long-term agreement with anyone.</p>}
+                {!pact && <div><Button onClick={() => setDeal(true)}>Offer an agreement</Button></div>}
+              </div>
+              {deal && <PactSheet t={t} onClose={() => setDeal(false)} />}
+            </Section>
+          )}
           <Section title="Ability">
             <div className="panel pad stack">
               {SKILLS[t.kind].map((n, i) => <Meter key={n} label={<>{n}{Math.abs(drift[i]!) >= 1 && <span className={`small ${drift[i]! > 0 ? 'good' : 'bad'}`}> {drift[i]! > 0 ? 'up' : 'down'} {Math.abs(drift[i]!).toFixed(0)} this year</span>}</>} value={t.skills[i]!} />)}
@@ -87,7 +115,7 @@ export function Person({ t }: { t: Talent }) {
           </Section>
           <Section title="Popularity by region"><div className="panel pad"><Bars max={100} show={(x) => String(Math.round(x))} items={REGIONS.map((r, i) => ({ key: r.id, label: r.name, value: regionalScore(t.fame, t.regional, i) }))} /></div></Section>
           {known.length > 0 && <Section title="Relationships"><div className="panel rows">{known.slice(0, 5).map(({ o, n, v }) => <TalentItem key={o.id} s={s} t={o} sub={`${n} film${n > 1 ? 's' : ''} together`} right={<span className={v >= 10 ? 'good' : v <= -10 ? 'bad' : 'dim'}>{relationWord(v)}</span>} />)}</div></Section>}
-          {wins.length > 0 && <Section title="Awards"><ul className="panel rows">{wins.map((a, i) => <li key={i} className="item" style={{ minHeight: 44 }}><span className={a.won ? 'warn' : 'dimmer'}><Icon name="award" size={18} /></span><span className="grow">{a.category}<span className="small dim">, {a.f.title}</span></span><span className="small dim">{a.won ? 'Won' : 'Nominated'}, {a.year}</span></li>)}</ul></Section>}
+          {wins.length > 0 && <Section title="Awards"><ul className="panel rows">{wins.map((a, i) => <li key={i} className="item" style={{ minHeight: 44 }}><span className={a.won ? 'warn' : 'dimmer'}><Icon name="award" size={18} /></span><span className="grow">{a.category}<span className="small dim">, {a.f.title}</span></span><span className="small dim">{a.won ? 'Won' : 'Nominated'}, {showName(a.show)}, {yearText(a.year)}</span></li>)}</ul></Section>}
           {(rel?.v ?? 0) < -30 && <Note tone="warn">There is bad blood here. Time helps a little. A good offer on a good film helps more.</Note>}
         </div>
       </div>

@@ -1,0 +1,79 @@
+import { BAL } from '../config/balance';
+import { activeFilms, rngFor } from '../core';
+import { hashString, makeStreams } from '../rng';
+import { prepareRelease, stepStudio } from '../systems/ai';
+import { refreshInterest, stepCampaign } from '../systems/marketing';
+import { stepProduction } from '../systems/production';
+import { stepProperties } from '../systems/properties';
+import { criticsScreening } from '../systems/reception';
+import type { GameState } from '../types';
+import { emptyState, seedWorld, WORLD_VERSION } from './world';
+
+export const CANON_SEED = `above-the-line/world/${WORLD_VERSION}`;
+
+/**
+ * Builds the starting world that every standard game shares. Studios spend the weeks before Year 1
+ * developing films with the same functions, people, calendars and prices they use in play, so the
+ * opening pipeline is consistent by construction. No film opens before week 0, so there is no past:
+ * no credits, charts, awards or accounts. The result is stored in data/world.json by `npm run world`.
+ */
+export function buildCanon(): GameState {
+  const s = emptyState({ seed: CANON_SEED, difficulty: 'standard' });
+  seedWorld(s);
+  const opening = Object.fromEntries(Object.values(s.studios).map((st) => [st.id, st.cash]));
+  const talents = JSON.parse(JSON.stringify(Object.fromEntries(Object.values(s.talent).map((t) => [t.id, [t.skills, t.prof, t.fame, t.reputation]])))) as Record<number, [number[], number[], number, number]>;
+  // Weeks before Year 1 are negative, so nobody may count as away until week 0.
+  for (const t of Object.values(s.talent)) t.awayUntil = -999;
+  const ai = rngFor(s, 'ai');
+  for (const st of Object.values(s.studios)) st.ai!.nextProject = -BAL.world.pipelineWeeks + ai.int(0, 6);
+  for (s.week = -BAL.world.pipelineWeeks; s.week < 0; s.week++) {
+    for (const st of ai.shuffle(Object.values(s.studios))) stepStudio(s, st);
+    for (const f of activeFilms(s)) {
+      stepProduction(s, f);
+      if (f.stage === 'finished' && f.screened === null && f.weeksLeft-- <= 0) {
+        criticsScreening(s, f);
+        refreshInterest(s, f);
+      }
+      if (f.stage === 'scheduled') {
+        prepareRelease(s, f, ai);
+        stepCampaign(s, f);
+      }
+    }
+    stepProperties(s, BAL.world.properties);
+  }
+  // The books open with the game: money, abilities and standing are the published starting values.
+  for (const st of Object.values(s.studios)) {
+    st.cash = opening[st.id]!;
+    st.yearly = [];
+    st.distressWeeks = 0;
+  }
+  for (const d of Object.values(s.distributors)) {
+    if (d.studioId !== null) d.cash = 0;
+    d.pickups = [];
+  }
+  for (const t of Object.values(s.talent)) {
+    const [skills, prof, fame, reputation] = talents[t.id]!;
+    Object.assign(t, { skills, prof, fame, reputation, log: [], lastSalary: 0, awayUntil: 0, bookings: t.bookings.filter((b) => b.end > 0) });
+  }
+  // Anything that was sold off or dropped in the preparation is not part of the story.
+  for (const f of Object.values(s.films)) if (f.stage === 'abandoned' || f.stage === 'library') delete s.films[f.id];
+  for (const t of Object.values(s.talent)) {
+    t.films = [];
+    t.bookings = t.bookings.filter((b) => s.films[b.filmId]);
+  }
+  for (const [k, n] of Object.entries(s.negotiations)) if (n.status !== 'open' || !s.films[n.filmId]) delete s.negotiations[k];
+  s.news = [];
+  s.ledger = [];
+  s.decisions = [];
+  s.distributionOffers = [];
+  s.exhibitionOffers = [];
+  s.week = 0;
+  return s;
+}
+
+/** Gives a copy of the shared world its own future. */
+export function diverge(s: GameState, seed: string): void {
+  s.seed = seed;
+  s.seedNum = hashString(seed);
+  s.rng = makeStreams(seed);
+}

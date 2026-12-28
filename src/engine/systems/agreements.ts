@@ -1,0 +1,155 @@
+import { BAL } from '../config/balance';
+import { book, bumpRel, news, newId, relOf, relValue, rngFor } from '../core';
+import { clamp } from '../rng';
+import type { Agreement, GameState, Studio, Talent } from '../types';
+import { marketRate, nice } from './casting';
+import { livingTalent, logTalent } from './talent';
+import { ask } from './production';
+
+export type PactKind = Agreement['kind'];
+export const PACT_DEFS: Record<PactKind, { label: string; note: string; years: number; bar: number; rate: number }> = {
+  firstlook: { label: 'First look', note: 'They bring you their projects first and lean your way. They can still work elsewhere.', years: 2, bar: 40, rate: 0.94 },
+  multi: { label: 'Multi-picture', note: 'A set number of films at a price agreed today. Films you never make cost a penalty.', years: 4, bar: 46, rate: 0.88 },
+  exclusive: { label: 'Exclusive', note: 'They work only for you. You pay for their time whether you use it or not.', years: 2, bar: 54, rate: 0.82 },
+};
+export const pactOf = (s: GameState, t: Talent): Agreement | null => (t.pact === null ? null : (s.agreements[t.pact] ?? null));
+/** Someone else's exclusive contract. Checked before every approach, by every studio. */
+export const heldElsewhere = (s: GameState, t: Talent, studioId: number): boolean => {
+  const p = pactOf(s, t);
+  return p !== null && p.kind === 'exclusive' && p.studioId !== studioId;
+};
+/** How an agreement tilts someone toward or away from a studio. */
+export const pactPull = (s: GameState, t: Talent, studioId: number): number => {
+  const p = pactOf(s, t);
+  if (!p) return 0;
+  return p.studioId === studioId ? (p.kind === 'firstlook' ? 9 : 14) : p.kind === 'firstlook' ? -7 : -4;
+};
+export const pactRate = (s: GameState, t: Talent, studioId: number): number => {
+  const p = pactOf(s, t);
+  return p && p.studioId === studioId && (p.kind !== 'multi' || p.used.length < p.films) ? p.rate : 1;
+};
+
+export interface PactTerms {
+  kind: PactKind;
+  years: number;
+  films: number;
+  signing: number;
+  retainer: number;
+  rate: number;
+  penalty: number;
+  /** Everything it costs if nothing is ever made. */
+  floor: number;
+}
+/** `sweeten`: 1 to 1.5, how far above the usual price the studio is willing to go. */
+export function pactTerms(t: Talent, kind: PactKind, films: number, sweeten = 1): PactTerms {
+  const base = marketRate(t) * (t.traits.includes('mercenary') ? 1.15 : 1) * sweeten;
+  const d = PACT_DEFS[kind];
+  const n = kind === 'multi' ? clamp(Math.round(films), 2, 4) : 0;
+  const signing = nice(base * (kind === 'multi' ? 0.07 * n : kind === 'exclusive' ? 0.1 : 0.04));
+  const retainer = kind === 'multi' ? 0 : nice(base * (kind === 'exclusive' ? 0.034 : 0.007));
+  const penalty = kind === 'multi' ? nice(base * 0.25) : 0;
+  return { kind, years: d.years, films: n, signing, retainer, rate: d.rate, penalty, floor: signing + retainer * 13 * d.years + penalty * n };
+}
+export function pactInterest(s: GameState, t: Talent, studio: Studio, kind: PactKind, sweeten = 1): { score: number; willing: boolean; reasons: { good: boolean; text: string }[] } {
+  const reasons: { good: boolean; text: string }[] = [];
+  const add = (x: number, up: string, down: string) => {
+    if (Math.abs(x) >= 3) reasons.push({ good: x > 0, text: x > 0 ? up : down });
+    return x;
+  };
+  const together = relOf(s, t.id, studio.id)?.n ?? 0;
+  const stature = t.kind === 'writer' ? t.reputation * 0.8 : t.fame * 0.6 + t.reputation * 0.35;
+  let score = 44 + (studio.isPlayer ? BAL.difficulty[s.difficulty].appeal * 0.5 : 0);
+  score += add(studio.prestige * 0.34 + studio.commercial * 0.32 - stature * 0.72, 'Your studio is a step up for them', 'They have bigger options than your studio');
+  score += add(relValue(s, t.id, studio.id) * 0.5, 'They like working with you', 'There is bad blood');
+  score += add(Math.min(3, together) * 5 - (kind === 'exclusive' ? 6 : 0), 'You have made films together', 'You have not worked together');
+  score += add((studio.talentStanding - 50) * 0.25, 'Your studio treats people well', 'Your studio has a poor name among talent');
+  score += add((sweeten - 1) * 22, 'The money is generous', '');
+  if (t.traits.includes('loyal')) score += add(6, 'They value long partnerships', '');
+  if (kind === 'exclusive' && (t.traits.includes('ambitious') || t.traits.includes('creative'))) score += add(-7, '', 'They want to stay free to choose');
+  if (kind === 'exclusive' && t.films.length === 0 && t.fame < 12) score += add(6, 'They would welcome steady work', '');
+  return { score, willing: score >= PACT_DEFS[kind].bar, reasons };
+}
+export function signPact(s: GameState, studio: Studio, t: Talent, terms: PactTerms): Agreement {
+  const a: Agreement = { id: newId(s), studioId: studio.id, talentId: t.id, kind: terms.kind, start: s.week, end: s.week + terms.years * 52, retainer: terms.retainer, signing: terms.signing, films: terms.films, used: [], rate: terms.rate, penalty: terms.penalty, status: 'active', warned: false };
+  s.agreements[a.id] = a;
+  t.pact = a.id;
+  book(s, studio, -terms.signing, `Agreement with ${t.name}`, 'talent');
+  bumpRel(s, t.id, studio.id, 6);
+  logTalent(s, t, `Signed ${terms.kind === 'multi' ? `a ${terms.films}-picture deal` : terms.kind === 'exclusive' ? 'an exclusive contract' : 'a first-look deal'} with ${studio.name}.`);
+  if (t.fame > 50 || studio.isPlayer) news(s, { kind: 'deal', text: `${t.name} signs ${terms.kind === 'multi' ? `a ${terms.films}-picture deal` : terms.kind === 'exclusive' ? 'exclusively' : 'a first-look deal'} with ${studio.name}.`, talentId: t.id, studioId: studio.id, weight: t.fame > 70 ? 2 : 1 });
+  return a;
+}
+/** Marks a film against the agreement that covers it. Called when someone signs on. */
+export function usePact(s: GameState, t: Talent, studioId: number, filmId: number): void {
+  const p = pactOf(s, t);
+  if (p && p.studioId === studioId && !p.used.includes(filmId)) p.used.push(filmId);
+}
+export function dropPactUse(s: GameState, t: Talent, filmId: number): void {
+  const p = pactOf(s, t);
+  if (p) p.used = p.used.filter((x) => x !== filmId);
+}
+export const pactPenalty = (a: Agreement) => (a.kind === 'multi' ? Math.max(0, a.films - a.used.length) * a.penalty : 0);
+export function endPact(s: GameState, a: Agreement, early = false): void {
+  const t = s.talent[a.talentId];
+  const st = s.studios[a.studioId]!;
+  const due = pactPenalty(a) + (early && a.kind !== 'multi' ? a.retainer * Math.min(6, Math.ceil((a.end - s.week) / 4)) : 0);
+  if (due > 0) book(s, st, -due, `Agreement with ${t?.name ?? 'talent'} ended`, 'talent');
+  if (t) {
+    if (t.pact === a.id) t.pact = null;
+    if (due > 0) bumpRel(s, t.id, st.id, -8);
+  }
+  a.status = 'ended';
+  delete s.agreements[a.id];
+}
+
+export function stepAgreements(s: GameState): void {
+  for (const a of Object.values(s.agreements)) {
+    const t = s.talent[a.talentId];
+    const st = s.studios[a.studioId]!;
+    if (!t || t.retired !== null || st.closed !== null) {
+      if (t) t.pact = null;
+      delete s.agreements[a.id];
+      continue;
+    }
+    if (a.retainer && s.week > a.start && (s.week - a.start) % 4 === 0) book(s, st, -a.retainer, 'Talent retainers', 'talent');
+    // People who are paid to wait still mind waiting.
+    const last = Math.max(a.start, ...t.bookings.filter((b) => s.films[b.filmId]?.studioId === a.studioId).map((b) => b.end));
+    const idle = s.week - last;
+    if (idle >= 52 && idle % 13 === 0) {
+      bumpRel(s, t.id, st.id, a.kind === 'exclusive' ? -7 : -4);
+      if (st.isPlayer && idle === 52) news(s, { kind: 'career', text: `${t.name} has gone a year without work from ${st.name} and is losing patience.`, talentId: t.id, studioId: st.id, weight: 2 });
+    }
+    if (st.isPlayer && !a.warned && a.end - s.week <= 8) {
+      a.warned = true;
+      const next = pactTerms(t, a.kind, a.films || 2);
+      const i = pactInterest(s, t, st, a.kind);
+      ask(s, {
+        kind: 'agreement',
+        film: null,
+        title: `${t.name}'s agreement is ending`,
+        body: `${i.willing ? `They will renew for ${next.years} years at today's price, which reflects what they have become.` : 'They are not interested in renewing.'}${pactPenalty(a) ? ` ${a.films - a.used.length} promised film${a.films - a.used.length > 1 ? 's have' : ' has'} not been made. That costs $${(pactPenalty(a) / 1e6).toFixed(2)}M if nothing changes.` : ''}`,
+        options: [...(i.willing ? [{ id: 'renew', label: 'Renew', detail: `$${Math.round(next.signing / 1000).toLocaleString('en-US')}K now${next.retainer ? `, then $${Math.round(next.retainer / 1000).toLocaleString('en-US')}K every four weeks` : ''}.` }] : []), { id: 'lapse', label: 'Let it end', detail: 'They are free to work anywhere.' }],
+        fallback: 'lapse',
+        weeks: 6,
+        data: { agreementId: a.id },
+      });
+    }
+    if (s.week >= a.end) endPact(s, a);
+  }
+  if (s.week % 6 === 0) recruit(s);
+}
+/** Rivals tie down people they like, with the same terms and the same refusals. */
+function recruit(s: GameState): void {
+  const rng = rngFor(s, 'ai');
+  const studios = Object.values(s.studios).filter((x) => x.ai && x.closed === null && x.cash > 40e6);
+  if (!studios.length) return;
+  const st = rng.weighted(studios, (x) => x.commercial);
+  const held = Object.values(s.agreements).filter((a) => a.studioId === st.id).length;
+  if (held >= (st.distributorId !== null ? 5 : 2)) return;
+  const pool = livingTalent(s).filter((t) => t.pact === null && t.awayUntil <= s.week && marketRate(t) < st.cash * 0.02 && relValue(s, t.id, st.id) > 4 && (relOf(s, t.id, st.id)?.n ?? 0) > 0);
+  if (!pool.length) return;
+  const t = rng.weighted(pool, (x) => (x.skills[0] / 60) ** 3 * (1 + x.fame / 60) * (1 + relValue(s, x.id, st.id) / 40));
+  const kind = rng.weighted(['firstlook', 'multi', 'exclusive'] as const, (k) => ({ firstlook: t.kind === 'actor' ? 0.6 : 3, multi: t.kind === 'actor' ? 3 : 1.5, exclusive: 0.8 })[k]);
+  const sweeten = rng.range(1, 1.25);
+  if (pactInterest(s, t, st, kind, sweeten).willing) signPact(s, st, t, pactTerms(t, kind, rng.int(2, 3), sweeten));
+}

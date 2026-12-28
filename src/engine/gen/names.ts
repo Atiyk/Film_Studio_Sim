@@ -27,7 +27,7 @@ export function characterName(rng: Rng, gender: Gender | 'any', surname?: string
 }
 export const surnameOf = (name: string) => name.split(' ').slice(1).join(' ');
 
-const STUDIO_A = `Alder Beacon Bluebird Cinder Copperline Driftwood Ember Falcon Foxglove Gilded Harvest Ironbark Juniper Kingfisher Lodestar Moonrise Nightjar Oxbow Palisade Quarry Redwood Saltmarsh Tamarind Umbra Vantage Wildflower Yonder Zenith`.split(' ');
+const STUDIO_A = `Alder Beacon Bluebird Cinder Copperline Driftwood Ember Falcon Foxglove Gilded Harvest Ironbark Juniper Kingfisher Lodestar Moonrise Nightjar Oxbow Palisade Quarry Saltmarsh Tamarind Umbra Vantage Wildflower Yonder Zenith`.split(' ');
 const STUDIO_B = ['Pictures', 'Films', 'Entertainment', 'Studios', 'Film Company', 'Features', 'Cinema', 'Productions'];
 export const studioName = (rng: Rng, used: Record<string, 1>) => {
   for (;;) {

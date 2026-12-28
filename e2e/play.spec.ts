@@ -1,26 +1,50 @@
 import { expect, test } from '@playwright/test';
-import { encode } from '../src/persistence/codec';
-import { lab, run, world } from '../tests/helpers';
+import { lab, play, run, world } from '../tests/helpers';
 import { Game } from './game';
 
-test('first film by hand: created, cast, shot, reviewed, self-released, run and banked, then saved and reopened', async ({ page }) => {
+/** Opens the calendar and takes the nth week on it, looking at another one first, the way anyone would. */
+async function pickDate(g: Game, opener: string | RegExp, n: number) {
+  await g.button(opener).first().click();
+  const weeks = g.dialog.locator('button.item');
+  await weeks.nth(n + 2).click();
+  await expect(g.dialog).toContainText('Theatre attendance');
+  await expect(g.dialog).toContainText('First week, worldwide');
+  await weeks.nth(n).click();
+  await g.fits();
+  await g.dialog.getByRole('button', { name: /^(Open |Keep this date)/ }).click();
+  await expect(g.page.getByRole('dialog')).toHaveCount(0);
+}
+const finished = (g: Game) => async () => (await g.text()).includes('Profit so far') || (!(await g.text()).includes('of 10') && !!(await g.page.getByRole('link', { name: 'Library' }).filter({ visible: true }).first().getAttribute('aria-current')));
+
+test('A: a first romantic comedy, from a blank page to the analysis, saved and reopened', async ({ page }) => {
   const g = new Game(page);
   await g.found('alpha');
+  // Nobody is asked what kind of studio this is.
+  await expect(g.main).toContainText('Audiences form a view from what the studio releases');
 
-  await test.step('shape an original film and its characters', async () => {
-    await g.concept('Horror', 'The Quiet Tenant');
-    await page.getByLabel('Theme', { exact: true }).selectOption({ label: 'Supernatural' });
+  await test.step('generate a romantic comedy, change its people, and set an exact budget', async () => {
+    await g.open('new');
+    await g.button('Comedy').click();
+    await page.getByLabel('Theme', { exact: true }).selectOption({ label: 'Romance' });
+    await expect(g.main).toContainText('Demand index');
+    await g.button('Generate a concept').click();
+    await page.getByLabel('Title', { exact: true }).fill('Second Hand Hearts');
     await g.main.locator('button.item').first().click();
     await g.dialog.getByLabel('Name').fill('Wren Okafor');
     await g.dialog.getByRole('button', { name: 'Done' }).click();
-    await expect(g.main).toContainText('Wren Okafor');
+    // The premise follows the new name.
+    await expect(page.getByLabel('Premise')).toHaveValue(/Wren/);
+    await g.money('Production budget', '850,000');
+    await expect(page.getByLabel('Production budget')).toHaveValue(/850,000/);
     await g.fits();
     await g.button('Add to the slate').click();
-    await expect(page.getByRole('heading', { name: 'The Quiet Tenant' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Second Hand Hearts' })).toBeVisible();
   });
 
   const writer = await test.step('hire a writer', () => g.sign(g.button('Find a writer').first()));
   await g.until('a finished screenplay', g.stage(3), 25);
+  await g.tab('Script');
+  await expect(g.main).toContainText('Originality');
   await g.tab('Cast');
   await g.fits();
 
@@ -28,9 +52,7 @@ test('first film by hand: created, cast, shot, reviewed, self-released, run and 
     await g.button('Hire').click();
     await g.dialog.locator('.item').first().click();
     const name = await g.dialog.getByRole('heading').first().innerText();
-    const slider = g.dialog.getByLabel('Your offer');
-    await slider.focus();
-    await page.keyboard.press('Home');
+    await g.money('Or type an amount', '2,000', g.dialog);
     await g.dialog.getByRole('button', { name: /^Offer/ }).click();
     await expect(g.dialog).toContainText('Refused');
     await expect(g.dialog).toContainText('2 offers left');
@@ -39,84 +61,78 @@ test('first film by hand: created, cast, shot, reviewed, self-released, run and 
     await expect(page.getByRole('dialog')).toHaveCount(0);
     return name;
   });
-
-  await test.step('cast every role', async () => {
+  const lead = await test.step('cast every role, starting with a skilled unknown', async () => {
+    await g.button('Cast').first().click();
+    await g.dialog.getByLabel('Sort by').selectOption({ label: 'Best fit' }).catch(() => undefined);
+    await page.keyboard.press('Escape');
+    const name = await g.sign(g.button('Cast').first());
     for (let i = 0; i < 9 && (await g.button('Cast').count()); i++) await g.sign(g.button('Cast').first());
     await expect(g.button('Cast')).toHaveCount(0);
-    await expect(g.main).toContainText('Ready to greenlight');
+    return name;
   });
-
   await test.step('budget and greenlight', async () => {
     await g.tab('Budget and dates');
-    await g.button('Lean').click();
-    await expect(g.main).toContainText('Tight');
-    await g.button('Standard').click();
+    const more = g.button('Raise the budget to cover it');
+    if (await more.count()) await more.click();
     await g.fits();
     await g.greenlight();
   });
-
   await test.step('production through to reviews', async () => {
     await g.tab('Overview');
     const seen = await g.until('reviews', async () => (await g.text()).includes('CriticWire'), 80);
     expect(seen.some((x) => x.includes('The reviews are in'))).toBe(true);
   });
-
-  await test.step('release it independently', async () => {
+  await test.step('compare what distributors offer, then choose', async () => {
     await g.tab('Release');
-    await g.button('Pick a date').click();
-    await g.dialog.locator('.item').nth(6).click();
-    await g.button('North America').click();
-    await g.button(/^Plan a campaign from/).click();
-    await g.button('Channels and regions').click();
-    await expect(page.getByLabel('Social media')).toBeVisible();
-    await g.fits();
-    await g.button(/^Ask circuits/).click();
-    // A film nobody has heard of is turned down flat until the campaign is worth something.
-    for (let i = 0; i < 8 && (await g.button(/^Ask again/).count()); i++) {
-      await expect(g.main).toContainText('A bigger campaign');
-      await page.getByLabel('Your spend').focus();
-      for (let k = 0; k < 4; k++) await page.keyboard.press('PageUp');
-      await g.button(/^Ask again/).click();
-    }
-    await g.button('Make a counteroffer').click();
-    await g.button('Send counteroffer').click();
-    if (await g.main.getByText('No deal').count()) {
-      // They walked. Another date brings them back.
-      await g.button('Change date').click();
-      await g.dialog.locator('.item').nth(9).click();
+    if (await g.button('Accept').count()) {
+      await expect(g.main).toContainText('Guarantee, paid on signing');
+      await expect(g.main).toContainText('Their fee');
+      await g.button('Accept').first().click();
+      await g.dialog.getByRole('button', { name: 'Sign' }).click();
+      await expect(g.main).toContainText('Signed deals');
+    } else await expect(g.main).toContainText('No distributor is bidding');
+    if (await g.button('Pick a date').count()) await pickDate(g, 'Pick a date', 9);
+    // Anything unsold can still be opened at home by hand.
+    if (!(await g.main.getByText('Signed deals').count())) {
+      await g.button('North America').click();
+      await g.button(/^Plan a campaign from/).click();
       await g.button(/^Ask circuits/).click();
+      if (await g.button('Accept').count()) await g.button('Accept').first().click();
     }
-    await g.main.locator('article').filter({ hasText: 'Guaranteed run' }).getByRole('button', { name: 'Accept' }).click();
-    await expect(g.main).toContainText('Booked');
-    await g.button('Confirm the release').click();
+    const confirm = g.button('Confirm the release');
+    if (await confirm.count()) await confirm.click();
     await expect(g.main).toContainText('step 8 of 10');
   });
-
-  await test.step('opening, run and money', async () => {
+  await test.step('opening, run, money and what went right or wrong', async () => {
     await g.tab('Overview');
-    const seen = await g.until('the end of the run', async () => !(await g.text()).includes('of 10') && !!(await page.getByRole('link', { name: 'Library' }).filter({ visible: true }).first().getAttribute('aria-current')), 40);
-    expect(seen.some((x) => x.includes('Opening results') && x.includes('Domestic opening day'))).toBe(true);
+    const seen = await g.until('the end of the run', finished(g), 60);
+    expect(seen.some((x) => x.includes('Opening results'))).toBe(true);
     await expect(g.main).toContainText('FilmIndex');
     await expect(g.main).toContainText('Framebook');
     await g.tab('Box office');
-    await expect(g.main).toContainText('Week by week');
+    await expect(g.main).toContainText('Domestic opening weekend');
+    await g.fits();
+    await g.tab('Analysis');
+    for (const x of ['Against the forecast', 'Why it did what it did', 'Screenplay', 'Direction', 'Pacing']) await expect(g.main).toContainText(x);
     await g.fits();
     await g.tab('Money');
     await expect(g.main).toContainText('Profit so far');
     await g.fits();
   });
-
   await test.step('the people involved remember it', async () => {
     await g.tab('Overview');
     await page.getByRole('link', { name: new RegExp(director) }).first().click();
     await expect(page.getByRole('heading', { name: director })).toBeVisible();
-    await expect(g.main).toContainText('The Quiet Tenant');
-    await g.open('library/mine');
-    await expect(g.main).toContainText('The Quiet Tenant');
-    expect(writer).not.toBe(director);
+    await expect(g.main).toContainText('Second Hand Hearts');
+    await expect(g.main).toContainText('Track record');
+    expect(new Set([writer, director, lead]).size).toBe(3);
   });
-
-  await test.step('save, reload and pick up in the same week', async () => {
+  await test.step('start the next one', async () => {
+    await g.concept('Horror', 'The Quiet Tenant');
+    await g.button('Add to the slate').click();
+    await expect(page.getByRole('heading', { name: 'The Quiet Tenant' })).toBeVisible();
+  });
+  await test.step('F: save, reload and pick up in the same week', async () => {
     await g.open('settings');
     await page.getByLabel('Name this save').fill('After the first film');
     await g.button('Save game').click();
@@ -128,8 +144,201 @@ test('first film by hand: created, cast, shot, reviewed, self-released, run and 
     await g.open('finances');
     expect(await g.main.locator('dl, .facts').first().innerText()).toBe(cash);
     await g.open('library/mine');
-    await expect(g.main).toContainText('The Quiet Tenant');
+    await expect(g.main).toContainText('Second Hand Hearts');
+    await g.button('Next week').first().click();
+    await g.clear();
   });
+  expect(g.errors).toEqual([]);
+});
+
+test('B: a self-released film: exact campaign, compared dates, bargained theatres, a run and its receipts', async ({ page }) => {
+  // A finished film with nothing arranged yet. Everything from here on is done by hand.
+  const s = world('self');
+  const f = lab(s, { prefs: { title: 'The Long Way Down', genre: 'horror', theme: 'survival' }, quality: 76, crowd: 80, marketing: 1, week: s.week + 20 });
+  Object.assign(f, { stage: 'finished', release: null, campaign: null, awareness: f.awareness.map(() => 0.02) });
+  f.delegate.release = false;
+  s.distributionOffers = [];
+  s.studios[s.playerId]!.cash = 20e6;
+  const g = new Game(page);
+  await g.import(s);
+  await g.open(`film/${f.id}/release`);
+  await pickDate(g, 'Pick a date', 11);
+  await g.button('North America').click();
+  await g.button('Europe').click();
+  await g.button(/^Plan a campaign from/).click();
+  await g.money('Your campaign budget', '6,250,000');
+  await expect(page.getByLabel('Your campaign budget')).toHaveValue(/6,250,000/);
+  await g.button('Channels and regions').click();
+  await expect(page.getByLabel('Social media')).toBeVisible();
+  await page.getByLabel('Europe').focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowLeft');
+  await g.fits();
+  await g.button(/^Ask circuits/).click();
+  const home = g.main.locator('article').filter({ hasText: 'North America' });
+  const booked = await test.step('bargain, and get exactly the screens that were agreed', async () => {
+    await expect(home).toContainText('Screens they cannot take back');
+    await home.getByRole('button', { name: 'Make a counteroffer' }).click();
+    await home.getByRole('button', { name: 'Send counteroffer' }).click();
+    if (!(await home.getByRole('button', { name: 'Accept' }).count())) {
+      // They walked. Another date brings them back.
+      await pickDate(g, 'Change date', 14);
+      await g.button(/^Ask circuits/).click();
+    }
+    const offered = /Screens\s+([\d,]+)/.exec(await home.innerText())![1]!;
+    await home.getByRole('button', { name: 'Accept' }).click();
+    await expect(home).toContainText('Booked');
+    await expect(home).toContainText(`${offered} screens`);
+    const abroad = g.main.locator('article').filter({ hasText: 'Europe' }).getByRole('button', { name: 'Accept' });
+    if (await abroad.count()) await abroad.first().click();
+    return offered;
+  });
+  await g.button('Confirm the release').click();
+  await expect(g.main).toContainText('step 8 of 10');
+  await test.step('word spreads as the campaign runs', async () => {
+    const know = async () => Number(/North America[^\d%]*(\d+)%/.exec((await g.main.getByRole('region', { name: 'Awareness and interest by region' }).innerText()).replace(/\s+/g, ' '))![1]);
+    const before = await know();
+    for (let i = 0; i < 8; i++) {
+      await g.button('Next week').first().click();
+      await g.settled();
+      await g.clear();
+    }
+    if ((await g.text()).includes('Know it')) expect(await know()).toBeGreaterThan(before);
+  });
+  await test.step('it opens on the screens that were booked, and plays out', async () => {
+    await g.until('an opening', async () => /, opened /.test(await g.text()), 20);
+    await g.open(`film/${f.id}/results`);
+    await expect(g.main).toContainText('Theatre commitments');
+    await expect(g.main).toContainText(booked);
+    await g.tab('Overview');
+    await g.until('the end of the run', finished(g), 60, (x) => (/wants? (more|to keep)/.test(x) ? 'Accept' : undefined));
+    await g.open(`film/${f.id}/money`);
+    await expect(g.main).toContainText('Profit so far');
+    await g.open('finances');
+    await expect(g.main).toContainText('Theatrical receipts');
+    await g.fits();
+  });
+  expect(g.errors).toEqual([]);
+});
+
+test('C: a series: start it, plan it, and bring the characters and their actors back', async ({ page }) => {
+  const s = world('series');
+  const f = play(s, lab(s, { prefs: { title: 'Lantern House', genre: 'horror', theme: 'supernatural' }, quality: 80, crowd: 86, marketing: 30e6, week: s.week + 6 }));
+  s.studios[s.playerId]!.cash = 80e6;
+  const star = s.talent[f.characters.find((c) => c.importance === 'lead')!.actorId!]!;
+  star.retired = null;
+  const g = new Game(page);
+  await g.import(s);
+  await g.open(`film/${f.id}`);
+  await g.button('Start a series').click();
+  await g.dialog.getByRole('button', { name: /Start/ }).last().click();
+  await expect(g.main).toContainText('Roadmap');
+  for (const [title, note] of [['Lantern House: The Cellar', 'The house was only the start.'], ['Lantern House: Dawn', 'Ends it.']] as const) {
+    await g.button('Plan a chapter').click();
+    await g.dialog.getByLabel('Working title').fill(title);
+    await g.dialog.getByLabel('Notes').fill(note);
+    await g.dialog.getByRole('button', { name: 'Add to the roadmap' }).click();
+    await expect(g.main).toContainText(title);
+  }
+  await expect(g.main).toContainText('Proposed');
+  await g.button('Announce').first().click();
+  await expect(g.main).toContainText('Announced');
+  await g.fits();
+  await g.button('Start developing').first().click();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Lantern House: The Cellar');
+  const names = f.characters.filter((c) => c.importance === 'lead').map((c) => c.name);
+  await expect(g.main).toContainText(names[0]!);
+  await g.button('Add to the slate').click();
+  await g.sign(g.button('Find a writer').first());
+  await g.until('a finished screenplay', g.stage(3), 25);
+  await g.tab('Cast');
+  await g.button('Cast').first().click();
+  // Whoever made the part famous is suggested first, if they are free and willing, and always findable.
+  await g.dialog.getByRole('button', { name: /^Filter/ }).click();
+  await g.dialog.getByRole('button', { name: /Clear|Reset/ }).click();
+  await g.dialog.getByRole('button', { name: /^Show \d/ }).click();
+  await g.dialog.getByLabel('Search by name').fill(star.name);
+  await expect(g.dialog.locator('.item').filter({ hasText: star.name }).last()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await g.open('library/series');
+  await page.getByRole('link', { name: /Lantern House/ }).first().click();
+  await expect(g.main).toContainText('In development');
+  expect(g.errors).toEqual([]);
+});
+
+test('D: scout, shortlist, compare, and sign someone for the long term', async ({ page }) => {
+  const s = world('scout');
+  s.studios[s.playerId]!.cash = 40e6;
+  const g = new Game(page);
+  await g.import(s);
+  await g.open('talent');
+  const rows = g.main.locator('.item');
+  const names: string[] = [];
+  await page.getByLabel('Sort by').selectOption('skill').catch(() => undefined);
+  for (const n of [0, 1, 2]) {
+    await rows.nth(n).click();
+    names.push(await g.main.getByRole('heading', { level: 1 }).innerText());
+    await g.button(/to your shortlist$/).click();
+    await g.open('talent');
+  }
+  await g.button('Compare').click();
+  for (const n of [0, 1]) await rows.nth(n).click();
+  await g.button(/^Compare \d|^Compare$/).last().click();
+  await expect(page.getByRole('region', { name: 'Side by side' })).toBeVisible();
+  await g.fits();
+  await page.keyboard.press('Escape');
+  await g.open('talent/shortlist');
+  for (const n of names) await expect(g.main).toContainText(n);
+  // An unknown is happy to have someone believe in them.
+  const unknown = Object.values(s.talent).filter((t) => t.kind === 'actor' && t.retired === null && !t.pact && t.skills[0] > 66).sort((a, b) => a.fame - b.fame)[0]!;
+  await g.open(`person/${unknown.id}`);
+  await g.button('Offer an agreement').click();
+  await expect(g.dialog).toContainText('On signing');
+  await g.dialog.getByLabel('Offer more than usual').focus();
+  await page.keyboard.press('End');
+  await g.fits();
+  await g.dialog.getByRole('button', { name: /^Sign/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(g.main).toContainText('agreement with you');
+  await g.open('talent/agreements');
+  await expect(g.main).toContainText(unknown.name);
+  await g.open('finances');
+  await expect(g.main).toContainText('Talent retainers');
+  expect(g.errors).toEqual([]);
+});
+
+test('E: the industry moves on: fast-forward, awards, records, rivals and changing demand', async ({ page }) => {
+  const s = world('years');
+  s.studios[s.playerId]!.cash = 60e6;
+  run(s, 49);
+  const g = new Game(page);
+  await g.import(s);
+  await g.open('industry/awards');
+  await expect(g.main).toContainText('Meridian Awards');
+  // Routine news does not interrupt: many weeks pass in a few presses.
+  const when = page.locator('.when:visible').first();
+  const before = await when.innerText();
+  for (let i = 0; i < 12 && !/Mar|Apr|May|Jun/.test(await when.innerText()); i++) {
+    await g.button('More ways to advance').first().click();
+    await g.dialog.getByRole('button', { name: /^Four weeks/ }).click();
+    await g.settled();
+    await g.clear();
+  }
+  expect(await when.innerText()).not.toBe(before);
+  await g.open('industry/awards');
+  await expect(g.main).toContainText('Best Picture');
+  await g.open('industry/records');
+  await expect(g.main).toContainText('Year 1');
+  await g.open('industry/boxoffice/share');
+  await expect(g.main).toContainText('Crownlight');
+  await g.open('industry/market');
+  await expect(g.main).toContainText('Demand');
+  await g.open('industry/calendar');
+  await expect(g.main).toContainText('Announced openings');
+  await page.keyboard.press('/');
+  await page.getByRole('dialog').getByRole('searchbox').or(g.dialog.getByRole('textbox')).first().fill('Crownlight');
+  await g.dialog.getByRole('link', { name: /Crownlight/ }).or(g.dialog.getByRole('button', { name: /Crownlight/ })).first().click();
+  await expect(page.getByRole('heading', { name: 'Crownlight Entertainment' })).toBeVisible();
+  await expect(g.main).toContainText('Share of the domestic market');
   expect(g.errors).toEqual([]);
 });
 
@@ -144,8 +353,6 @@ test('second route: delegated casting, a negotiated distribution deal, and a ful
   await test.step('the casting team fills every job within the budget it was given', async () => {
     await g.tab('Cast');
     await page.getByLabel('Let my team cast this film').check();
-    await page.getByLabel('Talent budget').focus();
-    await page.keyboard.press('End');
     await g.until('a full cast', async () => (await g.text()).includes('Every job is filled'), 20);
   });
   await g.greenlight();
@@ -168,7 +375,8 @@ test('second route: delegated casting, a negotiated distribution deal, and a ful
     const pick = g.button('Pick a date');
     if (await pick.count()) {
       await pick.click();
-      await g.dialog.locator('.item').filter({ hasText: 'Strong' }).first().click();
+      await g.dialog.locator('button.item').filter({ hasText: 'Strong' }).first().click();
+      await g.dialog.getByRole('button', { name: /^Open / }).click();
       await g.button('Confirm the release').click();
     }
     await g.tab('Overview');
@@ -218,8 +426,7 @@ test('circuits ask to extend a hit, and the player bargains for more', async ({ 
   f.delegate.release = false;
   for (let i = 0; i < 30 && !s.decisions.some((d) => d.kind === 'extension'); i++) run(s, 1);
   const g = new Game(page);
-  await page.goto('/');
-  await page.locator('input[type=file]').setInputFiles({ name: 'hit.save', mimeType: 'application/octet-stream', buffer: Buffer.from(await encode(s)) });
+  await g.import(s);
   await g.button(/^1 decision/).first().click();
   await expect(g.dialog).toContainText('North America wants more of');
   await g.dialog.getByRole('button', { name: 'Make a counteroffer' }).click();

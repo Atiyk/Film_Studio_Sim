@@ -31,6 +31,8 @@ export const REGIONS: readonly RegionDef[] = [
   { id: 'ot', name: 'Other markets', short: 'Other', domestic: false, screens: 5_000, ticketPrice: 10, population: 36e6, weeklyOccasions: 2.8e6, mediaCost: 0.09, distributorShare: 0.4, seasonality: 0.5 },
 ];
 export const NR = REGIONS.length;
+/** Index of the home market. */
+export const NA = 0;
 
 export interface ChainDef {
   name: string;
@@ -42,7 +44,7 @@ export interface ChainDef {
 
 /** Screen counts per region must add up to the region's inventory (checked by a test). */
 export const CHAINS: readonly ChainDef[] = [
-  { name: 'Meridian Cinemas', region: 0, screens: 14_000, specialty: 0.1 },
+  { name: 'Crestline Cinemas', region: 0, screens: 14_000, specialty: 0.1 },
   { name: 'Grand Avenue Theatres', region: 0, screens: 11_500, specialty: 0.15 },
   { name: 'Starling Multiplex', region: 0, screens: 9_500, specialty: 0.05 },
   { name: 'Harbor & Pine', region: 0, screens: 7_000, specialty: 0.35 },

@@ -1,5 +1,6 @@
 import type { Genre } from '../config/genres';
 import type { Rng } from '../rng';
+import type { Character } from '../types';
 
 const WHO: Record<string, string[]> = {
   romance: ['a florist who has given up on weddings', 'a letter writer for hire'], friendship: ['a bus driver with one true friend', 'the last member of a childhood gang'],
@@ -39,7 +40,41 @@ const TWIST: Record<string, string[]> = {
   risefall: ['{b} is there for the climb. The fall is another matter.'], reconciliation: ['{b} has not called in nine years. Tonight the phone rings.'], portrait: ['The camera catches what the headlines missed.'], investigation: ['Each interview contradicts the last.'],
 };
 
-export function synopsis(rng: Rng, genre: Genre, theme: string, structure: string, cast: string[]): string {
+/**
+ * Premises refer to characters by id, written {#12}, and are given names only when shown. Renaming or
+ * replacing a character therefore can never leave an old name behind.
+ */
+export const mention = (id: number) => `{#${id}}`;
+export const TOKENS = /\{#(\d+)\}/g;
+type Named = Pick<Character, 'id' | 'name'>;
+export const synopsisText = (text: string, cast: readonly Named[]): string => text.replace(TOKENS, (_, id: string) => cast.find((c) => c.id === Number(id))?.name ?? 'someone new').replace(/^someone new/, 'Someone new');
+/** Turns names the player typed back into references. */
+export function linkNames(text: string, cast: readonly Named[]): string {
+  let out = text;
+  for (const c of cast.slice().sort((a, b) => b.name.length - a.name.length)) {
+    if (c.name.trim().length < 2) continue;
+    const safe = c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${safe}(?![\\p{L}\\p{N}])`, 'gu'), mention(c.id));
+  }
+  return out;
+}
+/** Points references to people who have left the story at whoever took their place. */
+export function relink(text: string, before: readonly Character[], after: readonly Character[]): string {
+  const used = new Set([...text.matchAll(TOKENS)].map((m) => Number(m[1])).filter((id) => after.some((c) => c.id === id)));
+  return text.replace(TOKENS, (all, raw: string) => {
+    const id = Number(raw);
+    if (after.some((c) => c.id === id)) return all;
+    const old = before.find((c) => c.id === id);
+    const free = after.filter((c) => !used.has(c.id));
+    const next = free.find((c) => c.archetype === old?.archetype) ?? free.find((c) => c.importance === old?.importance) ?? free[0] ?? after[0];
+    if (!next) return 'someone new';
+    used.add(next.id);
+    return mention(next.id);
+  });
+}
+
+export function synopsis(rng: Rng, genre: Genre, theme: string, structure: string, people: readonly Pick<Character, 'id'>[]): string {
+  const cast = people.map((c) => mention(c.id));
   const who = rng.pick(WHO[theme]!);
   const [a = 'Someone', b = 'a stranger', c = b] = cast;
   const goal = rng.pick(GOAL[genre]);

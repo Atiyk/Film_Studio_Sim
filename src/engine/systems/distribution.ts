@@ -1,6 +1,6 @@
 import { BAL } from '../config/balance';
 import { CHAINS_BY_REGION, NR, REGIONS } from '../config/regions';
-import { activeFilms, bumpRel, chainId, newId, relValue, rngFor, sum, vec } from '../core';
+import { activeFilms, bumpRel, chainId, newId, productionCost, relValue, rngFor, sum, vec } from '../core';
 import { clamp, noise01, noiseN, type Rng } from '../rng';
 import type { Deal, DealTerms, DistributionOffer, Distributor, ExhibitionOffer, Film, GameState, Release } from '../types';
 import { forecast, marketHeat, payProducer, seasonDemand, splitAcrossCircuits } from './boxoffice';
@@ -61,7 +61,10 @@ export function bidsFor(s: GameState, f: Film, rng: Rng): DistributionOffer[] {
   for (const d of Object.values(s.distributors)) {
     if (d.studioId === studio.id) continue;
     const owner = d.studioId !== null ? s.studios[d.studioId]! : null;
-    if (owner?.closed) continue;
+    if (owner && (owner.closed !== null || owner.isPlayer)) continue;
+    // A company with a full slate of its own has only so many openings a year for other people's films.
+    d.pickups = d.pickups.filter((w) => s.week - w < 52);
+    if (d.pickups.length >= d.acquire) continue;
     const regions = d.regions.filter((r) => open.includes(r));
     if (!regions.length) continue;
     // Each buyer misjudges a film in its own way, consistently.
@@ -69,9 +72,10 @@ export function bidsFor(s: GameState, f: Film, rng: Rng): DistributionOffer[] {
     const taste = 1 + d.genreBias[genreIdx(f.genre)]! * 0.25 + d.prestigeTaste * clamp((rec.critics - 60) / 40, -0.6, 1) * 0.5;
     const rel = relValue(s, d.id, studio.id);
     const plan = planRelease(s, f, regions, Math.min(d.maxMarketing, Math.max(1e6, d.cash * 0.35 + 2e6)), read * taste * 0.92);
-    const need = d.kind === 'major' ? 15e6 : d.kind === 'specialty' ? 1.3e6 : d.kind === 'boutique' ? 0.12e6 : 0.05e6;
+    const need = d.kind === 'major' ? 22e6 / (1 + d.acquire * 0.4) : d.kind === 'specialty' ? 1.3e6 : d.kind === 'boutique' ? 0.12e6 : 0.05e6;
     if (plan.receipts < need * (1 - rel / 260)) continue;
     if (d.kind === 'boutique' && plan.receipts > 40e6) continue;
+    if (d.acquire < 1) continue;
     const margin = plan.receipts / Math.max(1, plan.marketing);
     if (margin < 1.05) continue;
     const appetite = clamp(0.25 + Math.log(plan.receipts / need) * 0.3 + rel / 200 + (taste - 1) * 0.6, 0, 0.95);
@@ -81,9 +85,11 @@ export function bidsFor(s: GameState, f: Film, rng: Rng): DistributionOffer[] {
     const feePct = clamp(limitFee + rng.range(0.02, 0.065), 0.12, 0.42);
     const limitMarketing = plan.marketing * rng.range(1.05, 1.3);
     const net = Math.max(0, plan.receipts * (1 - feePct) - plan.marketing);
-    const hot = clamp(0.12 + (rec.critics - 58) / 65 + (margin - 2) / 10 + studio.commercial / 400, 0, 0.6);
-    const limitMg = net * clamp(hot + 0.15, 0, 0.6);
-    const mg = roundMoney(net * hot * rng.range(0.45, 0.85));
+    const hot = clamp(0.12 + (rec.critics - 58) / 65 + (margin - 2) / 10 + studio.commercial / 400 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.12, 0, 0.6);
+    // Nobody advances many times what a film cost to make. The rest is earned in theatres, or not at all.
+    const cap = BAL.distribution.advanceCap * productionCost(f) + BAL.distribution.advanceBase;
+    const limitMg = Math.min(cap, net * clamp(hot + 0.15, 0, 0.6));
+    const mg = roundMoney(Math.min(cap * 0.7, net * hot * rng.range(0.45, 0.85)));
     const reach = vec();
     for (const r of regions) reach[r] = idealScreens(plan.opening[r]!, r, d.leverage);
     const terms: DealTerms = {
@@ -158,6 +164,7 @@ export function acceptDistribution(s: GameState, o: DistributionOffer): Deal {
   const deal: Deal = { ...o.terms, regions: o.terms.regions.filter((r) => !dealFor(f, r)), distributorId: o.distributorId, signedWeek: s.week, receipts: 0, marketingSpent: 0, paidToProducer: 0, ancillary: 0 };
   o.status = 'accepted';
   f.deals.push(deal);
+  s.distributors[o.distributorId]!.pickups.push(s.week);
   payProducer(s, f, deal); // pays any minimum guarantee
   bumpRel(s, o.distributorId, f.studioId, 5, 1);
   for (const x of s.distributionOffers) {
@@ -198,6 +205,8 @@ export function scoreWeek(s: GameState, f: Film, week: number): WeekScore {
   return { week, season, fit, rivals, score: (season * fit) / (1 + pressure * 0.62) };
 }
 export function pickReleaseWeek(s: GameState, f: Film, from: number, span: number, skill: number, rng: Rng): number {
+  // Nothing opens before the first week of Year 1.
+  from = Math.max(from, s.week < 0 ? 0 : from);
   let best = from;
   let v = -1;
   for (let w = from; w < from + span; w++) {
@@ -233,14 +242,17 @@ export function bookingLeverage(s: GameState, f: Film, r: number, d: Distributor
   return clamp((d ? d.leverage * 0.62 : st.commercial / 170 + st.recognition / 500) + rel / 330 + (f.franchiseId ? (s.franchises[f.franchiseId]!.popularity / 100) * 0.15 : 0) + clamp(((f.reception?.critics ?? 50) - 60) / 250, 0, 0.15) + marketHeat(s, f) * 0.05, 0, 1);
 }
 
+/** Most screens the circuits of a region could still commit to this film. The same sum used when a booking is made. */
+export const screensOpen = (s: GameState, f: Film, r: number, week: number, weeks: number) => sum(splitAcrossCircuits(s, f, r, Infinity, week, weeks));
+
 /** Books a region outright. Used for distributors and AI studios, and to execute an accepted offer. */
-export function bookRegion(s: GameState, f: Film, r: number, screens: number, share: number, weeks: number): number {
+export function bookRegion(s: GameState, f: Film, r: number, screens: number, share: number, weeks: number, floor = Math.floor(screens * BAL.exhibition.guaranteeFloor)): number {
   const rel = f.release!;
   const split = splitAcrossCircuits(s, f, r, screens, rel.week, weeks);
   CHAINS_BY_REGION[r]!.forEach((c, i) => (rel.promised[c] = split[i]!));
   const got = sum(split);
   rel.bookings = rel.bookings.filter((b) => b.region !== r);
-  if (got > 0) rel.bookings.push({ region: r, share, openingScreens: got, guaranteeWeeks: weeks, until: rel.week + weeks, base: got, fullWeek: rel.week, floor: Math.floor(got * BAL.exhibition.guaranteeFloor), closed: false });
+  if (got > 0) rel.bookings.push({ region: r, share, openingScreens: got, guaranteeWeeks: weeks, until: rel.week + weeks, base: got, fullWeek: rel.week, floor: Math.min(got, floor), closed: false });
   return got;
 }
 /** Books every region that has a seller. Returns the share of the wanted domestic screens that was available. */
@@ -281,18 +293,22 @@ export function circuitOffers(s: GameState, f: Film): ExhibitionOffer[] {
     const u = noise01(s.seedNum, f.id, r, 61);
     const read = Math.exp((u - 0.5) * 0.7) * (1 - Math.min(5, rel.moves) * 0.08);
     const ideal = idealScreens(fc.opening[r]! * read, r, lev);
-    const room = sum(splitAcrossCircuits(s, f, r, ideal * 1.35, rel.week, 2));
+    const weeks = guaranteeWeeks(f, ideal, r);
+    // Only screens that are free for the whole run are put on the table.
+    const room = Math.min(Math.round(ideal * 1.35), screensOpen(s, f, r, rel.week, weeks + 2));
     const [lo, hi] = REGIONS[r]!.domestic ? BAL.exhibition.shareBounds.domestic : BAL.exhibition.shareBounds.international;
     const limitShare = clamp(REGIONS[r]!.distributorShare + (lev - 0.3) * 0.11, lo, hi);
-    const weeks = guaranteeWeeks(f, ideal, r);
     const base = { id: newId(s), filmId: f.id, region: r, kind: 'opening' as const, countered: false, expires: rel.week, note: '' };
-    if (fc.opening[r]! * read < 90 || room < BAL.exhibition.minScreens) {
-      out.push({ ...base, screens: 0, share: 0, weeks: 0, limitScreens: 0, limitShare: 0, limitWeeks: 0, status: 'withdrawn', note: 'No circuit here will book it. Too few people are expected to turn up. A bigger campaign, or a better fit for how you sell it, could change that.' });
+    if (fc.opening[r]! * read < BAL.exhibition.minScreens * BAL.exhibition.dropTickets * 7 || room < BAL.exhibition.minScreens) {
+      out.push({ ...base, screens: 0, share: 0, weeks: 0, floor: 0, limitScreens: 0, limitShare: 0, limitWeeks: 0, limitFloor: 0, status: 'withdrawn', note: 'No circuit here will book it. Too few people are expected to turn up. A bigger campaign, or a better fit for how you sell it, could change that.' });
       continue;
     }
+    const screens = Math.min(room, Math.max(BAL.exhibition.minScreens, Math.round(ideal * 0.82)));
     out.push({
       ...base,
-      screens: Math.min(room, Math.max(BAL.exhibition.minScreens, Math.round(ideal * 0.82))),
+      screens,
+      floor: Math.floor(screens * BAL.exhibition.guaranteeFloor),
+      limitFloor: Math.round((BAL.exhibition.guaranteeFloor + 0.06 + lev * 0.28) * 1000) / 1000,
       share: Math.round(clamp(limitShare - 0.02 - u * 0.02, lo, hi) * 200) / 200,
       weeks,
       limitScreens: Math.min(room, Math.round(ideal * (1.02 + lev * 0.3))),
@@ -304,16 +320,19 @@ export function circuitOffers(s: GameState, f: Film): ExhibitionOffer[] {
   return out;
 }
 
-export function counterExhibition(s: GameState, o: ExhibitionOffer, ask: { screens: number; share: number; weeks: number }): ExhibitionOffer['status'] {
+export function counterExhibition(s: GameState, o: ExhibitionOffer, ask: { screens: number; share: number; weeks: number; floor?: number }): ExhibitionOffer['status'] {
   if (o.countered || o.status !== 'open') throw new Error('The circuits have already answered.');
   const rng = rngFor(s, 'negotiation');
   const f = s.films[o.filmId]!;
   const [lo, hi] = REGIONS[o.region]!.domestic ? BAL.exhibition.shareBounds.domestic : BAL.exhibition.shareBounds.international;
-  ask = { screens: Math.round(Math.max(1, ask.screens)), share: clamp(ask.share, lo, hi), weeks: clamp(Math.round(ask.weeks), 1, 8) };
+  // The guaranteed minimum is judged as a share of the opening count, so asking for more screens does not hide it.
+  const kept = clamp((ask.floor ?? (o.floor / Math.max(1, o.screens)) * ask.screens) / Math.max(1, ask.screens), 0, 1);
+  const want = { screens: Math.round(Math.max(1, ask.screens)), share: clamp(ask.share, lo, hi), weeks: clamp(Math.round(ask.weeks), 1, 8) };
   o.countered = true;
-  const strain = Math.max(0, ask.screens / Math.max(1, o.limitScreens) - 1) / 0.35 + Math.max(0, ask.share - o.limitShare) / 0.025 + Math.max(0, ask.weeks - o.limitWeeks) * 0.6;
+  const strain = Math.max(0, want.screens / Math.max(1, o.limitScreens) - 1) / 0.35 + Math.max(0, want.share - o.limitShare) / 0.025 + Math.max(0, want.weeks - o.limitWeeks) * 0.6 + Math.max(0, kept - o.limitFloor) / 0.18;
   if (strain <= 0.001) {
-    Object.assign(o, ask);
+    Object.assign(o, want);
+    o.floor = Math.round(want.screens * kept);
     o.status = 'final';
     o.note = 'The circuits agree to your terms.';
   } else if (rng.chance(clamp(0.08 + strain * 0.2, 0.05, 0.92))) {
@@ -322,13 +341,43 @@ export function counterExhibition(s: GameState, o: ExhibitionOffer, ask: { scree
     for (const c of CHAINS_BY_REGION[o.region]!) bumpRel(s, f.studioId, chainId(c), -3);
   } else {
     const k = rng.range(0.3, 0.8);
-    o.screens = Math.round(o.screens + (Math.min(o.limitScreens, ask.screens) - o.screens) * k);
-    o.share = Math.round((o.share + (Math.min(o.limitShare, ask.share) - o.share) * k) * 200) / 200;
-    o.weeks = Math.round(o.weeks + (Math.min(o.limitWeeks, ask.weeks) - o.weeks) * k);
+    const held = o.floor / Math.max(1, o.screens);
+    o.screens = Math.round(o.screens + (Math.min(o.limitScreens, want.screens) - o.screens) * k);
+    o.share = Math.round((o.share + (Math.min(o.limitShare, want.share) - o.share) * k) * 200) / 200;
+    o.weeks = Math.round(o.weeks + (Math.min(o.limitWeeks, want.weeks) - o.weeks) * k);
+    o.floor = Math.floor(o.screens * (held + (Math.min(o.limitFloor, kept) - held) * k));
     o.status = 'final';
     o.note = 'Their last offer.';
   }
   return o.status;
+}
+
+/**
+ * Open offers follow what the circuits still have. When another film takes screens, the offer says so
+ * before anyone accepts it, and an accepted offer is always booked in full.
+ */
+export function refreshOffer(s: GameState, o: ExhibitionOffer): boolean {
+  if (o.status !== 'open' && o.status !== 'final') return false;
+  const f = s.films[o.filmId]!;
+  const rel = f.release;
+  if (!rel) return false;
+  const open = screensOpen(s, f, o.region, o.kind === 'opening' ? rel.week : s.week, o.weeks);
+  if (open >= o.screens) return false;
+  const was = o.screens;
+  if (open < 1) {
+    o.status = 'withdrawn';
+    o.note = 'Other films have taken every screen. Try another date.';
+    return true;
+  }
+  o.floor = Math.floor((o.floor / Math.max(1, was)) * open);
+  o.screens = open;
+  o.limitScreens = Math.min(o.limitScreens, open);
+  o.note = `Other films booked some of these screens. The offer is now ${open.toLocaleString('en-US')}, down from ${was.toLocaleString('en-US')}.`;
+  return true;
+}
+/** What moving to another week does to theatres already under contract. Shown before the move and applied as shown. */
+export function rebooking(s: GameState, f: Film, week: number): { region: number; had: number; open: number }[] {
+  return (f.release?.bookings ?? []).map((b) => ({ region: b.region, had: b.openingScreens, open: Math.min(b.openingScreens, screensOpen(s, f, b.region, week, b.guaranteeWeeks)) }));
 }
 
 /** Films whose commitment has ended face the circuits again. Returns films whose run is over everywhere. */
@@ -359,7 +408,7 @@ export function reviewRuns(s: GameState, running: Film[], askPlayer: (f: Film, r
   }
   return done;
 }
-export function extendRun(s: GameState, f: Film, r: number, screens: number, weeks: number, from: number): void {
+export function extendRun(s: GameState, f: Film, r: number, screens: number, weeks: number, from: number, floor = Math.floor(screens * BAL.exhibition.guaranteeFloor)): void {
   const rel = f.release!;
   const b = rel.bookings.find((x) => x.region === r)!;
   // Free this film's own hold first, then contract the new screens out of what the circuits have left.
@@ -374,5 +423,5 @@ export function extendRun(s: GameState, f: Film, r: number, screens: number, wee
   b.base = got;
   b.fullWeek = from;
   b.until = from + weeks;
-  b.floor = Math.floor(got * BAL.exhibition.guaranteeFloor);
+  b.floor = Math.min(got, floor);
 }

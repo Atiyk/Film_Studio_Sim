@@ -3,13 +3,14 @@ import { NG } from '../config/genres';
 import { CHAINS_BY_REGION, NR, REGIONS } from '../config/regions';
 import { bumpRel, chainId, domestic, filmCost, filmProfit, international, news, receive, rngFor, sum } from '../core';
 import { clamp } from '../rng';
-import type { Deal, Film, GameState } from '../types';
+import type { Deal, Film, GameState, Studio } from '../types';
 import { payProducer } from './boxoffice';
 import { deactivate } from './film';
 import { genreIdx, regionShare } from './filmmath';
 import { canFound, foundFranchise, franchiseResult } from './franchise';
 import { noteResult } from './market';
 import { careerEffects } from './talent';
+import { careerNews } from './events';
 import { money } from './production';
 
 export function openingNews(s: GameState, f: Film): void {
@@ -46,6 +47,11 @@ export function studioResult(s: GameState, f: Film): void {
   for (let i = 0; i < NG; i++) st.identity.genre[i] = clamp(st.identity.genre[i]! * 0.93 + (i === g ? 0.16 * (0.35 + liked) : f.genre2 && i === genreIdx(f.genre2) ? 0.05 * liked : 0), 0, 1);
   for (const k in st.identity.theme) if ((st.identity.theme[k]! *= 0.93) < 0.03) delete st.identity.theme[k];
   st.identity.theme[f.theme] = clamp((st.identity.theme[f.theme] ?? 0) + 0.16 * (0.35 + liked), 0, 1);
+  // A name for a particular kind of film comes only from films people liked, and fades slowly. Several can be held at once.
+  const pair = `${f.genre}|${f.theme}`;
+  for (const k in st.identity.pair) if (k !== pair && (st.identity.pair[k] = Math.round(st.identity.pair[k]! * 975) / 1000) < 0.03) delete st.identity.pair[k];
+  const loved = clamp((rec.audience - 6.3) / 2.2, 0, 1) * (0.4 + size * 0.6);
+  if (loved > 0) st.identity.pair[pair] = Math.round(clamp((st.identity.pair[pair] ?? 0) + loved * 0.34, 0, 1) * 1000) / 1000;
   st.talentStanding = clamp(st.talentStanding + f.environment * 3 + clamp(roi, -0.5, 1) * 0.6, 0, 100);
   if (gross > 1e6) {
     const share = regionShare(f.gross);
@@ -73,7 +79,7 @@ function homeValue(f: Film, gross: number, deals: (HomeTerms & { spent: number; 
   const aud = f.reception?.audience ?? 5.5;
   const cr = f.reception?.critics ?? 45;
   const love = clamp(0.38 + (aud - 5) * 0.27 + (cr - 45) / 150, 0.15, 2.2);
-  const size = f.scope === 'epic' ? 6 : f.scope === 'moderate' ? 2.9 : 2.3;
+  const size = f.scope === 'epic' ? 6 : f.scope === 'moderate' ? 2.6 : 1.5;
   const evergreen = f.genre === 'documentary' ? 1.6 : [f.theme, f.theme2].includes('christmas') ? 1.35 : f.format === 'animation' ? 1.25 : 1;
   // Home value grows more slowly than the box office.
   const value = (A.base * size + A.perGross * Math.pow(gross, 0.94) * 3.05) * love * evergreen;
@@ -92,16 +98,21 @@ export const projectedAncillary = (f: Film) => homeValue(f, sum(f.gross), f.deal
 /** The same estimate before a release, for weighing theatres against a flat digital sale. */
 export const expectedHome = (f: Film, gross: number, receipts: number, terms: HomeTerms | null) => homeValue(f, gross, terms ? [{ ...terms, spent: terms.marketing, receipts }] : []);
 
+/** How much of a film's home income should have arrived by a given week. */
+export function libraryBy(L: NonNullable<Film['library']>, week: number): number {
+  const span = BAL.ancillary.years * 52;
+  const t = week - L.start + 4;
+  if (week < L.start) return 0;
+  return Math.round(L.total * (t >= span ? 1 : (1 - Math.exp(-t / 55)) / (1 - Math.exp(-span / 55))));
+}
 /** Library income arrives every four weeks, steeply at first, then a long tail. */
 export function stepLibrary(s: GameState): void {
   if (s.week % 4 !== 0) return;
-  const span = BAL.ancillary.years * 52;
   for (const f of Object.values(s.films)) {
     const L = f.library;
     if (!L || L.paid >= L.total || s.week < L.start) continue;
     const t = s.week - L.start + 4;
-    const curve = t >= span ? 1 : (1 - Math.exp(-t / 55)) / (1 - Math.exp(-span / 55));
-    const due = Math.round(L.total * curve) - L.paid;
+    const due = libraryBy(L, s.week) - L.paid;
     if (due <= 0) continue;
     L.paid += due;
     receive(s, f, due, 'ancillary', t <= 26 ? 'Digital and home release' : t <= 104 ? 'Streaming and television' : 'Library licensing');
@@ -133,8 +144,9 @@ export function closeRun(s: GameState, f: Film): void {
     const r = f.gross.indexOf(Math.max(...f.gross));
     news(s, { kind: 'hit', text: `${f.title} found its real audience in ${REGIONS[r]!.name}, which supplied ${Math.round((f.gross[r]! / gross) * 100)}% of its gross.`, ...base, weight: 1 });
   }
+  careerNews(s, f);
   // Rival studios turn their own successes into series.
-  if (st.ai && canFound(s, f) && gross > 200e6 && f.reception!.audience > 6.6 && rngFor(s, 'ai').chance(0.24)) {
+  if (st.ai && canFound(s, f) && gross > Math.max(60e6, all * 3) && f.reception!.audience > 6.6 && rngFor(s, 'ai').chance(0.1 + st.ai.series * 0.35)) {
     const fr = foundFranchise(s, f);
     news(s, { kind: 'franchise', text: `${st.name} plans to build a series around ${f.title}.`, ...base, franchiseId: fr.id, weight: 2 });
   }
@@ -145,4 +157,10 @@ export function digitalValue(s: GameState, f: Film): number {
   const c = f.craft!;
   const base = { contained: 0.85e6, moderate: 4e6, epic: 13e6 }[f.scope];
   return Math.round((base * clamp(0.45 + (c.crowd - 45) / 28, 0.3, 1.9) * clamp(0.8 + (f.reception!.critics - 50) / 180, 0.5, 1.2) * (0.85 + s.market.genre[genreIdx(f.genre)]! * 0.15)) / 1000) * 1000;
+}
+
+/** What a buyer pays in a hurry for everything a studio's films still have to earn at home. */
+export function libraryValue(s: GameState, st: Studio): number {
+  const left = Object.values(s.films).filter((f) => f.studioId === st.id && f.library && f.library.total > f.library.paid).map((f) => f.library!.total - f.library!.paid);
+  return Math.round(sum(left) * 0.7 + left.length * 120_000);
 }

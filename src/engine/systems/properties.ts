@@ -2,7 +2,7 @@ import { GENRES, GENRE_LIST, type Genre } from '../config/genres';
 
 
 import { newId, player, rngFor, spend, sum } from '../core';
-import { type Concept, generateConcept } from '../gen/concept';
+import { type Concept, generateConcept, newPremise } from '../gen/concept';
 import { personName } from '../gen/names';
 import { movieTitle } from '../gen/titles';
 import { clamp, type Rng } from '../rng';
@@ -33,6 +33,8 @@ export function makeProperty(s: GameState, rng: Rng, want: { genre?: Genre; qual
     kind,
     title,
     synopsis: c.synopsis,
+    characters: c.characters,
+    relations: c.relations,
     genre,
     genre2: c.genre2,
     theme: c.theme,
@@ -108,6 +110,8 @@ export const OPTION_WEEKS = 52;
 /** Turns owned material into a project. Finished scripts skip straight to packaging. */
 export function developProperty(s: GameState, rng: Rng, p: Property, studioId: number, price: number): Film {
   const c: Concept = generateConcept(s, rng, { title: p.title, synopsis: p.synopsis, genre: p.genre, genre2: p.genre2, theme: p.theme, theme2: p.theme2, tone: p.tone, structure: p.structure, scope: p.scope, source: p.kind === 'franchise' ? 'franchise' : p.kind });
+  if (p.characters?.length) Object.assign(c, { characters: p.characters.map((x) => ({ ...x })), relations: (p.relations ?? []).map((x) => ({ ...x })) });
+  else c.synopsis = newPremise(rng, c);
   const f = createFilm(s, studioId, c);
   f.art = p.id;
   spend(s, f, 'rights', price);

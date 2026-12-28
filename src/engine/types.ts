@@ -48,6 +48,8 @@ export interface Talent {
   /** Career interruption: unavailable until this week. */
   awayUntil: number;
   log: { week: number; text: string }[];
+  /** Long-term agreement in force, if any. */
+  pact: number | null;
   /** Skill snapshot a year ago, for trend arrows. */
   prev: [number, number, number, number, number];
 }
@@ -166,6 +168,40 @@ export interface Campaign {
   mismatch: number;
   /** Effective dollars delivered so far, per region. */
   reach: RegionVec;
+  /** Lift or drag on interest from what has happened during the campaign, per region. Log scale. */
+  buzz: RegionVec;
+  log: CampaignEvent[];
+}
+export interface CampaignEvent {
+  week: number;
+  kind: 'viral' | 'trailer' | 'interview' | 'region' | 'reactions' | 'conversion' | 'audience' | 'spend' | 'cut';
+  text: string;
+  good: boolean;
+}
+/** A dated estimate of a release, kept so results are compared with what was known at the time. */
+export interface Forecast {
+  week: number;
+  /** early: before a release plan. plan: with a campaign and date. booked: with theatres under contract. final: opening day. */
+  kind: 'early' | 'plan' | 'booked' | 'final';
+  /** First-week and lifetime gross, worldwide, in dollars. */
+  opening: number;
+  total: number;
+  /** First week in North America. */
+  domestic: number;
+  marketing: number;
+  screens: number;
+  /** Half-width of the range, as a fraction. */
+  spread: number;
+  /** What changed since the last one. */
+  why: string;
+}
+/** One week of audience tracking before and during a release. */
+export interface Tracking {
+  week: number;
+  /** North America, then the rest of the world by population. */
+  aware: [number, number];
+  want: [number, number];
+  spent: number;
 }
 
 export interface DealTerms {
@@ -210,12 +246,18 @@ export interface ExhibitionOffer {
   filmId: number;
   region: number;
   kind: 'opening' | 'extension';
+  /** The player asked for more screens during a run. Saying no leaves the run as it was. */
+  extra?: true;
   screens: number;
   share: number;
+  /** Length of the guaranteed run. */
   weeks: number;
+  /** Fewest screens the circuits must keep for the whole guaranteed run. */
+  floor: number;
   limitScreens: number;
   limitShare: number;
   limitWeeks: number;
+  limitFloor: number;
   countered: boolean;
   status: 'open' | 'final' | 'accepted' | 'withdrawn' | 'declined';
   expires: number;
@@ -280,7 +322,11 @@ export interface Incident {
   good: boolean;
 }
 
+/** How the studio's own staff should sell a film. */
+export type ReleaseStyle = 'return' | 'awareness' | 'conservative' | 'international' | 'awards';
+
 export interface FilmDelegation {
+  writing: boolean;
   casting: boolean;
   production: boolean;
   release: boolean;
@@ -291,6 +337,7 @@ export interface Film {
   /** Seeds the poster, so a film keeps the art it was shown with before it had an id. */
   art?: number;
   title: string;
+  /** Mentions characters by id. Show it with synopsisText(). */
   synopsis: string;
   studioId: number;
   stage: Stage;
@@ -350,7 +397,7 @@ export interface Film {
   franchiseId: number | null;
   mode: FranchiseMode | null;
   baseTitle: string | null;
-  awards: { year: number; category: string; talentId: number | null; won: boolean }[];
+  awards: { show: AwardShow; year: number; category: string; talentId: number | null; won: boolean }[];
   awardPush: number;
   /** Talent budget given to delegated casting. */
   purse: number;
@@ -360,17 +407,42 @@ export interface Film {
   /** Film predates the simulated record; its box office is a summary. */
   archival?: boolean;
   castStrategy: CastStrategy;
+  releaseStyle: ReleaseStyle;
+  /** Region whose industry and language the film comes from. 0 is North America. */
+  origin: number;
+  /** The rest of the production budget: what is set aside for the script and the people. */
+  people: PeopleBudget;
+  /** Total production budget the player approved. Nothing may push spending past it without asking. */
+  authorized: number | null;
+  forecasts: Forecast[];
+  tracking: Tracking[];
 }
-export type CastStrategy = 'balanced' | 'craft' | 'stars' | 'discovery';
+export interface PeopleBudget {
+  development: number;
+  director: number;
+  cast: number;
+}
+export type CastStrategy = 'balanced' | 'craft' | 'stars' | 'discovery' | 'thrift';
 
 export interface StudioIdentity {
   /** What the studio has actually released, decayed. Drives audience and talent perceptions. */
   genre: number[];
   theme: Record<string, number>;
+  /** Genre and theme together, such as "comedy|romance". Built only by films people liked. */
+  pair: Record<string, number>;
 }
 
 export interface AiProfile {
   archetype: string;
+  plan: string;
+  /** Domestic distribution share the trade expected at the start, percent. Shown until there are results. */
+  share: number;
+  releases: [number, number];
+  range: [number, number];
+  themes: string[];
+  animation: number;
+  adapt: number;
+  series: number;
   /** Target films per year. */
   slate: number;
   budgetMu: number;
@@ -404,6 +476,8 @@ export interface Studio {
   regional: RegionVec;
   recognition: number;
   identity: StudioIdentity;
+  /** Home region. */
+  home: number;
   /** Distribution arm, if any. */
   distributorId: number | null;
   ai: AiProfile | null;
@@ -423,6 +497,9 @@ export interface Distributor {
   fee: number;
   maxMarketing: number;
   cash: number;
+  /** Films a year it is willing to pick up, and the weeks it last did. */
+  acquire: number;
+  pickups: number[];
 }
 
 export interface FranchiseCharacter {
@@ -457,6 +534,65 @@ export interface Franchise {
   concluded: boolean;
 }
 
+/** One planned chapter on a series roadmap. */
+export interface RoadmapItem {
+  id: number;
+  franchiseId: number;
+  mode: FranchiseMode;
+  title: string;
+  note: string;
+  /** Hoped-for release week. */
+  target: number;
+  announced: boolean;
+  filmId: number | null;
+  status: 'planned' | 'started' | 'cancelled';
+  created: number;
+}
+
+/** A long-term arrangement between a studio and a person. */
+export interface Agreement {
+  id: number;
+  studioId: number;
+  talentId: number;
+  kind: 'firstlook' | 'multi' | 'exclusive';
+  start: number;
+  end: number;
+  /** Paid every four weeks. */
+  retainer: number;
+  signing: number;
+  /** Films promised in a multi-picture deal, and how many are done or under way. */
+  films: number;
+  used: number[];
+  /** Price per film agreed in advance, as a multiple of the normal rate. */
+  rate: number;
+  /** Due if promised films never happen. */
+  penalty: number;
+  status: 'active' | 'ended';
+  warned: boolean;
+}
+
+/** A series someone is openly trying to sell. */
+export interface Listing {
+  id: number;
+  franchiseId: number;
+  sellerId: number;
+  ask: number;
+  floor: number;
+  created: number;
+  expires: number;
+  why: string;
+  countered: boolean;
+}
+
+/** A finished film from another producer that is looking for a distributor. */
+export interface MarketFilm {
+  filmId: number;
+  listed: number;
+  /** The producer decides at the end of this week. */
+  closes: number;
+  bid: { feePct: number; marketing: number; minimumGuarantee: number; regions: number[] } | null;
+}
+
 export interface Property {
   id: number;
   kind: 'screenplay' | 'pitch' | 'book' | 'graphic' | 'remake' | 'turnaround' | 'franchise';
@@ -484,6 +620,9 @@ export interface Property {
   writerId: number | null;
   sourceFilmId: number | null;
   franchiseId: number | null;
+  /** The people in the story, so a bought script keeps the cast its premise describes. */
+  characters?: Character[];
+  relations?: CharRelation[];
 }
 /** A property being shown to the player. */
 export interface PropertyOffer {
@@ -538,7 +677,11 @@ export type DecisionKind =
   | 'injury'
   | 'extension'
   | 'distress'
-  | 'awardpush';
+  | 'awardpush'
+  | 'campaign'
+  | 'talent'
+  | 'agreement'
+  | 'rights';
 export interface DecisionOption {
   id: string;
   label: string;
@@ -570,7 +713,11 @@ export interface Market {
   /** Genre demand multiplier around 1. */
   genre: number[];
   genreTarget: number[];
+  /** Weekly drift of each target. Changes slowly, so trends last for years. */
+  genreDrift: number[];
   theme: number[];
+  themeTarget: number[];
+  themeDrift: number[];
   /** Recent supply, decayed, measured in wide-release equivalents. */
   genreLoad: number[];
   themeLoad: number[];
@@ -578,13 +725,17 @@ export interface Market {
   comboHeat: Record<string, number>;
   /** Regional taste multiplier [region][genre]. */
   taste: number[][];
-  history: { week: number; genre: number[] }[];
+  history: { week: number; genre: number[]; theme: number[] }[];
+  /** When each genre's trend was last reported. */
+  told: number[];
   /** Slow averages of recent films. Critics and audiences grade partly against what they are used to. */
   standard: { craft: number; crowd: number };
   totalHistory: { week: number; gross: RegionVec; tickets: number; util: number }[];
 }
 
+export type AwardShow = 'meridian' | 'laurel' | 'lanterns';
 export interface AwardRecord {
+  show: AwardShow;
   year: number;
   week: number;
   categories: { name: string; nominees: { filmId: number; talentId: number | null }[]; winner: number }[];
@@ -603,7 +754,14 @@ export interface YearStats {
   gross: RegionVec;
   tickets: number;
   films: number;
+  /** Worldwide gross by producing studio. */
   studioGross: Record<number, number>;
+  /** North American gross and releases by whoever distributed the film there. Each dollar counts once. */
+  distGross: Record<number, number>;
+  distFilms: Record<number, number>;
+  /** Worldwide gross by primary genre. */
+  genreGross: number[];
+  genreFilms: number[];
 }
 
 export interface Settings {
@@ -643,6 +801,14 @@ export interface GameState {
   awards: AwardRecord[];
   ledger: LedgerEntry[];
   years: YearStats[];
+  agreements: Record<number, Agreement>;
+  roadmap: RoadmapItem[];
+  listings: Listing[];
+  filmMarket: MarketFilm[];
+  /** People the player is keeping an eye on. */
+  shortlist: number[];
+  /** Version of the starting world. 0 marks games begun before there was a shared one. */
+  worldVersion: number;
   settings: Settings;
   gameOver: string | null;
   /** Recently used titles and names, to avoid repeats. */

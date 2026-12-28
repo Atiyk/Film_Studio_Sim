@@ -1,51 +1,33 @@
 import { BAL } from './config/balance';
-import { rngFor } from './core';
-import { emptyState, foundPlayerStudio, type NewGameOptions, seedWorld } from './gen/world';
-import { offerProperty, availableProperties } from './systems/properties';
-import { advanceWeek, type Stop, type TickReport } from './tick';
+import canon from './data/world.json' with { type: 'json' };
+import { diverge } from './gen/canon';
+import { Rng, seedState } from './rng';
+import { foundPlayerStudio, type NewGameOptions } from './gen/world';
+import { availableProperties, offerProperty } from './systems/properties';
+import { advanceWeek } from './tick';
 import type { GameState } from './types';
 
-/**
- * Builds a world by running the real simulation over its own past, then founds the player's studio in it.
- * Yields progress from 0 to 1 so an interface can stay responsive.
- */
-export function* buildWorld(o: NewGameOptions): Generator<number, GameState> {
-  const years = o.historyYears ?? BAL.world.historyYears;
-  const s = emptyState({ ...o, historyYears: years });
-  seedWorld(s);
-  yield 0.02;
-  for (let w = 0; w < years * 52; w++) {
-    advanceWeek(s);
-    if (w % 13 === 12) yield 0.02 + (0.98 * (w + 1)) / (years * 52);
-  }
-  s.news = s.news.filter((n) => n.weight >= 2 || n.week > s.week - 30);
-  foundPlayerStudio(s, o);
-  const rng = rngFor(s, 'offers');
-  // A new studio opens with a couple of affordable things on its desk.
-  const cheap = availableProperties(s).sort((a, b) => a.ask - b.ask).slice(0, 8);
-  for (const p of rng.sample(cheap, 3)) offerProperty(s, rng, p);
+/** The shared starting world: Year 1, week 1, before anyone has founded a new studio. */
+export function industry(seed: string, difficulty: GameState['difficulty'] = 'standard'): GameState {
+  const s = JSON.parse(JSON.stringify(canon)) as GameState;
+  s.difficulty = difficulty;
+  // Difficulty changes how well rivals read the business. It does not change who or what exists.
+  const k = BAL.difficulty[difficulty].aiSkill / BAL.difficulty.standard.aiSkill;
+  for (const st of Object.values(s.studios)) st.ai!.skill = Math.min(1.05, Math.round(st.ai!.skill * k * 1000) / 1000);
+  diverge(s, seed);
   return s;
 }
+/** Founds the player's studio in the shared world. Only what happens from here on differs between games. */
 export function newGame(o: NewGameOptions): GameState {
-  const it = buildWorld(o);
-  for (;;) {
-    const r = it.next();
-    if (r.done) return r.value;
-  }
+  const s = industry(o.seed, o.difficulty);
+  for (let w = 0; w < (o.historyYears ?? 0) * 52; w++) advanceWeek(s);
+  s.playerStart = s.week;
+  foundPlayerStudio(s, o);
+  // The same three affordable pieces of material are on every new desk.
+  const cheap = availableProperties(s).sort((a, b) => a.ask - b.ask || a.id - b.id);
+  const desk = new Rng(seedState(`${s.worldVersion}/desk`));
+  for (const p of [cheap[0], cheap[2], cheap[5]]) if (p) offerProperty(s, desk, p);
+  return s;
 }
-
-/** Advances until something needs the player, a film opens, or the limit is reached. */
-export function advanceUntil(s: GameState, limit: number, until?: { filmId: number }): TickReport[] {
-  const out: TickReport[] = [];
-  for (let i = 0; i < limit; i++) {
-    const r = advanceWeek(s);
-    out.push(r);
-    if (s.gameOver) break;
-    const real = until ? r.stops.filter((x) => URGENT.includes(x.kind) || (x.filmId === until.filmId && x.kind === 'release')) : r.stops;
-    if (real.length) break;
-  }
-  return out;
-}
-const URGENT: Stop['kind'][] = ['decision', 'offers', 'over', 'money'];
 export { advanceWeek };
-export type { NewGameOptions, Stop, TickReport };
+export type { NewGameOptions };

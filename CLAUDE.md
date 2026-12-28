@@ -8,6 +8,7 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - `npm run typecheck`, `npm run lint`, `npm test`
 - One test file: `npx vitest run tests/market.test.ts`
 - `npm run e2e -- --trace off` tests `dist/`, so build first
+- `npm run world` rebuilds `src/engine/data/world.json`, the world every new game starts from
 - `npm run sim -- --years 10 --seeds a,b` and `npm run sim -- --bots --years 6 --seeds a`
 
 ## Layout
@@ -16,6 +17,8 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
   - `types.ts` is the whole domain model. `GameState` is plain JSON.
   - `commands.ts` is everything a player can do. `tick.ts` is the only thing that moves time.
   - `systems/` holds one file per part of the business. `gen/` makes worlds, names, titles and concepts.
+  - `insight/` works out what research and planning screens show. It must not change state or draw random numbers.
+  - `data/world.json` is generated and is one very long line. Do not print it or edit it by hand.
   - `config/` holds every tuning number and content table.
 - `src/persistence/` is the save format, migrations and IndexedDB slots.
 - `src/sim/` is the headless runner, bots, metrics and invariants.
@@ -30,11 +33,14 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - Theatrical money moves only in `settle()` in `systems/boxoffice.ts`. All cash goes through the ledger helpers in `core.ts`.
 - State changes in place, so `useMemo` in the UI must depend on the store version `v`.
 - State must survive JSON: no `undefined`, `NaN`, `-0`, `Date`, `Map` or class instances.
+- Published shares and genre figures are for checking simulations. Nothing in the engine may push results toward them.
 - Changing the shape of `GameState` means raising `SCHEMA` in `gen/world.ts` and adding a step to `STEPS` in `persistence/migrations.ts`. Never edit a shipped step.
 
 ## Changing the balance
 
-Any changed constant reshuffles every seeded world. A single seed proves nothing. Compare old and new code on the same seeds with `--bots` and with the industry run, then update the tables in `docs/SIMULATION.md` and `docs/TESTING.md`. Test fixtures should set up the situation they need rather than rely on what a seed happens to produce.
+Changes to names, studios or `gen/` do nothing for players until `npm run world` is run. Once a world has shipped, raise `WORLD_VERSION` before rebuilding it.
+
+Any changed constant reshuffles every seeded world. A single seed proves nothing. Slow drift only shows after ten years or more, so include a 20-year run and read its craft line. Compare old and new code on the same seeds with `--bots` and with the industry run, then update the tables in `docs/SIMULATION.md` and `docs/TESTING.md`. Test fixtures should set up the situation they need rather than rely on what a seed happens to produce.
 
 ## Copy
 

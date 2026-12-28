@@ -68,8 +68,14 @@ export function createFilm(s: GameState, studioId: number, c: Concept): Film {
     awardPush: 0,
     purse: 0,
     expected: 0,
-    delegate: { casting: false, production: false, release: false },
+    delegate: { writing: false, casting: false, production: false, release: false },
     castStrategy: 'balanced',
+    releaseStyle: 'return',
+    origin: c.origin ?? s.studios[studioId]?.home ?? 0,
+    people: { development: 0, director: 0, cast: 0 },
+    authorized: null,
+    forecasts: [],
+    tracking: [],
   };
   s.films[id] = film;
   s.active.push(id);
