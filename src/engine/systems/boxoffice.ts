@@ -1,0 +1,321 @@
+import { BAL } from '../config/balance';
+import { DAY_SHAPE_HOLD, DAY_SHAPE_OPENING, SEASON_DEMAND, weekOfYear } from '../config/calendar';
+import { GENRE_DEFS, NS } from '../config/genres';
+import { CHAINS, CHAINS_BY_REGION, NC, NR, REGIONS } from '../config/regions';
+import { SCOPE_DEFS } from '../config/story';
+import { THEME_DEFS, themeIndex } from '../config/themes';
+import { activeFilms, chainId, receive, relValue, rngFor, sum, vec } from '../core';
+import { clamp } from '../rng';
+import type { Deal, Film, GameState, WeekResult } from '../types';
+import { genreIdx, overlap, seasonBoost, segmentAppeal } from './filmmath';
+import { dealFor, plannedAwareness } from './marketing';
+
+/** Share of each region's moviegoers in each audience segment. */
+export const SEG_SHARE = [0.18, 0.13, 0.16, 0.13, 0.1, 0.16, 0.07, 0.07];
+
+export const seasonDemand = (week: number, r: number) => 1 + (SEASON_DEMAND[weekOfYear(week) - 1]! - 1) * REGIONS[r]!.seasonality;
+
+/** What the market currently thinks of this kind of film: genre, theme and the specific combination. */
+export function marketHeat(s: GameState, f: Pick<Film, 'genre' | 'genre2' | 'theme' | 'theme2'>): number {
+  const m = s.market;
+  const g = genreIdx(f.genre);
+  const gd = f.genre2 ? m.genre[g]! * 0.75 + m.genre[genreIdx(f.genre2)]! * 0.25 : m.genre[g]!;
+  const td = m.theme[themeIndex[f.theme]!]!;
+  const sat = 1 / (1 + (m.comboLoad[`${f.genre}|${f.theme}`] ?? 0) * BAL.market.comboSaturation + m.genreLoad[g]! * BAL.market.saturation * 0.35 + m.themeLoad[themeIndex[f.theme]!]! * BAL.market.saturation * 0.6);
+  const heat = 1 + (m.comboHeat[`${f.genre}|${f.theme}`] ?? 0);
+  return gd * (0.5 + td * 0.5) * clamp(sat, 0.55, 1) * heat;
+}
+
+/** Everyone in a region who would enjoy this film, by segment, if they all knew and cared. */
+export function audienceCeiling(s: GameState, f: Film, r: number, seg = segmentAppeal(f)): number[] {
+  const reg = REGIONS[r]!;
+  const g = genreIdx(f.genre);
+  const th = THEME_DEFS[f.theme]!;
+  const travel = reg.domestic ? 1 : GENRE_DEFS[f.genre].travel * (th.travel ?? 1) * (f.format === 'animation' ? 1.12 : 1) * (SCOPE_DEFS[f.scope].event * 0.45 + 0.52);
+  const k = reg.population * s.market.taste[r]![g]! * marketHeat(s, f) * travel;
+  return seg.map((x, i) => k * SEG_SHARE[i]! * Math.min(1, x));
+}
+
+/** Rough lifetime tickets per region for a planned release. The same estimate is used by distributors, circuits, AI studios and the player's advisor. */
+export function forecast(s: GameState, f: Film, week: number, opts: { awareness?: number[]; interest?: number[]; screens?: number[] } = {}): { opening: number[]; total: number[] } {
+  const seg = segmentAppeal(f);
+  const opening: number[] = [];
+  const total: number[] = [];
+  const crowd = f.craft ? (f.craft.crowd * 0.5 + (f.reception ? 40 + f.reception.critics * 0.35 : 60) * 0.5 - 60) / 10 : 0;
+  const rush = GENRE_DEFS[f.genre].rush;
+  for (let r = 0; r < NR; r++) {
+    const aware = opts.awareness?.[r] ?? (f.campaign ? Math.max(f.awareness[r]!, plannedAwareness(s, f, f.campaign, r)) : f.awareness[r]!);
+    const want = opts.interest?.[r] ?? f.interest[r]!;
+    const pool = sum(audienceCeiling(s, f, r, seg)) * aware * want;
+    const season = seasonDemand(week, r) * seasonBoost(f, week);
+    const access = opts.screens ? screenAccess(opts.screens[r]!, r) : 0.9;
+    const o = pool * Math.min(0.72, BAL.boxOffice.hazard * rush * season) * access * 0.36;
+    opening.push(o);
+    total.push(o * clamp(2.6 + crowd * 0.8, 1.4, 5.6) / rush);
+  }
+  return { opening, total };
+}
+/** Fraction of willing viewers with a convenient showing. */
+export const screenAccess = (screens: number, r: number) => 1 - Math.exp(-Math.sqrt(screens / (REGIONS[r]!.screens * BAL.boxOffice.accessK)));
+
+// ---------------------------------------------------------------- circuits: who gets which screens
+
+/** The minimum a film is contractually owed by a circuit in a week. */
+export function commitment(f: Film, chain: number, week: number): number {
+  const rel = f.release!;
+  const b = rel.bookings.find((x) => x.region === CHAINS[chain]!.region);
+  if (!b || b.closed || week < rel.week || week >= b.until) return 0;
+  const p = rel.promised[chain] ?? 0;
+  if (week === b.fullWeek) return p;
+  return Math.floor(Math.min(p, (p * b.floor) / Math.max(1, b.base)));
+}
+export function circuitRoom(s: GameState, chain: number, week: number, weeks: number, ignore?: number, booked = bookedFilms(s, CHAINS[chain]!.region)): number {
+  let worst = 0;
+  for (let w = week; w < week + weeks; w++) {
+    let t = 0;
+    for (const f of booked) if (f.id !== ignore) t += commitment(f, chain, w);
+    if (t > worst) worst = t;
+  }
+  return Math.max(0, CHAINS[chain]!.screens - worst);
+}
+const bookedFilms = (s: GameState, r: number): Film[] => activeFilms(s).filter((f) => f.release?.bookings.some((b) => b.region === r && !b.closed));
+/** How a circuit feels about a film beyond the numbers. */
+export function circuitTaste(s: GameState, f: Film, chain: number): number {
+  const c = CHAINS[chain]!;
+  const art = clamp(((f.reception?.critics ?? 50) - 55) / 40, -0.5, 1) * 0.6 + (['drama', 'documentary'].includes(f.genre) ? 0.35 : 0) + (f.scope === 'contained' ? 0.25 : f.scope === 'epic' ? -0.35 : 0);
+  return clamp(1 + (c.specialty - 0.2) * art + relValue(s, f.studioId, chainId(chain)) / 400, 0.4, 1.9);
+}
+/** Splits a region's screen order among its circuits, honouring inventory and the per-film cap. */
+export function splitAcrossCircuits(s: GameState, f: Film, r: number, screens: number, week: number, weeks: number): number[] {
+  const chains = CHAINS_BY_REGION[r]!;
+  const out: number[] = [];
+  const booked = bookedFilms(s, r);
+  const cap = chains.map((c) => Math.min(circuitRoom(s, c, week, weeks, f.id, booked), Math.floor(CHAINS[c]!.screens * BAL.exhibition.maxShare)));
+  const w = chains.map((c) => CHAINS[c]!.screens * circuitTaste(s, f, c) ** 2);
+  let left = Math.min(screens, sum(cap));
+  const got = chains.map(() => 0);
+  for (let pass = 0; pass < 4 && left > 0.5; pass++) {
+    const open = chains.map((_, i) => (got[i]! < cap[i]! ? w[i]! : 0));
+    const t = sum(open);
+    if (!t) break;
+    const round = left;
+    chains.forEach((_, i) => {
+      const add = Math.min(cap[i]! - got[i]!, (round * open[i]!) / t);
+      got[i]! += add;
+      left -= add;
+    });
+  }
+  chains.forEach((_, i) => out.push(Math.floor(got[i]!)));
+  return out;
+}
+
+/** Sets every circuit's screens for the week. Contracts first, then whoever is earning. */
+export function allocateScreens(s: GameState, running: Film[]): void {
+  const E = BAL.exhibition;
+  for (let c = 0; c < NC; c++) {
+    const { region, screens: inventory } = CHAINS[c]!;
+    const cap = Math.floor(inventory * E.maxShare);
+    const want: number[] = [];
+    const owed: number[] = [];
+    let owedTotal = 0;
+    let wantTotal = 0;
+    for (const f of running) {
+      const rel = f.release!;
+      const b = rel.bookings.find((x) => x.region === region);
+      if (!b || b.closed) {
+        want.push(0);
+        owed.push(0);
+        continue;
+      }
+      const base = commitment(f, c, s.week);
+      let extra = 0;
+      if (s.week > b.fullWeek) {
+        const last = rel.weeks[rel.weeks.length - 1];
+        const lastScreens = last?.screens[region] ?? 0;
+        // Circuits schedule next week from this week's tickets and a cautious view of the hold.
+        const trend = clamp(0.62 + ((f.reception?.audience ?? 6) - 6) * 0.09, 0.4, 0.95);
+        const daily = ((last?.tickets[region] ?? 0) / 7) * trend + (rel.unserved / 7) * (region === 0 ? 0.5 : 0);
+        const share = lastScreens > 0 ? (rel.chainScreens[c]! + 0.15 * (inventory / REGIONS[region]!.screens) * lastScreens) / (lastScreens * 1.15) : inventory / REGIONS[region]!.screens;
+        const perScreen = lastScreens > 0 ? (last!.tickets[region]! / 7 / lastScreens) * trend : 0;
+        // Growth is limited by how fast prints and bookings can move.
+        const growth = perScreen > E.targetTickets * 1.15 ? 2.6 : 1.12;
+        const ideal = Math.min((daily / E.targetTickets) * share * circuitTaste(s, f, c), Math.max(12, rel.chainScreens[c]! * growth));
+        extra = Math.max(0, Math.min(cap, ideal) - base);
+      }
+      want.push(extra);
+      owed.push(base);
+      owedTotal += base;
+      wantTotal += extra;
+    }
+    const room = Math.max(0, inventory - owedTotal);
+    const k = wantTotal > room ? room / wantTotal : 1;
+    running.forEach((f, i) => {
+      f.release!.chainScreens[c] = Math.floor(owed[i]! + want[i]! * k);
+    });
+  }
+}
+
+// ---------------------------------------------------------------- the week at the movies
+
+export function openPools(s: GameState, f: Film): void {
+  const seg = segmentAppeal(f);
+  f.release!.pool = REGIONS.map((_, r) => audienceCeiling(s, f, r, seg).map((x) => Math.round(x * f.awareness[r]! * f.interest[r]!)));
+}
+
+interface Entry {
+  f: Film;
+  seg: number[];
+  tag: { seg: number[]; genre: string; genre2: string | null; theme: string; theme2: string | null };
+  age: number;
+}
+
+export function runBoxOffice(s: GameState): Film[] {
+  const B = BAL.boxOffice;
+  const rng = rngFor(s, 'market');
+  const running = activeFilms(s).filter((f) => f.stage === 'released');
+  if (!running.length) return running;
+  allocateScreens(s, running);
+  const list: Entry[] = running.map((f) => {
+    const seg = segmentAppeal(f);
+    return { f, seg, tag: { seg, genre: f.genre, genre2: f.genre2, theme: f.theme, theme2: f.theme2 }, age: s.week - f.release!.week };
+  });
+  const n = list.length;
+  const near: number[][] = list.map((a, i) => list.map((b, j) => (i === j ? 1 : B.crossBase + B.crossOverlap * overlap(a.tag, b.tag))));
+  const results: WeekResult[] = list.map(() => ({ week: s.week, gross: vec(), screens: vec(), tickets: vec(), rank: 0 }));
+  const dailyDom: number[][] = list.map(() => [0, 0, 0, 0, 0, 0, 0]);
+  const unserved = list.map(() => 0);
+
+  for (let r = 0; r < NR; r++) {
+    const reg = REGIONS[r]!;
+    const season = seasonDemand(s.week, r);
+    const chains = CHAINS_BY_REGION[r]!;
+    const screens = list.map((e) => sum(chains.map((c) => e.f.release!.chainScreens[c]!)));
+    // Demand each film would draw with the market to itself.
+    const raw: number[][] = list.map((e, i) => {
+      if (!screens[i]) return new Array<number>(NS).fill(0);
+      const g = GENRE_DEFS[e.f.genre];
+      const h = Math.min(0.78, B.hazard * (e.age === 0 ? g.rush * (e.f.franchiseId ? 1.1 : 1) : 1) * season * seasonBoost(e.f, s.week));
+      const luck = Math.exp(rng.normal(0, B.noise * (e.age === 0 ? 1.35 : 0.6)));
+      const access = screenAccess(screens[i]!, r);
+      return e.f.release!.pool[r]!.map((p) => p * h * luck * access);
+    });
+    // Finite moviegoing occasions per segment, shared by everything playing. This is the only
+    // competition penalty: films with overlapping audiences count more heavily against each other.
+    const demand = list.map(() => 0);
+    const bySeg: number[][] = list.map(() => new Array<number>(NS).fill(0));
+    for (let g = 0; g < NS; g++) {
+      const N = reg.weeklyOccasions * SEG_SHARE[g]! * season;
+      for (let i = 0; i < n; i++) {
+        const d = raw[i]![g]!;
+        if (d <= 0) continue;
+        let crowd = 0;
+        for (let j = 0; j < n; j++) crowd += near[i]![j]! * raw[j]![g]!;
+        const served = d / (1 + crowd / N);
+        bySeg[i]![g] = served;
+        demand[i]! += served;
+      }
+    }
+    const tickets = list.map(() => 0);
+    const verdict = list.map((e) => (e.f.reception!.audience - 6.5) * 0.035);
+    for (let day = 0; day < 7; day++) {
+      const want = list.map((e, i) => {
+        if (!demand[i]) return 0;
+        const shape = e.age === 0 ? DAY_SHAPE_OPENING[day]! : DAY_SHAPE_HOLD[day]!;
+        // Word reaches weekend audiences by Saturday morning.
+        const word = e.age === 0 && day > 0 ? 1 + verdict[i]! * Math.min(3, day) : 1;
+        return demand[i]! * shape * word * Math.max(0.6, rng.normal(1, B.dayNoise));
+      });
+      const cap = screens.map((x) => x * BAL.exhibition.maxTicketsPerDay);
+      const sold = want.map((x, i) => Math.min(x, cap[i]!));
+      for (let i = 0; i < n; i++) {
+        const over = want[i]! - sold[i]!;
+        if (over <= 1) continue;
+        unserved[i]! += over;
+        // Some people turned away see something else instead.
+        const slack = sold.map((x, j) => (j === i ? 0 : Math.min(cap[j]! - x, x) * near[i]![j]!));
+        const t = sum(slack);
+        if (t <= 0) continue;
+        const spill = Math.min(over * B.spill, t * 0.6);
+        for (let j = 0; j < n; j++) if (slack[j]) sold[j]! = Math.min(cap[j]!, sold[j]! + (spill * slack[j]!) / t);
+      }
+      for (let i = 0; i < n; i++) {
+        const whole = Math.floor(sold[i]!);
+        tickets[i]! += whole;
+        if (r === 0) dailyDom[i]![day] = whole * reg.ticketPrice;
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const e = list[i]!;
+      const res = results[i]!;
+      res.tickets[r] = tickets[i]!;
+      res.gross[r] = tickets[i]! * reg.ticketPrice;
+      res.screens[r] = screens[i]!;
+      const pool = e.f.release!.pool[r]!;
+      const aud = e.f.reception!.audience;
+      const ceiling = audienceCeiling(s, e.f, r, e.seg);
+      const talk = B.wom * clamp((aud - 5.35) / 2, 0, 1.55) ** 1.25 * (1 + clamp(e.f.reception!.critics - 80, 0, 20) / 90) * (1 + B.discovery * (1 - e.f.awareness[r]!) ** 2);
+      const seenAll = (e.f.release!.weeks.reduce((a, w) => a + w.tickets[r]!, 0) + tickets[i]!) * 1.15;
+      const cool = clamp(0.62 + (aud - 6.4) * 0.07, 0.38, 0.92);
+      const tot = sum(bySeg[i]!) || 1;
+      for (let g = 0; g < NS; g++) {
+        const saw = (tickets[i]! * bySeg[i]![g]!) / tot;
+        const left = Math.max(0, pool[g]! - saw) * cool;
+        const untouched = Math.max(0, 1 - (seenAll * SEG_SHARE[g]!) / Math.max(1, ceiling[g]! * 0.55));
+        pool[g] = Math.round(left + saw * talk * untouched);
+      }
+    }
+  }
+
+  const order = list.map((_, i) => i).sort((a, b) => sum(results[b]!.gross) - sum(results[a]!.gross));
+  order.forEach((i, k) => (results[i]!.rank = k + 1));
+  list.forEach((e, i) => {
+    const rel = e.f.release!;
+    const res = results[i]!;
+    rel.weeks.push(res);
+    rel.unserved = Math.round(unserved[i]!);
+    rel.daily.push(...dailyDom[i]!);
+    if (e.age === 0) {
+      rel.openingDay = dailyDom[i]![0]!;
+      rel.openingWeekend = dailyDom[i]![0]! + dailyDom[i]![1]! + dailyDom[i]![2]!;
+    }
+    for (let r = 0; r < NR; r++) e.f.gross[r]! += res.gross[r]!;
+    e.f.tickets += sum(res.tickets);
+    const rec = e.f.reception!;
+    const seen = sum(res.tickets);
+    rec.votes += Math.round(seen * 0.004 + Math.sqrt(seen) * 0.4);
+    rec.fanVotes += Math.round(seen * 0.0012 + Math.sqrt(seen) * 0.3);
+    // Early crowds are fans; the score settles as everyone else arrives.
+    if (e.age > 0 && e.age < 6) rec.audience = Math.round(clamp(rec.audience + rng.normal(e.f.franchiseId ? -0.03 : 0, 0.05), 1.2, 9.5) * 10) / 10;
+    settle(s, e.f, res);
+  });
+  return running;
+}
+
+/** Splits the week's gross along the contracts. The only place theatrical money moves. */
+export function settle(s: GameState, f: Film, res: WeekResult): void {
+  const rel = f.release!;
+  const deals = new Set<Deal>();
+  let own = 0;
+  for (let r = 0; r < NR; r++) {
+    const b = rel.bookings.find((x) => x.region === r);
+    if (!b || !res.gross[r]) continue;
+    const receipts = res.gross[r]! * b.share;
+    const deal = dealFor(f, r);
+    if (deal) {
+      deal.receipts += receipts;
+      s.distributors[deal.distributorId]!.cash += receipts;
+      deals.add(deal);
+    } else own += receipts;
+  }
+  for (const d of deals) payProducer(s, f, d);
+  if (own > 0) receive(s, f, own, 'theatrical', 'Theatrical receipts');
+}
+/** Producer's entitlement under a distribution contract, cumulative: receipts, less fee, less recoupable marketing. */
+export const entitlement = (d: Deal) => Math.max(d.minimumGuarantee, d.receipts * (1 - d.feePct) - d.marketingSpent * d.recoupPct, 0);
+export function payProducer(s: GameState, f: Film, d: Deal): void {
+  const due = Math.floor(entitlement(d) - d.paidToProducer);
+  if (due <= 0) return;
+  d.paidToProducer += due;
+  s.distributors[d.distributorId]!.cash -= due;
+  receive(s, f, due, 'theatrical', 'Producer receipts');
+}

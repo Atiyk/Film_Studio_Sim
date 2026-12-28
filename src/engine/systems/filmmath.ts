@@ -1,0 +1,202 @@
+import { BAL } from '../config/balance';
+import { WINDOWS, weekOfYear } from '../config/calendar';
+import { GENRE_DEFS, NS } from '../config/genres';
+import { NR, type RegionVec } from '../config/regions';
+import { IMPORTANCE, RATING_SEG, SCOPE_DEFS, STRUCTURES, TONE_DEFS } from '../config/story';
+import { THEME_DEFS } from '../config/themes';
+import { vec } from '../core';
+import { clamp } from '../rng';
+import type { Budget, Character, Film, ProductionPlan, Property, Talent } from '../types';
+
+export type FilmShape = Pick<Film, 'genre' | 'genre2' | 'theme' | 'theme2' | 'tone' | 'rating' | 'format' | 'scope' | 'runtime' | 'structure' | 'characters' | 'relations'>;
+
+/** How much story there is to carry. */
+export function complexity(f: Pick<FilmShape, 'characters' | 'relations' | 'scope' | 'structure' | 'theme' | 'theme2' | 'genre2'>): number {
+  let c = SCOPE_DEFS[f.scope].complexity + (STRUCTURES[f.structure]?.complexity ?? 0) + (f.genre2 ? 0.3 : 0);
+  for (const ch of f.characters) c += IMPORTANCE[ch.importance].complexity;
+  c += f.relations.length * 0.18;
+  c += THEME_DEFS[f.theme]!.complexity ?? 0;
+  if (f.theme2) c += 0.3 + (THEME_DEFS[f.theme2]!.complexity ?? 0) * 0.5;
+  return c;
+}
+/** Positive when there are more meaningful characters than the runtime can develop. */
+export function crowding(f: Pick<FilmShape, 'characters' | 'relations' | 'runtime'>): number {
+  let load = f.relations.length * 0.1;
+  for (const ch of f.characters) load += IMPORTANCE[ch.importance].complexity;
+  return Math.max(0, load - f.runtime / 21);
+}
+/** The complexity a person of the given ability can hold together. */
+export const teamCapacity = (ability: number) => 2.6 + ability * 0.078;
+/** Story depth when handled, muddle when not. */
+export function complexityEffect(cx: number, ability: number): number {
+  const over = cx - teamCapacity(ability);
+  const depth = Math.min(4.5, Math.max(0, cx - 4) * 1.1);
+  return over > 0 ? depth * 0.4 - over * 4.2 : depth;
+}
+
+export const genreProf = (t: Talent, f: Pick<FilmShape, 'genre' | 'genre2'>) => {
+  const i = GENRE_DEFS[f.genre] && genreIdx(f.genre);
+  const a = t.prof[i]!;
+  return f.genre2 ? a * 0.7 + t.prof[genreIdx(f.genre2)]! * 0.3 : a;
+};
+const ORDER = Object.keys(GENRE_DEFS);
+export const genreIdx = (g: string) => ORDER.indexOf(g);
+
+/**
+ * Results that cannot change while a week is being processed are remembered for that week only.
+ * The memo is off outside advanceWeek, so player commands and a reloaded save see identical numbers.
+ */
+export const weekMemo = { on: false, seg: new Map<number, number[]>(), channel: new Map<string, number>() };
+export function memoWeek<T>(run: () => T): T {
+  weekMemo.on = true;
+  weekMemo.seg.clear();
+  weekMemo.channel.clear();
+  try {
+    return run();
+  } finally {
+    weekMemo.on = false;
+  }
+}
+
+/** Appeal of the film's subject to each audience segment, 0..~1.3, before quality or marketing. */
+export function segmentAppeal(f: Parameters<typeof rawAppeal>[0] & { id?: number; stage?: string }): number[] {
+  if (!weekMemo.on || f.id === undefined || f.stage === 'concept' || f.stage === 'packaging' || f.stage === 'writing') return rawAppeal(f);
+  let v = weekMemo.seg.get(f.id);
+  if (!v) weekMemo.seg.set(f.id, (v = rawAppeal(f)));
+  return v;
+}
+function rawAppeal(f: Pick<FilmShape, 'genre' | 'genre2' | 'theme' | 'theme2' | 'tone' | 'rating' | 'format' | 'scope'>): number[] {
+  const g1 = GENRE_DEFS[f.genre].seg;
+  const g2 = f.genre2 ? GENRE_DEFS[f.genre2].seg : null;
+  const th = THEME_DEFS[f.theme]!.seg;
+  const th2 = f.theme2 ? THEME_DEFS[f.theme2]!.seg : null;
+  const tone = TONE_DEFS[f.tone].seg;
+  const rate = RATING_SEG[f.rating];
+  const out: number[] = [];
+  for (let s = 0; s < NS; s++) {
+    let x = g2 ? g1[s]! * 0.7 + g2[s]! * 0.3 : g1[s]!;
+    x += (th[s] ?? 0) + (th2?.[s] ?? 0) * 0.5 + (tone[s] ?? 0);
+    if (f.format === 'animation') x += s === 0 ? 0.42 : s === 1 ? 0.05 : s === 5 ? -0.12 : s === 4 ? -0.15 : -0.02;
+    if (s === 7) x *= SCOPE_DEFS[f.scope].event;
+    out.push(clamp(x, 0.01, 1.3) * rate[s]!);
+  }
+  return out;
+}
+
+/** Seasonal appeal of a genre and theme mix, capped so boosts cannot be stacked. */
+export function seasonBoost(f: Pick<FilmShape, 'genre' | 'genre2' | 'theme' | 'theme2'>, week: number): number {
+  const w = weekOfYear(week);
+  let best = 0;
+  let rest = 0;
+  const add = (x: number) => {
+    if (x > best) {
+      rest += best * 0.3;
+      best = x;
+    } else rest += x * 0.3;
+  };
+  for (const win of WINDOWS) {
+    if (w < win.from || w > win.to) continue;
+    add(win.boosts[f.genre] ?? 0);
+    add(win.boosts[f.theme] ?? 0);
+    if (f.genre2) add((win.boosts[f.genre2] ?? 0) * 0.5);
+    if (f.theme2) add((win.boosts[f.theme2] ?? 0) * 0.5);
+  }
+  // Christmas films out of season are a hard sell; it is the one theme with a real off-season.
+  if ((f.theme === 'christmas' || f.theme2 === 'christmas') && (w < 45 || w > 52)) return 0.72;
+  return Math.min(BAL.season.cap, 1 + best + rest);
+}
+
+/** Overlap between two films, 0..1, from how similarly the segments want them plus shared labels. */
+export function overlap(a: { seg: number[]; genre: string; genre2: string | null; theme: string; theme2: string | null }, b: typeof a): number {
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (let i = 0; i < NS; i++) {
+    dot += a.seg[i]! * b.seg[i]!;
+    na += a.seg[i]! ** 2;
+    nb += b.seg[i]! ** 2;
+  }
+  const cos = dot / Math.sqrt(na * nb);
+  let tag = 0;
+  if (a.genre === b.genre) tag += 0.5;
+  else if (a.genre === b.genre2 || a.genre2 === b.genre) tag += 0.22;
+  if (a.theme === b.theme) tag += 0.38;
+  else if ((b.theme2 && a.theme === b.theme2) || (a.theme2 && a.theme2 === b.theme)) tag += 0.18;
+  if (a.genre2 && a.genre2 === b.genre2) tag += 0.08;
+  return clamp(Math.max(0, cos - 0.55) * 0.9 + tag * 0.75, 0, 1);
+}
+
+export interface Needs {
+  physical: number;
+  post: number;
+}
+/** Budget at which the production looks right for what it is trying to be. */
+export function productionNeeds(f: Pick<FilmShape, 'genre' | 'genre2' | 'theme' | 'theme2' | 'format' | 'scope' | 'characters' | 'runtime'>): Needs {
+  const g = f.genre2 ? GENRE_DEFS[f.genre].cost * 0.7 + GENRE_DEFS[f.genre2].cost * 0.3 : GENRE_DEFS[f.genre].cost;
+  const t1 = THEME_DEFS[f.theme]!.cost ?? 1;
+  const t2 = f.theme2 ? (THEME_DEFS[f.theme2]!.cost ?? 1) : 1;
+  let roles = 0;
+  for (const c of f.characters) roles += IMPORTANCE[c.importance].complexity;
+  const size = 0.75 + 0.05 * roles;
+  const base = SCOPE_DEFS[f.scope].need * g * t1 * (1 + (t2 - 1) * 0.5) * size * (0.6 + f.runtime / 275) * (f.format === 'animation' ? 1.25 : 1);
+  const postShare = (f.scope === 'epic' ? 0.42 : f.scope === 'moderate' ? 0.28 : 0.2) * (f.genre === 'scifi' || f.genre === 'documentary' ? 1.3 : 1) * (f.format === 'animation' ? 1.4 : 1);
+  return { physical: Math.round(base), post: Math.round(base * postShare) };
+}
+/** Diminishing returns: half the need is rough, the full need is solid, double barely helps. */
+export const adequacy = (spent: number, need: number) => 92 * (1 - Math.exp((-1.5 * spent) / Math.max(1, need)));
+
+export function recommendedBudget(f: Parameters<typeof productionNeeds>[0], level = 1): Budget {
+  const n = productionNeeds(f);
+  const physical = roundMoney(n.physical * level);
+  const post = roundMoney(n.post * level);
+  return { physical, post, contingency: roundMoney((physical + post) * 0.1) };
+}
+export function roundMoney(x: number): number {
+  if (x <= 0) return 0;
+  const step = x >= 20e6 ? 500_000 : x >= 2e6 ? 100_000 : x >= 200_000 ? 10_000 : 1_000;
+  return Math.max(step, Math.round(x / step) * step);
+}
+
+export function planDurations(f: FilmShape, budget: Budget, director: Talent | null): Omit<ProductionPlan, 'start'> {
+  const sc = SCOPE_DEFS[f.scope];
+  const cx = complexity(f);
+  const eff = director ? (55 - director.skills[3]) / 100 : 0;
+  const need = productionNeeds(f);
+  const rich = Math.log2(clamp(budget.physical / Math.max(1, need.physical), 0.4, 2.5));
+  const fx = f.genre === 'scifi' ? 2 : f.genre === 'action' ? 1 : 0;
+  const P = BAL.production;
+  const slow = director?.traits.includes('perfectionist') ? 1 : 0;
+  const anim = f.format === 'animation';
+  return {
+    preWeeks: Math.round(clamp(3 + sc.shoot * 0.7 + cx * 0.25, ...P.preWeeks)),
+    shootWeeks: Math.round(clamp(3 + sc.shoot + cx * 0.45 + eff * 6 + rich * 1.2 + slow, ...P.shootWeeks)),
+    postWeeks: Math.round(clamp(4 + sc.post + fx * (f.scope === 'contained' ? 0.5 : 1.5) + (anim ? 10 : 0) + rich, ...P.postWeeks)),
+  };
+}
+
+export function castFame(f: Pick<Film, 'characters'>, talent: Record<number, Talent>, region?: number): number {
+  let s = 0;
+  let w = 0;
+  const fames: number[] = [];
+  for (const c of f.characters) {
+    if (c.actorId === null) continue;
+    const t = talent[c.actorId]!;
+    fames.push((region === undefined ? t.fame : Math.min(100, (t.fame * t.regional[region]!) / 100)) * (c.importance === 'lead' ? 1 : c.importance === 'supporting' ? 0.7 : 0.35));
+  }
+  fames.sort((a, b) => b - a);
+  // The biggest name sells the film; the rest add progressively less.
+  for (let i = 0; i < Math.min(5, fames.length); i++) {
+    const k = [1, 0.45, 0.25, 0.15, 0.1][i]!;
+    s += fames[i]! * k;
+    w += k;
+  }
+  return w ? s / 1.55 : 0;
+}
+
+export const leads = (f: { characters: Character[] }) => f.characters.filter((c) => c.importance === 'lead');
+export const regionShare = (v: RegionVec): RegionVec => {
+  let t = 0;
+  for (const x of v) t += x;
+  return t > 0 ? (v.map((x) => x / t) as RegionVec) : vec(1 / NR);
+};
+export type PropertyShape = Pick<Property, 'genre' | 'genre2' | 'theme' | 'theme2' | 'tone' | 'structure' | 'scope'>;

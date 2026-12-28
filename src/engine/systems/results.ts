@@ -1,0 +1,143 @@
+import { BAL } from '../config/balance';
+import { NG } from '../config/genres';
+import { CHAINS_BY_REGION, NR, REGIONS } from '../config/regions';
+import { bumpRel, chainId, domestic, filmCost, filmProfit, international, news, receive, rngFor, sum } from '../core';
+import { clamp } from '../rng';
+import type { Film, GameState } from '../types';
+import { deactivate } from './film';
+import { genreIdx, regionShare } from './filmmath';
+import { canFound, foundFranchise, franchiseResult } from './franchise';
+import { noteResult } from './market';
+import { careerEffects } from './talent';
+import { dealFor } from './marketing';
+import { money } from './production';
+
+export function openingNews(s: GameState, f: Film): void {
+  const rel = f.release!;
+  const wk = rel.weeks[0]!;
+  const st = s.studios[f.studioId]!;
+  const perScreen = domestic(wk.screens) ? rel.openingWeekend / domestic(wk.screens) : 0;
+  const expected = f.expected;
+  const ratio = expected > 0 ? sum(wk.gross) / expected : 1;
+  const base = { filmId: f.id, studioId: st.id };
+  if (wk.rank === 1 && rel.openingWeekend > 90e6) news(s, { kind: 'record', text: `${f.title} opens to ${money(rel.openingWeekend)} in North America.`, ...base, weight: 3 });
+  else if (ratio > 1.7 && rel.openingWeekend > 3e6) news(s, { kind: 'hit', text: `Nobody saw it coming: ${f.title} opens far above expectations with ${money(rel.openingWeekend)}.`, ...base, weight: 3 });
+  else if (ratio < 0.5 && filmCost(f) + sum(f.deals.map((d) => d.marketingSpent)) > 60e6) news(s, { kind: 'flop', text: `${f.title} stumbles out of the gate with ${money(rel.openingWeekend)}.`, ...base, weight: 3 });
+  else if (perScreen > 14_000 && domestic(wk.screens) < 1200) news(s, { kind: 'hit', text: `${f.title} is selling out its ${domestic(wk.screens)} screens. Circuits are calling about an expansion.`, ...base, weight: 2 });
+  else if (st.isPlayer) news(s, { kind: 'release', text: `${f.title} opens with ${money(sum(wk.gross))} worldwide in its first week.`, ...base, weight: 1 });
+}
+
+export function studioResult(s: GameState, f: Film): void {
+  const st = s.studios[f.studioId]!;
+  const rec = f.reception!;
+  const gross = sum(f.gross);
+  const cost = Math.max(1, filmCost(f));
+  const outlook = f.receipts + projectedAncillary(f) * (1 - f.equity.share) - f.investorPaid + f.equity.amount;
+  const roi = clamp(outlook / cost - 1, -1, 3);
+  const size = clamp(Math.log10(Math.max(1, gross) / 1e6) / 3, 0, 1);
+  // Both standings chase what the studio's recent films actually did, so neither can only go up.
+  const earned = clamp(size * 86 + clamp(roi, -1, 1.5) * 13, 0, 100);
+  st.commercial = clamp(st.commercial + (earned - st.commercial) * (earned > st.commercial ? 0.085 : 0.045 * (0.5 + size)), 0, 100);
+  const praised = clamp((rec.critics - 22) * 1.12, 0, 88);
+  st.prestige = clamp(st.prestige + (praised - st.prestige) * (praised > st.prestige ? 0.07 : 0.05), 0, 100);
+  st.recognition = clamp(st.recognition + (size * 70 - st.recognition) * 0.05 + size * 1.2, 0, 100);
+  const g = genreIdx(f.genre);
+  const liked = clamp((rec.audience - 5.4) / 3, 0, 1);
+  for (let i = 0; i < NG; i++) st.identity.genre[i] = clamp(st.identity.genre[i]! * 0.93 + (i === g ? 0.16 * (0.35 + liked) : f.genre2 && i === genreIdx(f.genre2) ? 0.05 * liked : 0), 0, 1);
+  for (const k in st.identity.theme) if ((st.identity.theme[k]! *= 0.93) < 0.03) delete st.identity.theme[k];
+  st.identity.theme[f.theme] = clamp((st.identity.theme[f.theme] ?? 0) + 0.16 * (0.35 + liked), 0, 1);
+  st.talentStanding = clamp(st.talentStanding + f.environment * 3 + clamp(roi, -0.5, 1) * 0.6, 0, 100);
+  if (gross > 1e6) {
+    const share = regionShare(f.gross);
+    for (let r = 0; r < NR; r++) st.regional[r] = Math.round(clamp(st.regional[r]! + clamp(share[r]! / [0.42, 0.2, 0.2, 0.06, 0.08, 0.04][r]! - 1, -0.7, 1.4) * 3, 50, 160));
+  }
+  // Partners remember whether the film paid off for them.
+  for (const d of f.deals) {
+    const net = d.receipts - d.marketingSpent - d.paidToProducer;
+    bumpRel(s, d.distributorId, st.id, clamp(net / Math.max(1e6, d.marketingSpent), -1, 1.5) * 7);
+  }
+  for (const b of f.release!.bookings) {
+    const first = f.release!.weeks[0]!;
+    const per = first.screens[b.region]! ? first.tickets[b.region]! / 7 / first.screens[b.region]! : 0;
+    const mood = clamp((per - 45) / 45, -1, 1.2) * 3;
+    for (const c of CHAINS_BY_REGION[b.region]!) bumpRel(s, st.id, chainId(c), mood, 1);
+  }
+}
+
+// ---------------------------------------------------------------- after theatres
+
+export function projectedAncillary(f: Film): number {
+  const A = BAL.ancillary;
+  const gross = sum(f.gross);
+  const aud = f.reception?.audience ?? 5.5;
+  const cr = f.reception?.critics ?? 45;
+  const love = clamp(0.55 + (aud - 5) * 0.19 + (cr - 50) / 260, 0.3, 1.7);
+  const size = f.scope === 'epic' ? 6 : f.scope === 'moderate' ? 2.4 : 0.8;
+  const evergreen = f.genre === 'documentary' ? 1.6 : [f.theme, f.theme2].includes('christmas') ? 1.35 : f.format === 'animation' ? 1.25 : 1;
+  // Home value grows more slowly than the box office.
+  const value = (A.base * size + A.perGross * Math.pow(gross, 0.94) * 3.05) * love * evergreen;
+  let keep = 0;
+  for (let r = 0; r < NR; r++) {
+    const w = [0.52, 0.18, 0.13, 0.04, 0.07, 0.06][r]!;
+    const d = dealFor(f, r);
+    keep += w * (d ? 1 - d.feePct * 0.6 : 0.94);
+  }
+  // Marketing the distributor never recouped from theatres comes out of its share of home revenue first.
+  let owed = 0;
+  for (const d of f.deals) owed += Math.max(0, d.marketingSpent * d.recoupPct + Math.max(0, d.minimumGuarantee) - d.receipts * (1 - d.feePct));
+  return Math.max(0, Math.round(value * keep - owed * 0.5));
+}
+
+/** Library income arrives every four weeks, steeply at first, then a long tail. */
+export function stepLibrary(s: GameState): void {
+  if (s.week % 4 !== 0) return;
+  const span = BAL.ancillary.years * 52;
+  for (const f of Object.values(s.films)) {
+    const L = f.library;
+    if (!L || L.paid >= L.total || s.week < L.start) continue;
+    const t = s.week - L.start + 4;
+    const curve = t >= span ? 1 : (1 - Math.exp(-t / 55)) / (1 - Math.exp(-span / 55));
+    const due = Math.round(L.total * curve) - L.paid;
+    if (due <= 0) continue;
+    L.paid += due;
+    receive(s, f, due, 'ancillary', t <= 26 ? 'Digital and home release' : t <= 104 ? 'Streaming and television' : 'Library licensing');
+  }
+}
+
+export function toLibrary(s: GameState, f: Film): void {
+  f.stage = 'library';
+  f.library = { start: Math.max(s.week + 1, (f.release?.week ?? s.week) + BAL.ancillary.startAfter), total: projectedAncillary(f), paid: 0 };
+  deactivate(s, f);
+}
+
+/** A theatrical run has ended everywhere. Settles what it meant for everyone involved. */
+export function closeRun(s: GameState, f: Film): void {
+  const gross = sum(f.gross);
+  const st = s.studios[f.studioId]!;
+  studioResult(s, f);
+  careerEffects(s, f);
+  franchiseResult(s, f);
+  const all = filmCost(f) + sum(f.deals.map((d) => d.marketingSpent));
+  noteResult(s, f, gross / Math.max(1e5, all * 2.1));
+  toLibrary(s, f);
+  const net = filmProfit(f) + f.library!.total;
+  const base = { filmId: f.id, studioId: st.id };
+  if (net > 80e6 || (gross > all * 6 && gross > 15e6)) news(s, { kind: 'hit', text: `${f.title} ends its run at ${money(gross)} worldwide, a triumph for ${st.name}.`, ...base, weight: 2 });
+  else if (net < -45e6) news(s, { kind: 'flop', text: `${f.title} leaves theatres at ${money(gross)} worldwide. ${st.name} will be paying for it for a while.`, ...base, weight: 2 });
+  if (domestic(f.gross) > 1e6 && international(f.gross) > domestic(f.gross) * 3 && gross > 20e6) {
+    const r = f.gross.indexOf(Math.max(...f.gross));
+    news(s, { kind: 'hit', text: `${f.title} found its real audience in ${REGIONS[r]!.name}, which supplied ${Math.round((f.gross[r]! / gross) * 100)}% of its gross.`, ...base, weight: 1 });
+  }
+  // Rival studios turn their own successes into series.
+  if (st.ai && canFound(s, f) && gross > 200e6 && f.reception!.audience > 6.6 && rngFor(s, 'ai').chance(0.24)) {
+    const fr = foundFranchise(s, f);
+    news(s, { kind: 'franchise', text: `${st.name} plans to build a series around ${f.title}.`, ...base, franchiseId: fr.id, weight: 2 });
+  }
+}
+
+/** A straight-to-digital licence: small, certain, immediate. */
+export function digitalValue(s: GameState, f: Film): number {
+  const c = f.craft!;
+  const base = { contained: 0.55e6, moderate: 3.4e6, epic: 13e6 }[f.scope];
+  return Math.round((base * clamp(0.45 + (c.crowd - 45) / 28, 0.3, 1.9) * clamp(0.8 + (f.reception!.critics - 50) / 180, 0.5, 1.2) * (0.85 + s.market.genre[genreIdx(f.genre)]! * 0.15)) / 1000) * 1000;
+}

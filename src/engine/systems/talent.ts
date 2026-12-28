@@ -1,0 +1,224 @@
+import { BAL } from '../config/balance';
+import { GENRES, NG } from '../config/genres';
+import { NR, REGIONS, type RegionVec } from '../config/regions';
+import { TRAIT_IDS, type Trait } from '../config/story';
+import { ageOf, bumpRel, news, newId, rngFor, sum } from '../core';
+import { personName } from '../gen/names';
+import { clamp, type Rng } from '../rng';
+import type { Film, GameState, Gender, Talent, TalentKind } from '../types';
+import { genreIdx } from './filmmath';
+
+const OPPOSED: [Trait, Trait][] = [
+  ['easygoing', 'temperamental'],
+  ['easygoing', 'perfectionist'],
+  ['outgoing', 'private'],
+  ['outgoing', 'reserved'],
+  ['loyal', 'mercenary'],
+];
+
+export function makeTalent(s: GameState, rng: Rng, kind: TalentKind, opts: { age?: number; newcomer?: boolean } = {}): Talent {
+  const gender: Gender = rng.chance(0.5) ? 'f' : 'm';
+  const age = opts.age ?? (opts.newcomer ? Math.round(clamp(rng.normal(kind === 'actor' ? 23 : 30, 4), 18, 48)) : Math.round(clamp(rng.normal(kind === 'actor' ? 38 : 45, 12), 19, 78)));
+  const career = Math.max(0, age - (kind === 'actor' ? 20 : 27)) * rng.range(0.5, 1);
+  // Experience lifts the average a little. It does not decide anyone's level.
+  const mean = 47 + Math.min(9, career * 0.55);
+  const sk = (m = mean, sd = 14) => clamp(rng.normal(m, sd), 12, 97);
+  const main = sk(mean, 14.5);
+  const skills: Talent['skills'] = [main, kind === 'actor' ? sk(50, 16) : sk(mean * 0.6 + main * 0.4, 12), kind === 'director' ? sk(52, 14) : sk(48, 15), sk(60, 15)];
+  // Fame is drawn separately: career length and luck matter much more than ability.
+  const luck = Math.pow(rng.next(), 2.6);
+  const exposure = Math.min(1, career / 9);
+  let fame = clamp((luck * 92 + (main - 50) * 0.12 + (skills[1] - 50) * 0.16) * exposure + rng.range(1, 9), 1, 97);
+  if (kind === 'director') fame *= 0.78;
+  if (kind === 'writer') fame *= 0.35;
+  if (opts.newcomer) fame = rng.range(0.5, 6);
+  const reputation = clamp(34 + (main - 50) * 0.55 * (0.3 + exposure) + fame * 0.22 + rng.normal(0, 7), 8, 96);
+  const homeRegion = rng.weighted(REGIONS, (r) => (r.domestic ? 5 : 1.2));
+  const regional = REGIONS.map((r) => clamp(rng.normal(r === homeRegion ? 118 : 95, 13), 55, 165)) as RegionVec;
+  const strong = rng.sample(GENRES, rng.int(1, 3)).map(genreIdx);
+  const prof = GENRES.map((_, g) => clamp(rng.normal(strong.includes(g) ? main + 11 : main - 10, 10), 8, 98));
+  const pref = GENRES.map((_, g) => clamp(rng.normal(strong.includes(g) ? 0.25 : -0.05, 0.4), -1, 1));
+  const known = rng.pick(strong);
+  const assoc = GENRES.map((_, g) => clamp((g === known ? 0.55 : g === strong[0] ? 0.35 : 0.08) * fame + rng.range(0, 6), 0, 95));
+  const traits: Trait[] = [rng.pick(TRAIT_IDS)];
+  if (rng.chance(0.6)) {
+    const second = rng.pick(TRAIT_IDS);
+    if (second !== traits[0] && !OPPOSED.some(([a, b]) => traits.includes(a) && b === second) && !OPPOSED.some(([a, b]) => traits.includes(b) && a === second)) traits.push(second);
+  }
+  const t: Talent = {
+    id: newId(s),
+    kind,
+    name: personName(rng, gender, s.usedNames),
+    gender,
+    born: s.week - age * 52 - rng.int(0, 51),
+    debut: s.week - Math.round(career * 52),
+    retired: null,
+    skills: skills.map(r1) as Talent['skills'],
+    fame: r1(fame),
+    reputation: r1(reputation),
+    followers: 0,
+    prof: prof.map(r1),
+    assoc: assoc.map(r1),
+    pref: pref.map((x) => Math.round(x * 100) / 100),
+    regional: regional.map(Math.round) as RegionVec,
+    traits,
+    form: Math.round(rng.bounded(0, 0.4, -1, 1) * 100) / 100,
+    lastSalary: 0,
+    bookings: [],
+    films: [],
+    awayUntil: 0,
+    log: [],
+    prev: [0, 0, 0, 0, 0],
+  };
+  t.followers = followersFor(t, rng.range(0.4, 1.8));
+  snapshot(t);
+  s.talent[t.id] = t;
+  return t;
+}
+
+const r1 = (x: number) => Math.round(x * 10) / 10;
+const snapshot = (t: Talent) => (t.prev = [...t.skills, t.fame].map(r1) as Talent['prev']);
+
+/** An equilibrium follower count. Outgoing people run ahead of their fame, private ones behind. */
+function followersFor(t: Talent, luck: number): number {
+  const k = t.traits.includes('outgoing') ? 1.7 : t.traits.includes('private') ? 0.35 : 1;
+  const kind = t.kind === 'actor' ? 1 : t.kind === 'director' ? 0.18 : 0.04;
+  return Math.round(900 * Math.exp(t.fame * BAL.talent.followersPerFame) * k * kind * luck * (0.6 + t.skills[1] / 125));
+}
+
+export function logTalent(s: GameState, t: Talent, text: string): void {
+  t.log.push({ week: s.week, text });
+  if (t.log.length > 24) t.log.shift();
+}
+
+const ageFactor = (age: number) => (age < 22 ? 1.35 : age < 30 ? 1.2 : age < 40 ? 0.95 : age < 52 ? 0.7 : age < 64 ? 0.42 : 0.2);
+
+/**
+ * Growth from one film. Nothing here reads or stores a ceiling: progress slows with current ability,
+ * age and complacency, and speeds up with good collaborators, new kinds of work and a healthy set.
+ */
+export function developFromFilm(s: GameState, film: Film): void {
+  const rng = rngFor(s, 'talent');
+  const director = film.directorId !== null ? s.talent[film.directorId]! : null;
+  const actors = film.characters.filter((c) => c.actorId !== null && c.importance !== 'minor').map((c) => ({ c, t: s.talent[c.actorId!]! }));
+  const castAvg = actors.length ? sum(actors.map((a) => a.t.skills[0])) / actors.length : 50;
+  const g = genreIdx(film.genre);
+  const grow = (t: Talent, weight: number, collaborator: number, stretch: number) => {
+    const pro = t.kind === 'director' ? 55 : t.skills[3];
+    const base = BAL.talent.growth * weight * ageFactor(ageOf(s, t)) * (0.55 + pro / 110) * (1 + t.form * 0.5) * (1 + film.environment * 0.25);
+    const lift = 1 + clamp((collaborator - t.skills[0]) / 60, -0.35, 0.5);
+    for (let i = 0; i < 4; i++) {
+      const slow = Math.pow(Math.max(0, 1 - t.skills[i]! / 103), 1.1) * 1.7;
+      const focus = i === 0 ? 1 : i === 2 ? 0.4 + stretch * 0.6 : 0.4;
+      t.skills[i] = r1(clamp(t.skills[i]! + base * lift * slow * focus * Math.max(-0.5, rng.normal(0.55, 0.75)), 5, 99));
+    }
+    t.prof[g] = r1(clamp(t.prof[g]! + weight * 3.4 * Math.max(0, 1 - t.prof[g]! / 104) * rng.range(0.4, 1.6), 5, 99));
+    if (film.genre2) {
+      const g2 = genreIdx(film.genre2);
+      t.prof[g2] = r1(clamp(t.prof[g2]! + weight * 1.4 * Math.max(0, 1 - t.prof[g2]! / 104) * rng.range(0.4, 1.6), 5, 99));
+    }
+    if (rng.chance(BAL.talent.breakthrough * (t.skills[0] < 70 ? 1.4 : 0.5) * weight)) {
+      const jump = rng.range(4, 10);
+      t.skills[0] = r1(clamp(t.skills[0] + jump, 5, 97));
+      logTalent(s, t, `Made a striking leap in craft while working on ${film.title}.`);
+    }
+  };
+  for (const { c, t } of actors) {
+    const stretch = clamp(1 - t.assoc[g]! / Math.max(12, Math.max(...t.assoc)), 0, 1);
+    grow(t, c.importance === 'lead' ? 1 : 0.6, ((director?.skills[0] ?? 50) + castAvg) / 2, stretch);
+  }
+  if (director) grow(director, 1, (castAvg + film.script.quality) / 2, 0.5);
+  if (film.script.writerId !== null) grow(s.talent[film.script.writerId]!, 0.85, director?.skills[0] ?? 50, 0.5);
+}
+
+/** What release week and the final result do to reputations and fame. Runs once, when the run closes. */
+export function careerEffects(s: GameState, film: Film): void {
+  const rng = rngFor(s, 'talent');
+  const gross = sum(film.gross);
+  const rec = film.reception!;
+  const seen = clamp(Math.log10(Math.max(1, gross) / 1e5) / 4, 0, 1); // 100K..1B
+  const g = genreIdx(film.genre);
+  const hit = film.receipts > 0 ? clamp(gross / Math.max(1, sum(Object.values(film.costs)) * 2.2) - 1, -1, 3) : -0.6;
+  const people: { t: Talent; weight: number; perf: number }[] = film.characters.filter((c) => c.actorId !== null).map((c) => ({ t: s.talent[c.actorId!]!, weight: c.importance === 'lead' ? 1 : c.importance === 'supporting' ? 0.5 : 0.12, perf: c.perf ?? 55 }));
+  if (film.directorId !== null) people.push({ t: s.talent[film.directorId]!, weight: 0.75, perf: film.craft?.direction ?? 55 });
+  if (film.script.writerId !== null) people.push({ t: s.talent[film.script.writerId]!, weight: 0.4, perf: film.script.quality });
+  for (const { t, weight, perf } of people) {
+    if (t.retired !== null) continue;
+    const before = t.fame;
+    // Exposure pulls fame toward what this audience size supports. Skill is not an input; charisma is.
+    const reach = clamp(Math.pow(seen, 2.1) * 100 * (0.45 + 0.55 * weight) * (0.75 + t.skills[1] / 240) * (t.kind === 'actor' ? 1 : t.kind === 'director' ? 0.92 : 0.3), 0, 98);
+    if (reach > t.fame) t.fame += (reach - t.fame) * 0.3 * rng.range(0.4, 1.6) * (0.35 + 0.65 * weight);
+    else if (hit < -0.4 && weight > 0.7 && gross > 0) t.fame -= Math.min(5, -hit * 3.2) * rng.range(0.4, 1.2);
+    t.fame = r1(clamp(t.fame, 0.5, 99));
+    t.reputation = r1(clamp(t.reputation + ((perf - 57) * 0.13 + (rec.critics - 52) * 0.035 + hit * 0.9) * weight * rng.range(0.6, 1.3), 3, 99));
+    t.assoc = t.assoc.map((x, i) => r1(clamp(i === g ? x + (100 - x) * 0.22 * weight * seen * (0.6 + hit * 0.2) : x * (1 - 0.05 * weight * seen), 0, 99)));
+    for (let r = 0; r < NR; r++) {
+      const share = gross > 0 ? film.gross[r]! / gross : 0;
+      const norm = [0.42, 0.2, 0.2, 0.06, 0.08, 0.04][r]!;
+      if (gross > 5e6) t.regional[r] = Math.round(clamp(t.regional[r]! + clamp(share / norm - 1, -0.8, 1.6) * 5 * weight * seen, 40, 180));
+    }
+    const target = followersFor(t, 1);
+    if (target > t.followers) t.followers = Math.round(t.followers + (target - t.followers) * 0.55);
+    if (t.kind === 'actor' && before < 32 && t.fame - before > 14) {
+      logTalent(s, t, `Broke out with ${film.title}.`);
+      news(s, { kind: 'breakout', text: `${t.name} is suddenly everywhere after ${film.title}. Offers are piling up.`, filmId: film.id, talentId: t.id, weight: 3 });
+    }
+  }
+  // Shared success or failure between the people who made it.
+  const studio = film.studioId;
+  const mood = film.environment * 9 + clamp(hit, -1, 1.5) * 4 + (rec.critics - 50) * 0.06;
+  for (const { t, weight } of people) if (weight > 0.2) bumpRel(s, t.id, studio, mood * (0.6 + weight * 0.4) * (t.traits.includes('loyal') ? 1.35 : 1) + 2, 1);
+  const core = people.filter((p) => p.weight > 0.3);
+  for (let i = 0; i < core.length; i++) for (let j = i + 1; j < core.length; j++) bumpRel(s, core[i]!.t.id, core[j]!.t.id, film.environment * 11 + clamp(hit, -0.6, 1) * 3 + rng.normal(0, 5) + (core[i]!.t.traits.includes('reserved') ? -1 : 1.5), 1);
+}
+
+/** Once a year: aging, drift, fading fame, retirements and arrivals. */
+export function yearlyTalent(s: GameState): void {
+  const rng = rngFor(s, 'talent');
+  const T = BAL.talent;
+  const counts: Record<TalentKind, number> = { actor: 0, director: 0, writer: 0 };
+  for (const t of Object.values(s.talent)) {
+    if (t.retired !== null) continue;
+    snapshot(t);
+    const age = ageOf(s, t);
+    const recent = t.films.filter((id) => (s.films[id]?.release?.week ?? -999) > s.week - 104).length;
+    const idle = recent === 0;
+    t.form = Math.round(clamp(t.form * 0.55 + rng.normal(0, 0.38), -1, 1) * 100) / 100;
+    for (let i = 0; i < 4; i++) {
+      let d = rng.normal(t.form * 0.5, T.drift) - (t.skills[i]! - 54) * T.fade;
+      if (age > T.declineAge) d -= (age - T.declineAge) * 0.05 + T.declinePerYear * rng.range(0, 1.6);
+      if (idle) d -= 0.5;
+      t.skills[i] = r1(clamp(t.skills[i]! + d, 5, 99));
+    }
+    t.fame = r1(Math.max(0.5, t.fame * (1 - T.fameDecayPerYear * (idle ? 1.7 : 0.55))));
+    t.reputation = r1(t.reputation + (45 - t.reputation) * (idle ? 0.05 : 0.02));
+    t.followers = Math.round(t.followers * (idle ? 0.93 : 1.01));
+    if (t.lastSalary) t.lastSalary = Math.round(t.lastSalary * (idle ? 0.82 : 1));
+    // Tastes wander.
+    const g = rng.int(0, NG - 1);
+    t.pref[g] = Math.round(clamp(t.pref[g]! + rng.normal(0, 0.35), -1, 1) * 100) / 100;
+    const busy = t.bookings.some((b) => b.end > s.week);
+    const chance = age < 34 ? (idle && t.fame < 8 ? 0.05 : 0.002) : age < T.retireFrom ? (idle && t.fame < 12 ? 0.055 : 0.004) : 0.03 + (age - T.retireFrom) * 0.013 + (idle ? 0.06 : 0);
+    if (!busy && rng.chance(chance)) {
+      t.retired = s.week;
+      logTalent(s, t, `Retired at ${age}.`);
+      if (t.fame > 45) news(s, { kind: 'career', text: `${t.name} is retiring after ${t.films.length || 'a handful of'} films.`, talentId: t.id, weight: 2 });
+      continue;
+    }
+    // Comebacks.
+    if (idle && age > 45 && t.films.length > 3 && t.fame > 12 && rng.chance(0.03)) {
+      t.form = 0.9;
+      t.reputation = r1(Math.min(90, t.reputation + 8));
+      logTalent(s, t, 'Returned from the wilderness with new energy.');
+      news(s, { kind: 'career', text: `Casting directors are talking about ${t.name} again. Could be a comeback.`, talentId: t.id, weight: 2 });
+    }
+    counts[t.kind]++;
+  }
+  const targets: Record<TalentKind, number> = { actor: BAL.world.actors, director: BAL.world.directors, writer: BAL.world.writers };
+  for (const kind of ['actor', 'director', 'writer'] as const) {
+    const n = Math.max(Math.round(T.entrantsPerYear[kind] * 0.4), Math.min(T.entrantsPerYear[kind] * 2, targets[kind] - counts[kind]));
+    for (let i = 0; i < n; i++) makeTalent(s, rng, kind, { newcomer: rng.chance(0.86) });
+  }
+}
+
+export const livingTalent = (s: GameState, kind?: TalentKind) => Object.values(s.talent).filter((t) => t.retired === null && (!kind || t.kind === kind));

@@ -1,0 +1,324 @@
+import { BAL } from '../config/balance';
+import { GENRE_DEFS } from '../config/genres';
+import { ARCHETYPES, IMPORTANCE, RELATION_TYPES, TRAITS } from '../config/story';
+import { ageOf, bumpRel, news, relOf, relValue, rngFor, sum } from '../core';
+import { clamp, noise01, noiseN } from '../rng';
+import type { Character, Film, GameState, Negotiation, Studio, Talent, TalentKind } from '../types';
+import { genreIdx, genreProf, productionNeeds } from './filmmath';
+
+// ---------------------------------------------------------------- calendars
+
+export const isFree = (t: Talent, start: number, end: number, ignoreFilm?: number) => t.retired === null && t.awayUntil <= start && !t.bookings.some((b) => b.filmId !== ignoreFilm && b.start < end && b.end > start);
+export function earliestFree(t: Talent, from: number, weeks: number, ignoreFilm?: number): number {
+  let at = Math.max(from, t.awayUntil);
+  const list = t.bookings.filter((b) => b.filmId !== ignoreFilm && b.end > at).sort((a, b) => a.start - b.start);
+  for (const b of list) if (b.start < at + weeks && b.end > at) at = b.end;
+  return at;
+}
+export function addBooking(t: Talent, filmId: number, start: number, end: number): void {
+  if (!isFree(t, start, end, filmId)) throw new Error(`Double booking refused for talent ${t.id} on film ${filmId}`);
+  removeBooking(t, filmId);
+  t.bookings.push({ filmId, start, end });
+}
+export function removeBooking(t: Talent, filmId: number): void {
+  t.bookings = t.bookings.filter((b) => b.filmId !== filmId);
+}
+export const shootWindow = (f: Film): [number, number] => [f.plan.start, f.plan.start + f.plan.shootWeeks];
+/** Everyone whose time the shoot holds. */
+export const shootPeople = (s: GameState, f: Film): { t: Talent; characterId: number | null; from: number }[] => {
+  const out: { t: Talent; characterId: number | null; from: number }[] = [];
+  if (f.directorId !== null) out.push({ t: s.talent[f.directorId]!, characterId: null, from: f.plan.start });
+  for (const c of f.characters) if (c.actorId !== null) out.push({ t: s.talent[c.actorId]!, characterId: c.id, from: Math.max(f.plan.start, c.lateFrom ?? 0) });
+  return out;
+};
+
+// ---------------------------------------------------------------- fit
+
+/** Ability in this role, 0-100, before the randomness of the day. Fame is deliberately absent. */
+export function roleFit(s: GameState, t: Talent, c: Character, f: Pick<Film, 'genre' | 'genre2' | 'format'> & { franchiseId?: number | null }): number {
+  if (c.gender !== 'any' && c.gender !== t.gender) return 0;
+  let agePenalty = 0;
+  if (f.format !== 'animation') {
+    const age = ageOf(s, t);
+    const off = age < c.ageMin ? c.ageMin - age : age > c.ageMax ? age - c.ageMax : 0;
+    if (off > 6) return 0;
+    agePenalty = off * 3;
+  }
+  const w = ARCHETYPES[c.archetype].w;
+  const wa = 0.52 * w.acting;
+  const wc = (0.1 + GENRE_DEFS[f.genre].charisma * 0.34) * w.charisma;
+  const wv = 0.13 * w.versatility;
+  const wg = 0.27;
+  const base = (t.skills[0] * wa + t.skills[1] * wc + t.skills[2] * wv + genreProf(t, f) * wg) / (wa + wc + wv + wg);
+  const taste = t.pref[genreIdx(f.genre)]! * 2.5;
+  const original = isOriginalActor(s, t, c, f) ? 4 : 0;
+  return clamp(base + taste + original - agePenalty, 1, 99);
+}
+export function isOriginalActor(s: GameState, t: Talent, c: Character, f: { franchiseId?: number | null }): boolean {
+  if (c.originId === null || !f.franchiseId) return false;
+  return s.franchises[f.franchiseId]?.characters.find((x) => x.id === c.originId)?.actorId === t.id;
+}
+
+/** Spark between two performers, -1..1: part fixed, part history. */
+export function chemistry(s: GameState, a: Talent, b: Talent): number {
+  const lo = Math.min(a.id, b.id);
+  const hi = Math.max(a.id, b.id);
+  const base = noiseN(s.seedNum, lo, hi, 5) * 0.42 + ((a.skills[1] + b.skills[1]) / 2 - 52) / 95;
+  let trait = 0;
+  for (const t of [a, b]) {
+    if (t.traits.includes('adaptable')) trait += 0.06;
+    if (t.traits.includes('reserved')) trait -= 0.05;
+  }
+  return clamp(base + trait + relValue(s, a.id, b.id) / 170, -1, 1);
+}
+/** Chemistry the player is allowed to know: only pairs who have worked together. */
+export const knownChemistry = (s: GameState, a: Talent, b: Talent): number | null => (relOf(s, a.id, b.id)?.n ? chemistry(s, a, b) : null);
+
+export function compatibility(s: GameState, director: Talent, actor: Talent): number {
+  return clamp(noiseN(s.seedNum, director.id, actor.id, 9) * 0.35 + relValue(s, director.id, actor.id) / 90 + (director.skills[2] - 50) / 160, -1, 1);
+}
+
+/** Film-wide chemistry, weighted by how much each relationship matters on screen. */
+export function castChemistry(s: GameState, f: Film): { value: number; best: [number, number] | null; worst: [number, number] | null } {
+  let total = 0;
+  let weight = 0;
+  let hi = -2;
+  let lo = 2;
+  let best: [number, number] | null = null;
+  let worst: [number, number] | null = null;
+  for (const r of f.relations) {
+    const a = f.characters.find((c) => c.id === r.a);
+    const b = f.characters.find((c) => c.id === r.b);
+    if (!a || !b || a.actorId === null || b.actorId === null) continue;
+    const def = RELATION_TYPES[r.type];
+    const w = (def.spark + def.tension * 0.6) * Math.min(IMPORTANCE[a.importance].weight, IMPORTANCE[b.importance].weight);
+    const ta = s.talent[a.actorId]!;
+    const tb = s.talent[b.actorId]!;
+    // Rivalries run on skill and presence more than on affection.
+    const c = def.tension > 0.7 ? chemistry(s, ta, tb) * 0.35 + ((ta.skills[0] + tb.skills[0]) / 2 - 55) / 45 : chemistry(s, ta, tb);
+    total += c * w;
+    weight += w;
+    if (w > 0.15 && c > hi) [hi, best] = [c, [ta.id, tb.id]];
+    if (w > 0.15 && c < lo) [lo, worst] = [c, [ta.id, tb.id]];
+  }
+  return { value: weight ? clamp(total / weight, -1, 1) : 0, best, worst };
+}
+
+// ---------------------------------------------------------------- would they even talk to us
+
+export interface Interest {
+  score: number;
+  willing: boolean;
+  reasons: { good: boolean; text: string }[];
+}
+export function interest(s: GameState, t: Talent, f: Film, studio: Studio, c: Character | null): Interest {
+  const reasons: Interest['reasons'] = [];
+  const add = (x: number, up: string, down: string, min = 3) => {
+    if (Math.abs(x) >= min) reasons.push({ good: x > 0, text: x > 0 ? up : down });
+    return x;
+  };
+  const ambitious = t.traits.includes('ambitious');
+  const creative = t.traits.includes('creative');
+  const stature = (t.kind === 'writer' ? t.reputation * 0.85 : t.fame * 0.58 + t.reputation * 0.35) * (ambitious ? 1.08 : 1);
+  const pull = studio.prestige * 0.36 + studio.commercial * 0.3 + (studio.talentStanding - 50) * 0.2;
+  let score = 54 + (studio.isPlayer ? BAL.difficulty[s.difficulty].appeal : 0);
+  score -= stature * 0.78;
+  score += add(pull - stature * 0.25, 'Your studio can carry a name like theirs', 'Your studio is still small for someone at this level', 6) + stature * 0.25;
+  if (f.script.drafts > 0) score += add((f.script.quality - 54) * 0.62 * (creative ? 1.2 : 1), 'Admires the script', 'Unconvinced by the script');
+  if (f.script.originality > 0 && creative) score += add((f.script.originality - 52) * 0.2, 'Drawn to an original idea', 'Finds the idea familiar');
+  score += add(t.pref[genreIdx(f.genre)]! * 9, `Wants to make ${GENRE_DEFS[f.genre].label.toLowerCase()}`, `Not looking for ${GENRE_DEFS[f.genre].label.toLowerCase()}`);
+  if (c) {
+    const role = c.importance === 'lead' ? 7 : c.importance === 'supporting' ? -t.fame * 0.12 : -t.fame * 0.42;
+    score += add(role, 'It is a leading role', 'The part is too small');
+    if (isOriginalActor(s, t, c, f)) score += add(14, 'Returning to a role they made famous', '');
+  }
+  if (f.directorId !== null && t.kind === 'actor') {
+    const d = s.talent[f.directorId]!;
+    score += add((d.reputation - 50) * 0.2 + d.fame * 0.05, `Wants to work with ${d.name}`, `Doubts about ${d.name}`);
+    score += add(relValue(s, t.id, d.id) * 0.18, `Trusts ${d.name}`, `History with ${d.name}`);
+  }
+  if (t.kind !== 'writer') {
+    const names = f.characters.filter((x) => x.actorId !== null && x.importance === 'lead').map((x) => s.talent[x.actorId!]!);
+    if (names.length) score += add((Math.max(...names.map((n) => n.reputation)) - 50) * 0.1, 'Impressed by the cast', 'Cool on the cast');
+  }
+  const rel = relValue(s, t.id, studio.id);
+  score += add(rel * (t.traits.includes('loyal') ? 0.5 : 0.36), 'Good history with your studio', 'Bad blood with your studio');
+  if (f.franchiseId) score += add(((s.franchises[f.franchiseId]?.popularity ?? 0) - 40) * 0.12, 'The franchise is a draw', 'Wary of the franchise');
+  const last = Math.max(t.debut, ...t.bookings.map((b) => b.end));
+  score += add(clamp((s.week - last - 26) / 9, 0, 9), 'Eager to work again', '', 3);
+  score += noiseN(s.seedNum, t.id, f.id, 3) * 5.5;
+  return { score, willing: score >= BAL.willingness.threshold, reasons: reasons.slice(0, 5) };
+}
+
+// ---------------------------------------------------------------- money
+
+export const PRIMARY: Record<TalentKind, string> = { actor: 'acting', director: 'directing', writer: 'writing' };
+
+export function marketRate(t: Talent): number {
+  const S = BAL.salary;
+  const star = t.kind === 'writer' ? t.reputation * 0.72 : t.fame;
+  const model = S.base[t.kind] * Math.exp(star * S.fameSlope[t.kind] + (t.reputation - 45) * S.reputationSlope + (t.skills[0] - 50) * S.skillSlope);
+  return t.lastSalary > 0 ? model * 0.72 + clamp(t.lastSalary, model * 0.35, model * 2.4) * 0.28 : model;
+}
+/** Talent scales its price to the size of the production and to how much they want the part. */
+export function openingAsk(s: GameState, t: Talent, f: Film, studio: Studio, c: Character | null): { ask: number; floor: number } {
+  const need = productionNeeds(f).physical;
+  const size = clamp(Math.log10(Math.max(1, Math.max(need, f.budget.physical)) / 1e6) / 1.7, 0, 1);
+  const scale = 1 - BAL.salary.indieDiscount * (1 - size);
+  const want = interest(s, t, f, studio, c).score;
+  const passion = clamp(1.12 - (want - 45) * 0.007, 0.62, 1.25);
+  const busy = 1 + Math.min(0.3, t.bookings.filter((b) => b.end > s.week).length * 0.09);
+  const greed = t.traits.includes('mercenary') ? 1.18 : 1;
+  const role = c ? IMPORTANCE[c.importance].pay : 1;
+  const lev = studio.isPlayer ? 1 - BAL.difficulty[s.difficulty].leverage : 1;
+  const ask = marketRate(t) * scale * passion * busy * greed * role * lev;
+  const gap = lerp01(BAL.salary.floorMin, BAL.salary.floorMax, noise01(s.seedNum, t.id, f.id, 21)) - (t.traits.includes('confident') ? -0.03 : 0) - clamp(relValue(s, t.id, studio.id), 0, 60) / 900;
+  return { ask: nice(ask), floor: Math.round(ask * Math.min(0.97, gap)) };
+}
+const lerp01 = (a: number, b: number, t: number) => a + (b - a) * t;
+export function nice(x: number): number {
+  const step = x >= 5e6 ? 250_000 : x >= 1e6 ? 50_000 : x >= 100_000 ? 5_000 : 1_000;
+  return Math.max(2_000, Math.round(x / step) * step);
+}
+
+// ---------------------------------------------------------------- three-attempt negotiation
+
+export const negKey = (filmId: number, talentId: number) => `${filmId}:${talentId}`;
+export const negotiationOf = (s: GameState, filmId: number, talentId: number): Negotiation | undefined => s.negotiations[negKey(filmId, talentId)];
+
+/** Opens the talks, or returns the talks already in progress. There is one negotiation per person per film, ever. */
+export function openNegotiation(s: GameState, f: Film, t: Talent, c: Character | null): Negotiation {
+  const key = negKey(f.id, t.id);
+  const existing = s.negotiations[key];
+  if (existing) {
+    if (existing.status === 'open' && existing.attempts === 0 && c && existing.characterId !== c.id) {
+      const { ask, floor } = openingAsk(s, t, f, s.studios[f.studioId]!, c);
+      Object.assign(existing, { ask, floor, characterId: c.id });
+    } else if (existing.status === 'open' && c && existing.characterId !== c.id) {
+      // Moving the talks to another part reprices them; it never resets the attempts already used.
+      const old = f.characters.find((x) => x.id === existing.characterId);
+      const ratio = IMPORTANCE[c.importance].pay / IMPORTANCE[old?.importance ?? c.importance].pay;
+      existing.ask = nice(existing.ask * ratio);
+      existing.floor = Math.round(existing.floor * ratio);
+      existing.characterId = c.id;
+    }
+    return existing;
+  }
+  const { ask, floor } = openingAsk(s, t, f, s.studios[f.studioId]!, c);
+  return (s.negotiations[key] = { key, filmId: f.id, talentId: t.id, characterId: c?.id ?? null, ask, floor, attempts: 0, status: 'open', log: [], week: s.week });
+}
+
+export function makeOffer(s: GameState, n: Negotiation, offer: number, stream: 'negotiation' | 'ai' = 'negotiation'): boolean {
+  if (n.status !== 'open') throw new Error('These talks are over.');
+  const rng = rngFor(s, stream);
+  const t = s.talent[n.talentId]!;
+  const f = s.films[n.filmId]!;
+  const short = (n.floor - offer) / n.floor;
+  const accepted = offer >= n.ask || short <= 0 || rng.chance(Math.exp(-short * 22) * 0.45);
+  n.attempts++;
+  n.log.push({ offer, ask: n.ask, accepted });
+  if (accepted) {
+    n.status = 'signed';
+    return true;
+  }
+  const S = BAL.salary;
+  const pride = t.traits.includes('temperamental') || t.traits.includes('confident') ? 1.3 : t.traits.includes('easygoing') ? 0.75 : 1;
+  const step = 1 + rng.range(S.raiseMin, S.raiseMax) * pride;
+  n.ask = Math.max(nice(n.ask * step), n.ask + (n.ask >= 100_000 ? 5_000 : 1_000));
+  n.floor = Math.round(n.floor * (1 + (step - 1) * 0.55));
+  if (short > 0.4) bumpRel(s, t.id, f.studioId, -4);
+  if (n.attempts >= S.maxAttempts) {
+    n.status = 'dead';
+    bumpRel(s, t.id, f.studioId, -3);
+  }
+  return false;
+}
+
+/** Puts an agreed deal into effect: assignment, calendar, history. */
+export function sign(s: GameState, f: Film, t: Talent, c: Character | null, fee: number): void {
+  const [a, b] = shootWindow(f);
+  if (t.kind === 'actor') {
+    addBooking(t, f.id, a, b);
+    c!.actorId = t.id;
+    c!.salary = fee;
+    delete c!.lateFrom;
+  } else if (t.kind === 'director') {
+    addBooking(t, f.id, a, b);
+    f.directorId = t.id;
+    f.directorFee = fee;
+  }
+  t.lastSalary = Math.round(fee / (c ? IMPORTANCE[c.importance].pay : 1));
+  bumpRel(s, t.id, f.studioId, 1.5);
+  if (t.fame > 62 && fee > 6e6 && (!c || c.importance === 'lead')) {
+    news(s, { kind: 'deal', text: `${t.name} signs on to ${t.kind === 'director' ? 'direct' : 'star in'} ${f.title} for ${s.studios[f.studioId]!.name}.`, filmId: f.id, talentId: t.id, studioId: f.studioId, weight: 1 });
+  }
+}
+/** Removes someone from a film and frees their calendar. */
+export function release(s: GameState, f: Film, characterId: number | null): Talent | null {
+  let t: Talent | null = null;
+  if (characterId === null) {
+    if (f.directorId !== null) t = s.talent[f.directorId]!;
+    f.directorId = null;
+    f.directorFee = 0;
+  } else {
+    const c = f.characters.find((x) => x.id === characterId);
+    if (c?.actorId != null) t = s.talent[c.actorId]!;
+    if (c) {
+      c.actorId = null;
+      c.salary = 0;
+      delete c.lateFrom;
+    }
+  }
+  if (t) removeBooking(t, f.id);
+  return t;
+}
+
+export const talentCommitments = (f: Film) => sum(f.characters.map((c) => c.salary)) + f.directorFee;
+export const traitNote = (t: Talent) => t.traits.map((x) => TRAITS[x].label).join(', ');
+
+/**
+ * The delegated and AI caster. Same people, same calendars, same three attempts, same prices.
+ * Returns the person signed, or null if nobody suitable could be agreed.
+ */
+export function autoHire(
+  s: GameState,
+  f: Film,
+  kind: TalentKind,
+  c: Character | null,
+  opts: { cap: number; strategy: Film['castStrategy']; skill: number; window: [number, number]; pool?: Talent[]; avoid?: Set<number> },
+): { t: Talent; fee: number } | null {
+  const rng = rngFor(s, 'ai');
+  const studio = s.studios[f.studioId]!;
+  const g = genreIdx(f.genre);
+  const [a, b] = opts.window;
+  const blind = (1.05 - opts.skill) * 26 + 3;
+  const strat = opts.strategy;
+  const scored: { t: Talent; v: number }[] = [];
+  for (const t of opts.pool ?? Object.values(s.talent)) {
+    if (t.kind !== kind || t.retired !== null || opts.avoid?.has(t.id)) continue;
+    if (!isFree(t, a, b)) continue;
+    if (s.negotiations[negKey(f.id, t.id)]?.status === 'dead') continue;
+    const fit = kind === 'actor' ? roleFit(s, t, c!, f) : t.skills[0] * 0.55 + t.skills[1] * 0.15 + (kind === 'director' ? t.skills[2] * 0.1 : 0) + t.prof[g]! * 0.2;
+    if (fit <= 0) continue;
+    const rate = marketRate(t) * (c ? IMPORTANCE[c.importance].pay : 1);
+    if (rate * 0.4 > opts.cap) continue;
+    const star = kind === 'writer' ? 0 : t.fame * (strat === 'stars' ? 0.62 : strat === 'craft' ? 0.12 : strat === 'discovery' ? -0.3 : 0.32) * (c ? IMPORTANCE[c.importance].weight ** 0.5 : 1);
+    const price = (rate / opts.cap) * (strat === 'discovery' ? 34 : 18);
+    const v = fit * (strat === 'craft' ? 1.25 : 1) + star - price + relValue(s, t.id, studio.id) * 0.12 + (f.directorId !== null && kind === 'actor' ? relValue(s, t.id, f.directorId) * 0.06 : 0) + rng.normal(0, blind) + (c && isOriginalActor(s, t, c, f) ? 45 : 0);
+    scored.push({ t, v });
+  }
+  scored.sort((x, y) => y.v - x.v);
+  let talks = 0;
+  for (const { t } of scored.slice(0, 26)) {
+    if (talks >= 6) break;
+    if (!interest(s, t, f, studio, c).willing) continue;
+    talks++;
+    const n = openNegotiation(s, f, t, c);
+    while (n.status === 'open') {
+      const offer = n.attempts === 0 ? n.ask * rng.range(0.84, 0.96) : n.attempts === 1 ? n.ask * rng.range(0.92, 1) : n.ask;
+      if (offer > opts.cap) break;
+      if (makeOffer(s, n, Math.min(nice(offer), opts.cap), 'ai')) return { t, fee: n.log[n.log.length - 1]!.offer };
+    }
+  }
+  return null;
+}

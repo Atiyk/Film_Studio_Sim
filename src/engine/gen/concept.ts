@@ -1,0 +1,168 @@
+import { GENRES, type Genre } from '../config/genres';
+import { ARCHETYPES, type Archetype, type ContentRating, type Format, type Importance, type Scope, STRUCTURES, STRUCTURE_IDS, type Tone, TONES, isDocStructure } from '../config/story';
+import { GENRE_THEMES } from '../config/themes';
+import { newId } from '../core';
+import { clamp, type Rng } from '../rng';
+import type { CharRelation, Character, FranchiseMode, GameState, Gender, Source } from '../types';
+import { characterName, surnameOf } from './names';
+import { synopsis } from './synopsis';
+import { movieTitle } from './titles';
+
+export interface Concept {
+  title: string;
+  synopsis: string;
+  genre: Genre;
+  genre2: Genre | null;
+  theme: string;
+  theme2: string | null;
+  tone: Tone;
+  structure: string;
+  runtime: number;
+  rating: ContentRating;
+  format: Format;
+  scope: Scope;
+  characters: Character[];
+  relations: CharRelation[];
+  source: Source;
+  franchiseId?: number | null;
+  mode?: FranchiseMode | null;
+  baseTitle?: string | null;
+}
+export type ConceptPrefs = Partial<Omit<Concept, 'characters' | 'relations'>>;
+
+const TONE_BY_GENRE: Record<Genre, number[]> = {
+  // feelgood, serious, dark, satirical, suspenseful, inspirational
+  drama: [1, 5, 2, 0.6, 0.6, 2.5],
+  comedy: [6, 0.3, 0.7, 2.5, 0, 1],
+  action: [1.2, 1.5, 1.6, 0.5, 4, 1],
+  scifi: [0.8, 2, 2, 0.6, 4, 1],
+  thriller: [0, 2, 3, 0.4, 6, 0],
+  horror: [0, 0.6, 5, 0.6, 5, 0],
+  musical: [5, 1, 0.5, 0.6, 0, 3],
+  documentary: [0.8, 5, 1.2, 1, 0.8, 2.5],
+};
+const SECOND: Record<Genre, Genre[]> = {
+  drama: ['comedy', 'thriller', 'musical'],
+  comedy: ['drama', 'action', 'horror', 'musical'],
+  action: ['scifi', 'comedy', 'thriller'],
+  scifi: ['action', 'drama', 'horror', 'thriller'],
+  thriller: ['drama', 'horror', 'action'],
+  horror: ['thriller', 'comedy', 'scifi'],
+  musical: ['comedy', 'drama'],
+  documentary: [],
+};
+
+export function rollRating(rng: Rng, genre: Genre, theme: string, tone: Tone, format: Format): ContentRating {
+  if (format === 'animation') return rng.weighted(['G', 'PG', 'PG-13', 'R'] as const, (r) => ({ G: 2, PG: 6, 'PG-13': 1, R: 0.2 })[r]);
+  const base: Record<Genre, number[]> = {
+    drama: [0.1, 1, 4, 4],
+    comedy: [0.2, 2, 4, 2.5],
+    action: [0, 0.6, 6, 3],
+    scifi: [0, 0.8, 6, 2],
+    thriller: [0, 0.1, 3, 5],
+    horror: [0, 0, 2.5, 6],
+    musical: [0.8, 4, 4, 0.8],
+    documentary: [1, 3, 3, 1.5],
+  };
+  const w = base[genre].slice();
+  if (['family', 'animals', 'christmas', 'adventure', 'fantasy', 'holiday'].includes(theme)) w[1]! *= 2.4;
+  if (tone === 'dark') w[3]! *= 1.7;
+  if (tone === 'feelgood') w[3]! *= 0.4;
+  return rng.weighted(['G', 'PG', 'PG-13', 'R'] as const, (_, i) => w[i]!);
+}
+
+export function makeCharacter(state: GameState, rng: Rng, archetype: Archetype, importance: Importance, opts: Partial<Character> & { teen?: boolean } = {}): Character {
+  const gender: Gender | 'any' = opts.gender ?? (importance === 'minor' ? 'any' : rng.chance(0.18) ? 'any' : rng.chance(0.5) ? 'f' : 'm');
+  let mid = rng.int(24, 46);
+  if (archetype === 'mentor' || archetype === 'authority' || archetype === 'expert') mid = rng.int(46, 66);
+  if (archetype === 'family') mid = rng.int(22, 64);
+  if (opts.teen && ['protagonist', 'love', 'bestfriend', 'coprotagonist', 'rival'].includes(archetype)) mid = rng.int(19, 24);
+  const span = rng.int(7, 12);
+  return {
+    id: newId(state),
+    name: opts.name ?? characterName(rng, gender),
+    archetype,
+    importance,
+    gender,
+    ageMin: opts.ageMin ?? clamp(mid - span, 16, 70),
+    ageMax: opts.ageMax ?? clamp(mid + span, 24, 90),
+    actorId: null,
+    salary: 0,
+    originId: null,
+    fate: opts.fate ?? 'lives',
+  };
+}
+
+export function castFromStructure(state: GameState, rng: Rng, structure: string, theme: string): { characters: Character[]; relations: CharRelation[] } {
+  const def = STRUCTURES[structure]!;
+  const teen = theme === 'school' || theme === 'comingofage';
+  const characters = def.roles.map(([a, i]) => makeCharacter(state, rng, a, i, { teen }));
+  // Romantic pairs default to different names and compatible ages; family members share a surname.
+  const relations: CharRelation[] = def.rel.map(([x, y, type]) => ({ a: characters[x]!.id, b: characters[y]!.id, type }));
+  for (const [x, y, type] of def.rel) {
+    const a = characters[x]!;
+    const b = characters[y]!;
+    if (type === 'family') b.name = `${b.name.split(' ')[0]} ${surnameOf(a.name)}`;
+    if (type === 'romanticInterest' || type === 'romanticPartner') {
+      b.ageMin = a.ageMin;
+      b.ageMax = a.ageMax;
+      if (a.gender !== 'any' && b.gender === a.gender && !rng.chance(0.15)) b.gender = a.gender === 'f' ? 'm' : 'f';
+      if (b.gender !== 'any') b.name = `${characterName(rng, b.gender).split(' ')[0]} ${surnameOf(b.name)}`;
+    }
+  }
+  const names = new Set<string>();
+  for (const c of characters) {
+    while (names.has(c.name.split(' ')[0]!)) c.name = characterName(rng, c.gender, surnameOf(c.name));
+    names.add(c.name.split(' ')[0]!);
+  }
+  return { characters, relations };
+}
+
+export function pickStructure(rng: Rng, genre: Genre, theme: string): string {
+  if (genre === 'documentary') return rng.pick(['portrait', 'investigation']);
+  return rng.weighted(
+    STRUCTURE_IDS.filter((x) => !isDocStructure(x)),
+    (id) => 0.35 + (STRUCTURES[id]!.bias?.[genre] ?? 0) + (id === 'romance' && theme === 'romance' ? 6 : 0) + (id === 'coming' && (theme === 'comingofage' || theme === 'school') ? 5 : 0) + (id === 'mystery' && (theme === 'mystery' || theme === 'detective') ? 5 : 0) + (id === 'underdog' && theme === 'sports' ? 5 : 0),
+  );
+}
+
+export function generateConcept(state: GameState, rng: Rng, prefs: ConceptPrefs = {}): Concept {
+  const genre = prefs.genre ?? rng.pick(GENRES);
+  const genre2 = prefs.genre2 !== undefined ? prefs.genre2 : SECOND[genre].length && rng.chance(0.4) ? rng.pick(SECOND[genre]) : null;
+  const pool = GENRE_THEMES[genre]!;
+  const theme = prefs.theme ?? rng.pick(pool);
+  let theme2 = prefs.theme2 !== undefined ? prefs.theme2 : rng.chance(0.55) ? rng.pick(pool) : null;
+  if (theme2 === theme) theme2 = null;
+  const tone = prefs.tone ?? rng.weighted(TONES, (_, i) => TONE_BY_GENRE[genre][i]!);
+  const scope = prefs.scope ?? rng.weighted(['contained', 'moderate', 'epic'] as const, (_, i) => [4, 4, genre === 'action' || genre === 'scifi' ? 3 : 0.8][i]!);
+  const animP = genre === 'documentary' || genre === 'thriller' || genre === 'horror' ? 0.01 : ['animals', 'fantasy', 'family', 'adventure', 'christmas'].includes(theme) ? 0.42 : 0.06;
+  const format = prefs.format ?? (scope !== 'contained' && rng.chance(animP) ? 'animation' : 'live');
+  const structure = prefs.structure ?? pickStructure(rng, genre, theme);
+  const runtime = prefs.runtime ?? Math.round(clamp(rng.normal(format === 'animation' ? 95 : genre === 'horror' || genre === 'comedy' ? 98 : genre === 'documentary' ? 92 : 112, 9) + (scope === 'epic' ? 18 : 0), 75, 190));
+  const rating = prefs.rating ?? rollRating(rng, genre, theme, tone, format);
+  const { characters, relations } = castFromStructure(state, rng, structure, theme);
+  if (tone === 'dark' || genre === 'horror' || theme === 'war') {
+    const doomed = characters.slice(1).filter((c) => c.importance !== 'lead' || ARCHETYPES[c.archetype].tension === 1);
+    if (doomed.length && rng.chance(0.6)) rng.pick(doomed).fate = 'dies';
+  }
+  return {
+    title: prefs.title ?? movieTitle(rng, genre, theme, state.usedTitles),
+    synopsis: prefs.synopsis ?? synopsis(rng, genre, theme, structure, characters.map((c) => c.name)),
+    genre,
+    genre2,
+    theme,
+    theme2,
+    tone,
+    structure,
+    runtime,
+    rating,
+    format,
+    scope,
+    characters,
+    relations,
+    source: prefs.source ?? 'generated',
+    franchiseId: prefs.franchiseId ?? null,
+    mode: prefs.mode ?? null,
+    baseTitle: prefs.baseTitle ?? null,
+  };
+}

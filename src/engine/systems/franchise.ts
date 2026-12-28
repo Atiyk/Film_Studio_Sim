@@ -1,0 +1,189 @@
+import { BAL } from '../config/balance';
+import { STRUCTURES } from '../config/story';
+import { news, newId, rngFor, sum } from '../core';
+import { type Concept, generateConcept, makeCharacter } from '../gen/concept';
+import { franchiseTitle } from '../gen/titles';
+import { synopsis } from '../gen/synopsis';
+import { clamp, type Rng } from '../rng';
+import type { Character, Film, Franchise, FranchiseMode, GameState } from '../types';
+
+/** Turns a released film into the first chapter of something. Its characters become permanent. */
+export function foundFranchise(s: GameState, f: Film): Franchise {
+  if (f.franchiseId) return s.franchises[f.franchiseId]!;
+  const gross = sum(f.gross);
+  const pop = clamp(16 + Math.log10(Math.max(1, gross / 2e6)) * 21 + ((f.reception?.audience ?? 6) - 6.3) * 5, 8, 88);
+  const fr: Franchise = {
+    id: newId(s),
+    name: f.title.replace(/[!?]$/, ''),
+    ownerId: f.studioId,
+    created: s.week,
+    films: [f.id],
+    characters: [],
+    relations: [],
+    genre: f.genre,
+    genre2: f.genre2,
+    theme: f.theme,
+    theme2: f.theme2,
+    popularity: Math.round(pop),
+    regional: f.gross.map((g, r) => (gross > 0 ? Math.round(clamp(100 + (g / gross / [0.42, 0.2, 0.2, 0.06, 0.08, 0.04][r]! - 1) * 25, 60, 150)) : 100)) as Franchise['regional'],
+    loyalty: Math.round(clamp(30 + ((f.reception?.audience ?? 6) - 6) * 14, 5, 80)),
+    fatigue: 0,
+    lastRelease: f.release?.week ?? s.week,
+    history: [],
+    concluded: false,
+  };
+  s.franchises[fr.id] = fr;
+  f.franchiseId = fr.id;
+  f.baseTitle = fr.name;
+  absorbCast(s, fr, f);
+  return fr;
+}
+
+/** Records who appeared, who played them and what happened to them. */
+function absorbCast(s: GameState, fr: Franchise, f: Film): void {
+  const map = new Map<number, number>();
+  for (const c of f.characters) {
+    let e = c.originId !== null ? fr.characters.find((x) => x.id === c.originId) : undefined;
+    if (!e) {
+      if (c.importance === 'minor') continue;
+      e = { id: newId(s), name: c.name, archetype: c.archetype, gender: c.gender === 'any' && c.actorId !== null ? s.talent[c.actorId]!.gender : c.gender, actorId: c.actorId, status: 'alive', firstFilm: f.id, popularity: 0, appearances: 0 };
+      fr.characters.push(e);
+      c.originId = e.id;
+    }
+    map.set(c.id, e.id);
+    e.appearances++;
+    if (f.mode === 'reboot' || c.actorId !== null) e.actorId = c.actorId;
+    if (f.mode !== 'prequel') e.status = c.fate === 'dies' ? 'dead' : c.fate === 'open' ? 'unresolved' : 'alive';
+    const shine = (c.importance === 'lead' ? 60 : 36) * 0.5 + (c.perf ?? 55) * 0.35 + fr.popularity * 0.25;
+    e.popularity = Math.round(clamp(e.popularity ? e.popularity * 0.6 + shine * 0.4 : shine * 0.8, 1, 99));
+  }
+  for (const rel of f.relations) {
+    const a = map.get(rel.a);
+    const b = map.get(rel.b);
+    if (a && b && !fr.relations.some((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a))) fr.relations.push({ a, b, type: rel.type });
+  }
+}
+
+/** Called when a franchise film's run is over. */
+export function franchiseResult(s: GameState, f: Film): void {
+  const fr = f.franchiseId ? s.franchises[f.franchiseId] : undefined;
+  if (!fr || fr.films.includes(f.id)) return;
+  const gross = sum(f.gross);
+  const aud = f.reception!.audience;
+  const gap = (f.release!.week - fr.lastRelease) / 52;
+  fr.films.push(f.id);
+  absorbCast(s, fr, f);
+  const reach = clamp(16 + Math.log10(Math.max(1, gross / 2e6)) * 25 + (aud - 6.4) * 6, 5, 97);
+  if (f.mode === 'reboot') {
+    fr.fatigue *= 0.35;
+    fr.concluded = false;
+  }
+  fr.popularity = Math.round(clamp(fr.popularity + (reach - fr.popularity) * 0.45 + (aud - 6.6) * 2, 4, 98));
+  fr.loyalty = Math.round(clamp(fr.loyalty + (aud - 6.4) * 9 + (f.mode === 'finale' ? 4 : 0), 0, 100));
+  fr.fatigue = clamp(fr.fatigue + BAL.franchise.fatiguePerFilm * clamp(1.75 - gap * 0.4, 0.45, 1.8) + (6.3 - aud) * 5, 0, 100);
+  for (let r = 0; r < 6; r++) {
+    const share = gross > 0 ? f.gross[r]! / gross / [0.42, 0.2, 0.2, 0.06, 0.08, 0.04][r]! : 1;
+    fr.regional[r] = Math.round(clamp(fr.regional[r]! + clamp(share - 1, -0.7, 1.5) * 10, 45, 175));
+  }
+  fr.lastRelease = f.release!.week;
+  if (f.mode === 'finale') fr.concluded = true;
+  if (fr.fatigue > 62) news(s, { kind: 'franchise', text: `Audiences are tiring of ${fr.name}. The latest chapter landed with a shrug.`, franchiseId: fr.id, filmId: f.id, weight: 2 });
+}
+
+export function stepFranchises(s: GameState): void {
+  for (const fr of Object.values(s.franchises)) {
+    fr.fatigue *= BAL.franchise.fatigueDecay;
+    // Fatigue eats at interest; long absences breed a little nostalgia.
+    fr.popularity = clamp(fr.popularity * (fr.fatigue > 55 ? 0.997 : BAL.franchise.popularityDecay), 3, 98);
+    if (s.week % 26 === 0) fr.history.push({ week: s.week, popularity: Math.round(fr.popularity), fatigue: Math.round(fr.fatigue) });
+    if (fr.history.length > 60) fr.history.shift();
+  }
+}
+
+export const MODE_LABEL: Record<FranchiseMode, string> = { sequel: 'Sequel', prequel: 'Prequel', spinoff: 'Spin-off', crossover: 'Crossover', reboot: 'Reboot', finale: 'Finale', standalone: 'Standalone story' };
+
+/** Which kinds of film the established story allows. */
+export function modesFor(s: GameState, fr: Franchise): FranchiseMode[] {
+  const alive = fr.characters.filter((c) => c.status !== 'dead');
+  const out: FranchiseMode[] = [];
+  if (alive.length) out.push('sequel');
+  out.push('prequel');
+  if (alive.length > 1) out.push('spinoff');
+  if (Object.values(s.franchises).some((x) => x.id !== fr.id && x.ownerId === fr.ownerId && x.characters.length)) out.push('crossover');
+  if (fr.films.length > 1 || s.week - fr.lastRelease > 52 * 4) out.push('reboot');
+  if (fr.films.length > 1 && !fr.concluded && alive.length) out.push('finale');
+  out.push('standalone');
+  return out;
+}
+
+export function franchiseConcept(s: GameState, rng: Rng, fr: Franchise, mode: FranchiseMode): Concept {
+  const last = s.films[fr.films[fr.films.length - 1]!];
+  const usable = fr.characters.filter((c) => (mode === 'prequel' || mode === 'reboot' ? true : c.status !== 'dead')).sort((a, b) => b.popularity - a.popularity);
+  const base = generateConcept(s, rng, {
+    title: 'x',
+    synopsis: 'x',
+    genre: fr.genre,
+    genre2: fr.genre2,
+    theme: fr.theme,
+    theme2: mode === 'spinoff' || mode === 'standalone' ? undefined : fr.theme2,
+    scope: last?.scope,
+    format: last?.format,
+    rating: last?.rating,
+    source: 'franchise',
+    franchiseId: fr.id,
+    mode,
+    baseTitle: fr.name,
+  });
+  const characters: Character[] = [];
+  const link = new Map<number, number>();
+  const bring = (o: Franchise['characters'][number], importance: Character['importance']) => {
+    const actor = o.actorId !== null ? s.talent[o.actorId] : undefined;
+    const age = actor ? Math.floor((s.week - actor.born) / 52) : 35;
+    const mid = mode === 'prequel' ? Math.max(20, age - 6) : mode === 'reboot' ? rng.int(24, 36) : age;
+    const c = makeCharacter(s, rng, o.archetype, importance, { name: o.name, gender: o.gender, ageMin: Math.max(16, mid - 9), ageMax: mid + 11 });
+    c.originId = o.id;
+    if (mode === 'finale' && rng.chance(0.3)) c.fate = 'dies';
+    characters.push(c);
+    link.set(o.id, c.id);
+  };
+  if (mode === 'spinoff') {
+    const star = usable.find((c) => c.archetype !== 'protagonist') ?? usable[0];
+    if (star) bring(star, 'lead');
+  } else if (mode === 'crossover') {
+    const other = Object.values(s.franchises)
+      .filter((x) => x.id !== fr.id && x.ownerId === fr.ownerId && x.characters.some((c) => c.status !== 'dead'))
+      .sort((a, b) => b.popularity - a.popularity)[0];
+    usable.slice(0, 2).forEach((o) => bring(o, 'lead'));
+    other?.characters.filter((c) => c.status !== 'dead').sort((a, b) => b.popularity - a.popularity).slice(0, 2).forEach((o, i) => bring(o, i ? 'supporting' : 'lead'));
+  } else if (mode !== 'standalone') {
+    const first = usable.find((c) => c.archetype === 'protagonist' || c.archetype === 'antihero') ?? usable[0];
+    if (first) bring(first, 'lead');
+    usable.filter((c) => c !== first).slice(0, 3).forEach((o, i) => bring(o, i === 0 && o.popularity > 45 ? 'lead' : 'supporting'));
+  }
+  // Fill the remaining shape of the story with new faces.
+  const want = STRUCTURES[base.structure]!.roles.length;
+  for (const c of base.characters) {
+    if (characters.length >= Math.max(want, 4)) break;
+    if (characters.some((x) => x.archetype === c.archetype && x.importance === c.importance)) continue;
+    if (characters.some((x) => x.name.split(' ')[0] === c.name.split(' ')[0])) continue;
+    characters.push(c);
+  }
+  if (!characters.some((c) => c.importance === 'lead')) characters[0]!.importance = 'lead';
+  const ids = new Set(characters.map((c) => c.id));
+  const relations = [
+    ...fr.relations.filter((r) => link.has(r.a) && link.has(r.b)).map((r) => ({ a: link.get(r.a)!, b: link.get(r.b)!, type: r.type })),
+    ...base.relations.filter((r) => ids.has(r.a) && ids.has(r.b)),
+  ];
+  const lead = characters.find((c) => c.importance === 'lead')!;
+  for (const c of characters) if (c !== lead && !relations.some((r) => r.a === c.id || r.b === c.id)) relations.push({ a: lead.id, b: c.id, type: c.archetype === 'antagonist' ? 'enmity' : c.archetype === 'rival' ? 'rivalry' : 'alliance' });
+  return {
+    ...base,
+    characters,
+    relations,
+    title: franchiseTitle(rng, fr.name, mode, fr.films.length, lead.name, s.usedTitles),
+    synopsis: synopsis(rng, base.genre, base.theme, base.structure, characters.map((c) => c.name)),
+  };
+}
+/** A sequel-worthy release that has no franchise yet. */
+export const canFound = (s: GameState, f: Film) => !f.franchiseId && (f.stage === 'released' || f.stage === 'library') && f.reception !== null && f.genre !== 'documentary' && s.studios[f.studioId]!.closed === null;
+export const franchiseRng = (s: GameState) => rngFor(s, 'names');

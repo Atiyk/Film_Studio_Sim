@@ -1,0 +1,82 @@
+import type { Concept } from '../gen/concept';
+import { newId, vec } from '../core';
+import { noiseN } from '../rng';
+import type { Film, GameState } from '../types';
+import { BAL } from '../config/balance';
+import { planDurations, recommendedBudget } from './filmmath';
+
+export function createFilm(s: GameState, studioId: number, c: Concept): Film {
+  const id = newId(s);
+  const budget = recommendedBudget(c);
+  const film: Film = {
+    id,
+    title: c.title,
+    synopsis: c.synopsis,
+    studioId,
+    stage: 'concept',
+    created: s.week,
+    source: c.source,
+    genre: c.genre,
+    genre2: c.genre2,
+    theme: c.theme,
+    theme2: c.theme2,
+    tone: c.tone,
+    structure: c.structure,
+    runtime: c.runtime,
+    rating: c.rating,
+    format: c.format,
+    scope: c.scope,
+    characters: c.characters,
+    relations: c.relations,
+    script: { quality: 0, originality: 50, drafts: 0, writerId: null, writerFee: 0 },
+    weeksLeft: 0,
+    revision: false,
+    directorId: null,
+    directorFee: 0,
+    plan: { start: s.week + 10, ...planDurations(c, budget, null) },
+    budget,
+    costs: { rights: 0, development: 0, talent: 0, physical: 0, post: 0, overrun: 0, marketing: 0 },
+    equity: { share: 0, amount: 0 },
+    castPromise: 0,
+    environment: 0,
+    delays: 0,
+    conflicts: [],
+    incidents: [],
+    alchemy: noiseN(s.seedNum, id, 77) * BAL.quality.alchemySd,
+    adjust: { script: 0, direction: 0, cast: 0, production: 0, post: 0 },
+    craft: null,
+    reception: null,
+    screened: null,
+    recut: false,
+    awareness: vec(),
+    interest: vec(),
+    campaign: null,
+    deals: [],
+    release: null,
+    gross: vec(),
+    tickets: 0,
+    receipts: 0,
+    theatrical: 0,
+    ancillary: 0,
+    investorPaid: 0,
+    library: null,
+    digitalOnly: false,
+    franchiseId: c.franchiseId ?? null,
+    mode: c.mode ?? null,
+    baseTitle: c.baseTitle ?? null,
+    awards: [],
+    awardPush: 0,
+    purse: 0,
+    expected: 0,
+    delegate: { casting: false, production: false, release: false },
+    castStrategy: 'balanced',
+  };
+  s.films[id] = film;
+  s.active.push(id);
+  return film;
+}
+
+export function deactivate(s: GameState, film: Film): void {
+  const i = s.active.indexOf(film.id);
+  if (i >= 0) s.active.splice(i, 1);
+}
