@@ -1,6 +1,6 @@
 # Above the Line
 
-A single-player film studio management simulator. You start as a small independent with $5 million, develop scripts, cast and shoot films, negotiate with distributors and theatre circuits, and compete with about fifteen rival studios that make and release their own films in the same world.
+A single-player film studio management simulator. You start as a small independent with $5 million, develop scripts, cast and shoot films, negotiate with distributors and theatre circuits, and compete with 21 rival studios that develop, finance and release their own films in the same world. Everyone starts from the same industry in Year 1, Week 1. What happens after that is different every time.
 
 It runs in the browser on phones and desktops, needs no account or server, and plays offline after the first visit to a built copy.
 
@@ -29,10 +29,10 @@ npm run preview    # serves dist/ at http://localhost:4173
 ```bash
 npm run typecheck
 npm run lint
-npm test                                        # engine tests, about a minute
+npm test                                        # engine tests, several minutes
 npm run build && npm run e2e -- --trace off     # plays the built game in Chromium, phone and desktop
 npm run sim -- --years 10 --seeds alpha,bravo   # industry with no player and no interface
-npm run sim -- --bots --years 6 --seeds alpha   # five automated player strategies
+npm run sim -- --bots --years 6 --seeds alpha   # eight automated player strategies
 ```
 
 ## Documentation
@@ -43,6 +43,7 @@ npm run sim -- --bots --years 6 --seeds alpha   # five automated player strategi
 | [docs/SIMULATION.md](docs/SIMULATION.md) | How the model works and how it was balanced |
 | [docs/TESTING.md](docs/TESTING.md) | What is tested, and measured results |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | What is done, and known limitations |
+| [docs/SPRINT.md](docs/SPRINT.md) | The production sprint: brief to code, decisions, problems found |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What to build next |
 | [CLAUDE.md](CLAUDE.md) | Working rules for anyone changing the code |
 
