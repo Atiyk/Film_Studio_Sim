@@ -29,15 +29,15 @@ const mark = (career: string, id: number) => {
 };
 /** News about the player's own studio, films and series. */
 export const notices = (s: GameState): NewsItem[] => s.news.filter((n) => n.week >= s.playerStart && (n.studioId === s.playerId || (n.filmId !== undefined && s.films[n.filmId]?.studioId === s.playerId) || (n.franchiseId !== undefined && s.franchises[n.franchiseId]?.ownerId === s.playerId) || (n.talentId !== undefined && s.shortlist.includes(n.talentId))));
-export const unread = (s: GameState, career: string) => { const to = readTo(career); return notices(s).filter((n) => n.id > to).length; };
+export const unread = (s: GameState, career: string) => { const to = readTo(career); return notices(s).filter((n) => n.id > to && (to > 0 || n.week >= s.week - 4)).length; };
 
 export function Inbox({ onClose }: { onClose: () => void }) {
   const { s } = useGame();
   const { career } = useApp();
   const list = notices(s);
   const [to] = useState(() => readTo(career));
-  const fresh = list.filter((n) => n.id > to);
-  const old = list.filter((n) => n.id <= to).slice(-30);
+  const fresh = list.filter((n) => n.id > to && (to > 0 || n.week >= s.week - 4));
+  const old = list.filter((n) => !fresh.includes(n)).slice(-30);
   const done = () => { const last = list.at(-1); if (last) mark(career, last.id); onClose(); };
   return (
     <Sheet title="Notices" onClose={done} footer={<Button kind="primary" onClick={done}>Done</Button>}>

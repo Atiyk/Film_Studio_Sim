@@ -6,7 +6,7 @@ import { BAL } from './config/balance';
 import { CHANNEL_IDS } from './config/marketing';
 import { CHAINS_BY_REGION, REGIONS, type RegionVec } from './config/regions';
 import { ARCHETYPES, isDocStructure, type RelationType, STRUCTURES } from './config/story';
-import { activeFilms, bumpRel, creditLimit, book, newId, news, player, receive, relValue, rngFor, spend, spendable, sum, vec } from './core';
+import { backendShare, activeFilms, bumpRel, creditLimit, book, newId, news, player, receive, relValue, rngFor, spend, spendable, sum, vec } from './core';
 import { type Concept, type ConceptPrefs, generateConcept, makeCharacter, newFaces, newPremise, reshape } from './gen/concept';
 import { linkNames, relink } from './gen/synopsis';
 import { clamp, noise01 } from './rng';
@@ -222,7 +222,7 @@ export function setBackend(s: GameState, filmId: number, talentId: number, pct: 
   if (!t || t.kind === 'writer') return no('Writers are paid when they start work.');
   if (f.directorId === talentId || f.characters.some((c) => c.actorId === talentId)) return no('Their deal is signed.');
   if (!(pct >= 0 && pct <= 0.1)) return no('A profit share can be up to 10%.');
-  const others = sum(f.backend.filter((b) => b.talentId !== talentId).map((b) => b.pct));
+  const others = backendShare(f);
   if (others + pct > MAX_BACKEND + 1e-9) return no(`All profit shares together can be at most ${MAX_BACKEND * 100}%.`);
   const before = 1 - backendDiscount(s, f, t);
   f.backend = f.backend.filter((b) => b.talentId !== talentId);

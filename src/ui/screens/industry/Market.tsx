@@ -75,12 +75,12 @@ function Opportunities() {
         <div className="panel">
           {rows.length ? <Table key={lens + scope} label={def.label} rank rows={rows} id={(o) => o.genre + o.theme} go={(o) => href('industry', 'market', `${o.genre}-${o.theme}`)} columns={[
             { id: 'n', label: 'Kind of film', left: true, main: true, show: (o) => <a className="strong" href={href('industry', 'market', `${o.genre}-${o.theme}`)}>{GENRE_DEFS[o.genre].label}, {inText(THEME_DEFS[o.theme]!.label)}</a> },
-            { id: 'a', label: 'Audience', key: (o) => o.audience, show: (o) => short(o.audience) },
+            { id: 'b', label: 'Return', key: (o) => o.back, show: (o) => <Return x={o.back} /> },
             { id: 'd', label: 'Demand', key: (o) => o.demand, show: (o) => <>{Math.round(o.demand)} <span className={o.change >= 1.5 ? 'good' : o.change <= -1.5 ? 'bad' : 'dimmer'}>{o.change >= 1.5 ? '\u25B2' : o.change <= -1.5 ? '\u25BC' : ''}</span></> },
             { id: 'r', label: 'Competition', key: (o) => o.rivals, show: (o) => <Rivals x={o.rivals} /> },
+            { id: 'a', label: 'Audience', hide: true, key: (o) => o.audience, show: (o) => short(o.audience) },
             { id: 'c', label: 'Typical cost', hide: true, key: (o) => o.cost, show: (o) => usd(o.cost) },
             { id: 'g', label: region === null ? 'Likely gross' : 'Gross there', hide: true, key: (o) => o.gross, show: (o) => usd(o.gross) },
-            { id: 'b', label: 'Return', key: (o) => o.back, show: (o) => <Return x={o.back} /> },
           ]} /> : <Empty title="Nothing stands out right now" />}
         </div>
         <details className="small dim"><summary>How to read this</summary><p className="prose" style={{ marginTop: 6 }}>Audience is everyone who would enjoy such a film. Demand is how much they want one now, where 100 is average. Competition is similar films in theatres or due within six months. Return is what a competent film with a decent cast tends to make on its production and marketing cost, home income included. A great film does far better and a poor one far worse.</p></details>
@@ -99,7 +99,7 @@ function Demand() {
   return (
     <Section title="Demand by genre and theme">
       <div className="stack">
-        <Segmented label="Look at" value={view} onChange={setView} options={[{ id: 'genre', label: 'Genres' }, { id: 'theme', label: 'Themes' }, { id: 'pair', label: 'Pairs' }]} />
+        <div className="narrow"><Segmented label="Look at" value={view} onChange={setView} options={[{ id: 'genre', label: 'Genres' }, { id: 'theme', label: 'Themes' }, { id: 'pair', label: 'Pairs' }]} /></div>
         <div className="fields">
           {view === 'pair' && <Select label="Genre" value={genre} onChange={setGenre} options={GENRES.map((g) => ({ id: g, label: GENRE_DEFS[g].label }))} />}
           <Select label="Audience" value={area} onChange={setArea} options={AREAS} />
@@ -109,7 +109,7 @@ function Demand() {
           <Table key={view} label="Demand" rows={list} sort="d" id={slug} go={(x) => href('industry', 'market', slug(x))} step={12} columns={[
             { id: 'n', label: view === 'genre' ? 'Genre' : 'Theme', left: true, up: true, key: (x) => nameOf(x), show: (x) => <a className="strong" href={href('industry', 'market', slug(x))}>{view === 'genre' ? GENRE_DEFS[x.genre!].label : THEME_DEFS[x.theme!]!.label}</a> },
             { id: 'd', label: 'Demand', key: at, show: (x) => <b>{Math.round(at(x))}</b> },
-            { id: 'c', label: 'In a year', key: (x) => x.change, show: (x) => change(x.change) },
+            { id: 'c', label: 'In a year', hide: true, key: (x) => x.change, show: (x) => change(x.change) },
             { id: 't', label: 'Trend', key: (x) => ['falling', 'edging down', 'steady', 'edging up', 'rising'].indexOf(x.direction), show: (x) => <Trend d={x.direction} /> },
             { id: 'p', label: 'Playing', hide: true, key: (x) => x.playing.length, show: (x) => x.playing.length || '-' },
             { id: 'u', label: 'Coming', key: (x) => x.upcoming.length, show: (x) => x.upcoming.length || '-' },

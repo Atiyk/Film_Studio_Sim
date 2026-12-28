@@ -2,16 +2,17 @@ import { BAL } from '../../../engine/config/balance';
 import { askExpansion, homeRightsValue, sellHomeRights } from '../../../engine/commands';
 import { DAY_NAMES } from '../../../engine/config/calendar';
 import { REGIONS } from '../../../engine/config/regions';
-import { filmCost, filmProfit, sum } from '../../../engine/core';
+import { filmCost, sum } from '../../../engine/core';
 import { byCountry } from '../../../engine/insight/countries';
 import { postmortem } from '../../../engine/insight/postmortem';
 import { entitlement } from '../../../engine/systems/boxoffice';
 import { FORECAST_LABEL, finalForecast, forecastRange } from '../../../engine/systems/tracking';
 import type { Film } from '../../../engine/types';
+import { waterfall } from '../../../engine/insight/accounts';
 import { Bars, Columns } from '../../components/charts';
-import { Button, Confirm, Facts, KV, Note, Section, Segmented, Table } from '../../components/ui';
+import { Button, Confirm, cx, Facts, KV, Note, Section, Segmented, Table } from '../../components/ui';
 import { dateShort, num, pct, signed, usd } from '../../format';
-import { isMine, outlook, profitTone, worldwide } from '../../lib';
+import { isMine, isOut, profitTone, worldwide } from '../../lib';
 import { act, useGame } from '../../store';
 import { useState } from 'react';
 import { Icon } from '../../components/Icon';
@@ -123,23 +124,38 @@ function HomeRights({ f }: { f: Film }) {
   );
 }
 
-/** Where every dollar went, in the order it is paid. */
+/** One film's money from the ticket window to the studio's account, in the order it is paid. */
 export function MoneyTab({ f }: { f: Film }) {
   const { s } = useGame();
-  const o = outlook(f);
+  const w = waterfall(s, f);
   const c = f.costs;
   const own = f.release?.bookings.filter((b) => f.release!.selfReleased.includes(b.region)) ?? [];
   const pending = f.deals.reduce((a, d) => a + Math.max(0, entitlement(d) - d.paidToProducer), 0);
+  const gross = w.domestic + w.international;
+  const spent = -(w.production + w.marketing);
+  const end = w.net + w.toCome;
+  const n = (x: number) => (x < 0 ? `-${usd(-x)}` : usd(x));
+  const steps: ([string, number, 'sum'] | [string, number] | false)[] = [
+    gross > 0 && ['Worldwide gross', gross, 'sum'], w.domestic > 0 && ['Domestic', w.domestic], w.international > 0 && ['International', w.international],
+    gross > 0 && ['Kept by theatres', w.theatres], w.fees < 0 && ['Distribution fees', w.fees], w.recouped < 0 && ['Distributors recover marketing', w.recouped],
+    Math.abs(w.balance) >= 1000 && [w.balance > 0 ? 'Guarantee above what it earned' : 'Not paid over yet', w.balance],
+    gross > 0 && ['Paid to you from theatres', w.theatrical, 'sum'],
+    ...(w.homeParts ? ([w.homeParts.digital > 0 && ['Digital and home release', w.homeParts.digital], w.homeParts.television > 0 && ['Streaming and television', w.homeParts.television], w.homeParts.licensing > 0 && ['Library licensing', w.homeParts.licensing]] as ([string, number] | false)[]) : [w.home > 0 && (['Sale of home rights', w.home] as [string, number])]),
+    ['Producer receipts', w.theatrical + w.home, 'sum'],
+    w.investment > 0 && ['Put in by investors', w.investment], w.investors < 0 && [`Investors' ${pct(f.equity.share, 1)} share`, w.investors], w.talent < 0 && ['Profit shares for talent', w.talent],
+    w.production < 0 && ['Production cost', w.production], w.marketing < 0 && ['Your marketing and bookings', w.marketing],
+    ['Studio net so far', w.net, 'sum'],
+  ];
   return (
     <div className="stack s28">
-      <Facts items={[['Profit so far', <span key="n" className={profitTone(o.now)}>{signed(o.now)}</span>], ...(o.toCome > 0 ? [['Home release still to come', usd(o.toCome)] as [string, string], ['Expected in the end', <span key="t" className={profitTone(o.total)}>{signed(o.total)}</span>] as [string, React.ReactNode]] : [])]} />
+      <Facts items={[['Worldwide gross', gross ? usd(gross) : 'None'], ['Producer receipts', usd(w.theatrical + w.home)], ['Studio net so far', <span key="n" className={profitTone(w.net)}>{signed(w.net)}</span>], ...(w.toCome > 0 ? [['Still to come', `About ${usd(w.toCome)}`] as [string, string], ['Expected in the end', <span key="t" className={profitTone(end)}>{signed(end)}</span>] as [string, React.ReactNode]] : []), ...(isOut(f) && spent > 0 ? [['Return on cost', <span key="r" className={profitTone(end)}>{end >= 0 ? '+' : ''}{pct(end / spent)}</span>] as [string, React.ReactNode]] : [])]} />
       {f.stage === 'released' && <Note>The run is not over. Theatres pay as they go. Distributors pay once their fee and marketing are covered.{pending > 0 && ` ${usd(pending)} is due next.`}</Note>}
-      <div className="two even">
-        <Section title="In">
-          <div className="panel pad"><KV items={[['Theatrical', usd(f.theatrical)], ['Home, streaming and television', usd(f.ancillary)], f.equity.amount > 0 && ['Put in by investors', usd(f.equity.amount)], f.investorPaid > 0 && [`Paid to investors (${pct(f.equity.share, 1)})`, `-${usd(f.investorPaid)}`], ['Income', usd(f.receipts + f.equity.amount - f.investorPaid), 'total']]} /></div>
+      <div className="two">
+        <Section title="Where the money went">
+          <div className="panel pad"><table className="trail"><caption className="sr">From box office to studio net</caption><tbody>{steps.filter((x) => x !== false).map(([label, v, total]) => <tr key={label} className={total ? 'sum' : undefined}><th scope="row">{label}</th><td className={cx('num', label === 'Studio net so far' && profitTone(v))}>{n(v)}</td></tr>)}</tbody></table></div>
         </Section>
-        <Section title="Out">
-          <div className="panel pad"><KV items={[c.rights > 0 && ['Rights', usd(c.rights)], ['Script', usd(c.development)], ['Director and cast', usd(c.talent)], ['Shoot', usd(c.physical)], ['Post', usd(c.post)], c.overrun > 0 && ['Overruns', usd(c.overrun)], c.marketing > 0 && ['Marketing and release', usd(c.marketing)], ['Costs', usd(filmCost(f)), 'total'], ['Profit so far', <span key="p" className={profitTone(filmProfit(f))}>{signed(filmProfit(f))}</span>, 'total']]} /></div>
+        <Section title="What it cost">
+          <div className="panel pad"><KV items={[c.rights > 0 && ['Rights', usd(c.rights)], ['Script', usd(c.development)], ['Director and cast', usd(c.talent)], ['Shoot', usd(c.physical)], ['Post', usd(c.post)], c.overrun > 0 && ['Overruns', usd(c.overrun)], c.marketing > 0 && ['Marketing and bookings', usd(c.marketing)], ['Total', usd(filmCost(f)), 'total'], f.equity.amount > 0 && ['Of that, from investors', usd(f.equity.amount)]]} /></div>
         </Section>
       </div>
       {f.deals.map((d) => {

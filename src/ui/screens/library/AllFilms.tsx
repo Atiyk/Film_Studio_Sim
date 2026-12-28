@@ -4,7 +4,8 @@ import { THEMES } from '../../../engine/config/themes';
 import { releasedBy } from '../../../engine/systems/shares';
 import type { Film } from '../../../engine/types';
 import { Button, type Column, Empty, Select, Table } from '../../components/ui';
-import { dateShort, plural, short, usd, yearAt, yearOf, yearText } from '../../format';
+import { outWeek } from '../../../engine/core';
+import { dateShort, plural, short, usd, yearOf, yearText } from '../../format';
 import { FilmLink, genreName, isOut, isPublic, worldwide } from '../../lib';
 import { href } from '../../router';
 import { useGame } from '../../store';
@@ -19,7 +20,7 @@ export function AllFilms() {
   const set = (x: Partial<typeof BLANK>) => setF({ ...f, ...x });
   const films = useMemo(() => Object.values(s.films).filter((x) => isPublic(x)), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
   const text = f.q.trim().toLowerCase();
-  const year = (x: Film) => yearOf(s, x.release?.week ?? x.created);
+  const year = (x: Film) => yearOf(s, outWeek(x));
   const people = (x: Film) => [x.directorId, x.script.writerId, ...x.characters.map((c) => c.actorId)].flatMap((id) => (id !== null && s.talent[id] ? [s.talent[id]!] : []));
   const has = (x: Film) =>
     (f.status === 'out' ? isOut(x) : f.status === 'playing' ? x.stage === 'released' && !!x.release?.weeks.length : !isOut(x)) &&
@@ -35,7 +36,7 @@ export function AllFilms() {
   const rated = (x: Film) => isOut(x) && x.reception !== null;
   const columns: Column<Film>[] = [
     { id: 't', label: 'Film', left: true, main: true, up: true, key: (x) => x.title, show: (x) => <><FilmLink f={x} /><div className="small dim clip">{genreName(x)}, {s.studios[x.studioId]!.name}</div></> },
-    { id: 'y', label: out ? 'Released' : 'Opens', key: (x) => x.release?.week ?? (out ? x.created : 0), show: (x) => (x.release ? (out ? yearAt(s, x.release.week) : dateShort(s, x.release.week)) : out ? yearText(year(x)) : 'Undated') },
+    { id: 'y', label: out ? 'Released' : 'Opens', key: (x) => (out ? outWeek(x) : x.release?.week ?? 0), show: (x) => (out ? yearText(year(x)) : x.release ? dateShort(s, x.release.week) : 'Undated') },
     ...(out ? [
       { id: 'c', label: 'CriticWire', key: (x: Film) => (rated(x) ? x.reception!.critics : -1), show: (x: Film) => (rated(x) ? `${x.reception!.critics}%` : '') },
       { id: 'a', label: 'FilmIndex', key: (x: Film) => (x.reception?.votes ? x.reception.audience : -1), show: (x: Film) => (x.reception?.votes ? x.reception.audience.toFixed(1) : '') },

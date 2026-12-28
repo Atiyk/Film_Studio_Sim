@@ -302,6 +302,7 @@ tr.me td { background: var(--accent-soft); }
   .welcome { padding-top: 70px; }
 }
 @media (max-width: 639px) { .hide-s { display: none; } }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (forced-colors: active) { .bar i, .strip { forced-color-adjust: none; } }
 
@@ -376,8 +377,33 @@ a.panel:hover { border-color: var(--line-strong); }
 .stagebar.thin { height: 3px; max-width: 320px; }
 
 /* ---- statements ---- */
-.statement th[scope='row'] { font-weight: 500; white-space: nowrap; position: sticky; left: 0; background: var(--surface); }
+.statement th[scope='row'] { border-bottom: 1px solid var(--line); font-weight: 500; white-space: nowrap; position: sticky; left: 0; background: var(--surface); }
 .statement tr.sum th, .statement tr.sum td { font-weight: 700; border-top: 1.5px solid var(--line-strong); }
 .statement thead th { white-space: nowrap; }
 .yearbook-title { font-size: clamp(26px, 5vw, 40px); letter-spacing: -0.02em; line-height: 1.1; }
 .cover { display: flex; gap: 20px; padding: 18px; align-items: center; } .cover-title { font-size: clamp(22px, 4vw, 32px); font-weight: 750; letter-spacing: -0.015em; line-height: 1.15; }
+.narrow { max-width: 420px; }
+
+/* The three rating services. Each keeps its own look inside the same grid. */
+.platforms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 16px; align-items: start; }
+.platform { display: grid; gap: 16px; padding: 16px; background: var(--surface); border: 1px solid var(--line); }
+.platform header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.platform .big { font: 750 46px/1 var(--head); font-variant-numeric: tabular-nums; }
+.platform .brand { font-size: 17px; }
+.wire { border-radius: 2px; border-top: 5px solid var(--ink); }
+.wire .brand { font: 800 18px/1 var(--head); }
+.split { height: 12px; background: var(--bad); display: flex; } .split span { background: var(--good); border-right: 2px solid var(--surface); }
+.index { border-radius: 14px; padding-top: 0; overflow: hidden; }
+.index header { margin: 0 -16px; padding: 13px 16px; background: var(--ink); color: var(--bg); }
+.index .brand { font-weight: 500; } .index .brand i { font-style: normal; font-weight: 800; }
+.votes { width: 100%; border-collapse: collapse; font-size: 13px; } .votes th, .votes td { border: 0; padding: 2px 0; font-weight: 500; }
+.votes th { width: 24px; text-align: left; } .votes td.num { width: 42px; text-align: right; color: var(--ink-2); } .votes .fill { display: block; height: 13px; background: var(--c3); border-radius: 0 3px 3px 0; }
+.frame { border-radius: 22px; background: var(--sunken); }
+.frame .brand { font: 600 18px/1 var(--font); color: var(--accent); }
+.stars { display: inline-flex; gap: 1px; color: var(--c4); } .stars svg { display: block; } .stars svg path { grid-area: 1 / 1; }
+.stand { display: flex; align-items: flex-end; gap: 2px; height: 84px; } .stand span { flex: 1; background: var(--c4); border-radius: 3px 3px 0 0; }
+.entry { background: var(--surface); border-radius: 12px; padding: 10px 12px; display: grid; gap: 4px; }
+.trail { width: 100%; border-collapse: collapse; } .trail th, .trail td { border: 0; border-bottom: 1px solid var(--line); padding: 7px 0; font-weight: 400; color: var(--ink-2); }
+.trail th { text-align: left; padding-left: 12px; } .trail td { text-align: right; white-space: nowrap; }
+.trail tr.sum th, .trail tr.sum td { font-weight: 700; color: var(--ink); } .trail tr.sum th { padding-left: 0; } .trail tr:last-child th, .trail tr:last-child td { border-bottom: 0; }
+.trail tr.sum td.good { color: var(--good); } .trail tr.sum td.bad { color: var(--bad); }

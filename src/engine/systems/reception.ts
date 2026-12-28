@@ -40,13 +40,15 @@ export function criticsScreening(s: GameState, f: Film): void {
 
 function reasonsFor(s: GameState, f: Film): ReviewReason[] {
   const c = f.craft!;
+  // Measured against what critics are used to seeing, so praise and a poor score never come from the same work.
+  const usual = BAL.quality.criticMid - 5 + (s.market.standard.craft - 63) * BAL.quality.standardPull;
   const out: ReviewReason[] = [];
   const push = (key: ReviewReason['key'], d: number, extra: Partial<ReviewReason> = {}) => {
     if (Math.abs(d) >= 3) out.push({ key, good: d > 0, weight: Math.round(Math.abs(d) * 10) / 10, ...extra });
   };
-  push('script', c.script - 57);
-  push('direction', c.direction - 57, f.directorId !== null ? { talentId: f.directorId } : {});
-  push('cast', (c.cast - 57) * 0.8);
+  push('script', c.script - usual);
+  push('direction', c.direction - usual, f.directorId !== null ? { talentId: f.directorId } : {});
+  push('cast', (c.cast - usual) * 0.8);
   push('production', (c.production - 66) * 0.6);
   push('post', (c.post - 66) * 0.4);
   push('originality', (f.script.originality - 54) * 0.35);

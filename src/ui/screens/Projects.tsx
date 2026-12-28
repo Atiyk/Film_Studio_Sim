@@ -49,7 +49,7 @@ function ProjectRow({ f, step }: { f: Film; step: Step }) {
       <div className="grow stack s4">
         <div className="row s6"><span className="strong clip">{f.title}</span><span className="tag">{STAGE_LABEL[f.stage]}</span></div>
         {at >= 0 && <div className="stagebar thin" aria-hidden="true">{STAGES.map((x, i) => <span key={x.id}>{i <= at && <i />}</span>)}</div>}
-        <div><span style={step.mine ? { color: 'var(--accent)', fontWeight: 600 } : undefined}>{step.title}. </span><span className="small dim">{step.detail}</span></div>
+        <div>{step.title !== STAGE_LABEL[f.stage] && <span style={step.mine ? { color: 'var(--accent)', fontWeight: 600 } : undefined}>{step.title}. </span>}<span className="small dim">{step.detail}</span></div>
       </div>
       {f.costs.physical + f.costs.talent > 0 && <div className="num small dim hide-s" style={{ textAlign: 'right' }}>{usd(filmCost(f))}<div className="dimmer">spent</div></div>}
       <Icon name="right" size={18} />

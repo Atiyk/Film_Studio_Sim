@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { approach, offer, setShootDate } from '../../engine/commands';
-import { player, relValue, spendable } from '../../engine/core';
-import { knownChemistry, compatibility, shootWindow, talentCommitments } from '../../engine/systems/casting';
+import { approach, MAX_BACKEND, offer, setBackend, setShootDate } from '../../engine/commands';
+import { backendShare, player, relValue, spendable } from '../../engine/core';
+import { backendPct, knownChemistry, compatibility, shootWindow, talentCommitments } from '../../engine/systems/casting';
 import { genreIndex, GENRE_DEFS } from '../../engine/config/genres';
 import { TRAITS } from '../../engine/config/story';
+import { partnersOf } from '../../engine/systems/partners';
 import { writingWeeks } from '../../engine/systems/production';
-import { dateShort, exact, plural, usd, weeks } from '../format';
+import { dateShort, exact, pct, plural, usd, weeks } from '../format';
 import { relationWord } from '../lib';
 import { href } from '../router';
 import { act, useGame } from '../store';
@@ -30,6 +31,8 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
   const director = f.directorId !== null ? s.talent[f.directorId]! : null;
   const costars = f.characters.filter((c) => c.actorId !== null && c.actorId !== t.id && c.importance !== 'minor').map((c) => s.talent[c.actorId!]!);
   const known = costars.map((x) => ({ x, c: knownChemistry(s, t, x) })).filter((x) => x.c !== null);
+  const here = [f.directorId, f.script.writerId, ...f.characters.map((c) => c.actorId)];
+  const team = partnersOf(s, t.id).filter((p) => here.includes(p.id)).map((p) => s.talent[p.id]).filter(Boolean);
   const send = () => {
     const x = act((g) => offer(g, f.id, t.id, role?.id ?? null, amount));
     if (!x) return;
@@ -63,6 +66,11 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
             {n.log.length > 0 && <ul className="small stack s4">{n.log.map((x, i) => <li key={i} className="row between"><span className="dim">You offered {usd(x.offer)}</span><span className="bad">Refused, asking {usd(n.log[i + 1]?.ask ?? n.ask)}</span></li>)}</ul>}
             <Slider label="Your offer" value={amount} min={Math.max(1000, neat(n.ask * 0.5))} max={Math.max(n.ask, amount)} step={Math.max(1000, neat(n.ask / 120))} onChange={(x) => setBid(Math.min(n.ask, x))} show={usd} />
             <MoneyInput label="Or type an amount" value={amount} onChange={setBid} />
+            {t.kind !== 'writer' && (() => {
+              const now = backendPct(f, t.id);
+              const max = Math.min(0.1, MAX_BACKEND - backendShare(f));
+              return max > 0.004 ? <Slider label="Share of the film's profit" value={now} min={0} max={Math.floor(max * 200) / 200} step={0.005} onChange={(x) => { if (act((g) => setBackend(g, f.id, t.id, x))) setBid(null); }} show={(x) => (x ? pct(x, 1) : 'None')} note="Paid only if the film makes a profit. It lowers the fee they ask for today." /> : null;
+            })()}
             {(() => { const room = t.kind === 'writer' ? f.people.development - f.costs.development : t.kind === 'director' ? f.people.director : f.people.cast - talentCommitments(f) + f.directorFee; return amount > room && f.authorized !== null ? <p className="small warn">The plan has {usd(Math.max(0, room))} left for this. Above that, something else has to give.</p> : null; })()}
             {amount > cash && <Note tone="warn">That is more than you can reach, credit included.</Note>}
             <p className="small dim">{t.kind === 'writer' ? `Paid now. A draft takes about ${weeks(writingWeeks(f, t))}.` : `Holds them ${dateShort(s, a)} to ${dateShort(s, b)}. Paid during the shoot.`}</p>
@@ -80,6 +88,7 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
           <div>{t.traits.map((x) => TRAITS[x].label).join(', ')}. <span className="dim">{t.traits.map((x) => TRAITS[x].note).join(' ')}</span></div>
           <div className="dim">With your studio: {relationWord(relValue(s, t.id, s.playerId)).toLowerCase()}.</div>
           {director && t.kind === 'actor' && <div className="dim">With {director.name}: {compatibility(s, director, t) > 0.25 ? 'a good match' : compatibility(s, director, t) < -0.25 ? 'likely to clash' : 'no strong signs either way'}.</div>}
+          {team.map((x) => <div key={x!.id} className="good">A regular team with {x!.name}. Easier to sign, and a calmer set.</div>)}
           {known.map(({ x, c }) => <div key={x.id} className="dim">Has worked with {x.name}: {c! > 0.25 ? 'real chemistry' : c! < -0.2 ? 'it did not go well' : 'professional, no more'}.</div>)}
         </div>
       </div>

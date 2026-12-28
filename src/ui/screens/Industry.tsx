@@ -187,7 +187,10 @@ function distName(s: GameState, f: Film): string {
 }
 function Studios() {
   const { s } = useGame();
-  const year = s.years.findLast((y) => sum(Object.values(y.studioGross)) > 0);
+  const now = yearOf(s, s.week);
+  const year = s.years.findLast((y) => y.year < now) ?? s.years.findLast((y) => sum(Object.values(y.studioGross)) > 0);
+  const count = new Map<number, number>();
+  for (const f of Object.values(s.films)) if (f.release && isOut(f) && f.release.week >= s.week - 52) count.set(f.studioId, (count.get(f.studioId) ?? 0) + 1);
   const open = Object.values(s.studios).filter((x) => x.closed === null);
   const gone = Object.values(s.studios).filter((x) => x.closed !== null);
   const g = (st: Studio) => year?.studioGross[st.id] ?? 0;
@@ -197,7 +200,7 @@ function Studios() {
         <Table label="Studios" rows={open} sort="g" id={(x) => x.id} me={(x) => x.isPlayer} go={(x) => (x.isPlayer ? href('studio') : href('rival', x.id))} columns={[
           { id: 'n', label: 'Studio', left: true, main: true, show: (x) => <span className="row"><Mark st={x} size={26} /><span className="strong"><StudioLink st={x} /></span></span> },
           { id: 'g', label: year ? `Gross, ${yearText(year.year)}` : 'Gross', key: g, show: (x) => (g(x) ? usd(g(x)) : '') },
-          { id: 'c', label: 'Commercial', key: (x) => x.commercial, show: (x) => Math.round(x.commercial) }, { id: 'r', label: 'Films a year', hide: true, show: (x) => (x.ai ? `${x.ai.releases[0]} to ${x.ai.releases[1]}` : '-') }, { id: 'p', label: 'Prestige', key: (x) => x.prestige, show: (x) => Math.round(x.prestige) }, { id: 'f', label: 'Founded', hide: true, key: (x) => x.founded, show: (x) => yearAt(s, x.founded) },
+          { id: 'c', label: 'Commercial', key: (x) => x.commercial, show: (x) => Math.round(x.commercial) }, { id: 'r', label: 'Films, past year', hide: true, key: (x) => count.get(x.id) ?? 0, show: (x) => count.get(x.id) ?? '-' }, { id: 'p', label: 'Prestige', key: (x) => x.prestige, show: (x) => Math.round(x.prestige) }, { id: 'f', label: 'Founded', hide: true, key: (x) => x.founded, show: (x) => yearAt(s, x.founded) },
         ]} />
       </div>
       {gone.length > 0 && <Section title="No longer with us"><div className="panel rows">{gone.map((x) => <a key={x.id} className="item" href={href('rival', x.id)}><Mark st={x} /><span className="grow">{x.name}</span><span className="small dim">Closed {yearAt(s, x.closed!)}</span></a>)}</div></Section>}

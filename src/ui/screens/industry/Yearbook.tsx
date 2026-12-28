@@ -20,12 +20,12 @@ export function YearbookScreen({ sub }: { sub: string }) {
   const b = s.yearbooks.find((x) => x.year === Number(sub)) ?? s.yearbooks[s.yearbooks.length - 1]!;
   const before = s.yearbooks.find((x) => x.year === b.year - 1);
   const list = (ids: number[]) => ids.flatMap((id) => (s.films[id] ? [s.films[id]!] : []));
-  const top = list(b.top);
+  const top = list(b.top).sort((a, b) => worldwide(b) - worldwide(a));
   const lead = top[0];
   const film = (id: number | null) => (id !== null ? s.films[id] : undefined);
   const person = (id: number | null) => (id !== null ? s.talent[id] : undefined);
   const [surprise, breakout, director] = [film(b.surprise), person(b.breakout), person(b.director)];
-  const won = s.awards.filter((a) => a.year === b.year).flatMap((a) => a.categories.flatMap((c) => { const n = c.nominees[c.winner]; return n && /picture|film/i.test(c.name) && s.films[n.filmId] ? [{ show: showName(a.show), c: c.name, f: s.films[n.filmId]! }] : []; }));
+  const won = s.awards.filter((a) => a.year === b.year).flatMap((a) => a.categories.flatMap((c) => { const n = c.nominees[c.winner]; return n && c === a.categories[0] && s.films[n.filmId] ? [{ show: showName(a.show), c: c.name, f: s.films[n.filmId]! }] : []; }));
   const grew = before ? b.worldwide / Math.max(1, before.worldwide) - 1 : null;
   return (
     <div className="stack s28">
@@ -36,10 +36,10 @@ export function YearbookScreen({ sub }: { sub: string }) {
       {lead && (
         <a className="cover panel" href={href('film', lead.id)}>
           <Poster f={lead} width={128} />
-          <div className="stack s8"><span className="small dim">Film of the year at the box office</span><span className="cover-title">{lead.title}</span><span>{s.studios[lead.studioId]!.name} took {usd(worldwide(lead))} worldwide with {genreName(lead).toLowerCase()}{top[1] && `, ahead of ${top[1].title} on ${usd(worldwide(top[1]))}`}.</span></div>
+          <div className="stack s8"><span className="small dim">Biggest film of the year. {genreName(lead)}</span><span className="cover-title">{lead.title}</span><span>{s.studios[lead.studioId]!.name} took {usd(worldwide(lead))} worldwide{top[1] && `, ahead of ${top[1].title} on ${usd(worldwide(top[1]))}`}.</span></div>
         </a>
       )}
-      <Facts items={[['Worldwide', <>{usd(b.worldwide)}{grew !== null && <span className={`small ${grew >= 0 ? 'good' : 'bad'}`}> {grew >= 0 ? '+' : ''}{pct(grew)}</span>}</>], ['Domestic', usd(b.domestic)], ['Domestic tickets', `${num(b.tickets / 1e6)}M`], ['Films released', num(b.films)]]} />
+      <Facts items={[['Worldwide', <>{usd(b.worldwide)}{grew !== null && <span className={`small ${grew >= 0 ? 'good' : 'bad'}`}> &nbsp;{grew >= 0 ? '+' : ''}{pct(grew)}</span>}</>], ['Domestic', usd(b.domestic)], ['Domestic tickets', `${num(b.tickets / 1e6)}M`], ['Films released', num(b.films)]]} />
       {b.player && (
         <Section title="Your year">
           <p className="panel pad">{b.player.films ? <>You released {plural(b.player.films, 'film')} that took {usd(b.player.gross)} worldwide.{film(b.player.best) && <> The biggest was <FilmLink f={film(b.player.best)!} />.</>}</> : 'You did not release a film this year.'} The studio ended the year with {usd(b.player.cash)}.</p>

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { borrow, debtRoom, payOff } from '../../engine/commands';
 import { GENRE_DEFS } from '../../engine/config/genres';
 import { THEME_DEFS } from '../../engine/config/themes';
-import { filmCost, player, sum } from '../../engine/core';
+import { outWeek, filmCost, player, sum } from '../../engine/core';
 import { allocation, financingCash, lifetime, operatingCash, type Period, periods, statement, waterfall } from '../../engine/insight/accounts';
 import { catalogueValue, filmBooks, outlook as project, plannedSpend, sustainableSpend, trouble, worth } from '../../engine/insight/finance';
 import { pactPenalty } from '../../engine/systems/agreements';
@@ -70,7 +70,7 @@ function Overview() {
   );
 }
 function PeriodPick({ by, onChange }: { by: 'year' | 'quarter'; onChange: (x: 'year' | 'quarter') => void }) {
-  return <Segmented label="Period" value={by} onChange={onChange} options={[{ id: 'year', label: 'Years' }, { id: 'quarter', label: 'Quarters' }]} />;
+  return <div className="narrow"><Segmented label="Period" value={by} onChange={onChange} options={[{ id: 'year', label: 'Years' }, { id: 'quarter', label: 'Quarters' }]} /></div>;
 }
 /** Statements read across periods, newest first, so a change is one glance away. */
 function Sheetlike({ label, cols, rows }: { label: string; cols: Period[]; rows: { name: string; get: (p: Period) => number | null; total?: boolean; plain?: boolean }[] }) {
@@ -163,7 +163,7 @@ function Films() {
             { id: 's', label: 'Opened', hide: true, key: (x) => x.film.release?.week ?? 1e6 + x.film.created, show: (x) => (x.film.release ? dateShort(s, x.film.release.week) : '-') },
             { id: 'c', label: 'Cost', key: (x) => x.spent, show: (x) => usd(x.spent) },
             { id: 'g', label: 'Worldwide gross', hide: true, key: (x) => worldwide(x.film), show: (x) => (worldwide(x.film) ? usd(worldwide(x.film)) : '-') },
-            { id: 'r', label: 'Paid to you', key: (x) => x.received, show: (x) => (x.received ? usd(x.received) : '-') },
+            { id: 'r', label: 'Paid to you', hide: true, key: (x) => x.received, show: (x) => (x.received ? usd(x.received) : '-') },
             { id: 'e', label: 'To come', hide: true, key: (x) => x.toCome ?? 0, show: (x) => (x.toCome ? usd(x.toCome) : '-') },
             { id: 'p', label: 'Expected profit', key: (x) => x.result ?? -1e12, show: (x) => (x.result === null ? <span className="dim">Too early</span> : <Money x={x.result} />) },
             { id: 'o', label: 'Return', key: (x) => (x.result === null ? -9 : x.result / Math.max(1, x.spent - x.film.equity.amount)), show: (x) => (x.result === null ? '' : pct(x.result / Math.max(1, x.spent - x.film.equity.amount))) },
@@ -181,7 +181,7 @@ const CUTS: { id: string; label: string; by: (f: Film, year: (w: number) => stri
   { id: 'budget', label: 'Production budget', by: BAND },
   { id: 'series', label: 'Series or original', by: (f) => (f.mode ? 'Series film' : 'Original') },
   { id: 'route', label: 'Route to theatres', by: (f) => (f.digitalOnly ? 'Digital' : f.deals.length ? (f.release?.selfReleased.length ? 'Shared' : 'Distributor') : 'Released yourself') },
-  { id: 'year', label: 'Year', by: (f, year) => year(f.release?.week ?? f.created) },
+  { id: 'year', label: 'Year', by: (f, year) => year(outWeek(f)) },
 ];
 /** Where the studio's money has worked hardest. */
 function Allocation() {
@@ -214,12 +214,12 @@ function Forecast() {
   const undated = myFilms(s).filter((f) => ['preproduction', 'shooting', 'post', 'finished'].includes(f.stage));
   return (
     <div className="stack s28">
-      <Segmented label="Look ahead" value={weeks} onChange={setWeeks} options={[{ id: 26, label: 'Six months' }, { id: 52, label: 'A year' }, { id: 104, label: 'Two years' }]} />
+      <div className="narrow"><Segmented label="Look ahead" value={weeks} onChange={setWeeks} options={[{ id: 26, label: 'Six months' }, { id: 52, label: 'A year' }, { id: 104, label: 'Two years' }]} /></div>
       <Facts items={[['If films disappoint', <span key="l" className={last(low) < 0 ? 'bad' : ''}>{usd(last(low))}</span>], ['Expected cash', usd(last(base))], ['If films do well', usd(last(high))], ['Lowest point, expected', `${usd(base.low.cash)}, ${dateShort(s, base.low.week)}`]]} />
       <Section title="Projected cash"><div className="panel pad"><LineChart label="Projected cash, three cases" height={230} floor={Math.min(0, low.low.cash)} base={0} show={usd} labels={base.points.map((p) => dateShort(s, p.week))} series={[{ name: 'Expected', color: 'var(--c0)', points: base.points.map((p) => p.cash) }, { name: 'Films disappoint', color: 'var(--c1)', points: low.points.map((p) => p.cash) }, { name: 'Films do well', color: 'var(--c2)', points: high.points.map((p) => p.cash) }]} /></div></Section>
       <div className="two even">
         <Section title="Certain"><div className="panel pad"><KV items={[['Production still to pay', usd(-base.production)], ['Marketing still to pay', usd(-base.marketing)], base.retainers > 0 && ['Talent retainers', usd(-base.retainers)], base.payroll > 0 && ['Payroll', usd(-base.payroll)], base.loans > 0 && ['Loan payments', usd(-base.loans)], ['Going out', usd(-(base.production + base.marketing + base.retainers + base.payroll + base.loans)), 'total'], base.penalties > 0 && ['Owed if promised films are never made', usd(-base.penalties)], planned > 0 && ['Planned for films not yet greenlit', usd(-planned)]]} /></div></Section>
-        <Section title="Estimates"><div className="panel pad"><KV items={[['Theatres you booked', `${usd(low.theatrical)} to ${usd(high.theatrical)}`], ['Distributors', `${usd(low.distribution)} to ${usd(high.distribution)}`], ['Home and television', `${usd(low.library)} to ${usd(high.library)}`], ['Coming in, expected', usd(base.theatrical + base.distribution + base.library), 'total']]} /></div></Section>
+        <Section title="Estimates"><div className="panel pad"><KV items={[high.theatrical > 0 && ['Theatres you booked', `${usd(low.theatrical)} to ${usd(high.theatrical)}`], high.distribution > 0 && ['Distributors', `${usd(low.distribution)} to ${usd(high.distribution)}`], ['Home and television', `${usd(low.library)} to ${usd(high.library)}`], ['Coming in, expected', usd(base.theatrical + base.distribution + base.library), 'total']]} /></div></Section>
       </div>
       <p className="small dim prose">Commitments are contracts. Income is an estimate from opening forecasts and what is already playing, with the two outer cases at half and at 1.6 times the expected audience. {undated.length > 0 && `Income from ${undated.length === 1 ? undated[0]!.title : `${undated.length} films`} is left out until there is a release date. `}Nothing new is assumed to start.</p>
     </div>

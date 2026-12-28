@@ -3,7 +3,7 @@ import { buyFranchise, franchisePrice, haggleFranchise, listFranchise, unlistFra
 import { listingOf, seriesValue } from '../../engine/systems/rights';
 import { REGIONS } from '../../engine/config/regions';
 import { ARCHETYPES, RELATION_TYPES } from '../../engine/config/story';
-import { regionalScore } from '../../engine/core';
+import { outWeek, regionalScore } from '../../engine/core';
 import { MODE_LABEL } from '../../engine/systems/franchise';
 import type { Film, Franchise } from '../../engine/types';
 import { Back } from '../components/Back';
@@ -39,7 +39,7 @@ const SORTS = { new: 'Newest', gross: 'Gross', profit: 'Profit', critics: 'Revie
 function Mine() {
   const { s } = useGame();
   const [by, setBy] = useState<keyof typeof SORTS>('new');
-  const key: Record<keyof typeof SORTS, (f: Film) => number> = { new: (f) => f.release?.week ?? f.created, gross: worldwide, profit: (f) => outlook(f).total, critics: (f) => f.reception?.critics ?? 0 };
+  const key: Record<keyof typeof SORTS, (f: Film) => number> = { new: (f) => outWeek(f), gross: worldwide, profit: (f) => outlook(f).total, critics: (f) => f.reception?.critics ?? 0 };
   const films = myCatalogue(s).sort((a, b) => key[by](b) - key[by](a));
   if (!films.length) return <div className="panel"><Empty title="Your first film goes here" action={<LinkButton kind="primary" to={myFilms(s).length ? href('projects') : href('new')}>{myFilms(s).length ? 'See your projects' : 'Create a film'}</LinkButton>}>Everything the studio releases stays in the library and keeps earning for years.</Empty></div>;
   return (

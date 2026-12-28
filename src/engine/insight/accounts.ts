@@ -2,6 +2,7 @@ import { REGIONS } from '../config/regions';
 import { filmCost, sum } from '../core';
 import { yearIndex, weekOfYear } from '../config/calendar';
 import type { Film, GameState, LedgerKind } from '../types';
+import { libraryBy } from '../systems/results';
 import { filmBooks } from './finance';
 
 /**
@@ -96,6 +97,8 @@ export interface Waterfall {
   /** Paid to the producer. */
   theatrical: number;
   home: number;
+  /** Home income by where it came from. Empty when the rights were sold in one piece. */
+  homeParts: { digital: number; television: number; licensing: number } | null;
   investors: number;
   talent: number;
   investment: number;
@@ -103,6 +106,14 @@ export interface Waterfall {
   marketing: number;
   net: number;
   toCome: number;
+}
+/** Splits home income the same way the ledger labels it: the first half year, the next year and a half, then the long tail. */
+function homeParts(f: Film): Waterfall['homeParts'] {
+  const L = f.library;
+  if (!L || L.sold || f.digitalOnly) return null;
+  const digital = Math.min(L.paid, libraryBy(L, L.start + 22));
+  const television = Math.min(L.paid, libraryBy(L, L.start + 100)) - digital;
+  return { digital, television, licensing: f.ancillary - digital - television };
 }
 export function waterfall(s: GameState, f: Film): Waterfall {
   const rentals = sum(f.gross.map((g, r) => {
@@ -117,7 +128,7 @@ export function waterfall(s: GameState, f: Film): Waterfall {
   const production = filmCost(f) - marketing;
   const round = Math.round;
   return {
-    domestic: f.gross[0], international: gross - f.gross[0], theatres: -round(gross - rentals), rentals: round(rentals), fees: -round(fees), recouped: -round(recouped), balance: round(f.theatrical - (rentals - fees - recouped)), theatrical: f.theatrical, home: f.ancillary,
+    domestic: f.gross[0], international: gross - f.gross[0], theatres: -round(gross - rentals), rentals: round(rentals), fees: -round(fees), recouped: -round(recouped), balance: round(f.theatrical - (rentals - fees - recouped)), theatrical: f.theatrical, home: f.ancillary, homeParts: homeParts(f),
     investors: -f.investorPaid, talent: -f.backendPaid, investment: f.equity.amount, production: -production, marketing: -marketing, net: f.receipts - f.investorPaid - f.backendPaid + f.equity.amount - production - marketing, toCome: round(filmBooks(s, f).toCome ?? 0),
   };
 }
