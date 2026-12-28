@@ -3,7 +3,7 @@ import { NG } from '../config/genres';
 import { CHAINS_BY_REGION, NR, REGIONS } from '../config/regions';
 import { bumpRel, chainId, domestic, filmCost, filmProfit, international, news, receive, rngFor, sum } from '../core';
 import { clamp } from '../rng';
-import type { Deal, Film, GameState } from '../types';
+import type { Deal, Film, GameState, Studio } from '../types';
 import { payProducer } from './boxoffice';
 import { deactivate } from './film';
 import { genreIdx, regionShare } from './filmmath';
@@ -157,4 +157,10 @@ export function digitalValue(s: GameState, f: Film): number {
   const c = f.craft!;
   const base = { contained: 0.85e6, moderate: 4e6, epic: 13e6 }[f.scope];
   return Math.round((base * clamp(0.45 + (c.crowd - 45) / 28, 0.3, 1.9) * clamp(0.8 + (f.reception!.critics - 50) / 180, 0.5, 1.2) * (0.85 + s.market.genre[genreIdx(f.genre)]! * 0.15)) / 1000) * 1000;
+}
+
+/** What a buyer pays in a hurry for everything a studio's films still have to earn at home. */
+export function libraryValue(s: GameState, st: Studio): number {
+  const left = Object.values(s.films).filter((f) => f.studioId === st.id && f.library && f.library.total > f.library.paid).map((f) => f.library!.total - f.library!.paid);
+  return Math.round(sum(left) * 0.7 + left.length * 120_000);
 }

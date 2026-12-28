@@ -96,16 +96,17 @@ function saveSoon(s: GameState): void {
 let lastAuto = 0;
 let writing: Promise<unknown> = Promise.resolve();
 export const autoId = (career: string) => `auto-${career}`;
-export function autosave(): Promise<void> {
+export function autosave(): Promise<boolean> {
   const s = app.game;
-  if (!s) return Promise.resolve();
+  if (!s) return Promise.resolve(true);
   lastAuto = s.week;
   dirty = false;
   return save({ id: autoId(app.career), career: app.career, kind: 'auto', label: 'Autosave' });
 }
-export async function save(slot: Pick<SlotMeta, 'id' | 'career' | 'kind' | 'label'>): Promise<void> {
+/** False when the save could not be written. The reason has been shown by then. */
+export async function save(slot: Pick<SlotMeta, 'id' | 'career' | 'kind' | 'label'>): Promise<boolean> {
   const s = app.game;
-  if (!s) return;
+  if (!s) return false;
   set({ saving: 'saving' });
   // Writes queue behind each other so an older state can never land last.
   const mine = writing.then(() => writeSave(s, slot));
@@ -113,11 +114,13 @@ export async function save(slot: Pick<SlotMeta, 'id' | 'career' | 'kind' | 'labe
   try {
     await mine;
     set({ saving: 'saved', savedAt: Date.now(), saveError: null });
+    return true;
   } catch (e) {
     dirty = true;
     const text = e instanceof Error ? e.message : 'The save could not be written.';
     if (app.saveError !== text) toast(text, 'bad');
     set({ saving: 'failed', saveError: text });
+    return false;
   }
 }
 export const manualSave = (label: string) => save({ id: `m-${app.career}-${Date.now().toString(36)}`, career: app.career, kind: 'manual', label });
@@ -131,6 +134,7 @@ function adopt(s: GameState, career: string): void {
   set({ game: s, career, digest: null, building: false, saving: 'idle', savedAt: null, saveError: null });
 }
 export async function load(meta: SlotMeta): Promise<void> {
+  await writing;
   const { state, recovered, kept } = await readSave(meta.id);
   adopt(state, meta.career);
   if (kept) toast('This game now runs on the new version. The original is still in your saves.', 'good');
@@ -151,9 +155,14 @@ export async function exportGame(): Promise<void> {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
-export function closeGame(): Promise<void> {
-  const last = dirty && app.game?.settings.autosave ? autosave() : Promise.resolve();
-  return last.then(() => set({ game: null, digest: null }));
+/** Leaves the game once everything is on disk. When that fails the game stays open, so nothing is lost. */
+export async function closeGame(): Promise<void> {
+  await writing;
+  if (dirty && app.game?.settings.autosave && !(await autosave())) {
+    toast('This game could not be saved, so it is still open. Export it to a file, or turn autosave off to leave anyway.', 'bad');
+    return;
+  }
+  set({ game: null, digest: null });
 }
 const newCareer = () => `${Date.now().toString(36)}${crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36)}`;
 

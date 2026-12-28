@@ -30,9 +30,10 @@ export function planChapter(s: GameState, rng: Rng, fr: Franchise, mode: Franchi
 /** Going public builds anticipation, and makes a change of mind visible. */
 export function announceChapter(s: GameState, i: RoadmapItem): void {
   if (i.announced) return;
-  i.announced = true;
   const fr = s.franchises[i.franchiseId]!;
-  fr.popularity = clamp(fr.popularity + 1.5 * (1 - fr.fatigue / 100), 3, 98);
+  // Only the first promise is news to the fans. A longer list does not make a series worth more.
+  if (!s.roadmap.some((x) => x.franchiseId === fr.id && x.status === 'planned' && x.announced)) fr.popularity = clamp(fr.popularity + 1.5 * (1 - fr.fatigue / 100), 3, 98);
+  i.announced = true;
   news(s, { kind: 'franchise', text: `${s.studios[fr.ownerId]!.name} announces ${i.title}, planned for ${yearName(s, calendarYear(s, i.target))}.`, franchiseId: fr.id, studioId: fr.ownerId, weight: fr.popularity > 60 ? 2 : 1 });
 }
 export function cancelChapter(s: GameState, i: RoadmapItem): void {

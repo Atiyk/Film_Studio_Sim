@@ -432,6 +432,8 @@ export function stepProduction(s: GameState, f: Film): string | null {
       return s.studios[f.studioId]!.isPlayer ? `${f.title} was due to shoot but is not fully staffed. The start has slipped a week.` : null;
     }
     f.stage = 'shooting';
+    // Questions that assumed the shoot could still change now offer only what is still possible.
+    for (const q of s.decisions) if (q.kind === 'talent' && q.filmId === f.id) q.options = q.options.filter((o) => o.id !== 'postpone' && o.id !== 'recast');
     f.weeksLeft = f.plan.shootWeeks;
     f.environment = environmentScore(s, f);
     started = `Cameras are rolling on ${f.title}.`;
@@ -556,7 +558,7 @@ export function assembleCraft(s: GameState, f: Film): void {
   const romance = [f.theme, f.theme2].includes('romance') ? 1.5 : 1;
   cast = clamp(cast / Math.max(0.1, weight) - 2.5 + chem.value * 6.5 * romance + f.adjust.cast, 4, 99);
   const need = productionNeeds(f);
-  const production = clamp(adequacy(f.costs.physical * 0.85 + f.costs.overrun * 0.25 + f.budget.contingency * 0.1, need.physical) + env * 3 + rng.normal(0, Q.productionNoise) + f.adjust.production, 4, 97);
+  const production = clamp(adequacy(f.costs.physical * 0.86 + f.costs.overrun * 0.25, need.physical) + env * 3 + rng.normal(0, Q.productionNoise) + f.adjust.production, 4, 97);
   const post = clamp(adequacy(f.costs.post, need.post) * 0.8 + direction * 0.2 + rng.normal(0, Q.productionNoise) + f.adjust.post, 4, 97);
   const script = clamp(f.script.quality + f.adjust.script - crowding(f) * 1.2, 4, 99);
   const lean = GENRE_DEFS[f.genre].craft;

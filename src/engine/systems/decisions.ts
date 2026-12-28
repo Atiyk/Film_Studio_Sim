@@ -8,6 +8,7 @@ import { endPact, pactTerms, signPact } from './agreements';
 import { absorb } from './budget';
 import { answerCampaign } from './buzz';
 import { answerTalent } from './events';
+import { libraryValue } from './results';
 import { answerRights } from './rights';
 import { applyDispute, applyInjury, applyTest, ask, displace, moveShoot, payAgreed, resolveConflict } from './production';
 import { earliestFree, isFree, shootPeople } from './casting';
@@ -72,8 +73,10 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
     case 'distress': {
       const st = player(s);
       if (choice === 'library') {
+        // Priced again today: home rights may have been sold film by film since the bank called.
+        const value = libraryValue(s, st);
         for (const x of Object.values(s.films)) if (x.studioId === st.id && x.library) x.library.total = x.library.paid;
-        book(s, st, d.data.value!, 'Library income sold', 'finance');
+        if (value) book(s, st, value, 'Library income sold', 'finance');
       } else if (choice === 'rescue') {
         const limit = creditLimit(s, st);
         const need = Math.max(0, -limit * 0.5 - st.cash);

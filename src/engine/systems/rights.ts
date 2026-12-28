@@ -9,10 +9,12 @@ export const seriesValue = (fr: Franchise) => 2.5e6 * Math.exp(fr.popularity * 0
 const busy = (s: GameState, fr: Franchise) => activeFilms(s).some((f) => f.franchiseId === fr.id);
 export const listingOf = (s: GameState, franchiseId: number): Listing | undefined => s.listings.find((l) => l.franchiseId === franchiseId);
 
+/** Weeks before an owner who ended the talks will hear from anyone again. */
+const COOL_OFF = 26;
 /** Price another studio would take, or null when it is not for sale. */
 export function franchisePrice(s: GameState, fr: Franchise): number | null {
   const l = listingOf(s, fr.id);
-  if (l) return l.ask;
+  if (l) return l.expires < s.week ? null : l.ask;
   const owner = s.studios[fr.ownerId]!;
   if (owner.isPlayer) return null;
   const eager = owner.cash < 0 || fr.popularity < 38 || s.week - fr.lastRelease > 52 * 6;
@@ -38,7 +40,7 @@ export function list(s: GameState, fr: Franchise, askPrice: number, why: string)
 /** Rivals put series up for sale when they need money or have let them sleep, and compete for the ones on offer. */
 export function stepRights(s: GameState): void {
   const rng = rngFor(s, 'offers');
-  s.listings = s.listings.filter((l) => l.expires >= s.week && s.franchises[l.franchiseId]?.ownerId === l.sellerId);
+  s.listings = s.listings.filter((l) => (l.expires >= s.week || (l.expires < l.created && s.week - l.created < COOL_OFF)) && s.franchises[l.franchiseId]?.ownerId === l.sellerId);
   if (s.week % 4 === 0) {
     for (const fr of Object.values(s.franchises)) {
       const o = s.studios[fr.ownerId]!;
@@ -52,7 +54,7 @@ export function stepRights(s: GameState): void {
   }
   for (const l of s.listings.slice()) {
     const fr = s.franchises[l.franchiseId]!;
-    if (s.week - l.created < 3) continue;
+    if (s.week - l.created < 3 || l.expires < s.week) continue;
     const buyers = Object.values(s.studios).filter((x) => x.ai && x.closed === null && x.id !== l.sellerId && x.cash > l.ask * 3 && relValue(s, x.id, l.sellerId) > -50);
     if (!buyers.length) continue;
     const buyer = rng.weighted(buyers, (x) => x.ai!.series * (0.3 + x.commercial / 100));
@@ -98,6 +100,8 @@ export function haggleSeries(s: GameState, fr: Franchise, offer: number): { pric
     return { price: l.ask, note: 'They accept your price.' };
   }
   if (rng.chance(clamp((floor - offer) / floor, 0.05, 0.9))) {
+    // Kept on file as a closed door, so that asking again next week does not start fresh talks.
+    l.created = s.week;
     l.expires = s.week - 1;
     bumpRel(s, fr.ownerId, s.playerId, -5);
     return { price: null, note: 'They have ended the talks.' };

@@ -4,7 +4,7 @@
  */
 import { BAL } from './config/balance';
 import { CHANNEL_IDS } from './config/marketing';
-import { REGIONS, type RegionVec } from './config/regions';
+import { CHAINS_BY_REGION, REGIONS, type RegionVec } from './config/regions';
 import { ARCHETYPES, isDocStructure, type RelationType, STRUCTURES } from './config/story';
 import { activeFilms, bumpRel, creditLimit, book, newId, news, player, receive, relValue, rngFor, spend, spendable, sum, vec } from './core';
 import { type Concept, type ConceptPrefs, generateConcept, makeCharacter, newFaces, newPremise, reshape } from './gen/concept';
@@ -15,7 +15,7 @@ import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistrib
 import { interest, isFree, makeOffer, negotiationOf, openNegotiation, release, shootPeople, shootWindow, sign, talentCommitments } from './systems/casting';
 import { endPact, heldElsewhere, pactInterest, type PactKind, pactOf, pactTerms, type PactTerms, signPact } from './systems/agreements';
 import { addMoney } from './systems/buzz';
-import { allocate, applyBudget, approveMore, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, exposure, type FullBudget, MIN_BUDGET, usualBudget } from './systems/budget';
+import { allocate, applyBudget, approveMore, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, budgetTotal, exposure, type FullBudget, MIN_BUDGET, usualBudget } from './systems/budget';
 import { acceptExtension, applyDecision, declineExtension, extensionAsk } from './systems/decisions';
 import { canAcquire, valuation } from './systems/filmMarket';
 import { franchisePrice, haggleSeries, list, listingOf, seriesValue, transfer } from './systems/rights';
@@ -220,6 +220,7 @@ export function dismiss(s: GameState, filmId: number, characterId: number | null
   bumpRel(s, t.id, s.playerId, -16);
   const n = negotiationOf(s, filmId, t.id);
   if (n) n.status = 'dead';
+  s.decisions = s.decisions.filter((d) => !(d.kind === 'talent' && d.filmId === f.id && d.data.talentId === t.id));
   return fine;
 }
 export function commissionRevision(s: GameState, filmId: number): Result<number> {
@@ -268,7 +269,10 @@ export function raiseBudget(s: GameState, filmId: number, amount: number): Resul
   const f = mine(s, filmId);
   if (!['preproduction', 'shooting', 'post'].includes(f.stage)) return no('Change the budget itself while the film is not yet in production.');
   if (!(amount > 0)) return no('Enter an amount.');
-  if (!affordable(s, amount)) return broke(s, amount);
+  if (budgetTotal(f) + amount > MAX_BUDGET) return no(`No film can cost more than ${usd(MAX_BUDGET)}.`);
+  // What was promised before and not yet spent still has to be found as well.
+  const promised = amount + Math.max(0, f.budget.contingency - f.costs.overrun);
+  if (!affordable(s, promised)) return broke(s, promised);
   if (f.authorized === null) f.authorized = exposure(f).projected;
   approveMore(f, amount);
   return fine;
@@ -308,6 +312,8 @@ export function setInvestors(s: GameState, filmId: number, fraction: number): Re
   f.equityFraction = fraction;
   return fine;
 }
+/** Investors pay their part of the planned costs up front. The contingency may never be spent, so it stays the studio's to find. */
+export const investorCash = (f: Film) => Math.round((greenlightCost(f) - f.budget.contingency) * (f.equityFraction ?? 0));
 export const greenlightCost = (f: Film) => f.budget.physical + f.budget.post + f.budget.contingency + talentCommitments(f);
 /** How far the script, the signed fees and the planned shoot exceed the approved total. */
 export const overBudget = (f: Film) => (f.authorized === null ? 0 : Math.max(0, f.costs.development + greenlightCost(f) - f.authorized));
@@ -320,7 +326,7 @@ export function greenlightProblems(s: GameState, f: Film): string[] {
   if (f.plan.start < s.week + f.plan.preWeeks) out.push(`The shoot must start at least ${f.plan.preWeeks} weeks from now.`);
   const over = overBudget(f);
   if (over > 0) out.push(`The package costs ${usd(over)} more than the ${usd(f.authorized!)} you approved. Raise the budget or trim it.`);
-  const cost = greenlightCost(f) * (1 - (f.equityFraction ?? 0));
+  const cost = greenlightCost(f) - investorCash(f);
   if (!affordable(s, cost)) out.push(`You need ${usd(cost)} and can reach ${usd(Math.max(0, spendable(s, player(s))))}, credit included.`);
   return out;
 }
@@ -330,7 +336,7 @@ export function greenlight(s: GameState, filmId: number): Result {
   const p = greenlightProblems(s, f);
   if (p.length) return no(p[0]!);
   if (f.equityFraction) {
-    f.equity.amount = Math.round(greenlightCost(f) * f.equityFraction);
+    f.equity.amount = investorCash(f);
     book(s, player(s), f.equity.amount, 'Investor money', 'finance', f);
   }
   beginPreproduction(s, f);
@@ -409,6 +415,10 @@ export function setSelfRelease(s: GameState, filmId: number, regions: number[]):
   if (f.stage !== 'finished') return no('The release plan is locked.');
   if (!f.release) return no('Pick a release date first.');
   const next = regions.filter((r) => !dealFor(f, r));
+  // Leaving a territory gives its screens back, so it can be booked again from the start.
+  const left = f.release.selfReleased.filter((r) => !next.includes(r));
+  s.exhibitionOffers = s.exhibitionOffers.filter((o) => !(o.filmId === f.id && left.includes(o.region)));
+  for (const r of left) for (const c of CHAINS_BY_REGION[r]!) f.release.promised[c] = 0;
   f.release.bookings = f.release.bookings.filter((b) => next.includes(b.region));
   f.release.selfReleased = next;
   if (f.campaign) f.campaign = null;

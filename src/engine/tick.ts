@@ -20,7 +20,7 @@ import { refreshInterest, stepCampaign } from './systems/marketing';
 import { ask, missingRoles, revisionCost, startRevision, stepProduction } from './systems/production';
 import { stepProperties } from './systems/properties';
 import { audienceVerdict, criticsScreening } from './systems/reception';
-import { closeRun, openingNews, stepLibrary } from './systems/results';
+import { closeRun, libraryValue, openingNews, stepLibrary } from './systems/results';
 import { REGIONS } from './config/regions';
 import { stepRights } from './systems/rights';
 import { stepRoadmaps } from './systems/roadmap';
@@ -248,7 +248,7 @@ function overheads(s: GameState, stop: (x: Stop) => void): void {
 function distress(s: GameState, st: Studio): void {
   if (s.decisions.some((d) => d.kind === 'distress')) return;
   const lib = Object.values(s.films).filter((f) => f.studioId === st.id && f.library && f.library.total > f.library.paid);
-  const value = Math.round(sum(lib.map((f) => f.library!.total - f.library!.paid)) * 0.7 + lib.length * 120_000);
+  const value = libraryValue(s, st);
   ask(s, {
     kind: 'distress',
     film: null,
@@ -382,9 +382,10 @@ function prune(s: GameState): void {
       f.release.bookings = [];
     }
   }
+  const needed = new Set(Object.values(s.films).filter((f) => f.stage !== 'abandoned').flatMap((f) => [f.script.writerId, f.directorId, ...f.characters.map((c) => c.actorId)]));
   for (const t of Object.values(s.talent)) {
     t.bookings = t.bookings.filter((b) => b.end > s.week - 104);
-    if (t.retired !== null && t.films.length === 0 && s.week - t.retired > 52) delete s.talent[t.id];
+    if (t.retired !== null && t.films.length === 0 && !needed.has(t.id) && s.week - t.retired > 52) delete s.talent[t.id];
   }
   s.ledger = s.ledger.filter((e) => s.week - e.week <= 156);
   s.distributionOffers = s.distributionOffers.filter((o) => ['finished', 'scheduled'].includes(s.films[o.filmId]?.stage ?? ''));

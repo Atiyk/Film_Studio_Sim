@@ -72,6 +72,26 @@ test('export, delete and import bring back the same studio', async ({ page }) =>
   expect(g.errors).toEqual([]);
 });
 
+test('a full disk never passes for a saved game, and leaving waits', async ({ page }) => {
+  const g = new Game(page);
+  await g.found('delta');
+  await g.button('Next week').first().click();
+  await g.clear();
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException('No space left on this device.', 'QuotaExceededError');
+    };
+  });
+  await g.open('settings');
+  await g.button('Save game').click();
+  await expect(page.getByText('Last save failed').first()).toBeVisible();
+  await expect(page.getByText('Game saved.')).toHaveCount(0);
+  await g.button('Leave this game').click();
+  await g.dialog.getByRole('button', { name: 'Leave', exact: true }).click();
+  await expect(page.getByText('it is still open').first()).toBeVisible();
+  await expect(g.button('Save game')).toBeVisible();
+});
+
 test('a broken file is refused without touching anything', async ({ page }) => {
   await page.goto('/');
   await page.locator('input[type=file]').setInputFiles({ name: 'nope.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });

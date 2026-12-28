@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { greenlight, greenlightCost, greenlightProblems, investorTerms, MAX_BUDGET, overBudget, raiseBudget, setBudget, setBudgetTotal, setDelegation, setInvestors, setShootDate } from '../../../engine/commands';
+import { greenlight, greenlightCost, greenlightProblems, investorCash, investorTerms, MAX_BUDGET, overBudget, raiseBudget, setBudget, setBudgetTotal, setDelegation, setInvestors, setShootDate } from '../../../engine/commands';
 import { filmCost, player, spendable } from '../../../engine/core';
 import { budgetNote } from '../../../engine/insight/script';
 import { BUDGET_KEYS, BUDGET_LABEL, type BudgetKey, type BudgetPreset, budgetTotal, exposure, fullBudget, MIN_BUDGET, PRESETS, usualBudget } from '../../../engine/systems/budget';
@@ -29,6 +29,7 @@ function Plan({ f }: { f: Film }) {
   const terms = investorTerms(s, f);
   const frac = f.equityFraction ?? 0;
   const cost = greenlightCost(f);
+  const theirs = investorCash(f);
   const over = overBudget(f);
   const room = spendable(s, player(s));
   const [a, z] = shootWindow(f);
@@ -74,8 +75,8 @@ function Plan({ f }: { f: Film }) {
           <div className="panel pad stack">
             {f.stage === 'packaging' ? (
               <>
-                <Slider label="Share of the cost they cover" value={frac} min={0} max={Math.floor(terms.maxShare * 100) / 100} step={0.01} onChange={(x) => act((g) => setInvestors(g, f.id, x))} show={pct} />
-                <p className="small dim">{frac > 0 ? `They put in ${usd(cost * frac)} and take ${pct(f.equity.share, 1)} of everything the film earns you, for good.` : `They would cover up to ${pct(terms.maxShare)} and want about ${terms.premium.toFixed(2)} times that share of the income.`}</p>
+                <Slider label="Share of the cost they cover, before contingency" value={frac} min={0} max={Math.floor(terms.maxShare * 100) / 100} step={0.01} onChange={(x) => act((g) => setInvestors(g, f.id, x))} show={pct} />
+                <p className="small dim">{frac > 0 ? `They put in ${usd(theirs)} and take ${pct(f.equity.share, 1)} of everything the film earns you, for good.` : `They would cover up to ${pct(terms.maxShare)} and want about ${terms.premium.toFixed(2)} times that share of the income.`}</p>
               </>
             ) : <p className="dim">Investors read finished scripts. Come back when there is one.</p>}
           </div>
@@ -86,14 +87,14 @@ function Plan({ f }: { f: Film }) {
               ['Script so far', usd(f.costs.development)], ['Director and cast', usd(talentCommitments(f))], ['Production', usd(f.budget.physical)], ['Post-production', usd(f.budget.post)], ['Contingency', usd(f.budget.contingency)],
               ['The film as planned', usd(f.costs.development + cost), 'total'], ['Approved', usd(total)], [over > 0 ? 'Over the approved budget' : 'Not yet allotted', <span key="o" className={over > 0 ? 'bad' : ''}>{usd(over > 0 ? over : total - f.costs.development - cost)}</span>],
             ]} />
-            <KV items={[['To commit at greenlight', usd(cost), 'total'], frac > 0 && ['Investors', `-${usd(cost * frac)}`], frac > 0 && ['From you', usd(cost * (1 - frac)), 'total'], ['You can reach', <span key="r" className={cx(cost * (1 - frac) > room && 'bad')}>{usd(room)}</span>]]} />
+            <KV items={[['To commit at greenlight', usd(cost), 'total'], frac > 0 && ['Investors', `-${usd(theirs)}`], frac > 0 && ['From you', usd(cost - theirs), 'total'], ['You can reach', <span key="r" className={cx(cost - theirs > room && 'bad')}>{usd(room)}</span>]]} />
             {over > 0 && <Button small onClick={() => act((g) => setBudget(g, f.id, { ...fullBudget(f), director: Math.max(f.people.director, f.directorFee), cast: Math.max(f.people.cast, talentCommitments(f) - f.directorFee), development: Math.max(f.people.development, f.costs.development) }), 'The approved budget now covers everyone who has signed.')}>Raise the budget to cover it</Button>}
             {f.stage === 'packaging' && problems.length > 0 && <ul className="stack s4">{problems.map((x) => <li key={x} className="row s6 top"><span className="warn" style={{ paddingTop: 2 }}><Icon name="alert" size={16} /></span>{x}</li>)}</ul>}
             {f.stage === 'packaging' ? <Button kind="primary" full disabled={problems.length > 0} why={problems[0]} onClick={() => setSure(true)}>Greenlight</Button> : <p className="small dim">You can greenlight once there is a script, a director and a cast.</p>}
           </div>
         </Section>
       </div>
-      {sure && <Confirm title={`Greenlight ${f.title}?`} yes="Greenlight" onClose={() => setSure(false)} onYes={() => act((g) => greenlight(g, f.id), `${f.title} is a go.`)}><p>You are committing {exact(cost * (1 - frac))}{frac > 0 && ` of your own money and ${exact(cost * frac)} from investors`}. It is paid out week by week. Marketing comes on top if you release the film yourself.</p><p className="dim">Stopping later loses whatever has been spent and hurts your name with everyone involved.</p></Confirm>}
+      {sure && <Confirm title={`Greenlight ${f.title}?`} yes="Greenlight" onClose={() => setSure(false)} onYes={() => act((g) => greenlight(g, f.id), `${f.title} is a go.`)}><p>You are committing {exact(cost - theirs)}{frac > 0 && ` of your own money and ${exact(theirs)} from investors`}. It is paid out week by week. Marketing comes on top if you release the film yourself.</p><p className="dim">Stopping later loses whatever has been spent and hurts your name with everyone involved.</p></Confirm>}
     </div>
   );
 }

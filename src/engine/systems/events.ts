@@ -122,6 +122,10 @@ export function answerTalent(s: GameState, f: Film, data: Record<string, number>
   const t = s.talent[data.talentId!]!;
   const st = s.studios[f.studioId]!;
   const grade = data.grade!;
+  // Dates and parts are fixed once cameras roll, and someone who has already left cannot be let go again.
+  const job = f.directorId === t.id ? null : f.characters.find((x) => x.actorId === t.id)?.id;
+  const early = f.stage === 'packaging' || f.stage === 'preproduction';
+  if ((choice === 'postpone' || choice === 'recast') && (!early || job === undefined)) return;
   if (choice === 'support') {
     bumpRel(s, t.id, st.id, grade === 2 ? 14 : 18);
     if (grade === 2) {
@@ -145,8 +149,7 @@ export function answerTalent(s: GameState, f: Film, data: Record<string, number>
     bumpRel(s, t.id, st.id, 8);
     if (data.other !== undefined) bumpRel(s, t.id, data.other, 10);
   } else if (choice === 'recast') {
-    const c = f.characters.find((x) => x.actorId === t.id);
-    release(s, f, c ? c.id : null);
+    release(s, f, job!);
     bumpRel(s, t.id, st.id, grade === 2 ? -20 : -32);
     st.talentStanding = clamp(st.talentStanding + (grade === 2 ? 3 : -5), 0, 100);
   } else if (choice === 'quiet') {

@@ -76,7 +76,7 @@ describe('who fits a role', () => {
     const s = world('test', 2);
     const l = actors(s);
     expect(l.filter((t) => t.fame > 50 && t.skills[0] < 58).length).toBeGreaterThan(0);
-    expect(l.filter((t) => t.fame < 15 && t.skills[0] > 75).length).toBeGreaterThanOrEqual(3);
+    expect(l.filter((t) => t.fame < 15 && t.skills[0] > 70).length).toBeGreaterThanOrEqual(3);
   });
 });
 

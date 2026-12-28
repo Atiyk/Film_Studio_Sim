@@ -25,7 +25,7 @@ export function SettingsScreen() {
             <div className="panel pad stack">
               <Text label="Name this save" value={label} maxLength={40} placeholder={`${yearAt(s, s.week)}, week ${(s.week % 52) + 1}`} onChange={setLabel} />
               <div className="actions">
-                <Button kind="primary" icon="save" disabled={a.saving === 'saving'} onClick={() => void manualSave(label.trim() || `${yearAt(s, s.week)}, week ${(s.week % 52) + 1}`).then(() => { setLabel(''); refresh(); toast('Game saved.', 'good'); })}>{a.saving === 'saving' ? 'Saving' : 'Save game'}</Button>
+                <Button kind="primary" icon="save" disabled={a.saving === 'saving'} onClick={() => void manualSave(label.trim() || `${yearAt(s, s.week)}, week ${(s.week % 52) + 1}`).then((saved) => { if (!saved) return; setLabel(''); refresh(); toast('Game saved.', 'good'); })}>{a.saving === 'saving' ? 'Saving' : 'Save game'}</Button>
                 <Button icon="download" onClick={() => void exportGame().catch((e: Error) => toast(e.message, 'bad'))}>Export to a file</Button>
                 <ImportButton />
               </div>

@@ -111,7 +111,7 @@ export function stepAgreements(s: GameState): void {
       delete s.agreements[a.id];
       continue;
     }
-    if (a.retainer && (s.week - a.start) % 4 === 0) book(s, st, -a.retainer, 'Talent retainers', 'talent');
+    if (a.retainer && s.week > a.start && (s.week - a.start) % 4 === 0) book(s, st, -a.retainer, 'Talent retainers', 'talent');
     // People who are paid to wait still mind waiting.
     const last = Math.max(a.start, ...t.bookings.filter((b) => s.films[b.filmId]?.studioId === a.studioId).map((b) => b.end));
     const idle = s.week - last;
