@@ -117,15 +117,15 @@ export const BAL = {
 
   marketing: {
     /** Dollars (North American cost) for the awareness curve to bend: 1 - exp(-spend / k). */
-    awarenessK: 28e6,
-    awarenessPower: 0.53,
+    awarenessK: 64e6,
+    awarenessPower: 0.72,
     /**
      * How the look of a film moves interest, in log-odds. `short` is the cost of looking cheaper than the story
      * needs. `spectacle` is what money on screen is worth per tenfold above `even`, for genres sold on it.
      */
     production: { short: 0.8, even: 14e6, spectacle: 0.42, top: 1.05 },
     /** Limited and platform campaigns speak to fewer people for much less money. */
-    targeted: { cost: 0.3, cap: 0.4, pull: 0.22 },
+    targeted: { cost: 0.13, cap: 0.4, pull: 0.22 },
     /** Log-odds lost for each recent similar release by the same studio. */
     repeat: 0.14,
     awarenessCap: 0.96,
@@ -156,6 +156,8 @@ export const BAL = {
   },
 
   boxOffice: {
+    /** Log-odds that someone who knows about an ordinary film wants to see it, before anything about the film counts. */
+    interest: -2.91,
     /** Share of the aware-and-interested pool that goes in a week, before rush and competition. */
     hazard: 0.54,
     /** How quickly word of mouth turns viewers into new potential viewers. */
@@ -179,8 +181,8 @@ export const BAL = {
      * Producer-side home, streaming and television value. `perGross` follows the box office. `base` is what buyers
      * pay for a title people have heard of, and is earned with audience and reviews, never granted.
      */
-    perGross: 0.17,
-    base: 1_000_000,
+    perGross: 0.8,
+    base: 1_400_000,
     years: 5,
     startAfter: 9,
     /** Yearly licence value after the first window, as a share of what home release made. */

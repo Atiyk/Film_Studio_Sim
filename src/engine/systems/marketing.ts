@@ -157,7 +157,7 @@ export function interestFor(s: GameState, f: Film, r: number, campaign: Campaign
   let match = 0;
   const lead = f.characters.find((c) => c.importance === 'lead' && c.actorId !== null);
   if (lead) match = (s.talent[lead.actorId!]!.assoc[g]! / 100) * star;
-  let x = -3.16;
+  let x = BAL.boxOffice.interest;
   x += star * 1.15 + match * 0.35 + ((d?.fame ?? 0) / 100) * 0.3;
   x += Math.log(SCOPE_DEFS[f.scope].event) * 0.6;
   x += ((studio.regional[r]! * studio.recognition) / 1e4) * 0.18 + (studio.identity.genre[g] ?? 0) * 0.14 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.2;

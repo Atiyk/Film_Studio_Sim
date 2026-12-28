@@ -142,9 +142,14 @@ function start(s: GameState, p: Policy, free: number): void {
       const heat = marketHeat(s, x);
       if (heat > best) [best, c] = [heat, x];
     }
-    const total = affordableTotal(s, p, suggestedTotal(c!, p.level), free);
+    const want = suggestedTotal(c!, p.level);
+    let total = affordableTotal(s, p, want, free);
     if (total === null) continue;
-    const f = cmd.createProject(s, c!, total, p.preset);
+    // Too rich for the story but not yet for a bigger one: the difference buys better people.
+    const extra = Math.min(want * 1.5, free * p.bet * 0.5 - total);
+    const rich = extra > want * 0.25;
+    if (rich) total = Math.round(total + extra);
+    const f = cmd.createProject(s, c!, total, rich ? 'names' : p.preset);
     if (f.ok) setup(s, f.value, p);
     return;
   }
