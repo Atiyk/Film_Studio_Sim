@@ -14,6 +14,9 @@ export interface SlotMeta {
   studio: string;
   color: string;
   mark: number;
+  /** Absent on saves listed before logos had them. */
+  accent?: string;
+  initials?: string;
   seed: string;
   difficulty: string;
   year: number;
@@ -67,7 +70,7 @@ export async function listSaves(): Promise<SlotMeta[]> {
 }
 export function describe(s: GameState, slot: Pick<SlotMeta, 'id' | 'career' | 'kind' | 'label'>, bytes: number): SlotMeta {
   const st = player(s);
-  return { ...slot, studio: st.name, color: st.color, mark: st.mark, seed: s.seed, difficulty: s.difficulty, year: calendarYear(s), week: s.week, cash: st.cash, films: Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage !== 'abandoned').length, over: s.gameOver !== null, savedAt: Date.now(), bytes };
+  return { ...slot, studio: st.name, color: st.color, mark: st.mark, accent: st.accent, initials: st.initials, seed: s.seed, difficulty: s.difficulty, year: calendarYear(s), week: s.week, cash: st.cash, films: Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage !== 'abandoned').length, over: s.gameOver !== null, savedAt: Date.now(), bytes };
 }
 export async function writeSave(s: GameState, slot: Pick<SlotMeta, 'id' | 'career' | 'kind' | 'label'>): Promise<SlotMeta> {
   const packed = encode(s);

@@ -1,3 +1,5 @@
+import { carried } from './insight/accounts';
+import { knownFor } from './insight/studio';
 import { BAL } from './config/balance';
 import { weekOfYear } from './config/calendar';
 import { NG } from './config/genres';
@@ -35,7 +37,7 @@ import { currentForecast, noteForecast, track } from './systems/tracking';
 import { applyDecision, extensionAsk } from './systems/decisions';
 
 export interface Stop {
-  kind: 'production' | 'reviews' | 'offers' | 'release' | 'run' | 'awards' | 'money' | 'decision' | 'offer' | 'over';
+  kind: 'production' | 'reviews' | 'offers' | 'release' | 'run' | 'awards' | 'money' | 'decision' | 'offer' | 'expiring' | 'over';
   text: string;
   filmId?: number;
 }
@@ -54,6 +56,7 @@ function runWeek(s: GameState): TickReport {
   const stop = (x: Stop) => report.stops.push(x);
   const known = new Set(s.decisions.map((d) => d.id));
   const knownOffers = s.propertyOffers.length ? Math.max(...s.propertyOffers.map((o) => o.id)) : 0;
+  const had = me?.cash ?? 0;
   const w = weekOfYear(s.week);
 
   // 1. Unanswered questions answer themselves with the option they said they would.
@@ -138,11 +141,21 @@ function runWeek(s: GameState): TickReport {
   for (const o of s.distributionOffers) if ((o.status === 'open' || o.status === 'final') && o.expires < s.week) o.status = 'withdrawn';
   for (const o of s.exhibitionOffers) refreshOffer(s, o);
   if (w === 52) endYear(s);
+  const q = s.books[s.books.length - 1];
+  if (q && w % 13 === 0) q.carried = carried(s);
   if (s.news.length > 900) s.news = s.news.filter((n, i) => i > s.news.length - 500 || n.weight >= 3 || n.studioId === s.playerId);
 
   s.week++;
   for (const d of s.decisions) if (!known.has(d.id)) stop({ kind: 'decision', text: d.title, ...(d.filmId !== null ? { filmId: d.filmId } : {}) });
   for (const o of s.propertyOffers) if (o.id > knownOffers) stop({ kind: 'offer', text: `New material: ${s.properties[o.propertyId]!.title}.` });
+  if (me && had >= 0 && me.cash < 0) stop({ kind: 'money', text: 'The studio has run out of cash and is living on credit.' });
+  // The last week an answer still counts.
+  const last = new Set(s.distributionOffers.filter((o) => (o.status === 'open' || o.status === 'final') && o.expires === s.week).map((o) => o.filmId));
+  for (const id of last) {
+    const f = s.films[id]!;
+    if (f.studioId === s.playerId && f.stage === 'finished' && !f.delegate.release) stop({ kind: 'expiring', text: `Offers for ${f.title} lapse after this week.`, filmId: id });
+  }
+  for (const p of Object.values(s.properties)) if (p.optionedBy === s.playerId && p.ownerId === null && p.optionUntil === s.week + 1) stop({ kind: 'expiring', text: `Your option on ${p.title} runs out next week.` });
   return report;
 }
 
@@ -288,6 +301,9 @@ function distress(s: GameState, st: Studio): void {
 /** Year end: people age, studios rise, fail and arrive, and old records are trimmed. */
 function endYear(s: GameState): void {
   writeYearbook(s);
+  const me = s.studios[s.playerId];
+  const mine = me?.yearly.find((y) => y.year === calendarYear(s));
+  if (me && mine) mine.standing = { prestige: Math.round(me.prestige), commercial: Math.round(me.commercial), recognition: Math.round(me.recognition), known: knownFor(me) };
   yearlyTalent(s);
   const rng = rngFor(s, 'ai');
   for (const st of Object.values(s.studios)) {

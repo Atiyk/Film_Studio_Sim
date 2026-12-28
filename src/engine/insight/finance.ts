@@ -47,9 +47,9 @@ export function grossToCome(s: GameState, f: Film): number[] {
   // A typical film loses a little under half its audience each week.
   return last.gross.map((g, r) => (rel!.bookings.find((b) => b.region === r)?.closed ? 0 : g * 1.05));
 }
-/** Expected producer income from theatres still to come, split by who pays it. Before investors. */
-export function theatreIncome(s: GameState, f: Film): { own: number; partners: number } {
-  const more = grossToCome(s, f);
+/** Expected producer income from theatres still to come, split by who pays it. Before investors. `luck` scales what audiences do. */
+export function theatreIncome(s: GameState, f: Film, luck = 1): { own: number; partners: number } {
+  const more = grossToCome(s, f).map((x) => x * luck);
   let own = 0;
   for (const r of f.release?.selfReleased ?? []) own += more[r]! * (f.release!.bookings.find((b) => b.region === r)?.share ?? REGIONS[r]!.distributorShare);
   let partners = 0;
@@ -64,7 +64,7 @@ const STEP = 4;
  * Cash over the next year if every commitment is met, nothing new is started and films perform as the trade
  * expects. Expected money is an estimate and is never mixed into the ledger.
  */
-export function outlook(s: GameState, weeks = 52): Horizon {
+export function outlook(s: GameState, weeks = 52, luck = 1): Horizon {
   const st = player(s);
   const n = Math.ceil(weeks / STEP);
   const flow = Array.from({ length: n }, () => 0);
@@ -107,14 +107,14 @@ export function outlook(s: GameState, weeks = 52): Horizon {
       put(-ads, Math.max(s.week, f.campaign!.startWeek), Math.max(s.week + 1, f.release!.week));
     }
     if (f.stage === 'scheduled' || f.stage === 'released') {
-      const t = theatreIncome(s, f);
+      const t = theatreIncome(s, f, luck);
       const open = Math.max(s.week, f.release!.week);
       h.theatrical += t.own * keep;
       h.distribution += t.partners * keep;
       put(t.own * keep * 0.7, open, open + 3);
       put(t.own * keep * 0.3, open + 3, open + 9);
       put(t.partners * keep, open + 3, open + 10);
-      const L = { start: open + 12, total: projectedAncillary({ ...f, gross: f.gross.map((g, r) => g + grossToCome(s, f)[r]!) as Film['gross'] }) * keep, paid: 0 };
+      const L = { start: open + 12, total: projectedAncillary({ ...f, gross: f.gross.map((g, r) => g + grossToCome(s, f)[r]! * luck) as Film['gross'] }) * keep, paid: 0 };
       const due = libraryBy(L, s.week + weeks);
       h.library += due;
       put(due, L.start, s.week + weeks);

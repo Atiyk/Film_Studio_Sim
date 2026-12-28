@@ -6,7 +6,8 @@ import { THEME_DEFS } from '../engine/config/themes';
 import { greenlightProblems, uncovered } from '../engine/commands';
 import { missingRoles } from '../engine/systems/production';
 import type { Film, GameState, Stage, Studio, Talent } from '../engine/types';
-import { Icon, StudioMark } from './components/Icon';
+import { Icon } from './components/Icon';
+import { StudioMark } from './components/Logo';
 import { Portrait } from './components/Portrait';
 import { Poster } from './components/Poster';
 import { dateShort, inWeeks, STAGE_LABEL, usd } from './format';
@@ -24,7 +25,7 @@ export const FilmLink = ({ f, children }: { f: Film; children?: ReactNode }) => 
 export const TalentLink = ({ t }: { t: Talent }) => <a className="strong" href={href('person', t.id)}>{t.name}</a>;
 export const StudioLink = ({ st }: { st: Studio }) => <a href={st.isPlayer ? href('studio') : href('rival', st.id)}>{st.name}</a>;
 export const MiniPoster = ({ f, width = 34 }: { f: Film; width?: number }) => <Poster f={f} width={width} />;
-export const Mark = ({ st, size = 22 }: { st: Studio; size?: number }) => <StudioMark mark={st.mark} color={st.color} size={size} />;
+export const Mark = ({ st, size = 22 }: { st: Studio; size?: number }) => <StudioMark mark={st.mark} color={st.color} accent={st.accent} initials={st.initials} name={st.name} size={size} />;
 
 export function FilmItem({ f, sub, right }: { f: Film; sub: ReactNode; right?: ReactNode }) {
   return (

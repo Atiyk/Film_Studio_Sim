@@ -2,22 +2,22 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { GENRE_DEFS, type Genre, GENRES } from '../../../engine/config/genres';
 import { THEMES } from '../../../engine/config/themes';
 import { ageOf } from '../../../engine/core';
-import { career, multipleOf, studioRecord } from '../../../engine/insight/people';
-import { reportedBudget } from '../../../engine/insight/market';
+import { career, studioRecord } from '../../../engine/insight/people';
+import { reportedBudget, tradeBooks } from '../../../engine/insight/market';
 import type { Film, Talent, TalentKind } from '../../../engine/types';
 import { Check, type Column, Empty, Segmented, Select, Table } from '../../components/ui';
-import { num, pct, usd, yearAt, yearOf, yearText } from '../../format';
+import { num, pct, signed, usd, yearAt, yearOf, yearText } from '../../format';
 import { FilmLink, isOut, Mark, StudioLink, TalentLink, worldwide } from '../../lib';
 import { href, swap } from '../../router';
 import { useGame } from '../../store';
 import { KIND_NAME } from '../../talentTools';
 
 const GROUPS = [{ id: 'films', label: 'Films' }, { id: 'people', label: 'People' }, { id: 'studios', label: 'Studios' }, { id: 'series', label: 'Series' }];
-export function Records({ sub }: { sub: string }) {
+export function Rankings({ sub }: { sub: string }) {
   const at = GROUPS.some((g) => g.id === sub) ? sub : 'films';
   return (
     <div className="stack">
-      <Segmented label="Records of" value={at} onChange={(x) => swap('industry', 'records', x)} options={GROUPS} />
+      <Segmented label="Rankings of" value={at} onChange={(x) => swap('library', 'rankings', x)} options={GROUPS} />
       {at === 'films' && <Films />}
       {at === 'people' && <People />}
       {at === 'studios' && <StudioRecords />}
@@ -25,6 +25,7 @@ export function Records({ sub }: { sub: string }) {
     </div>
   );
 }
+const EST = 'Trade estimate: the producers\' and distributors\' share of tickets plus home income, less production and marketing. Everyone who shared in the film is counted together. Budgets of other studios are rounded.';
 interface Rank {
   label: string;
   get: (f: Film) => number;
@@ -48,8 +49,9 @@ function Films() {
     critics: { label: 'Best reviewed', get: (f) => f.reception!.critics, show: (f) => `${f.reception!.critics}%` },
     audience: { label: 'Best loved', get: (f) => f.reception!.audience, show: (f) => f.reception!.audience.toFixed(1), keep: (f) => f.reception!.votes > 200 },
     fans: { label: 'Top on Framebook', get: (f) => f.reception!.fans, show: (f) => f.reception!.fans.toFixed(1), keep: (f) => f.reception!.votes > 200 },
-    roi: { label: 'Best return on budget', get: (f) => multipleOf(s, f), show: (f) => `${multipleOf(s, f).toFixed(1)}x`, keep: ended, note: 'Worldwide gross over production budget. Budgets of other studios are trade estimates.' },
-    flops: { label: 'Biggest flops', get: (f) => worldwide(f) * 0.45 - reportedBudget(s, f), show: (f) => <span className="bad">{usd(worldwide(f) * 0.45 - reportedBudget(s, f))}</span>, keep: (f) => ended(f) && worldwide(f) * 0.45 < reportedBudget(s, f), low: true, note: 'The studio share of the gross, about 45%, less the production budget. A trade estimate that leaves out marketing and home income.' },
+    profit: { label: 'Most profitable', get: (f) => tradeBooks(s, f).net, show: (f) => <span className="good">{signed(tradeBooks(s, f).net)}</span>, keep: (f) => ended(f) && tradeBooks(s, f).net > 0, note: EST },
+    roi: { label: 'Best return on cost', get: (f) => tradeBooks(s, f).back, show: (f) => `+${pct(tradeBooks(s, f).back)}`, keep: (f) => ended(f) && tradeBooks(s, f).net > 0, note: EST },
+    flops: { label: 'Biggest losses', get: (f) => tradeBooks(s, f).net, show: (f) => <span className="bad">{usd(tradeBooks(s, f).net)}</span>, keep: (f) => ended(f) && tradeBooks(s, f).net < 0, low: true, note: EST },
   };
   const rank = RANKS[by]!;
   const films = useMemo(() => Object.values(s.films).filter((f) => isOut(f) && f.reception && !!f.release?.weeks.length && !f.digitalOnly), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -117,7 +119,7 @@ function StudioRecords() {
         { id: 'c', label: 'Critics', key: (x) => x.r.critics ?? 0, show: (x) => `${Math.round(x.r.critics ?? 0)}%` },
         { id: 'w', label: 'Awards', key: (x) => x.r.wins, show: (x) => x.r.wins || '-' },
       ]} /> : <Empty title="No releases yet" />}</div>
-      <p className="small dim">Counts films a studio made, whoever released them. A hit took more than 2.5 times its reported budget.</p>
+      <p className="small dim">Counts films a studio made, whoever released them. A hit made money by the trade's estimate, home income included.</p>
     </div>
   );
 }
@@ -127,7 +129,7 @@ function SeriesRecords() {
   return (
     <div className="panel">
       {rows.length ? <Table label="Series" rank rows={rows} sort="g" id={(x) => x.fr.id} me={(x) => x.fr.ownerId === s.playerId} go={(x) => href('series', x.fr.id)} columns={[
-        { id: 'n', label: 'Series', left: true, main: true, show: (x) => <><a className="strong" href={href('series', x.fr.id)}>{x.fr.name}</a><div className="small dim">{s.studios[x.fr.ownerId]!.name}</div></> }, { id: 'g', label: 'Worldwide', key: (x) => x.g, show: (x) => usd(x.g) }, { id: 'f', label: 'Films', key: (x) => x.films.length, show: (x) => x.films.length }, { id: 'a', label: 'Per film', hide: true, key: (x) => x.g / x.films.length, show: (x) => usd(x.g / x.films.length) }, { id: 'p', label: 'Popularity', key: (x) => x.fr.popularity, show: (x) => Math.round(x.fr.popularity) }, { id: 't', label: 'Fatigue', hide: true, key: (x) => x.fr.fatigue, show: (x) => Math.round(x.fr.fatigue) }, { id: 'w', label: 'Awards', key: (x) => x.w, show: (x) => x.w || '-' },
+        { id: 'n', label: 'Series', left: true, main: true, show: (x) => <><a className="strong" href={href('series', x.fr.id)}>{x.fr.name}</a><div className="small dim">{s.studios[x.fr.ownerId]!.name}</div></> }, { id: 'g', label: 'Worldwide', key: (x) => x.g, show: (x) => usd(x.g) }, { id: 'f', label: 'Films', key: (x) => x.films.length, show: (x) => x.films.length }, { id: 'a', label: 'Per film', hide: true, key: (x) => x.g / x.films.length, show: (x) => usd(x.g / x.films.length) }, { id: 'p', label: 'Awareness', key: (x) => x.fr.awareness, show: (x) => Math.round(x.fr.awareness) }, { id: 't', label: 'Fatigue', hide: true, key: (x) => x.fr.fatigue, show: (x) => Math.round(x.fr.fatigue) }, { id: 'w', label: 'Awards', key: (x) => x.w, show: (x) => x.w || '-' },
       ]} /> : <Empty title="No series yet">A film becomes a series once its studio decides there is more to tell.</Empty>}
     </div>
   );

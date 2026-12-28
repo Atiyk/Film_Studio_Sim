@@ -514,7 +514,7 @@ export interface Studio {
   distressWeeks: number;
   /** What it opened over the past two years. Audiences notice a studio repeating itself. */
   recent: { week: number; genre: string; theme: string }[];
-  yearly: { year: number; revenue: number; costs: number; films: number; gross: number; cash: number }[];
+  yearly: { year: number; revenue: number; costs: number; films: number; gross: number; cash: number; /** Where the player's reputation stood when the year ended. */ standing?: { prestige: number; commercial: number; recognition: number; known: string | null } }[];
 }
 
 export interface Distributor {
@@ -801,6 +801,8 @@ export interface QuarterBook {
   open: number;
   close: number;
   flows: Partial<Record<LedgerKind, number>>;
+  /** Film costs carried forward when the quarter ended: money spent on films that have yet to earn it back. */
+  carried?: number;
 }
 export interface Loan {
   id: number;

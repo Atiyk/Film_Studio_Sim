@@ -149,6 +149,11 @@ export function repeatDrag(s: GameState, f: Film): number {
 }
 /** Share of aware people who want to see it. Deterministic for a given film and market state. */
 export function interestFor(s: GameState, f: Film, r: number, campaign: Campaign | null = f.campaign): number {
+  // A concept either catches or it does not; nobody can say why in advance.
+  return clamp(logistic(knownPull(s, f, r, campaign) + noiseN(s.seedNum, f.id, 41) * 0.55 + noiseN(s.seedNum, f.id, 43, r) * 0.2), 0.02, 0.72);
+}
+/** Everything about a film's pull that could be known in advance, before luck. */
+export function knownPull(s: GameState, f: Film, r: number, campaign: Campaign | null = f.campaign): number {
   const g = genreIdx(f.genre);
   const star = castFame(f, s.talent, r) / 100;
   const fr = f.franchiseId ? s.franchises[f.franchiseId]! : null;
@@ -168,9 +173,7 @@ export function interestFor(s: GameState, f: Film, r: number, campaign: Campaign
   if (f.source === 'book' || f.source === 'graphic' || f.source === 'remake') x += 0.12;
   if (campaign) x += anglePull(s, f, campaign.angle) + clamp(sum(CHANNEL_IDS.map((c) => (campaign.mix[c] ?? 0) * CHANNELS[c].persuasion * Math.min(1.3, channelEffect(s, f, c)))) / 100, 0, 1) * 0.35 + campaign.buzz[r]!;
   if (f.beats.trailer !== undefined) x += trailerPull(f) * 0.45;
-  // A concept either catches or it does not; nobody can say why in advance.
-  x += noiseN(s.seedNum, f.id, 41) * 0.55 + noiseN(s.seedNum, f.id, 43, r) * 0.2;
-  return clamp(logistic(x), 0.02, 0.72);
+  return x;
 }
 
 // ---------------------------------------------------------------- campaigns

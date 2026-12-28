@@ -338,3 +338,46 @@ kbd { font: 600 12px var(--font); color: var(--ink-3); border: 1px solid var(--l
 .cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
 a.panel:hover { border-color: var(--line-strong); }
 .mini .icon { display: inline; vertical-align: -1px; }
+
+/* ---- logos ---- */
+.logo-sans { font-family: 'Sofia Sans Extra Condensed Variable', sans-serif; font-weight: 800; }
+.logo-serif { font-family: 'Gloock', Georgia, serif; }
+.logo-preview { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.logo-stage { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 18px 10px; }
+.logo-stage.light { background: #f1efe9; } .logo-stage.dark { background: #151417; }
+.logo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+.logo-grid button { display: grid; place-items: center; padding: 5px; border-radius: 12px; border: 2px solid transparent; }
+.logo-grid button:hover { background: var(--sunken); }
+.logo-grid button[aria-checked='true'] { border-color: var(--accent); background: var(--accent-soft); }
+.swatch-own { display: grid; place-items: center; width: 40px; height: 40px; }
+.swatch-own input { appearance: none; width: 32px; height: 32px; padding: 0; border: 1.5px dashed var(--line-strong); border-radius: 6px; background: none; cursor: pointer; }
+.swatch-own input::-webkit-color-swatch-wrapper { padding: 5px; } .swatch-own input::-webkit-color-swatch { border: 0; border-radius: 3px; } .swatch-own input::-moz-color-swatch { border: 0; border-radius: 3px; }
+.swatches i { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 14%); }
+.picks3 { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.pick .figure, .figure { font: 700 23px/1.1 var(--head); font-variant-numeric: tabular-nums; }
+.tabs5 button { display: grid; justify-items: center; align-content: start; gap: 1px; padding: 7px 2px 6px; font-size: 11.5px; font-weight: 550; color: var(--ink-3); }
+.tabs5 button[aria-current] { color: var(--accent); font-weight: 700; }
+.sidebtn { display: flex; align-items: center; gap: 11px; min-height: 40px; padding: 0 10px; border-radius: 8px; font-weight: 600; color: var(--ink-2); }
+.sidebtn:hover { background: var(--sunken); color: var(--ink); }
+.count { min-width: 22px; padding: 1px 6px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); font-size: 12.5px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.dot { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+
+/* ---- guides and timelines ---- */
+.steplist { display: grid; gap: 9px; }
+.steplist li { display: flex; gap: 11px; align-items: flex-start; color: var(--ink-2); }
+.steplist .tick { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line-strong); font-size: 13px; font-weight: 700; }
+.steplist li.done .tick { background: var(--good-soft); border-color: transparent; color: var(--good); }
+.steplist li.now { color: var(--ink); } .steplist li.now .tick { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.timeline { display: grid; border-left: 2px solid var(--line); margin-left: 5px; }
+.timeline li { position: relative; display: grid; gap: 1px; padding: 0 0 16px 18px; }
+.timeline li::before { content: ''; position: absolute; left: -6px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink-2); box-shadow: 0 0 0 3px var(--bg); }
+.timeline li:last-child { padding-bottom: 0; } .timeline a:hover { text-decoration: underline; }
+.bar.unknown { background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 11px); }
+.stagebar.thin { height: 3px; max-width: 320px; }
+
+/* ---- statements ---- */
+.statement th[scope='row'] { font-weight: 500; white-space: nowrap; position: sticky; left: 0; background: var(--surface); }
+.statement tr.sum th, .statement tr.sum td { font-weight: 700; border-top: 1.5px solid var(--line-strong); }
+.statement thead th { white-space: nowrap; }
+.yearbook-title { font-size: clamp(26px, 5vw, 40px); letter-spacing: -0.02em; line-height: 1.1; }
+.cover { display: flex; gap: 20px; padding: 18px; align-items: center; } .cover-title { font-size: clamp(22px, 4vw, 32px); font-weight: 750; letter-spacing: -0.015em; line-height: 1.15; }

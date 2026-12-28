@@ -1,7 +1,7 @@
 import { GENRES, type Genre } from '../config/genres';
 import { isOut, sum } from '../core';
 import type { Film, GameState, Studio, Talent } from '../types';
-import { reportedBudget } from './market';
+import { reportedBudget, tradeBooks } from './market';
 
 export interface Career {
   films: Film[];
@@ -55,7 +55,5 @@ export interface StudioRecord {
 }
 export function studioRecord(s: GameState, st: Studio, films = Object.values(s.films)): StudioRecord {
   const mine = films.filter((f) => f.studioId === st.id && isOut(f) && f.reception);
-  return { films: mine, gross: sum(mine.map((f) => sum(f.gross))), critics: mean(mine.map((f) => f.reception!.critics)), wins: sum(mine.map((f) => f.awards.filter((a) => a.won).length)), hits: mine.filter((f) => sum(f.gross) > reportedBudget(s, f) * 2.5).length };
+  return { films: mine, gross: sum(mine.map((f) => sum(f.gross))), critics: mean(mine.map((f) => f.reception!.critics)), wins: sum(mine.map((f) => f.awards.filter((a) => a.won).length)), hits: mine.filter((f) => f.stage === 'library' && tradeBooks(s, f).net > 0).length };
 }
-/** Gross over reported budget. Only the player's own films have exact books. */
-export const multipleOf = (s: GameState, f: Film) => sum(f.gross) / Math.max(1, reportedBudget(s, f));

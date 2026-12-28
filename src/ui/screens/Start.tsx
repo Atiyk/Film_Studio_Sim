@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { BAL } from '../../engine/config/balance';
 import { STUDIO_COLORS } from '../../engine/config/studios';
+import { ACCENT } from '../../engine/gen/world';
 import type { Difficulty } from '../../engine/types';
 import type { SlotMeta } from '../../persistence/store';
-import { Icon, StudioMark } from '../components/Icon';
+import { Icon } from '../components/Icon';
+import { StudioMark } from '../components/Logo';
+import { type Look, LogoPicker, SECOND } from '../components/LogoPicker';
 import { Poster } from '../components/Poster';
-import { Button, Confirm, Field, MoneyInput, Note, Segmented, Text } from '../components/ui';
+import { Button, Confirm, Note, Text } from '../components/ui';
 import { plural, usd, yearText } from '../format';
 import { cancelBuild, importFile, load, removeSave, startGame, toast, useApp, listSaves } from '../store';
 import { TITLE, TAGLINE } from '../title';
 
+/** Money and nothing else. The world, the people and every price are the same at each level. */
 export const DIFFICULTY: Record<Difficulty, { label: string; note: string }> = {
-  relaxed: { label: 'Relaxed', note: 'More money, friendlier talent, gentler rivals.' },
-  standard: { label: 'Standard', note: 'The intended balance.' },
-  tough: { label: 'Tough', note: 'Less money and credit. Rivals choose well.' },
-  brutal: { label: 'Brutal', note: 'One bad film can end it.' },
+  easy: { label: 'Easy', note: 'Room for a few mistakes. Lenders and investors are generous.' },
+  normal: { label: 'Normal', note: 'Two or three small films before one has to work.' },
+  hard: { label: 'Hard', note: 'One film, perhaps two. Credit is short and costs more.' },
 };
 const ART = [
   { id: 11, title: 'The Salt Road', genre: 'drama', theme: 'exploration' },
@@ -93,7 +96,7 @@ export function SaveList({ saves, onChange, current }: { saves: SlotMeta[]; onCh
         const top = list[0]!;
         return (
           <div key={c} className="stack s8">
-            <div className="row"><StudioMark mark={top.mark} color={top.color} size={26} /><h2>{top.studio}</h2>{c === current && <span className="tag accent">Open now</span>}</div>
+            <div className="row"><StudioMark mark={top.mark} color={top.color} {...(top.accent ? { accent: top.accent } : {})} {...(top.initials ? { initials: top.initials } : {})} name={top.studio} size={26} /><h2>{top.studio}</h2>{c === current && <span className="tag accent">Open now</span>}</div>
             <div className="panel rows">
               {list.map((m) => (
                 <div key={m.id} className="item">
@@ -115,54 +118,50 @@ export function SaveList({ saves, onChange, current }: { saves: SlotMeta[]; onCh
 }
 const TrashIcon = () => <Icon name="trash" size={18} />;
 
-const randomSeed = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
-const NAMES = ['Paper Lantern', 'Tin Roof', 'Far Corner', 'Low Tide', 'Second Floor', 'Blue Hour', 'Loose Thread', 'Long Shadow', 'Open Window', 'Night Bus'];
+const pick = <T,>(list: readonly T[]) => list[crypto.getRandomValues(new Uint32Array(1))[0]! % list.length]!;
+/** Decides how luck falls in this career. The industry itself is the same for everyone. */
+const luck = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+const NAMES = ['Paper Lantern', 'Tin Roof', 'Far Corner', 'Low Tide', 'Second Floor', 'Blue Hour', 'Loose Thread', 'Long Shadow', 'Open Window', 'Night Bus', 'Glass Harbor', 'Tall Grass', 'Spare Key', 'Ninth Street', 'Copper Kettle', 'Quiet Engine'];
+const ENDINGS = ['Pictures', 'Films', 'Film Company'];
 function Setup({ onBack }: { onBack: () => void }) {
   const [name, setName] = useState('');
-  const [mark, setMark] = useState(0);
-  const [color, setColor] = useState(STUDIO_COLORS[0]!);
-  const [difficulty, setDifficulty] = useState<Difficulty>('standard');
-  const [cash, setCash] = useState<number | null>(null);
-  const [seed, setSeed] = useState(randomSeed);
+  const [look, setLook] = useState<Look>(() => ({ mark: 20, color: STUDIO_COLORS[0]!, accent: SECOND[1] ?? ACCENT, initials: '' }));
+  const [difficulty, setDifficulty] = useState<Difficulty>('normal');
   const [bad, setBad] = useState(false);
-  const base = BAL.difficulty[difficulty].cash;
+  const field = useRef<HTMLDivElement>(null);
   const begin = () => {
-    if (!name.trim()) return setBad(true);
-    startGame({ seed: seed.trim() || randomSeed(), studioName: name.trim(), color, mark, difficulty, cash: Math.max(1e6, Math.min(100e6, cash ?? base)) }).catch((e: Error) => toast(e.message, 'bad'));
+    if (!name.trim()) {
+      setBad(true);
+      field.current?.querySelector('input')?.focus();
+      return;
+    }
+    startGame({ seed: luck(), studioName: name.trim(), color: look.color, mark: look.mark, accent: look.accent, initials: look.initials, difficulty }).catch((e: Error) => toast(e.message, 'bad'));
   };
   return (
-    <form className="welcome stack s28" style={{ maxWidth: 720 }} onSubmit={(e) => { e.preventDefault(); begin(); }}>
+    <form className="welcome stack s28" style={{ maxWidth: 760 }} onSubmit={(e) => { e.preventDefault(); begin(); }}>
       <div className="row"><button type="button" className="iconbtn" aria-label="Back" onClick={onBack}><Icon name="left" /></button><h1 style={{ fontSize: 44, letterSpacing: 0 }}>Found a studio</h1></div>
-      <div className="stack">
-        <div className="row top">
-          <StudioMark mark={mark} color={color} size={68} />
-          <div className="grow"><Text label="Studio name" value={name} maxLength={32} placeholder="Low Tide Pictures" onChange={(v) => { setName(v); setBad(false); }} />{bad && <p className="small bad" role="alert">Give the studio a name.</p>}</div>
+      <div className="row top wrap">
+        <div className="grow" style={{ minWidth: 220 }} ref={field}><Text label="Studio name" value={name} maxLength={32} placeholder="Low Tide Pictures" onChange={(v) => { setName(v); setBad(false); }} />{bad && <p className="small bad" role="alert">Give the studio a name.</p>}</div>
+        <div style={{ paddingTop: 26 }}><Button icon="dice" onClick={() => { setName(`${pick(NAMES)} ${pick(ENDINGS)}`); setBad(false); }}>Suggest</Button></div>
+      </div>
+      <fieldset className="stack s8">
+        <legend><h2>Starting money</h2></legend>
+        <div className="picks3" role="radiogroup" aria-label="Difficulty">
+          {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
+            <button key={d} type="button" role="radio" aria-checked={d === difficulty} className="pick" onClick={() => setDifficulty(d)}>
+              <span className="row between base"><span className="strong">{DIFFICULTY[d].label}</span><b className="figure">{usd(BAL.difficulty[d].cash)}</b></span>
+              <span className="small dim">{DIFFICULTY[d].note}</span>
+            </button>
+          ))}
         </div>
-        <div><Button kind="quiet" icon="dice" small onClick={() => setName(`${NAMES[Math.floor(crypto.getRandomValues(new Uint8Array(1))[0]! / 25.6)]!} ${['Pictures', 'Films', 'Film Company'][crypto.getRandomValues(new Uint8Array(1))[0]! % 3]!}`)}>Suggest a name</Button></div>
-        <Swatches label="Mark" n={10} value={mark} onPick={setMark} show={(i) => <StudioMark mark={i} color={color} size={32} />} />
-        <Swatches label="Color" n={STUDIO_COLORS.length} value={STUDIO_COLORS.indexOf(color)} onPick={(i) => setColor(STUDIO_COLORS[i]!)} show={(i) => <i style={{ background: STUDIO_COLORS[i] }} />} />
-      </div>
-      <div className="stack s8">
-        <span className="flabel">Difficulty</span>
-        <Segmented label="Difficulty" value={difficulty} onChange={(d) => { setDifficulty(d); setCash(null); }} options={(Object.keys(DIFFICULTY) as Difficulty[]).map((id) => ({ id, label: DIFFICULTY[id].label }))} />
-        <p className="small dim">{DIFFICULTY[difficulty].note}</p>
-      </div>
-      <div className="fields">
-        <MoneyInput label="Starting capital" value={cash ?? base} min={1e6} max={100e6} onChange={setCash} hint={cash !== null && cash !== base ? `${DIFFICULTY[difficulty].label} normally starts with ${usd(base)}.` : 'Type an exact amount, such as 12.5m.'} />
-        <Field label="Seed" hint="Everyone starts in the same industry. The seed decides how luck falls from there."><input className="input" value={seed} maxLength={40} onChange={(e) => setSeed(e.target.value)} /></Field>
-      </div>
-      <p className="dim prose">You begin in Year 1 with an empty catalogue, and so does everyone else. You can make any kind of film. What the studio becomes known for depends on what you release.</p>
+        <p className="small dim">Only the money changes. The industry, its people and its prices are the same.</p>
+      </fieldset>
+      <section className="stack">
+        <h2>Logo</h2>
+        <LogoPicker look={look} name={name} onChange={setLook} />
+        <p className="small dim">For looks only. You can change it later from the studio's identity page.</p>
+      </section>
       <Button type="submit" kind="primary">Open the studio</Button>
     </form>
-  );
-}
-function Swatches({ label, n, value, onPick, show }: { label: string; n: number; value: number; onPick: (i: number) => void; show: (i: number) => React.ReactNode }) {
-  return (
-    <div className="stack s4" role="radiogroup" aria-label={label}>
-      <span className="flabel">{label}</span>
-      <div className="swatches">
-        {Array.from({ length: n }, (_, i) => <button key={i} type="button" role="radio" aria-checked={i === value} aria-label={`${label} ${i + 1}`} onClick={() => onPick(i)}>{show(i)}</button>)}
-      </div>
-    </div>
   );
 }
