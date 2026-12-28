@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from 'react';
-import { advanceUntil, advanceWeek, type NewGameOptions, type Stop } from '../engine/game';
+import { advanceTo, type Goal } from '../engine/advance';
+import { calendarYear } from '../engine/core';
+import type { NewGameOptions } from '../engine/gen/world';
+import type { Stop } from '../engine/tick';
 import type { Result } from '../engine/commands';
 import type { GameState } from '../engine/types';
 import { decode, deleteSave, encode, listSaves, readSave, type SlotMeta, writeSave } from '../persistence/store';
@@ -22,12 +25,12 @@ interface AppState {
   career: string;
   toasts: Toast[];
   digest: Digest | null;
-  building: number | null;
+  building: boolean;
   saving: 'idle' | 'saving' | 'saved' | 'failed';
   savedAt: number | null;
   saveError: string | null;
 }
-let app: AppState = { v: 0, game: null, career: '', toasts: [], digest: null, building: null, saving: 'idle', savedAt: null, saveError: null };
+let app: AppState = { v: 0, game: null, career: '', toasts: [], digest: null, building: false, saving: 'idle', savedAt: null, saveError: null };
 const subs = new Set<() => void>();
 const set = (patch: Partial<AppState>) => {
   app = { ...app, ...patch, v: app.v + 1 };
@@ -69,14 +72,11 @@ export const touch = () => {
 
 // ---------------------------------------------------------------- time
 
-export type Span = { kind: 'weeks'; n: number } | { kind: 'decision' } | { kind: 'film'; filmId: number };
-export function advance(span: Span): void {
+export function advance(goal: Goal): void {
   const s = app.game!;
   if (s.gameOver) return;
   const from = s.week;
-  const stops: Stop[] = [];
-  if (span.kind === 'weeks' && span.n === 1) stops.push(...advanceWeek(s).stops);
-  else for (const r of advanceUntil(s, span.kind === 'weeks' ? span.n : span.kind === 'decision' ? 52 : 104, span.kind === 'film' ? { filmId: span.filmId } : undefined)) stops.push(...r.stops);
+  const stops: Stop[] = advanceTo(s, goal).flatMap((r) => r.stops);
   dirty = true;
   set({ digest: { from, to: s.week, stops } });
   if (s.settings.autosave && (s.week - lastAuto >= 4 || stops.some((x) => x.kind !== 'production') || s.gameOver)) void autosave();
@@ -120,11 +120,12 @@ document.addEventListener('visibilitychange', () => {
 function adopt(s: GameState, career: string): void {
   dirty = false;
   lastAuto = s.week;
-  set({ game: s, career, digest: null, building: null, saving: 'idle', savedAt: null, saveError: null });
+  set({ game: s, career, digest: null, building: false, saving: 'idle', savedAt: null, saveError: null });
 }
 export async function load(meta: SlotMeta): Promise<void> {
-  const { state, recovered } = await readSave(meta.id);
+  const { state, recovered, kept } = await readSave(meta.id);
   adopt(state, meta.career);
+  if (kept) toast('This game now runs on the new version. The original is still in your saves.', 'good');
   if (recovered) toast('The latest copy of this save was damaged. The copy before it has been opened.', 'bad');
 }
 export async function importFile(file: File): Promise<void> {
@@ -138,7 +139,7 @@ export async function exportGame(): Promise<void> {
   const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${s.studios[s.playerId]!.name.replace(/[^\w]+/g, '-').toLowerCase()}-${s.epoch + Math.floor(s.week / 52)}-w${(s.week % 52) + 1}.studio`;
+  a.download = `${s.studios[s.playerId]!.name.replace(/[^\w]+/g, '-').toLowerCase()}-${s.epoch < 1000 ? 'year-' : ''}${calendarYear(s)}-w${(s.week % 52) + 1}.studio`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
@@ -151,18 +152,17 @@ const newCareer = () => `${Date.now().toString(36)}${crypto.getRandomValues(new 
 let worker: Worker | null = null;
 export function startGame(o: NewGameOptions): Promise<void> {
   worker?.terminate();
-  set({ building: 0 });
+  set({ building: true });
   return new Promise((resolve, reject) => {
     const w = (worker = new WorldWorker());
     const fail = (text: string) => {
       w.terminate();
-      set({ building: null });
+      set({ building: false });
       reject(new Error(text));
     };
-    w.onerror = () => fail('World building failed. Reload the page and try again.');
-    w.onmessage = (e: MessageEvent<{ progress?: number; state?: string; error?: string }>) => {
+    w.onerror = () => fail('The game could not be loaded. Check your connection and try again.');
+    w.onmessage = (e: MessageEvent<{ state?: string; error?: string }>) => {
       if (e.data.error) return fail(e.data.error);
-      if (e.data.progress !== undefined) return set({ building: e.data.progress });
       w.terminate();
       adopt(JSON.parse(e.data.state!) as GameState, newCareer());
       void navigator.storage?.persist?.();
@@ -175,7 +175,7 @@ export function startGame(o: NewGameOptions): Promise<void> {
 export function cancelBuild(): void {
   worker?.terminate();
   worker = null;
-  set({ building: null });
+  set({ building: false });
 }
 export { listSaves, deleteSave as removeSave };
 

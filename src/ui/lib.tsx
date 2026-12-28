@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { activeFilms, filmCost, filmProfit, player, sum } from '../engine/core';
+import { activeFilms, filmCost, filmProfit, isOut, isPublic, player, sum } from '../engine/core';
 import { DOC_ARCHETYPES } from '../engine/config/story';
 import { GENRE_DEFS } from '../engine/config/genres';
 import { THEME_DEFS } from '../engine/config/themes';
@@ -17,10 +17,8 @@ export const themeName = (f: { theme: string; theme2: string | null }) => [f.the
 export const isDoc = (f: { genre: string }) => f.genre === 'documentary';
 export const isDocRole = (a: string) => (DOC_ARCHETYPES as string[]).includes(a);
 export const worldwide = (f: Film) => sum(f.gross);
-export const isOut = (f: Film) => f.stage === 'released' || f.stage === 'library';
 export const isMine = (s: GameState, f: Film) => f.studioId === s.playerId;
-/** Films whose title and people the trade already knows. Rival scripts in development stay private. */
-export const isPublic = (f: Film) => isOut(f) || ['preproduction', 'shooting', 'post', 'finished', 'scheduled'].includes(f.stage);
+export { isOut, isPublic };
 
 export const FilmLink = ({ f, children }: { f: Film; children?: ReactNode }) => <a className="strong" href={href('film', f.id)}>{children ?? f.title}</a>;
 export const TalentLink = ({ t }: { t: Talent }) => <a className="strong" href={href('person', t.id)}>{t.name}</a>;

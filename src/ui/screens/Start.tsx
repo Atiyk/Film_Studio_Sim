@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { BAL } from '../../engine/config/balance';
-import { GENRE_LIST } from '../../engine/config/genres';
 import { STUDIO_COLORS } from '../../engine/config/studios';
 import type { Difficulty } from '../../engine/types';
 import type { SlotMeta } from '../../persistence/store';
 import { Icon, StudioMark } from '../components/Icon';
 import { Poster } from '../components/Poster';
-import { Button, Confirm, Field, Note, Segmented, Select, Slider, Text } from '../components/ui';
-import { plural, usd } from '../format';
+import { Button, Confirm, Field, MoneyInput, Note, Segmented, Text } from '../components/ui';
+import { plural, usd, yearText } from '../format';
 import { cancelBuild, importFile, load, removeSave, startGame, toast, useApp, listSaves } from '../store';
 import { TITLE, TAGLINE } from '../title';
 
@@ -28,17 +27,15 @@ const ART = [
 export function Start() {
   const { building } = useApp();
   const [setup, setSetup] = useState(false);
-  if (building !== null) return <Building p={building} />;
+  if (building) return <Building />;
   return setup ? <Setup onBack={() => setSetup(false)} /> : <Welcome onNew={() => setSetup(true)} />;
 }
-function Building({ p }: { p: number }) {
-  const years = Math.min(BAL.world.historyYears, Math.floor(p * BAL.world.historyYears) + 1);
+function Building() {
   return (
     <div className="welcome stack s20" style={{ maxWidth: 520 }}>
-      <h1 style={{ fontSize: 44 }}>Making some history</h1>
-      <p className="dim prose">Rival studios are releasing eight years of films, so the industry you join has hits, flops, grudges and stars of its own.</p>
-      <div className="progress" role="progressbar" aria-valuenow={Math.round(p * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Building the world"><i style={{ width: `${p * 100}%` }} /></div>
-      <div className="row between"><span className="num dim">Year {years} of {BAL.world.historyYears}</span><Button kind="quiet" onClick={cancelBuild}>Cancel</Button></div>
+      <h1 style={{ fontSize: 44 }}>Opening the doors</h1>
+      <p className="dim prose">Setting up the industry, its people and the films already in production.</p>
+      <div><Button kind="quiet" onClick={cancelBuild}>Cancel</Button></div>
     </div>
   );
 }
@@ -102,17 +99,17 @@ export function SaveList({ saves, onChange, current }: { saves: SlotMeta[]; onCh
                 <div key={m.id} className="item">
                   <div className="grow">
                     <div className="strong">{m.label}</div>
-                    <div className="small dim num">{m.year}, week {(m.week % 52) + 1}. {usd(m.cash)}, {plural(m.films, 'film')}. Saved {new Date(m.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</div>
+                    <div className="small dim num">{yearText(m.year)}, week {(m.week % 52) + 1}. {usd(m.cash)}, {plural(m.films, 'film')}. Saved {new Date(m.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</div>
                   </div>
                   <Button small onClick={() => void open(m)}>Open</Button>
-                  <button type="button" className="iconbtn" aria-label={`Delete ${m.label}, ${m.year} week ${(m.week % 52) + 1}`} onClick={() => setDrop(m)}><TrashIcon /></button>
+                  <button type="button" className="iconbtn" aria-label={`Delete ${m.label}, ${yearText(m.year)} week ${(m.week % 52) + 1}`} onClick={() => setDrop(m)}><TrashIcon /></button>
                 </div>
               ))}
             </div>
           </div>
         );
       })}
-      {drop && <Confirm title="Delete this save?" yes="Delete" danger onClose={() => setDrop(null)} onYes={() => void removeSave(drop.id).then(onChange)}><p>{drop.studio}, {drop.label.toLowerCase()}, {drop.year}. This cannot be undone.</p></Confirm>}
+      {drop && <Confirm title="Delete this save?" yes="Delete" danger onClose={() => setDrop(null)} onYes={() => void removeSave(drop.id).then(onChange)}><p>{drop.studio}, {drop.label.toLowerCase()}, {yearText(drop.year)}. This cannot be undone.</p></Confirm>}
     </section>
   );
 }
@@ -125,15 +122,13 @@ function Setup({ onBack }: { onBack: () => void }) {
   const [mark, setMark] = useState(0);
   const [color, setColor] = useState(STUDIO_COLORS[0]!);
   const [difficulty, setDifficulty] = useState<Difficulty>('standard');
-  const [year, setYear] = useState<number>(BAL.world.startYear);
   const [cash, setCash] = useState<number | null>(null);
-  const [mandate, setMandate] = useState(-1);
   const [seed, setSeed] = useState(randomSeed);
   const [bad, setBad] = useState(false);
   const base = BAL.difficulty[difficulty].cash;
   const begin = () => {
     if (!name.trim()) return setBad(true);
-    startGame({ seed: seed.trim() || randomSeed(), studioName: name.trim(), color, mark, difficulty, startYear: year, cash: cash ?? base, mandate: mandate < 0 ? null : mandate }).catch((e: Error) => toast(e.message, 'bad'));
+    startGame({ seed: seed.trim() || randomSeed(), studioName: name.trim(), color, mark, difficulty, cash: Math.max(1e6, Math.min(100e6, cash ?? base)) }).catch((e: Error) => toast(e.message, 'bad'));
   };
   return (
     <form className="welcome stack s28" style={{ maxWidth: 720 }} onSubmit={(e) => { e.preventDefault(); begin(); }}>
@@ -151,13 +146,12 @@ function Setup({ onBack }: { onBack: () => void }) {
         <span className="flabel">Difficulty</span>
         <Segmented label="Difficulty" value={difficulty} onChange={(d) => { setDifficulty(d); setCash(null); }} options={(Object.keys(DIFFICULTY) as Difficulty[]).map((id) => ({ id, label: DIFFICULTY[id].label }))} />
         <p className="small dim">{DIFFICULTY[difficulty].note}</p>
-        <Slider label="Starting capital" value={cash ?? base} min={1e6} max={100e6} log onChange={setCash} show={usd} note={cash !== null && cash !== base ? `${DIFFICULTY[difficulty].label} normally starts with ${usd(base)}.` : undefined} />
       </div>
       <div className="fields">
-        <Select label="Creative mandate" value={mandate} onChange={setMandate} options={[{ id: -1, label: 'No mandate' }, ...GENRE_LIST.map((g, i) => ({ id: i, label: g.label }))]} hint="A small head start in one genre. You can make anything." />
-        <Field label="Starting year"><input className="input num" type="number" min={1950} max={2100} value={year} onChange={(e) => setYear(Number(e.target.value))} onBlur={() => setYear(Math.max(1950, Math.min(2100, year || BAL.world.startYear)))} /></Field>
-        <Field label="World seed" hint="The same seed always builds the same industry."><input className="input" value={seed} maxLength={40} onChange={(e) => setSeed(e.target.value)} /></Field>
+        <MoneyInput label="Starting capital" value={cash ?? base} min={1e6} max={100e6} onChange={setCash} hint={cash !== null && cash !== base ? `${DIFFICULTY[difficulty].label} normally starts with ${usd(base)}.` : 'Type an exact amount, such as 12.5m.'} />
+        <Field label="Seed" hint="Everyone starts in the same industry. The seed decides how luck falls from there."><input className="input" value={seed} maxLength={40} onChange={(e) => setSeed(e.target.value)} /></Field>
       </div>
+      <p className="dim prose">You begin in Year 1 with an empty catalogue, and so does everyone else. You can make any kind of film. What the studio becomes known for depends on what you release.</p>
       <Button type="submit" kind="primary">Open the studio</Button>
     </form>
   );

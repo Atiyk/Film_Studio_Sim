@@ -5,7 +5,7 @@ import { Back } from '../components/Back';
 import { Button, Check, Confirm, Empty, KV, Section, Segmented, Text } from '../components/ui';
 import { act, closeGame, exportGame, getTheme, listSaves, manualSave, setTheme, toast, useApp, useGame } from '../store';
 import { DIFFICULTY, ImportButton, SaveList } from './Start';
-import { yearOf } from '../format';
+import { yearAt } from '../format';
 import { TITLE } from '../title';
 
 export function SettingsScreen() {
@@ -23,9 +23,9 @@ export function SettingsScreen() {
         <div className="stack s28">
           <Section title="Save">
             <div className="panel pad stack">
-              <Text label="Name this save" value={label} maxLength={40} placeholder={`${yearOf(s, s.week)}, week ${(s.week % 52) + 1}`} onChange={setLabel} />
+              <Text label="Name this save" value={label} maxLength={40} placeholder={`${yearAt(s, s.week)}, week ${(s.week % 52) + 1}`} onChange={setLabel} />
               <div className="actions">
-                <Button kind="primary" icon="save" disabled={a.saving === 'saving'} onClick={() => void manualSave(label.trim() || `${yearOf(s, s.week)}, week ${(s.week % 52) + 1}`).then(() => { setLabel(''); refresh(); toast('Game saved.', 'good'); })}>{a.saving === 'saving' ? 'Saving' : 'Save game'}</Button>
+                <Button kind="primary" icon="save" disabled={a.saving === 'saving'} onClick={() => void manualSave(label.trim() || `${yearAt(s, s.week)}, week ${(s.week % 52) + 1}`).then(() => { setLabel(''); refresh(); toast('Game saved.', 'good'); })}>{a.saving === 'saving' ? 'Saving' : 'Save game'}</Button>
                 <Button icon="download" onClick={() => void exportGame().catch((e: Error) => toast(e.message, 'bad'))}>Export to a file</Button>
                 <ImportButton />
               </div>
@@ -42,7 +42,7 @@ export function SettingsScreen() {
               <Check label="Let producers settle problems on set" note="Disputes, injuries, overruns and test screenings are handled for you. You can also set this film by film." checked={s.settings.autoEvents} onChange={(v) => act((g) => setSettings(g, { autoEvents: v }))} />
             </div>
           </Section>
-          <Section title="This world"><div className="panel pad"><KV items={[['Seed', <span key="s" style={{ userSelect: 'all' }}>{s.seed}</span>], ['Difficulty', DIFFICULTY[s.difficulty].label], ['Your studio opened', yearOf(s, s.playerStart)], ['Game', TITLE]]} /></div></Section>
+          <Section title="This world"><div className="panel pad"><KV items={[['Seed', <span key="s" style={{ userSelect: 'all' }}>{s.seed}</span>], ['Difficulty', DIFFICULTY[s.difficulty].label], ['Your studio opened', yearAt(s, s.playerStart)], ['Game', TITLE]]} /></div></Section>
           <div><Button onClick={() => setLeave(true)}>Leave this game</Button></div>
         </div>
       </div>

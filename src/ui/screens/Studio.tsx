@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react';
-import { GENRE_LIST, GENRES } from '../../engine/config/genres';
+import { GENRE_DEFS, GENRE_LIST, GENRES } from '../../engine/config/genres';
 import { ARM_COST, debtRoom, openArm, optionsHeld } from '../../engine/commands';
 import { player } from '../../engine/core';
+import { THEME_DEFS } from '../../engine/config/themes';
+import { outlook as project, trouble } from '../../engine/insight/finance';
+import { nextDates, SHOWS } from '../../engine/systems/awards';
 import { weeklyOverhead } from '../../engine/tick';
 import type { NewsItem } from '../../engine/types';
 import { Icon } from '../components/Icon';
@@ -22,6 +25,8 @@ export function StudioScreen() {
   const news = useMemo(() => s.news.filter((n) => n.studioId === s.playerId || (n.filmId !== undefined && s.films[n.filmId]?.studioId === s.playerId) || n.weight >= 3).slice(-6).reverse(), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
   const burn = weeklyOverhead(s, st);
   const room = debtRoom(s);
+  const h = films.length ? project(s, burn) : null;
+  const risk = h ? trouble(s, h) : null;
   const none = films.length === 0 && myCatalogue(s).length === 0;
   return (
     <>
@@ -84,15 +89,35 @@ export function StudioScreen() {
           <Section title="Money" action={<a className="link small" href={href('finances')}>Finances</a>}>
             <div className="panel pad stack">
               <Facts items={[['Cash', <span key="c" className={st.cash < 0 ? 'bad' : undefined}>{usd(st.cash)}</span>], ['Credit line', usd(room.limit)], ['Running costs', `${usd(burn)}/wk`]]} />
-              {st.cash < -room.limit ? <Note tone="bad">Past the credit limit. The studio closes if this lasts ten weeks.</Note> : st.cash < 0 ? <Note tone="warn">Running on credit at {(room.interest * 5200).toFixed(0)}% a year.</Note> : null}
+              {st.cash < -room.limit ? <Note tone="bad">Past the credit limit. The studio closes if this lasts ten weeks.</Note> : st.cash < 0 ? <Note tone="warn">Running on credit at {(room.interest * 5200).toFixed(0)}% a year.</Note> : risk && h ? <Note tone={risk === 'limit' ? 'bad' : 'warn'}>{risk === 'limit' ? 'On current plans you run out of credit' : 'On current plans you go into credit'} around {dateShort(s, h.low.week)}. <a className="link" href={href('finances')}>See the projection</a></Note> : null}
             </div>
           </Section>
+          <Ahead />
           <Standing />
           <Identity />
           <Arm />
         </div>
       </div>
     </>
+  );
+}
+/** The next dates that matter: your openings and shoots, big rivals, and awards nights. */
+function Ahead() {
+  const { s } = useGame();
+  const rows: { week: number; text: string; to: string | null }[] = [];
+  for (const f of myFilms(s)) {
+    if (f.release && f.release.week >= s.week) rows.push({ week: f.release.week, text: `${f.title} opens`, to: href('film', f.id, 'release') });
+    if (f.stage === 'preproduction') rows.push({ week: f.plan.start, text: `${f.title} starts shooting`, to: href('film', f.id, 'budget') });
+    else if (['writing', 'shooting', 'post'].includes(f.stage)) rows.push({ week: s.week + Math.max(1, f.weeksLeft), text: `${f.title}: ${f.stage === 'writing' ? 'script due' : f.stage === 'shooting' ? 'shoot wraps' : 'finished film'}`, to: href('film', f.id) });
+  }
+  for (const i of s.roadmap) if (i.status === 'planned' && s.franchises[i.franchiseId]?.ownerId === s.playerId && i.target - s.week < 70) rows.push({ week: i.target, text: `${i.title} is due. It needs to start soon`, to: href('series', i.franchiseId) });
+  for (const d of nextDates(s.week).slice(0, 2)) if (d.week - s.week <= 26) rows.push({ week: d.week, text: `${SHOWS[d.show].name}${d.what === 'nominations' ? ' nominations' : ''}`, to: href('industry', 'awards') });
+  rows.sort((a, b) => a.week - b.week);
+  if (!rows.length) return null;
+  return (
+    <Section title="Coming up" action={<a className="link small" href={href('industry', 'calendar')}>Release calendar</a>}>
+      <ul className="panel rows">{rows.slice(0, 7).map((r, i) => <li key={i}><a className="item" style={{ minHeight: 44 }} href={r.to ?? undefined}><span className="num dim" style={{ width: 62 }}>{dateShort(s, r.week).replace(/, .+$/, '')}</span><span className="grow">{r.text}</span></a></li>)}</ul>
+    </Section>
   );
 }
 function Standing() {
@@ -114,10 +139,13 @@ export function Identity({ id }: { id?: number }) {
   const { s } = useGame();
   const st = s.studios[id ?? s.playerId]!;
   const top = GENRES.map((g, i) => ({ g, v: st.identity.genre[i]! })).filter((x) => x.v >= 0.05).sort((a, b) => b.v - a.v).slice(0, 4);
+  const pairs = Object.entries(st.identity.pair).filter(([, v]) => v >= 0.05).sort((a, b) => b[1] - a[1]).slice(0, 3).flatMap(([k]) => { const [g, t] = k.split(/[:/|-]/); return g && t && g in GENRE_DEFS && THEME_DEFS[t] ? [`${THEME_DEFS[t]!.label.toLowerCase()} ${GENRE_DEFS[g as keyof typeof GENRE_DEFS].label.toLowerCase()}`] : []; });
   return (
     <Section title="Known for">
       <div className="panel pad stack">
         {top.length ? top.map((x) => <Meter key={x.g} label={GENRE_LIST[GENRES.indexOf(x.g)]!.label} value={x.v * 100} />) : <p className="dim">Nothing yet. Audiences form a view from what the studio releases.</p>}
+        {pairs.length > 0 && <p className="small dim">Best known for {pairs.join(', ')}.</p>}
+        {top.length > 0 && <p className="small dim">A reputation helps films of the same kind. It never limits what else the studio can make.</p>}
       </div>
     </Section>
   );

@@ -50,6 +50,12 @@ const usd = (x: number) => (x >= 1e6 ? `$${(x / 1e6).toFixed(1).replace(/\.0$/, 
 /** Draws a concept from the player's preferences without creating a project yet. */
 export const draftConcept = (s: GameState, prefs: ConceptPrefs): Concept => generateConcept(s, rngFor(s, 'names'), prefs);
 
+/** Changes to a concept that is not a project yet. The premise always follows its characters. */
+export const reshapeDraft = (s: GameState, c: Concept, structure: string): Concept => ({ ...c, ...reshape(s, rngFor(s, 'names'), c, structure) });
+export const recastDraft = (s: GameState, c: Concept): Concept => ({ ...c, ...newFaces(s, rngFor(s, 'names'), c) });
+export const repremiseDraft = (s: GameState, c: Concept): Concept => ({ ...c, synopsis: newPremise(rngFor(s, 'names'), c) });
+export const editDraftCast = (c: Concept, characters: Character[], relations: Concept['relations']): Concept => ({ ...c, characters, relations, synopsis: relink(c.synopsis, c.characters, characters) });
+
 /** `total`: the exact production budget. Left out, the film gets what its story calls for. */
 export function createProject(s: GameState, c: Concept, total?: number, preset: BudgetPreset = 'balanced'): Result<Film> {
   if (!c.title.trim()) return no('Give the film a title.');
@@ -224,6 +230,17 @@ export function commissionRevision(s: GameState, filmId: number): Result<number>
   const cost = revisionCost(f);
   if (!affordable(s, cost)) return broke(s, cost);
   return ok(startRevision(s, f));
+}
+
+/** Lets the writer go and hands the draft to whoever is hired next. The draft is their starting point. */
+export function replaceWriter(s: GameState, filmId: number): Result {
+  const f = mine(s, filmId);
+  if (f.stage !== 'packaging') return no('There is no finished draft to hand over.');
+  if (f.directorId !== null || f.characters.some((c) => c.actorId !== null)) return no('People have signed on to this draft. Change writers before casting.');
+  if (f.script.writerId !== null) bumpRel(s, f.script.writerId, s.playerId, -4);
+  f.script.writerId = null;
+  f.stage = 'concept';
+  return fine;
 }
 
 // ---------------------------------------------------------------- package and greenlight

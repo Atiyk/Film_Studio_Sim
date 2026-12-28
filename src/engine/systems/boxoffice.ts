@@ -20,16 +20,22 @@ export const seasonDemand = (week: number, r: number) => 1 + (SEASON_DEMAND[week
 const LOCAL = COUNTRIES_BY_REGION.map((list) => Array.from({ length: 52 }, (_, i) => sum(list.map((c) => c.share * sum(c.holidays.map((h) => (i + 1 >= h.from && i + 1 <= h.to ? h.boost : 0)))))));
 
 const themeLevel = (s: GameState, t: string) => s.market.theme[themeIndex[t]!]! * (THEME_DEMAND[t] ?? 1);
+type Kind = Pick<Film, 'genre' | 'genre2' | 'theme' | 'theme2'>;
+/** How far recent films of the same kind are thinning the audience for the next one. 1 when there have been none. */
+export function supplyDrag(s: GameState, f: Kind): number {
+  const m = s.market;
+  const sat = 1 / (1 + (m.comboLoad[`${f.genre}|${f.theme}`] ?? 0) * BAL.market.comboSaturation + m.genreLoad[genreIdx(f.genre)]! * BAL.market.saturation * 0.35 + m.themeLoad[themeIndex[f.theme]!]! * BAL.market.saturation * 0.6);
+  return clamp(sat, 0.55, 1);
+}
 /** What the market currently thinks of this kind of film: genre, theme and the specific combination. */
-export function marketHeat(s: GameState, f: Pick<Film, 'genre' | 'genre2' | 'theme' | 'theme2'>): number {
+export function marketHeat(s: GameState, f: Kind, drag = supplyDrag(s, f)): number {
   const m = s.market;
   const g = genreIdx(f.genre);
   const gd = f.genre2 ? m.genre[g]! * 0.75 + m.genre[genreIdx(f.genre2)]! * 0.25 : m.genre[g]!;
   const td = themeLevel(s, f.theme) * (f.theme2 ? 0.8 + themeLevel(s, f.theme2) * 0.2 : 1);
-  const sat = 1 / (1 + (m.comboLoad[`${f.genre}|${f.theme}`] ?? 0) * BAL.market.comboSaturation + m.genreLoad[g]! * BAL.market.saturation * 0.35 + m.themeLoad[themeIndex[f.theme]!]! * BAL.market.saturation * 0.6);
   const heat = 1 + (m.comboHeat[`${f.genre}|${f.theme}`] ?? 0);
   const base = f.genre2 ? GENRE_DEMAND[f.genre] * 0.75 + GENRE_DEMAND[f.genre2] * 0.25 : GENRE_DEMAND[f.genre];
-  return base * comboDemand(f.genre, f.theme) * gd * (0.4 + td * 0.6) * clamp(sat, 0.55, 1) * heat;
+  return base * comboDemand(f.genre, f.theme) * gd * (0.4 + td * 0.6) * drag * heat;
 }
 
 /** Everyone in a region who would enjoy this film, by segment, if they all knew and cared. */

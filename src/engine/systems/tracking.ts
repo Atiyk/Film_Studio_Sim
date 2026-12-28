@@ -26,9 +26,8 @@ export function project(s: GameState, f: Film, week: number, o: { awareness: num
   return { opening, total, domestic, byRegion };
 }
 /** What is known about the release right now, as a forecast. Reads only. */
-export function currentForecast(s: GameState, f: Film, kind: Forecast['kind']): Omit<Forecast, 'why'> {
+export function currentForecast(s: GameState, f: Film, kind: Forecast['kind'], week = f.release?.week ?? s.week + 12): Omit<Forecast, 'why'> {
   const rel = f.release;
-  const week = rel?.week ?? s.week + 12;
   const booked = rel?.bookings.filter((b) => !b.closed) ?? [];
   const sellers = [...new Set([...(rel?.selfReleased ?? []), ...f.deals.flatMap((d) => d.regions)])];
   let regions = sellers.length ? sellers : REGIONS.map((_, r) => r);

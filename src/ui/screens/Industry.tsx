@@ -1,21 +1,24 @@
 import { useMemo, useState } from 'react';
-import { GENRE_DEFS, GENRES } from '../../engine/config/genres';
-import { fridayLabel, HOLIDAYS, SEASON_DEMAND, weekOfYear, WINDOWS } from '../../engine/config/calendar';
-import { REGIONS } from '../../engine/config/regions';
-import { THEMES } from '../../engine/config/themes';
+import { COUNTRIES } from '../../engine/config/countries';
+import { fridayLabel, HOLIDAYS, SEASON_DEMAND, weekOfYear } from '../../engine/config/calendar';
 import { activeFilms, sum } from '../../engine/core';
-import { CEREMONY } from '../../engine/systems/awards';
+import { reportedBudget } from '../../engine/insight/market';
+import { nextDates, SHOWS, showName } from '../../engine/systems/awards';
+import { expectedShare, releasedBy, shareTable } from '../../engine/systems/shares';
 import type { Film, GameState, NewsKind, Studio } from '../../engine/types';
-import { Bars, Columns, LineChart } from '../components/charts';
+import { Columns, LineChart } from '../components/charts';
 import { Empty, More, Section, Segmented, Select, SubTabs, Table, type Column } from '../components/ui';
-import { dateShort, num, pct, usd, weekNo, yearOf } from '../format';
+import { dateShort, num, pct, usd, yearAt, yearOf, yearShort, yearText } from '../format';
 import { FilmLink, genreName, isOut, Mark, StudioLink, worldwide } from '../lib';
 import { href, swap } from '../router';
 import { useGame } from '../store';
 import { AwardsTable } from './Awards';
+import { Deals } from './industry/Deals';
+import { Market } from './industry/Market';
+import { Records } from './industry/Records';
 import { NewsList } from './Studio';
 
-const TABS = [{ id: 'news', label: 'News' }, { id: 'boxoffice', label: 'Box Office Monitor' }, { id: 'calendar', label: 'Calendar' }, { id: 'market', label: 'Demand' }, { id: 'studios', label: 'Studios' }, { id: 'awards', label: 'Awards' }];
+const TABS = [{ id: 'news', label: 'News' }, { id: 'boxoffice', label: 'Box office' }, { id: 'calendar', label: 'Calendar' }, { id: 'market', label: 'Market' }, { id: 'deals', label: 'Deals' }, { id: 'records', label: 'Records' }, { id: 'studios', label: 'Studios' }, { id: 'awards', label: 'Awards' }];
 export function Industry({ tab, sub }: { tab: string; sub: string }) {
   const at = TABS.some((t) => t.id === tab) ? tab : 'news';
   return (
@@ -25,7 +28,9 @@ export function Industry({ tab, sub }: { tab: string; sub: string }) {
       {at === 'news' && <News />}
       {at === 'boxoffice' && <BoxOffice sub={sub} />}
       {at === 'calendar' && <Calendar />}
-      {at === 'market' && <Demand />}
+      {at === 'market' && <Market sub={sub} />}
+      {at === 'deals' && <Deals />}
+      {at === 'records' && <Records sub={sub} />}
       {at === 'studios' && <Studios />}
       {at === 'awards' && <Awards />}
     </>
@@ -51,7 +56,7 @@ function News() {
 
 // ---------------------------------------------------------------- Box Office Monitor
 
-const CHARTS = [{ id: 'week', label: 'This week' }, { id: 'daily', label: 'Daily' }, { id: 'openings', label: 'Biggest openings' }, { id: 'year', label: 'By year' }, { id: 'alltime', label: 'All time' }, { id: 'share', label: 'Studio share' }, { id: 'series', label: 'Series' }, { id: 'rated', label: 'Top rated' }];
+const CHARTS = [{ id: 'week', label: 'This week' }, { id: 'daily', label: 'Daily' }, { id: 'year', label: 'By year' }, { id: 'share', label: 'Market share' }];
 const titleCol = (s: GameState): Column<Film> => ({ id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{s.studios[f.studioId]!.name}</div></> });
 const money = (id: string, label: string, get: (f: Film) => number, hide = false): Column<Film> => ({ id, label, key: get, show: (f) => (get(f) ? usd(get(f)) : ''), hide });
 function BoxOffice({ sub }: { sub: string }) {
@@ -61,10 +66,8 @@ function BoxOffice({ sub }: { sub: string }) {
       <div className="chips" role="group" aria-label="Chart">{CHARTS.map((c) => <button key={c.id} type="button" className="chip" aria-pressed={c.id === at} onClick={() => swap('industry', 'boxoffice', c.id)}>{c.label}</button>)}</div>
       {at === 'week' && <ThisWeek />}
       {at === 'daily' && <Daily />}
-      {(at === 'openings' || at === 'alltime' || at === 'rated') && <AllTime kind={at} />}
       {at === 'year' && <ByYear />}
       {at === 'share' && <Share />}
-      {at === 'series' && <SeriesChart />}
     </div>
   );
 }
@@ -106,83 +109,47 @@ function Daily() {
     </Section>
   );
 }
-function AllTime({ kind }: { kind: string }) {
-  const { s, v } = useGame();
-  const [genre, setGenre] = useState('');
-  const [theme, setTheme] = useState('');
-  const [by, setBy] = useState<'critics' | 'audience' | 'fans'>('audience');
-  const films = useMemo(() => Object.values(s.films).filter((f) => isOut(f) && f.reception && !f.digitalOnly), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
-  const list = films.filter((f) => (!genre || f.genre === genre || f.genre2 === genre) && (!theme || f.theme === theme || f.theme2 === theme) && (kind !== 'rated' || f.reception!.votes > 200));
-  const rate = (f: Film) => f.reception![by];
-  const get = kind === 'openings' ? (f: Film) => f.release?.openingWeekend ?? 0 : kind === 'rated' ? rate : worldwide;
-  const top = [...list].sort((a, b) => get(b) - get(a) || worldwide(b) - worldwide(a)).slice(0, 200);
-  return (
-    <div className="stack">
-      <div className="fields">
-        {kind === 'rated' && <div className="field"><span className="flabel">Platform</span><Segmented label="Platform" value={by} onChange={setBy} options={[{ id: 'audience', label: 'FilmIndex' }, { id: 'critics', label: 'CriticWire' }, { id: 'fans', label: 'Framebook' }]} /></div>}
-        <Select label="Genre" value={genre} onChange={setGenre} options={[{ id: '', label: 'All genres' }, ...GENRES.map((g) => ({ id: g as string, label: GENRE_DEFS[g].label }))]} />
-        <Select label="Theme" value={theme} onChange={setTheme} options={[{ id: '', label: 'All themes' }, ...THEMES.map((t) => ({ id: t.id as string, label: t.label })).sort((a, b) => a.label.localeCompare(b.label))]} />
-      </div>
-      <div className="panel">
-        {top.length ? <Table key={kind + by} label="Chart" rank rows={top} id={(f) => f.id} me={(f) => f.studioId === s.playerId} columns={[
-          titleCol(s), { id: 'y', label: 'Year', show: (f) => (f.release ? yearOf(s, f.release.week) : '') },
-          ...(kind === 'openings' ? [money('o', 'Opening weekend', (f) => f.release?.openingWeekend ?? 0)] : []),
-          ...(kind === 'rated' ? [{ id: 'r', label: 'Score', show: (f: Film) => <b>{by === 'critics' ? `${rate(f)}%` : rate(f).toFixed(1)}</b> }, { id: 'v', label: 'Votes', hide: true, show: (f: Film) => num(by === 'critics' ? f.reception!.reviews : by === 'fans' ? f.reception!.fanVotes : f.reception!.votes) }] : []),
-          { id: 'w', label: 'Worldwide', show: (f) => usd(worldwide(f)) }, ...(kind === 'alltime' ? [{ id: 'd', label: 'Domestic', hide: true, show: (f: Film) => usd(f.gross[0]!) }] : []),
-        ]} /> : <Empty title="Nothing matches" />}
-      </div>
-    </div>
-  );
-}
 function ByYear() {
   const { s, v } = useGame();
-  const years = [...new Set(s.years.map((y) => y.year))].reverse();
+  const years = [...new Set([...s.years.map((y) => y.year), yearOf(s, s.week)])].sort((a, b) => b - a);
   const [year, setYear] = useState(years[0] ?? yearOf(s, s.week));
   const y = s.years.find((x) => x.year === year);
   const films = useMemo(() => Object.values(s.films).filter((f) => f.release && isOut(f) && yearOf(s, f.release.week) === year), [s, v, year]); // eslint-disable-line react-hooks/exhaustive-deps
   const span = s.years.slice(-15);
   return (
     <div className="stack s20">
-      <div style={{ maxWidth: 200 }}><Select label="Year" value={year} onChange={setYear} options={years.map((x) => ({ id: x, label: String(x) }))} /></div>
+      <div style={{ maxWidth: 200 }}><Select label="Year" value={year} onChange={setYear} options={years.map((x) => ({ id: x, label: yearText(x) }))} /></div>
       {y && <p className="dim">{num(y.films)} films opened. {usd(y.gross[0]!)} domestic and {usd(sum(y.gross) - y.gross[0]!)} international.</p>}
       <div className="panel"><Table label="Films of the year" rank rows={films} sort="w" step={30} id={(f) => f.id} me={(f) => f.studioId === s.playerId} columns={[titleCol(s), money('w', 'Worldwide', worldwide), money('d', 'Domestic', (f) => f.gross[0]!), money('i', 'International', (f) => worldwide(f) - f.gross[0]!, true), { id: 'g', label: 'Genre', hide: true, left: true, show: (f) => genreName(f) }]} /></div>
-      {span.length > 1 && <Section title="Year on year"><div className="panel pad"><Columns label="Annual gross" show={usd} labels={span.map((x) => String(x.year))} series={[{ name: 'Domestic', color: 'var(--c0)', points: span.map((x) => x.gross[0]!) }, { name: 'International', color: 'var(--c1)', points: span.map((x) => sum(x.gross) - x.gross[0]!) }]} /></div></Section>}
+      {span.length > 1 && <Section title="Year on year"><div className="panel pad"><Columns label="Annual gross" show={usd} labels={span.map((x) => yearShort(x.year))} series={[{ name: 'Domestic', color: 'var(--c0)', points: span.map((x) => x.gross[0]!) }, { name: 'International', color: 'var(--c1)', points: span.map((x) => sum(x.gross) - x.gross[0]!) }]} /></div></Section>}
     </div>
   );
 }
+/** Domestic market share by the company that put each film in theatres. Until there are results, what the trade expects. */
 function Share() {
   const { s } = useGame();
-  const years = s.years.map((y) => y.year).reverse();
-  const [year, setYear] = useState(years[0] ?? 0);
-  const y = s.years.find((x) => x.year === year);
-  if (!y) return <div className="panel"><Empty title="No results yet" /></div>;
-  const total = sum(Object.values(y.studioGross)) || 1;
-  const rows = Object.entries(y.studioGross).map(([id, g]) => ({ st: s.studios[Number(id)]!, g })).sort((a, b) => b.g - a.g);
+  const years = s.years.filter((y) => sum(Object.values(y.distGross)) > 0).map((y) => y.year).reverse();
+  const [year, setYear] = useState(0);
+  const rows = years.length ? shareTable(s, year ? [year] : years) : Object.values(s.studios).filter((x) => (x.ai?.share ?? 0) >= 2).map((x) => ({ key: x.distributorId ?? x.id, name: x.name, studioId: x.id as number | null, gross: 0, films: 0, share: expectedShare(s, x.id) ?? 0, expected: expectedShare(s, x.id) })).sort((a, b) => b.share - a.share);
   return (
     <div className="stack">
-      <div style={{ maxWidth: 200 }}><Select label="Year" value={year} onChange={setYear} options={years.map((x) => ({ id: x, label: String(x) }))} /></div>
-      <div className="panel pad"><Bars show={(x) => pct(x, 1)} items={rows.map(({ st, g }) => ({ key: st.id, label: <StudioLink st={st} />, value: g / total, title: `${st.name}: ${usd(g)}`, color: st.isPlayer ? 'var(--accent)' : 'var(--c0)' }))} /></div>
-      <p className="small dim">Share of worldwide gross. Your studio is in the accent color.</p>
-    </div>
-  );
-}
-function SeriesChart() {
-  const { s } = useGame();
-  const rows = Object.values(s.franchises).map((fr) => ({ fr, g: fr.films.reduce((a, id) => a + (s.films[id] ? worldwide(s.films[id]!) : 0), 0) })).filter((x) => x.fr.films.length > 0);
-  return (
-    <div className="panel">
-      {rows.length ? <Table label="Series" rank rows={rows} sort="g" id={(x) => x.fr.id} me={(x) => x.fr.ownerId === s.playerId} go={(x) => href('series', x.fr.id)} columns={[
-        { id: 'n', label: 'Series', left: true, main: true, show: (x) => <><a className="strong" href={href('series', x.fr.id)}>{x.fr.name}</a><div className="small dim">{s.studios[x.fr.ownerId]!.name}</div></> }, { id: 'f', label: 'Films', key: (x) => x.fr.films.length, show: (x) => x.fr.films.length }, { id: 'g', label: 'Worldwide', key: (x) => x.g, show: (x) => usd(x.g) }, { id: 'a', label: 'Per film', hide: true, key: (x) => x.g / x.fr.films.length, show: (x) => usd(x.g / x.fr.films.length) }, { id: 'p', label: 'Popularity', key: (x) => x.fr.popularity, show: (x) => Math.round(x.fr.popularity) },
-      ]} /> : <Empty title="No series yet" />}
+      {years.length > 0 ? <div style={{ maxWidth: 200 }}><Select label="Year" value={year} onChange={setYear} options={[{ id: 0, label: 'Since Year 1' }, ...years.map((x) => ({ id: x, label: yearText(x) }))]} /></div> : <Empty title="Nobody has opened a film yet">These are the shares the trade expects in the first year. Real ones replace them as soon as tickets are sold.</Empty>}
+      <div className="panel"><Table label="Domestic market share" rank sort="s" rows={rows} id={(x) => x.key} me={(x) => x.studioId === s.playerId} columns={[
+        { id: 'n', label: 'Distributor', left: true, main: true, show: (x) => <span className="row">{x.studioId !== null && <Mark st={s.studios[x.studioId]!} size={24} />}{x.studioId !== null ? <StudioLink st={s.studios[x.studioId]!} /> : <span>{x.name}</span>}</span> },
+        { id: 's', label: years.length ? 'Share' : 'Expected share', key: (x) => x.share, show: (x) => <b>{pct(x.share, 1)}</b> },
+        ...(years.length ? [{ id: 'g', label: 'Domestic gross', key: (x: (typeof rows)[number]) => x.gross, show: (x: (typeof rows)[number]) => usd(x.gross) }, { id: 'f', label: 'Films', key: (x: (typeof rows)[number]) => x.films, show: (x: (typeof rows)[number]) => x.films }, { id: 'e', label: 'Expected at the start', hide: true, key: (x: (typeof rows)[number]) => x.expected ?? 0, show: (x: (typeof rows)[number]) => (x.expected ? pct(x.expected, 1) : '-') }] : []),
+      ]} /></div>
+      <p className="small dim">Each film counts once, for the company that released it at home, whoever made it.</p>
     </div>
   );
 }
 
-// ---------------------------------------------------------------- calendar and demand
+// ---------------------------------------------------------------- calendar
 
 function Calendar() {
   const { s } = useGame();
   const [n, setN] = useState(16);
+  const honours = nextDates(s.week);
   const byWeek = new Map<number, Film[]>();
   for (const f of activeFilms(s)) if (f.release && f.release.week >= s.week && f.stage === 'scheduled') byWeek.set(f.release.week, [...(byWeek.get(f.release.week) ?? []), f]);
   const plans = activeFilms(s).filter((f) => f.studioId === s.playerId && f.release && f.stage === 'finished');
@@ -192,14 +159,16 @@ function Calendar() {
       <div className="panel">
         {Array.from({ length: n }, (_, i) => s.week + i).map((w) => {
           const woy = weekOfYear(w);
-          const list = (byWeek.get(w) ?? []).sort((a, b) => b.budget.physical - a.budget.physical);
+          const list = (byWeek.get(w) ?? []).sort((a, b) => reportedBudget(s, b) - reportedBudget(s, a));
           const d = SEASON_DEMAND[woy - 1]!;
           return (
             <div key={w} className="weekrow">
               <div><div className="strong num">{fridayLabel(w)}</div><div className="small dimmer">{d > 1.12 ? 'Busy' : d < 0.92 ? 'Quiet' : 'Average'}</div></div>
               <div className="stack s4">
                 {HOLIDAYS[woy] && <div className="small strong warn">{HOLIDAYS[woy]}</div>}
-                {list.map((f) => <div key={f.id} className="row between"><span className="clip"><FilmLink f={f} /> <span className="small dim">{genreName(f)}</span></span><span className="row s6 small dim nowrap"><span className="hide-s">{s.studios[f.studioId]!.name}</span><Mark st={s.studios[f.studioId]!} size={18} /></span></div>)}
+                {COUNTRIES.flatMap((c) => c.holidays.filter((h) => h.from === woy).map((h) => <div key={c.id + h.name} className="small dim">{h.name} in {c.name}</div>))}
+                {honours.filter((h) => h.week === w).map((h) => <div key={h.show + h.what} className="small strong">{SHOWS[h.show].name}{h.what === 'nominations' ? ' nominations' : ''}</div>)}
+                {list.map((f) => <div key={f.id} className="row between"><span className="clip"><FilmLink f={f} /> <span className="small dim">{genreName(f)}</span></span><span className="row s6 small dim nowrap"><span className="hide-s">{distName(s, f)}</span><Mark st={s.studios[f.studioId]!} size={18} /></span></div>)}
                 {plans.filter((f) => f.release!.week === w).map((f) => <div key={f.id}><FilmLink f={f} /> <span className="tag accent">Your plan</span></div>)}
                 {!list.length && <span className="small dimmer">Nothing announced</span>}
               </div>
@@ -211,48 +180,15 @@ function Calendar() {
     </div>
   );
 }
-const heatTag = (x: number) => (x >= 1.12 ? ['good', 'High'] : x >= 1.04 ? ['good', 'Good'] : x > 0.94 ? ['', 'Steady'] : x > 0.85 ? ['warn', 'Soft'] : ['bad', 'Low']);
-function Demand() {
-  const { s } = useGame();
-  const m = s.market;
-  const [g, setG] = useState(0);
-  const h = m.history.slice(-65);
-  const themes = THEMES.map((t, i) => ({ t, v: m.theme[i]! })).sort((a, b) => b.v - a.v);
-  const back = h[Math.max(0, h.length - 7)]?.genre;
-  const woy = weekNo(s.week);
-  const soon = WINDOWS.filter((w) => w.from >= woy ? w.from - woy <= 20 : w.to >= woy);
-  return (
-    <div className="stack s28">
-      <Section title="Genres">
-        <div className="panel">
-          <Table label="Genre demand" rows={GENRES.map((id, i) => ({ id, i }))} sort="d" id={(x) => x.id} columns={[
-            { id: 'g', label: 'Genre', left: true, show: (x) => GENRE_DEFS[x.id].label },
-            { id: 'd', label: 'Demand', key: (x) => m.genre[x.i]!, show: (x) => { const [tone, word] = heatTag(m.genre[x.i]!); return <span className={`tag ${tone}`}>{word}, {Math.round(m.genre[x.i]! * 100)}</span>; } },
-            { id: 't', label: 'Six months', key: (x) => m.genre[x.i]! - (back?.[x.i] ?? 1), show: (x) => { const c = Math.round((m.genre[x.i]! - (back?.[x.i] ?? m.genre[x.i]!)) * 100); return <span className={c > 1 ? 'good' : c < -1 ? 'bad' : 'dim'}>{c > 0 ? '+' : ''}{c}</span>; } },
-            { id: 'l', label: 'Recent supply', key: (x) => m.genreLoad[x.i]!, show: (x) => (m.genreLoad[x.i]! > 4.5 ? 'Heavy' : m.genreLoad[x.i]! > 2 ? 'Normal' : 'Light') },
-          ]} />
-          <p className="small dim pad" style={{ paddingTop: 6 }}>100 is the long-run average. Demand sags when a genre is oversupplied and recovers when it is missed.</p>
-        </div>
-      </Section>
-      {h.length > 3 && (
-        <Section title="Five-year demand" action={<div style={{ width: 170 }}><Select label="Genre" hideLabel value={g} onChange={setG} options={GENRES.map((x, i) => ({ id: i, label: GENRE_DEFS[x].label }))} /></div>}>
-          <div className="panel pad"><LineChart floor={60} base={100} label={`Demand for ${GENRES[g]}`} show={(x) => String(Math.round(x))} labels={h.map((x) => `${fridayLabel(x.week).slice(0, 3)} ${yearOf(s, x.week)}`)} series={[{ name: GENRE_DEFS[GENRES[g]!].label, color: 'var(--c0)', points: h.map((x) => x.genre[g]! * 100) }]} /></div>
-        </Section>
-      )}
-      <div className="two even">
-        <Section title="Themes people want"><div className="panel pad"><Bars max={1.5} show={(x) => String(Math.round(x * 100))} items={themes.slice(0, 8).map((x) => ({ key: x.t.id, label: x.t.label, value: x.v }))} /></div></Section>
-        <Section title="Themes they are tired of"><div className="panel pad"><Bars max={1.5} show={(x) => String(Math.round(x * 100))} items={themes.slice(-8).reverse().map((x) => ({ key: x.t.id, label: x.t.label, value: x.v }))} /></div></Section>
-      </div>
-      <Section title="Regional taste">
-        <div className="panel"><Table label="Regional taste by genre" rows={REGIONS.map((r, i) => ({ r, i }))} id={(x) => x.r.id} columns={[{ id: 'r', label: 'Region', left: true, show: (x) => x.r.name }, ...GENRES.map((gn, k) => ({ id: gn, label: GENRE_DEFS[gn].label, key: (x: { i: number }) => m.taste[x.i]![k]!, show: (x: { i: number }) => { const t = m.taste[x.i]![k]!; return <span className={t > 1.12 ? 'good strong' : t < 0.88 ? 'bad' : undefined}>{Math.round(t * 100)}</span>; } }))]} /></div>
-      </Section>
-      {soon.length > 0 && <Section title="Seasons ahead"><div className="panel rows">{soon.map((w) => <div key={w.id} className="pad"><div className="strong">{w.name}</div><div className="small dim">{Object.keys(w.boosts).map((k) => (k in GENRE_DEFS ? GENRE_DEFS[k as keyof typeof GENRE_DEFS].label : THEMES.find((t) => t.id === k)?.label)).filter(Boolean).join(', ')} do better than usual. Weeks {w.from} to {w.to}.</div></div>)}</div></Section>}
-    </div>
-  );
+/** Who made it, and who is releasing it when that is somebody else. */
+function distName(s: GameState, f: Film): string {
+  const key = releasedBy(s, f);
+  const maker = s.studios[f.studioId]!;
+  return key === f.studioId || key === maker.distributorId ? maker.name : `${maker.name}, through ${s.distributors[key]?.name ?? 'a distributor'}`;
 }
 function Studios() {
   const { s } = useGame();
-  const year = s.years[s.years.length - 1];
+  const year = s.years.findLast((y) => sum(Object.values(y.studioGross)) > 0);
   const open = Object.values(s.studios).filter((x) => x.closed === null);
   const gone = Object.values(s.studios).filter((x) => x.closed !== null);
   const g = (st: Studio) => year?.studioGross[st.id] ?? 0;
@@ -261,22 +197,30 @@ function Studios() {
       <div className="panel">
         <Table label="Studios" rows={open} sort="g" id={(x) => x.id} me={(x) => x.isPlayer} go={(x) => (x.isPlayer ? href('studio') : href('rival', x.id))} columns={[
           { id: 'n', label: 'Studio', left: true, main: true, show: (x) => <span className="row"><Mark st={x} size={26} /><span className="strong"><StudioLink st={x} /></span></span> },
-          { id: 'g', label: `Gross, ${year?.year ?? ''}`, key: g, show: (x) => (g(x) ? usd(g(x)) : '') },
-          { id: 'c', label: 'Commercial', key: (x) => x.commercial, show: (x) => Math.round(x.commercial) }, { id: 'p', label: 'Prestige', key: (x) => x.prestige, show: (x) => Math.round(x.prestige) }, { id: 'f', label: 'Founded', hide: true, key: (x) => x.founded, show: (x) => yearOf(s, x.founded) },
+          { id: 'g', label: year ? `Gross, ${yearText(year.year)}` : 'Gross', key: g, show: (x) => (g(x) ? usd(g(x)) : '') },
+          { id: 'c', label: 'Commercial', key: (x) => x.commercial, show: (x) => Math.round(x.commercial) }, { id: 'r', label: 'Films a year', hide: true, show: (x) => (x.ai ? `${x.ai.releases[0]} to ${x.ai.releases[1]}` : '-') }, { id: 'p', label: 'Prestige', key: (x) => x.prestige, show: (x) => Math.round(x.prestige) }, { id: 'f', label: 'Founded', hide: true, key: (x) => x.founded, show: (x) => yearAt(s, x.founded) },
         ]} />
       </div>
-      {gone.length > 0 && <Section title="No longer with us"><div className="panel rows">{gone.map((x) => <a key={x.id} className="item" href={href('rival', x.id)}><Mark st={x} /><span className="grow">{x.name}</span><span className="small dim">Closed {yearOf(s, x.closed!)}</span></a>)}</div></Section>}
+      {gone.length > 0 && <Section title="No longer with us"><div className="panel rows">{gone.map((x) => <a key={x.id} className="item" href={href('rival', x.id)}><Mark st={x} /><span className="grow">{x.name}</span><span className="small dim">Closed {yearAt(s, x.closed!)}</span></a>)}</div></Section>}
     </div>
   );
 }
 function Awards() {
   const { s } = useGame();
-  const [i, setI] = useState(s.awards.length - 1);
+  const [i, setI] = useState(-1);
   const rec = s.awards[i] ?? s.awards[s.awards.length - 1];
-  if (!rec) return <div className="panel"><Empty title={`${CEREMONY} have not been held yet`}>Nominations come out in January for the previous year's films.</Empty></div>;
+  const dates = nextDates(s.week);
   return (
-    <Section title={`${CEREMONY}, films of ${rec.year}`} action={<div style={{ width: 120 }}><Select label="Year" hideLabel value={i} onChange={setI} options={s.awards.map((a, k) => ({ id: k, label: String(a.year) })).reverse()} /></div>}>
-      <AwardsTable rec={rec} />
-    </Section>
+    <div className="two">
+      {rec ? (
+        <Section title={`${showName(rec.show)}, films of ${yearText(rec.year)}`} action={<div style={{ width: 210 }}><Select label="Ceremony" hideLabel value={s.awards.indexOf(rec)} onChange={setI} options={s.awards.map((a, k) => ({ id: k, label: `${a.show === 'lanterns' ? 'Lanterns' : SHOWS[a.show].short}, ${yearText(a.year)}` })).reverse()} /></div>}>
+          <AwardsTable rec={rec} />
+        </Section>
+      ) : <div className="panel"><Empty title="No ceremony has been held yet">Awards honor the year before, so the first come after a full year of releases.</Empty></div>}
+      <Section title="Awards season">
+        <div className="panel rows">{dates.map((d) => <div key={d.show + d.what} className="item"><span className="grow"><span className="strong" style={{ display: 'block' }}>{SHOWS[d.show].name}</span><span className="small dim">{d.what === 'nominations' ? 'Nominations' : 'Ceremony'}</span></span><span className="num">{dateShort(s, d.week)}</span></div>)}</div>
+        <p className="small dim" style={{ marginTop: 8 }}>The Meridians like films people saw. The Laurels like daring ones. When a film of yours is in the running you will be asked whether to campaign.</p>
+      </Section>
+    </div>
   );
 }

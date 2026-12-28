@@ -7,7 +7,8 @@ import { useGame } from '../store';
 import { applyFilters, type Filters, type Job, NO_FILTERS, type Row, rowsFor, SKILLS, sortRows, type SortId } from '../talentTools';
 import { Icon } from './Icon';
 import { Portrait } from './Portrait';
-import { Button, Check, Empty, More, Select, Sheet, Slider } from './ui';
+import { CompareSheet } from './Compare';
+import { Button, Check, cx, Empty, More, Select, Sheet, Slider } from './ui';
 
 const memory = new Map<string, { f: Filters; sort: SortId }>();
 /** The one talent list in the game. With a job it also judges fit, price, dates and willingness. */
@@ -19,10 +20,13 @@ export function TalentBrowser({ kind, job, onPick }: { kind: TalentKind; job: Jo
   const [sort, setSort0] = useState<SortId>(job ? 'suggested' : (start?.sort ?? 'fame'));
   const [open, setOpen] = useState(false);
   const [n, setN] = useState(40);
+  const [picks, setPicks] = useState<number[] | null>(null);
+  const [side, setSide] = useState(false);
+  const toggle = (id: number) => setPicks((p) => (p!.includes(id) ? p!.filter((x) => x !== id) : p!.length < 4 ? [...p!, id] : p));
   const setF = (p: Partial<Filters>) => { const x = { ...f, ...p }; setF0(x); setN(40); if (!job) memory.set(slot, { f: x, sort }); };
   const setSort = (x: SortId) => { setSort0(x); if (!job) memory.set(slot, { f, sort: x }); };
   const all = useMemo(() => rowsFor(s, kind, job), [s, v, kind, job?.film.id, job?.role?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rows = useMemo(() => sortRows(applyFilters(all, f), sort, f.genre), [all, f, sort]);
+  const rows = useMemo(() => sortRows(applyFilters(all, f, s.shortlist), sort, f.genre), [all, f, sort, s.shortlist]);
   const [a, b] = SKILLS[kind];
   const active = (Object.keys(NO_FILTERS) as (keyof Filters)[]).filter((k) => k !== 'q' && f[k] !== NO_FILTERS[k] && !(job && (k === 'genre' && f.prof === 0))).length;
   const sorts: { id: SortId; label: string }[] = [
@@ -36,20 +40,23 @@ export function TalentBrowser({ kind, job, onPick }: { kind: TalentKind; job: Jo
         <Button icon="filter" onClick={() => setOpen(true)}>Filter{active > 0 && ` (${active})`}</Button>
       </div>
       <div className="row between">
-        <span className="small dim num">{plural(rows.length, 'person', 'people')}</span>
+        <span className="row s6"><span className="small dim num">{plural(rows.length, 'person', 'people')}</span><button type="button" className="link small" onClick={() => setPicks(picks ? null : [])}>{picks ? 'Stop comparing' : 'Compare'}</button></span>
         <label className="row s6 small"><span className="dim">Sort by</span><span style={{ width: 168 }}><Select label="Sort by" hideLabel value={sort} onChange={setSort} options={sorts} /></span></label>
       </div>
       {rows.length ? (
         <div className="panel rows">
-          {rows.slice(0, n).map((r) => <Line key={r.t.id} r={r} job={job} sort={sort} genre={f.genre} onPick={onPick} />)}
+          {rows.slice(0, n).map((r) => <Line key={r.t.id} r={r} job={job} sort={sort} genre={f.genre} picked={picks ? picks.includes(r.t.id) : null} onPick={picks ? () => toggle(r.t.id) : onPick} />)}
         </div>
       ) : <div className="panel"><Empty title="Nobody matches" action={<Button onClick={() => setF({ ...NO_FILTERS })}>Clear filters</Button>}>{job ? 'Loosen the filters, or move the shoot dates to free more people.' : 'Loosen the filters.'}</Empty></div>}
       {rows.length > n && <More left={rows.length - n} onClick={() => setN(n + 60)} />}
+      {picks && <div className="pickbar"><span>{picks.length ? `${picks.length} of 4 picked` : 'Pick two to four people'}</span><Button small disabled={picks.length < 2} why="Pick at least two" onClick={() => setSide(true)}>Compare</Button></div>}
+      {side && picks && <CompareSheet rows={picks.flatMap((id) => all.filter((r) => r.t.id === id))} job={job} onPick={onPick} onClose={() => setSide(false)} />}
       {open && (
         <Sheet title="Filter" onClose={() => setOpen(false)} footer={<div className="actions"><Button kind="primary" onClick={() => setOpen(false)}>Show {plural(rows.length, 'person', 'people')}</Button><Button onClick={() => setF({ ...NO_FILTERS, q: f.q })}>Clear all</Button></div>}>
           <div className="stack">
             <div>
               <Check label="Available" note={job && kind !== 'writer' ? 'Free for the planned shoot' : 'Free now'} checked={f.free} onChange={(free) => setF({ free })} />
+              <Check label="On my shortlist" checked={f.listed} onChange={(listed) => setF({ listed })} />
               {job && <Check label="Willing to talk" checked={f.willing} onChange={(willing) => setF({ willing })} />}
             </div>
             <div className="fields">
@@ -76,7 +83,7 @@ export function TalentBrowser({ kind, job, onPick }: { kind: TalentKind; job: Jo
     </div>
   );
 }
-function Line({ r, job, sort, genre, onPick }: { r: Row; job: Job | null; sort: SortId; genre: Genre | ''; onPick: (r: Row) => void }) {
+function Line({ r, job, sort, genre, picked, onPick }: { r: Row; job: Job | null; sort: SortId; genre: Genre | ''; picked: boolean | null; onPick: (r: Row) => void }) {
   const { s } = useGame();
   const t = r.t;
   const [a, b] = SKILLS[t.kind];
@@ -87,10 +94,10 @@ function Line({ r, job, sort, genre, onPick }: { r: Row; job: Job | null; sort: 
   const [k, val] = lead[job && !['fame', 'skill', 'second', 'prof', 'rep', 'followers', 'age', 'rel'].includes(sort) ? 'fit' : sort] ?? lead.skill!;
   const status = r.dead ? 'Talks are over' : r.fit === 0 ? 'Wrong for the part' : !r.free ? `Busy until ${dateShort(s, r.freeFrom)}` : r.willing === false ? 'Not interested' : null;
   return (
-    <button type="button" className="item" onClick={() => onPick(r)}>
+    <button type="button" className={cx('item', picked && 'on')} aria-pressed={picked ?? undefined} onClick={() => onPick(r)}>
       <Portrait s={s} t={t} size={44} />
       <span className="grow">
-        <span className="strong clip" style={{ display: 'block' }}>{t.name}</span>
+        <span className="strong clip" style={{ display: 'block' }}>{t.name}{s.shortlist.includes(t.id) && <span className="warn" title="On your shortlist"> <Icon name="star" size={13} /></span>}</span>
         <span className="small dim clip" style={{ display: 'block' }}>{r.age}, {GENRE_DEFS[best].label.toLowerCase()}, {a.toLowerCase()} {Math.round(t.skills[0])}{k !== 'Fame' && <>, fame {Math.round(t.fame)}</>}</span>
         {(status || r.returning) && <span className={`small ${status ? 'warn' : 'good'}`}>{status ?? 'Played this part before'}</span>}
       </span>
@@ -98,7 +105,7 @@ function Line({ r, job, sort, genre, onPick }: { r: Row; job: Job | null; sort: 
         <span className="strong num" style={{ display: 'block' }}>{val && `${k} ${val}`}{!val && k}</span>
         <span className="small dim num">{usd(r.ask)}</span>
       </span>
-      <Icon name="right" size={16} />
+      {picked === null ? <Icon name="right" size={16} /> : <span className={picked ? 'good' : 'dimmer'}><Icon name={picked ? 'check' : 'plus'} size={18} /></span>}
     </button>
   );
 }

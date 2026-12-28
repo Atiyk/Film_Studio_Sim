@@ -92,6 +92,9 @@ export function spend(s: GameState, film: Film, category: keyof CostSheet, amoun
   book(s, s.studios[film.studioId]!, -amount, label, kind, film);
 }
 export const filmCost = (f: Film) => sum(Object.values(f.costs));
+/** Films the trade already knows about. Rival scripts in development stay private. */
+export const isPublic = (f: Film) => ['preproduction', 'shooting', 'post', 'finished', 'scheduled', 'released', 'library'].includes(f.stage);
+export const isOut = (f: Film) => f.stage === 'released' || f.stage === 'library';
 export const productionCost = (f: Film) => filmCost(f) - f.costs.marketing;
 
 /** Producer-side income. Investors are paid their share out of it in the same step. */

@@ -31,6 +31,8 @@ export const REGIONS: readonly RegionDef[] = [
   { id: 'ot', name: 'Other markets', short: 'Other', domestic: false, screens: 5_000, ticketPrice: 10, population: 36e6, weeklyOccasions: 2.8e6, mediaCost: 0.09, distributorShare: 0.4, seasonality: 0.5 },
 ];
 export const NR = REGIONS.length;
+/** Index of the home market. */
+export const NA = 0;
 
 export interface ChainDef {
   name: string;

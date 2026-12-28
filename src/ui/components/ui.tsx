@@ -119,21 +119,32 @@ export function neat(x: number): number {
   const step = x >= 50e6 ? 1e6 : x >= 10e6 ? 500_000 : x >= 1e6 ? 100_000 : x >= 200_000 ? 10_000 : x >= 20_000 ? 5_000 : 1_000;
   return Math.round(x / step) * step;
 }
-/** Exact money entry in thousands or millions, with the parsed amount echoed. */
-export function MoneyInput({ label, value, onChange, hint }: { label: string; value: number; onChange: (v: number) => void; hint?: ReactNode }) {
+/** Reads $4,500,000, 4.5m and 850k alike. NaN when it is not an amount. */
+export function parseMoney(text: string): number {
+  const m = /^\s*\$?\s*([\d,]*\.?\d*)\s*([kmb]?)\s*$/i.exec(text);
+  if (!m?.[1] || m[1] === '.') return NaN;
+  return Math.round(Number(m[1].replace(/,/g, '')) * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]!.toLowerCase()] ?? 1));
+}
+/** Exact money entry. The amount is taken when the field is left or Enter is pressed, never half-typed. */
+export function MoneyInput({ label, value, onChange, hint, min = 0, max = 1e12, hideLabel, disabled }: { label: string; value: number; onChange: (v: number) => void; hint?: ReactNode; min?: number; max?: number; hideLabel?: boolean; disabled?: boolean | undefined }) {
   const hintId = useId();
   const [text, setText] = useState<string | null>(null);
-  const parse = (t: string) => {
-    const m = /^\s*\$?\s*([\d,]*\.?\d*)\s*([kmb]?)/i.exec(t);
-    if (!m || !m[1]) return NaN;
-    return Number(m[1].replace(/,/g, '')) * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]!.toLowerCase()] ?? 1);
+  const n = text === null ? value : parseMoney(text);
+  const bad = text === null || text.trim() === '' ? null : !Number.isFinite(n) ? 'Type an amount, such as 4,500,000 or 4.5m.' : n < min ? `The least is ${dollars(min)}.` : n > max ? `The most is ${dollars(max)}.` : null;
+  const take = () => {
+    if (text !== null && !bad && Number.isFinite(n) && n !== value) onChange(n);
+    setText(null);
   };
-  return (
-    <Field label={label} hint={hint} hintId={hintId}>
-      <input aria-label={label} aria-describedby={hint ? hintId : undefined} className="input num" inputMode="text" autoComplete="off" value={text ?? Math.round(value).toLocaleString('en-US')} onFocus={(e) => e.target.select()} onChange={(e) => { setText(e.target.value); const n = parse(e.target.value); if (Number.isFinite(n)) onChange(Math.round(n)); }} onBlur={() => setText(null)} />
-    </Field>
+  const field = (
+    <span className="money">
+      <span aria-hidden="true">$</span>
+      <input aria-label={label} aria-describedby={hint || bad ? hintId : undefined} aria-invalid={!!bad} disabled={disabled} className="input num" inputMode="text" autoComplete="off" value={text ?? Math.round(value).toLocaleString('en-US')} onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value.replace(/^\s*\$/, ''))} onBlur={take} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); take(); } if (e.key === 'Escape' && text !== null) { e.stopPropagation(); setText(null); } }} />
+    </span>
   );
+  const note = bad ? <span className="bad">{bad}</span> : text !== null && /[kmb]\s*$/i.test(text) ? dollars(n) : hint;
+  return hideLabel ? <span className="stack s4">{field}{bad && <span className="small bad" id={hintId}>{bad}</span>}</span> : <Field label={label} hint={note} hintId={hintId}>{field}</Field>;
 }
+const dollars = (x: number) => `$${Math.round(x).toLocaleString('en-US')}`;
 export function Meter({ label, value, max = 100, show, tone = '' }: { label: ReactNode; value: number; max?: number; show?: string; tone?: '' | 'accent' | 'good' | 'bad' }) {
   const p = Math.max(0, Math.min(1, value / max));
   return (

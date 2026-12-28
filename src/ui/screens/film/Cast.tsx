@@ -1,14 +1,13 @@
 import { useMemo, useState } from 'react';
 import { dismiss, setDelegation } from '../../../engine/commands';
 import { shootWindow, talentCommitments } from '../../../engine/systems/casting';
-import { productionNeeds } from '../../../engine/systems/filmmath';
 import { missingRoles } from '../../../engine/systems/production';
 import type { CastStrategy, Film, Talent } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { Negotiate } from '../../components/Negotiate';
 import { Portrait } from '../../components/Portrait';
 import { TalentBrowser } from '../../components/TalentBrowser';
-import { Button, Check, Confirm, Note, Section, Select, Sheet, Slider } from '../../components/ui';
+import { Button, Check, Confirm, KV, Note, Section, Select, Sheet } from '../../components/ui';
 import { dateShort, plural, usd } from '../../format';
 import { href } from '../../router';
 import { act, toast, useGame } from '../../store';
@@ -51,7 +50,7 @@ export function Hire({ job, onClose }: { job: Job; onClose: () => void }) {
     </>
   );
 }
-const STRATEGY: { id: CastStrategy; label: string }[] = [{ id: 'balanced', label: 'Balanced' }, { id: 'craft', label: 'Best performances' }, { id: 'stars', label: 'Recognizable names' }, { id: 'discovery', label: 'New faces' }];
+const STRATEGY: { id: CastStrategy; label: string }[] = [{ id: 'balanced', label: 'Balanced' }, { id: 'craft', label: 'Best performances' }, { id: 'stars', label: 'Recognizable names' }, { id: 'discovery', label: 'New faces' }, { id: 'thrift', label: 'Strictly on budget' }];
 
 export function CastTab({ f }: { f: Film }) {
   const { s } = useGame();
@@ -61,7 +60,7 @@ export function CastTab({ f }: { f: Film }) {
   const early = f.stage === 'concept' || f.stage === 'writing';
   const director = f.directorId !== null ? s.talent[f.directorId]! : null;
   const [a, b] = shootWindow(f);
-  const need = productionNeeds(f).physical;
+  const left = f.people.director + f.people.cast - talentCommitments(f);
   const missing = missingRoles(f).length + (director ? 0 : 1);
   const seat = (key: string | number, t: Talent | null, title: string, line: string, fee: number, onCast: () => void, id: number | null, minor = false) => (
     <div key={key} className="item">
@@ -88,14 +87,19 @@ export function CastTab({ f }: { f: Film }) {
         {open && (
           <Section title="Casting team">
             <div className="panel pad stack">
-              <Check label="Let my team cast this film" note="They hire a director and fill every open role within the talent budget, a few talks a week. Same calendars, same three offers, same prices." checked={f.delegate.casting} onChange={(casting) => act((g) => setDelegation(g, f.id, { casting }))} />
-              <Slider label="Talent budget" value={f.purse} min={50_000} max={Math.max(3e6, need * 1.2, f.purse)} log onChange={(purse) => act((g) => setDelegation(g, f.id, {}, { purse }))} show={usd} disabled={!f.delegate.casting} note={`${usd(talentCommitments(f))} committed so far.`} />
+              <Check label="Let my team cast this film" note="They hire a director and fill every open role within the budget below, a few talks a week. They keep the same calendars, three offers and prices as you." checked={f.delegate.casting} onChange={(casting) => act((g) => setDelegation(g, f.id, { casting }))} />
               <Select label="Brief" value={f.castStrategy} disabled={!f.delegate.casting} onChange={(strategy) => act((g) => setDelegation(g, f.id, {}, { strategy }))} options={STRATEGY} />
               {f.delegate.casting && (missing ? <p className="small dim">{plural(missing, 'job')} to fill. Advance a week and check back.</p> : <Note tone="good">Every job is filled.</Note>)}
             </div>
           </Section>
         )}
-        {!early && <div className="small dim stack s4"><p>Fees committed: <b className="num">{usd(talentCommitments(f))}</b></p>{open && <p>Dates are promised to everyone who signs. You can move the shoot only if they are all free.</p>}</div>}
+        <Section title="Fees" action={open && f.stage === 'packaging' ? <a className="link small" href={href('film', f.id, 'budget')}>Change the budget</a> : undefined}>
+          <div className="panel pad stack">
+            <KV items={[['Director', `${usd(f.directorFee)} of ${usd(f.people.director)}`], ['Cast', `${usd(talentCommitments(f) - f.directorFee)} of ${usd(f.people.cast)}`], ['Left for people', <span key="l" className={left < 0 ? 'bad' : ''}>{usd(left)}</span>, 'total']]} />
+            {left < 0 && <p className="small dim">Over the plan. Take it from the contingency or approve a larger budget before you greenlight.</p>}
+            {open && <p className="small dim">Dates are promised to everyone who signs. You can move the shoot only if they are all free.</p>}
+          </div>
+        </Section>
       </div>
       {job && <Hire job={job} onClose={() => setJob(null)} />}
       {drop && <Confirm title={`Let ${drop.t.name} go?`} yes="Let them go" danger onClose={() => setDrop(null)} onYes={() => act((g) => dismiss(g, f.id, drop.id), `${drop.t.name} has left the film.`)}><p>You pay {usd(drop.fee * 0.1)}, a tenth of the fee. They will not come back to this film and will remember it.</p></Confirm>}

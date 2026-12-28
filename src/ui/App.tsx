@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { Goal } from '../engine/advance';
 import { player } from '../engine/core';
 import { Icon } from './components/Icon';
-import { cx, Sheet } from './components/ui';
-import { date, dateShort, usd, weekNo } from './format';
+import { SearchSheet } from './components/Search';
+import { Button, cx, IconButton, Section, Select, Sheet } from './components/ui';
+import { date, dateShort, STAGE_LABEL, usd, weekNo } from './format';
 import { Mark, myFilms, nextStep, waitingFilms } from './lib';
 import { href, useRoute } from './router';
 import { DecisionsSheet, ReportSheet, worthReporting } from './screens/Report';
@@ -52,6 +54,8 @@ function Game() {
   const route = useRoute();
   const [page = 'studio', arg = '', sub = ''] = route;
   const [ask, setAsk] = useState(false);
+  const [find, setFind] = useState(false);
+  useShortcut(() => setFind(true));
   const [seen, setSeen] = useState(digest);
   const showReport = digest !== null && digest !== seen && worthReporting(digest);
   const st = player(s);
@@ -71,6 +75,7 @@ function Game() {
           <Mark st={st} size={36} />
           <span className="grow"><span className="strong clip" style={{ display: 'block' }}>{st.name}</span><span className={cx('num small', st.cash < 0 ? 'bad' : 'dim')}>{usd(st.cash)}</span></span>
         </a>
+        <button type="button" className="searchbox" onClick={() => setFind(true)}><Icon name="search" size={18} /><span className="grow">Search</span><kbd>/</kbd></button>
         <nav aria-label="Main">{nav(true)}</nav>
         <div className="stack s8" style={{ marginTop: 'auto' }}>
           <When />
@@ -84,14 +89,30 @@ function Game() {
       <div className="dock">
         <div className="timebar">
           <div className="grow"><When /><Needs onOpen={() => setAsk(true)} /></div>
+          <IconButton name="search" label="Search" onClick={() => setFind(true)} />
           <Advance onAsk={() => setAsk(true)} />
         </div>
         <nav className="tabs5" aria-label="Main">{nav(false)}</nav>
       </div>
       {showReport && <ReportSheet digest={digest} onClose={() => setSeen(digest)} onDecide={() => { setSeen(digest); setAsk(true); }} />}
       {ask && !showReport && <DecisionsSheet onClose={() => setAsk(false)} />}
+      {find && !showReport && <SearchSheet onClose={() => setFind(false)} />}
     </div>
   );
+}
+/** "/" or Ctrl+K opens search, except while typing or answering something. */
+function useShortcut(open: () => void) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const slash = e.key === '/' && !(e.target as HTMLElement).closest('input,textarea,select');
+      if (!slash && !(e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) return;
+      if (document.querySelector('.sheet')) return;
+      e.preventDefault();
+      open();
+    };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  });
 }
 
 function Screen({ page, arg, sub }: { page: string; arg: string; sub: string }) {
@@ -100,7 +121,7 @@ function Screen({ page, arg, sub }: { page: string; arg: string; sub: string }) 
     case 'projects': return <Projects tab={arg} />;
     case 'new': return <Create mode={arg} />;
     case 'film': return s.films[Number(arg)] ? <FilmScreen f={s.films[Number(arg)]!} tab={sub} /> : <Lost />;
-    case 'talent': return <TalentScreen />;
+    case 'talent': return <TalentScreen tab={arg} />;
     case 'person': return s.talent[Number(arg)] ? <Person t={s.talent[Number(arg)]!} /> : <Lost />;
     case 'industry': return <Industry tab={arg} sub={sub} />;
     case 'rival': return s.studios[Number(arg)] ? <Rival st={s.studios[Number(arg)]!} /> : <Lost />;
@@ -138,26 +159,50 @@ function Advance({ onAsk }: { onAsk: () => void }) {
     if (s.decisions.some((d) => d.expires <= s.week)) onAsk();
     else go();
   };
-  const dated = myFilms(s).filter((f) => f.stage === 'scheduled').sort((a, b) => a.release!.week - b.release!.week);
+  const mine = myFilms(s);
+  const moving = mine.filter((f) => !nextStep(s, f).mine);
   const stuck = waitingFilms(s);
+  const jump = (goal: Goal) => run(() => advance(goal));
   return (
     <>
       <div className="advance">
-        <button type="button" onClick={run(() => advance({ kind: 'weeks', n: 1 }))}><Icon name="next" size={18} />Next week</button>
+        <button type="button" onClick={jump({ kind: 'weeks', n: 1 })}><Icon name="next" size={18} />Next week</button>
         <button type="button" aria-label="More ways to advance" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="up" size={18} /></button>
       </div>
       {menu && (
         <Sheet title="Advance time" onClose={() => setMenu(false)}>
-          <div className="panel rows">
-            <Choice title="One week" note={`To ${dateShort(s, s.week + 1)}`} onClick={run(() => advance({ kind: 'weeks', n: 1 }))} />
-            <Choice title="Four weeks" note={`To ${dateShort(s, s.week + 4)}, stopping early for anything important`} onClick={run(() => advance({ kind: 'weeks', n: 4 }))} />
-            <Choice title="Until something needs me" note="Decisions, offers, finished scripts, reviews and openings" onClick={run(() => advance({ kind: 'decision' }))} />
-            {dated.map((f) => <Choice key={f.id} title={`Until ${f.title} opens`} note={dateShort(s, f.release!.week)} onClick={run(() => advance({ kind: 'film', filmId: f.id }))} />)}
+          <div className="stack s20">
+            <div className="panel rows">
+              <Choice title="Four weeks" note={`To ${dateShort(s, s.week + 4)}`} onClick={jump({ kind: 'weeks', n: 4 })} />
+              <Choice title="Thirteen weeks" note={`To ${dateShort(s, s.week + 13)}`} onClick={jump({ kind: 'weeks', n: 13 })} />
+              <Choice title="Until something happens" note="Stops at news about your films, such as a finished script, reviews or an opening" onClick={jump({ kind: 'news' })} />
+              <Choice title="Until I have to decide" note="Skips routine news. Stops for decisions, offers and money trouble" onClick={jump({ kind: 'decision' })} />
+            </div>
+            {moving.length > 0 && (
+              <Section title="Until a film moves on">
+                <div className="panel rows">
+                  {moving.map((f) => <Choice key={f.id} title={f.stage === 'scheduled' ? `Until ${f.title} opens` : `${f.title}: next stage`} note={nextStep(s, f).title === STAGE_LABEL[f.stage] ? nextStep(s, f).detail : `${nextStep(s, f).title}. ${nextStep(s, f).detail}`} onClick={jump(f.stage === 'scheduled' ? { kind: 'opening', filmId: f.id } : { kind: 'milestone', filmId: f.id })} />)}
+                </div>
+              </Section>
+            )}
+            <ToDate onGo={(week) => jump({ kind: 'date', week })()} />
+            <p className="small dim">Every jump stops early for a decision, a distribution offer or money trouble.{stuck.length > 0 && ` Not moving without you: ${stuck.map((f) => `${f.title} (${nextStep(s, f).title.toLowerCase()})`).join(', ')}.`}</p>
           </div>
-          {stuck.length > 0 && <p className="small dim" style={{ marginTop: 12 }}>Not moving without you: {stuck.map((f) => `${f.title} (${nextStep(s, f).title.toLowerCase()})`).join(', ')}.</p>}
         </Sheet>
       )}
     </>
+  );
+}
+function ToDate({ onGo }: { onGo: (week: number) => void }) {
+  const { s } = useGame();
+  const [week, setWeek] = useState(s.week + 26);
+  return (
+    <Section title="Until a date">
+      <div className="row">
+        <div className="grow"><Select label="Date" hideLabel value={week} onChange={setWeek} options={Array.from({ length: 103 }, (_, i) => s.week + 2 + i).map((w) => ({ id: w, label: date(s, w) }))} /></div>
+        <Button onClick={() => onGo(week)}>Go</Button>
+      </div>
+    </Section>
   );
 }
 const Choice = ({ title, note, onClick }: { title: string; note: string; onClick: () => void }) => (

@@ -2,14 +2,18 @@ import { useState } from 'react';
 import { abandon, projectValue, sellProject, startFranchise } from '../../engine/commands';
 import { TONE_DEFS } from '../../engine/config/story';
 import { filmCost, player } from '../../engine/core';
+import { synopsisText } from '../../engine/gen/synopsis';
+import { reportedBudget } from '../../engine/insight/market';
+import { showName } from '../../engine/systems/awards';
 import { canFound, MODE_LABEL } from '../../engine/systems/franchise';
+import { itemOf, STATUS_LABEL, statusOf } from '../../engine/systems/roadmap';
 import type { Film } from '../../engine/types';
 import { Back } from '../components/Back';
 import { Icon } from '../components/Icon';
 import { Portrait } from '../components/Portrait';
 import { Poster } from '../components/Poster';
 import { Button, Confirm, KV, LinkButton, Note, Section, SubTabs } from '../components/ui';
-import { date, dateShort, num, STAGE_LABEL, usd } from '../format';
+import { date, dateShort, num, STAGE_LABEL, usd, yearText } from '../format';
 import { genreName, isDoc, isMine, isOut, isPublic, nextStep, StageBar, StudioLink, TalentLink, themeName, worldwide } from '../lib';
 import { criticQuotes, publicQuotes, reasonLabel } from '../reviews';
 import { go, href, swap } from '../router';
@@ -17,7 +21,7 @@ import { act, useGame } from '../store';
 import { BudgetTab } from './film/Budget';
 import { CastTab } from './film/Cast';
 import { ReleaseTab } from './film/Release';
-import { MoneyTab, RunTab } from './film/Results';
+import { AnalysisTab, MoneyTab, RunTab } from './film/Results';
 import { roleLine, ScriptTab } from './film/Script';
 import { Quotes } from './Report';
 
@@ -36,6 +40,7 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
         ...(out || f.stage === 'abandoned' ? [] : [{ id: 'script', label: 'Script' }, { id: 'cast', label: 'Cast' }, { id: 'budget', label: ['concept', 'writing', 'packaging'].includes(f.stage) ? 'Budget and dates' : 'Production' }]),
         ...(['finished', 'scheduled', 'shelved'].includes(f.stage) ? [{ id: 'release', label: 'Release' }] : []),
         ...(f.release?.weeks.length ? [{ id: 'results', label: 'Box office' }] : []),
+        ...(f.craft && f.reception ? [{ id: 'analysis', label: 'Analysis' }] : []),
         ...(out || f.receipts > 0 ? [{ id: 'money', label: 'Money' }] : []),
       ];
   const at = tabs.some((t) => t.id === tab) ? tab : 'overview';
@@ -71,6 +76,7 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
       {at === 'budget' && <BudgetTab f={f} />}
       {at === 'release' && <ReleaseTab f={f} />}
       {at === 'results' && <RunTab f={f} />}
+      {at === 'analysis' && <AnalysisTab f={f} />}
       {at === 'money' && <MoneyTab f={f} />}
     </>
   );
@@ -102,10 +108,11 @@ function Overview({ f }: { f: Film }) {
   const fr = f.franchiseId !== null ? s.franchises[f.franchiseId] : null;
   const sold = f.deals.map((d) => s.distributors[d.distributorId]?.name).filter(Boolean);
   const early = ['concept', 'writing', 'packaging'].includes(f.stage);
+  const item = mine ? itemOf(s, f) : undefined;
   return (
     <div className="two">
       <div className="stack s28">
-        {f.synopsis ? <p className="prose" style={{ fontSize: 16 }}>{f.synopsis}</p> : mine && f.stage === 'concept' ? <p className="dim">No premise yet. Write one under Script.</p> : null}
+        {f.synopsis ? <p className="prose" style={{ fontSize: 16 }}>{synopsisText(f.synopsis, f.characters)}</p> : mine && f.stage === 'concept' ? <p className="dim">No premise yet. Write one under Script.</p> : null}
         {rec && (
           <Section title="Reception">
             <div className="stack">
@@ -132,12 +139,12 @@ function Overview({ f }: { f: Film }) {
           <div className="panel pad">
             <KV items={[
               ['Origin', SOURCE[f.source]], fr && ['Series', <a key="s" className="link" href={href('series', fr.id)}>{fr.name}</a>], fr && f.mode && ['Place in the series', MODE_LABEL[f.mode]], ['Tone', TONE_DEFS[f.tone].label], f.format === 'animation' && ['Format', 'Animation'], sold.length > 0 && ['Distributor', sold.join(', ')], f.release && f.release.selfReleased.length > 0 && ['Released by', s.studios[f.studioId]!.name],
-              !early && ['Production budget', usd(mine ? filmCost(f) - f.costs.marketing : f.budget.physical + f.budget.post + f.costs.talent)], (f.campaign?.spent ?? 0) > 0 && ['Marketing', usd(f.campaign!.spent)], isOut(f) && ['Worldwide gross', f.digitalOnly ? 'Digital release' : usd(worldwide(f))], isOut(f) && f.tickets > 0 && ['Tickets', num(f.tickets)],
+              !early && ['Production budget', mine ? usd(filmCost(f) - f.costs.marketing) : `About ${usd(reportedBudget(s, f))}`], mine && (f.campaign?.spent ?? 0) > 0 && ['Marketing', usd(f.campaign!.spent)], item !== undefined && ['On the roadmap', STATUS_LABEL[statusOf(s, item)]], isOut(f) && ['Worldwide gross', f.digitalOnly ? 'Digital release' : usd(worldwide(f))], isOut(f) && f.tickets > 0 && ['Tickets', num(f.tickets)],
             ]} />
           </div>
         </Section>
         {f.awards.length > 0 && (
-          <Section title="Awards"><ul className="panel rows">{f.awards.map((a, i) => <li key={i} className="item" style={{ minHeight: 44 }}><span className={a.won ? 'warn' : 'dimmer'}><Icon name="award" size={18} /></span><span className="grow">{a.category}{a.talentId !== null && !isDoc(f) && s.talent[a.talentId] ? <span className="small dim">, {s.talent[a.talentId]!.name}</span> : null}</span><span className="small dim">{a.won ? 'Won' : 'Nominated'}, {a.year}</span></li>)}</ul></Section>
+          <Section title="Awards"><ul className="panel rows">{f.awards.map((a, i) => <li key={i} className="item" style={{ minHeight: 44 }}><span className={a.won ? 'warn' : 'dimmer'}><Icon name="award" size={18} /></span><span className="grow">{a.category}{a.talentId !== null && !isDoc(f) && s.talent[a.talentId] ? <span className="small dim">, {s.talent[a.talentId]!.name}</span> : null}</span><span className="small dim">{a.won ? 'Won' : 'Nominated'}, {showName(a.show)}, {yearText(a.year)}</span></li>)}</ul></Section>
         )}
         {mine && f.incidents.length > 0 && <Section title="During production"><ul className="panel rows">{f.incidents.slice(-6).reverse().map((x, i) => <li key={i} className="pad" style={{ paddingBlock: 9 }}>{x.text}<span className="small dimmer"> {dateShort(s, x.week)}</span></li>)}</ul></Section>}
         {mine && f.stage === 'abandoned' && <Note>{player(s).name} gave up on this film. {filmCost(f) > 0 && `${usd(filmCost(f))} was spent.`}</Note>}

@@ -304,3 +304,36 @@ tr.me td { background: var(--accent-soft); }
 @media (max-width: 639px) { .hide-s { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (forced-colors: active) { .bar i, .strip { forced-color-adjust: none; } }
+
+/* ---- exact amounts ---- */
+.money { display: flex; align-items: center; position: relative; }
+.money > span { position: absolute; left: 11px; color: var(--ink-3); pointer-events: none; }
+.money > .input { padding-left: 24px; }
+.input[aria-invalid='true'] { border-color: var(--bad); }
+
+/* ---- search ---- */
+.searchbox { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--ink-2); font-size: 14px; }
+.searchbox:hover { border-color: var(--ink-2); color: var(--ink); }
+kbd { font: 600 12px var(--font); color: var(--ink-3); border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 5px; }
+
+/* ---- opinions and comparisons ---- */
+.notes { display: grid; gap: 11px; margin: 0; }
+.notes > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; }
+.notes dt { color: var(--ink-2); } .notes dd { margin: 0; text-align: right; } .notes dd.small { grid-column: 1 / -1; text-align: left; }
+.stack.s12 { gap: 12px; }
+.compare th[scope='col'] { min-width: 112px; text-align: center; white-space: normal; vertical-align: top; color: var(--ink); }
+.compare th[scope='col'] .portrait { display: block; margin: 0 auto 6px; }
+.compare th[scope='row'] { position: sticky; left: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding-left: 0; }
+.compare td { text-align: center; white-space: normal; }
+.compare td .iconbtn { margin: 0 auto; }
+.iconbtn.starred { color: var(--warn); } .iconbtn.starred .icon path { fill: currentColor; }
+.item.on { background: var(--accent-soft); }
+.pickbar { position: sticky; bottom: 8px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 10px 9px 16px; border-radius: 10px; background: var(--ink); color: var(--bg); box-shadow: var(--shadow); }
+.pickbar .btn { min-height: 36px; }
+.partgrid { display: grid; gap: 12px 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+.warn.strong, dd.warn { color: var(--warn); }
+
+.item-open { background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); }
+
+.cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+a.panel:hover { border-color: var(--line-strong); }

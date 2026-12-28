@@ -32,7 +32,9 @@ export function encode(s: GameState): Promise<Uint8Array> {
     }),
   );
 }
-export async function decode(bytes: Uint8Array): Promise<GameState> {
+export const decode = async (bytes: Uint8Array): Promise<GameState> => (await unpack(bytes)).state;
+/** `from`: the schema the save was written with. */
+export async function unpack(bytes: Uint8Array): Promise<{ state: GameState; from: number }> {
   if (bytes.length < 9 || MAGIC.some((m, i) => bytes[i] !== m)) throw new SaveError('This file does not contain a saved game.');
   const body = bytes.slice(8);
   if (new DataView(bytes.buffer, bytes.byteOffset).getUint32(4) !== crc32(body)) throw new SaveError('This save is damaged: its contents do not match its checksum.');
@@ -43,5 +45,6 @@ export async function decode(bytes: Uint8Array): Promise<GameState> {
   } catch {
     throw new SaveError('This save is damaged and cannot be read.');
   }
-  return migrate(raw);
+  const from = Number((raw as { schema?: unknown } | null)?.schema ?? 0);
+  return { state: migrate(raw), from };
 }

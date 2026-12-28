@@ -98,16 +98,21 @@ export const projectedAncillary = (f: Film) => homeValue(f, sum(f.gross), f.deal
 /** The same estimate before a release, for weighing theatres against a flat digital sale. */
 export const expectedHome = (f: Film, gross: number, receipts: number, terms: HomeTerms | null) => homeValue(f, gross, terms ? [{ ...terms, spent: terms.marketing, receipts }] : []);
 
+/** How much of a film's home income should have arrived by a given week. */
+export function libraryBy(L: NonNullable<Film['library']>, week: number): number {
+  const span = BAL.ancillary.years * 52;
+  const t = week - L.start + 4;
+  if (week < L.start) return 0;
+  return Math.round(L.total * (t >= span ? 1 : (1 - Math.exp(-t / 55)) / (1 - Math.exp(-span / 55))));
+}
 /** Library income arrives every four weeks, steeply at first, then a long tail. */
 export function stepLibrary(s: GameState): void {
   if (s.week % 4 !== 0) return;
-  const span = BAL.ancillary.years * 52;
   for (const f of Object.values(s.films)) {
     const L = f.library;
     if (!L || L.paid >= L.total || s.week < L.start) continue;
     const t = s.week - L.start + 4;
-    const curve = t >= span ? 1 : (1 - Math.exp(-t / 55)) / (1 - Math.exp(-span / 55));
-    const due = Math.round(L.total * curve) - L.paid;
+    const due = libraryBy(L, s.week) - L.paid;
     if (due <= 0) continue;
     L.paid += due;
     receive(s, f, due, 'ancillary', t <= 26 ? 'Digital and home release' : t <= 104 ? 'Streaming and television' : 'Library licensing');

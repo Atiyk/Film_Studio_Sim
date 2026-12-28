@@ -1,18 +1,21 @@
 import { useState } from 'react';
-import { addCharacter, commissionRevision, editCharacter, editProject, removeCharacter, restructure, setRelation } from '../../../engine/commands';
+import { addCharacter, commissionRevision, editCharacter, editProject, recastStory, removeCharacter, replaceWriter, restructure, rewritePremise, setDelegation, setRelation } from '../../../engine/commands';
 import { type Archetype, ARCHETYPES, DOC_ARCHETYPES, FICTION_ARCHETYPES, IMPORTANCE, type Importance, RELATION_IDS, RELATION_TYPES, type RelationType, SCOPE_DEFS, STRUCTURES, TONE_DEFS } from '../../../engine/config/story';
 import { rngFor } from '../../../engine/core';
 import { makeCharacter } from '../../../engine/gen/concept';
+import { linkNames, synopsisText } from '../../../engine/gen/synopsis';
+import { READER_ERROR, readerReport } from '../../../engine/insight/script';
 import { crowding } from '../../../engine/systems/filmmath';
 import { revisionCost } from '../../../engine/systems/production';
 import type { Character, CharRelation, Film } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
-import { Button, Confirm, KV, Meter, Note, Section, Select, Sheet, Slider, Text } from '../../components/ui';
+import { Button, Check, Confirm, KV, Note, Section, Select, Sheet, Slider, Text } from '../../components/ui';
 import { inWeeks, usd } from '../../format';
 import { genreName, isMine, TalentLink, themeName } from '../../lib';
 import { act, useGame } from '../../store';
 import { Shape } from '../Create';
 import { Hire } from './Cast';
+import { Notes } from './Notes';
 
 export interface CastActions {
   add: () => void;
@@ -109,10 +112,15 @@ function LinkSheet({ characters, onClose, onAdd }: { characters: Character[]; on
   );
 }
 
+/** An empty box is allowed while typing. The film keeps its last real title. */
+function Title({ f }: { f: Film }) {
+  const [text, setText] = useState<string | null>(null);
+  return <div onBlur={() => setText(null)}><Text label="Title" value={text ?? f.title} onChange={(title) => { setText(title); if (title.trim()) act((g) => editProject(g, f.id, { title })); }} /></div>;
+}
 export function ScriptTab({ f }: { f: Film }) {
   const { s } = useGame();
   const [hire, setHire] = useState(false);
-  const [rev, setRev] = useState(false);
+  const [rev, setRev] = useState<'draft' | 'writer' | null>(null);
   const mine = isMine(s, f);
   const writer = f.script.writerId !== null ? s.talent[f.script.writerId]! : null;
   const open = mine && f.stage === 'concept';
@@ -125,8 +133,12 @@ export function ScriptTab({ f }: { f: Film }) {
       <div className="stack s28">
         {editable && (
           <div className="stack">
-            <Text label="Title" value={f.title} onChange={(title) => { f.title = title; act((g) => (title.trim() ? editProject(g, f.id, { title }) : { ok: true, value: undefined })); }} />
-            <Text label="Premise" area maxLength={400} value={f.synopsis} onChange={(synopsis) => act((g) => editProject(g, f.id, { synopsis }))} />
+            <Title f={f} />
+            <Text label="Premise" area maxLength={600} value={synopsisText(f.synopsis, f.characters)} onChange={(text) => act((g) => editProject(g, f.id, { synopsis: linkNames(text, f.characters) }))} hint="Names stay in step with the characters below." />
+            <div className="actions">
+              <Button small icon="dice" onClick={() => act((g) => rewritePremise(g, f.id))}>New premise</Button>
+              {open && f.franchiseId === null && <Button small icon="talent" onClick={() => act((g) => recastStory(g, f.id))}>New characters</Button>}
+            </div>
           </div>
         )}
         {open ? (
@@ -146,27 +158,27 @@ export function ScriptTab({ f }: { f: Film }) {
           ) : <div className="panel rows">{f.characters.map((c) => <div key={c.id} className="item"><span className="grow"><span className="strong">{c.name}</span><span className="small dim" style={{ display: 'block' }}>{roleLine(c)}</span></span></div>)}</div>}
         </Section>
       </div>
-      <Section title="Screenplay">
-        <div className="panel pad stack">
-          {f.stage === 'concept' && <><p>No writer yet. They set the ceiling for everything that follows.</p><Button kind="primary" onClick={() => setHire(true)}>Find a writer</Button></>}
-          {f.stage === 'writing' && <p>{writer && <TalentLink t={writer} />} delivers {inWeeks(f.weeksLeft)}.</p>}
-          {f.script.drafts > 0 && (
-            <>
-              <Meter label="Quality" value={f.script.quality} tone={f.script.quality >= 65 ? 'good' : ''} />
-              <Meter label="Originality" value={f.script.originality} />
-              <KV items={[['Writer', writer ? <TalentLink key="w" t={writer} /> : 'Unknown'], ['Drafts', f.script.drafts]]} />
-            </>
-          )}
-          {f.stage === 'packaging' && (
-            <>
-              <Button disabled={signed || !writer} why="Revise before anyone signs on" onClick={() => setRev(true)}>Commission a revision</Button>
-              <p className="small dim">{signed ? 'People have signed on to this draft, so it stays as it is.' : `Costs ${usd(revisionCost(f))} and three to seven weeks. Each new draft gains less than the last.`}</p>
-            </>
-          )}
-        </div>
-      </Section>
+      <div className="stack s28">
+        <Section title="Screenplay">
+          <div className="panel pad stack">
+            {f.stage === 'concept' && <><p>{f.script.drafts > 0 ? 'There is a draft, and nobody working on it. The next writer builds on what is there.' : 'No writer yet. They set the ceiling for everything that follows.'}</p>{mine && <Button kind="primary" onClick={() => setHire(true)}>Find a writer</Button>}{mine && <Check label="Let my team hire the writer" note={`They stay inside the ${usd(f.people.development)} script budget and order another draft if the first is weak.`} checked={f.delegate.writing} onChange={(writing) => act((g) => setDelegation(g, f.id, { writing }))} />}</>}
+            {f.stage === 'writing' && <p>{writer && <TalentLink t={writer} />} delivers {inWeeks(f.weeksLeft)}.</p>}
+            {f.script.drafts > 0 && <KV items={[['Writer', writer ? <TalentLink key="w" t={writer} /> : 'None'], ['Drafts', f.script.drafts]]} />}
+            {f.stage === 'packaging' && (
+              <>
+                <div className="actions"><Button disabled={signed || !writer} why="Revise before anyone signs on" onClick={() => setRev('draft')}>Commission a revision</Button><Button kind="quiet" disabled={signed} why="Change writers before anyone signs on" onClick={() => setRev('writer')}>Change writer</Button></div>
+                <p className="small dim">{signed ? 'People have signed on to this draft, so it stays as it is.' : `A revision costs ${usd(revisionCost(f))} and three to seven weeks. Each new draft gains less than the last.`}</p>
+              </>
+            )}
+          </div>
+        </Section>
+        <Section title="Reader's report">
+          <div className="panel pad"><Notes list={readerReport(s, f).map((x) => (x.score === null ? x : { ...x, word: `${x.word}, about ${Math.round(x.score)}` }))} after={<p className="small dim">{f.script.drafts > 0 ? `One professional's opinion. Scores can be ${READER_ERROR} points out either way.` : 'A first look at the idea. Quality and originality are judged once there is a draft.'}</p>} /></div>
+        </Section>
+      </div>
       {hire && <Hire job={{ film: f, kind: 'writer', role: null }} onClose={() => setHire(false)} />}
-      {rev && <Confirm title="Send it back for another draft?" yes={`Pay ${usd(revisionCost(f))}`} onClose={() => setRev(false)} onYes={() => act((g) => commissionRevision(g, f.id), (w) => `New draft ${inWeeks(w)}.`)}><p>Most revisions improve a script. Some do not.</p></Confirm>}
+      {rev === 'draft' && <Confirm title="Send it back for another draft?" yes={`Pay ${usd(revisionCost(f))}`} onClose={() => setRev(null)} onYes={() => act((g) => commissionRevision(g, f.id), (w) => `New draft ${inWeeks(w)}.`)}><p>Most revisions improve a script. Some do not.</p></Confirm>}
+      {rev === 'writer' && <Confirm title={`Replace ${writer?.name ?? 'the writer'}?`} yes="Change writer" onClose={() => setRev(null)} onYes={() => act((g) => replaceWriter(g, f.id), 'Pick someone new to take over the draft.')}><p>What you have paid is gone. The next writer starts from this draft, so a stronger writer lifts it and a weaker one can drag it down. {writer && `${writer.name} will not enjoy the call.`}</p></Confirm>}
     </div>
   );
 }

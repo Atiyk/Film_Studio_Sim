@@ -1,17 +1,10 @@
-import { buildWorld, type NewGameOptions } from '../engine/game';
+import { newGame, type NewGameOptions } from '../engine/game';
 
+/** Loads the starting world and founds the studio away from the page, which stays responsive on slow phones. */
 self.onmessage = (e: MessageEvent<NewGameOptions>) => {
   try {
-    const it = buildWorld(e.data);
-    for (;;) {
-      const r = it.next();
-      if (r.done) {
-        self.postMessage({ state: JSON.stringify(r.value) });
-        return;
-      }
-      self.postMessage({ progress: r.value });
-    }
+    self.postMessage({ state: JSON.stringify(newGame(e.data)) });
   } catch (err) {
-    self.postMessage({ error: err instanceof Error ? err.message : 'World building failed.' });
+    self.postMessage({ error: err instanceof Error ? err.message : 'The studio could not be founded.' });
   }
 };

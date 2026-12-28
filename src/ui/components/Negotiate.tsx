@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { approach, offer, setShootDate } from '../../engine/commands';
 import { player, relValue, spendable } from '../../engine/core';
-import { knownChemistry, compatibility, shootWindow } from '../../engine/systems/casting';
+import { knownChemistry, compatibility, shootWindow, talentCommitments } from '../../engine/systems/casting';
 import { genreIndex, GENRE_DEFS } from '../../engine/config/genres';
 import { TRAITS } from '../../engine/config/story';
 import { writingWeeks } from '../../engine/systems/production';
-import { dateShort, plural, usd, weeks } from '../format';
+import { dateShort, exact, plural, usd, weeks } from '../format';
 import { relationWord } from '../lib';
 import { href } from '../router';
 import { act, useGame } from '../store';
 import { describeRow, type Job, SKILLS } from '../talentTools';
 import type { Talent } from '../../engine/types';
+import { StarButton } from './Compare';
 import { Icon } from './Icon';
 import { Portrait } from './Portrait';
 import { Button, Facts, Meter, MoneyInput, neat, Note, Sheet, Slider } from './ui';
@@ -39,7 +40,7 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
   return (
     <Sheet title={role ? `${role.name}: ${t.name}` : t.name} onClose={onClose} footer={open ? (
       <div className="stack s8">
-        <div className="actions"><Button kind="primary" onClick={send}>Offer {usd(amount)}</Button><Button onClick={() => setBid(n.ask)} disabled={amount === n.ask}>Match the ask</Button></div>
+        <div className="actions"><Button kind="primary" onClick={send}>Offer {exact(amount)}</Button><Button onClick={() => setBid(n.ask)} disabled={amount === n.ask}>Match the ask</Button></div>
         <span className="small dim">{plural(3 - n.attempts, 'offer')} left. A refusal raises the price.</span>
       </div>
     ) : <Button onClick={onClose}>Close</Button>}>
@@ -50,6 +51,7 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
             <Facts items={[[t.kind === 'actor' ? 'Role fit' : 'Suits this film', row.fit ? Math.round(row.fit) : 'None'], ['Fame', Math.round(t.fame)], ['Age', row.age]]} />
             <a className="link small" href={href('person', t.id)}>Full profile</a>
           </div>
+          <StarButton id={t.id} name={t.name} />
         </div>
         {!r.ok && <Note tone="warn">{r.error}{!row.free && t.kind !== 'writer' && ` Your shoot is ${dateShort(s, a)} to ${dateShort(s, b)}. They are next free for that long from ${dateShort(s, row.freeFrom)}.`}</Note>}
         {!r.ok && !row.free && t.kind !== 'writer' && row.freeFrom - s.week <= 156 && <div className="stack s4"><div><Button icon="calendar" onClick={() => act((g) => setShootDate(g, f.id, row.freeFrom), `Shooting now starts ${dateShort(s, row.freeFrom)}.`)}>Move the shoot to {dateShort(s, row.freeFrom)}</Button></div><span className="small dim">Works only if everyone already signed is free then too.</span></div>}
@@ -61,6 +63,7 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
             {n.log.length > 0 && <ul className="small stack s4">{n.log.map((x, i) => <li key={i} className="row between"><span className="dim">You offered {usd(x.offer)}</span><span className="bad">Refused, asking {usd(n.log[i + 1]?.ask ?? n.ask)}</span></li>)}</ul>}
             <Slider label="Your offer" value={amount} min={Math.max(1000, neat(n.ask * 0.5))} max={Math.max(n.ask, amount)} step={Math.max(1000, neat(n.ask / 120))} onChange={(x) => setBid(Math.min(n.ask, x))} show={usd} />
             <MoneyInput label="Or type an amount" value={amount} onChange={setBid} />
+            {(() => { const room = t.kind === 'writer' ? f.people.development - f.costs.development : t.kind === 'director' ? f.people.director : f.people.cast - talentCommitments(f) + f.directorFee; return amount > room && f.authorized !== null ? <p className="small warn">The plan has {usd(Math.max(0, room))} left for this. Above that, something else has to give.</p> : null; })()}
             {amount > cash && <Note tone="warn">That is more than you can reach, credit included.</Note>}
             <p className="small dim">{t.kind === 'writer' ? `Paid now. A draft takes about ${weeks(writingWeeks(f, t))}.` : `Holds them ${dateShort(s, a)} to ${dateShort(s, b)}. Paid during the shoot.`}</p>
           </div>

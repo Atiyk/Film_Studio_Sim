@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { buyProperty, exerciseOption, haggleProperty, optionProperty, optionsHeld, refuseProperty } from '../../engine/commands';
 import { KIND_LABEL, optionPrice } from '../../engine/systems/properties';
+import { synopsisText } from '../../engine/gen/synopsis';
 import { SCOPE_DEFS, TONE_DEFS } from '../../engine/config/story';
 import { fridayLabel } from '../../engine/config/calendar';
-import type { Film, GameState, Property, PropertyOffer } from '../../engine/types';
+import type { Film, GameState, Property, PropertyOffer, RoadmapItem } from '../../engine/types';
 import { Icon } from '../components/Icon';
 import { Poster } from '../components/Poster';
 import { Button, Confirm, Empty, LinkButton, Meter, MoneyInput, Note, Section, Sheet, SubTabs } from '../components/ui';
@@ -28,12 +29,13 @@ export function Projects({ tab }: { tab: string }) {
 function Slate({ films }: { films: Film[] }) {
   const { s } = useGame();
   const shelved = myCatalogue(s).filter((f) => f.stage === 'shelved');
-  if (!films.length && !shelved.length) return <div className="panel"><Empty title="Nothing in the works" action={<LinkButton kind="primary" to={href('new')}>Create a film</LinkButton>}>Write something of your own, or look through what agents have sent you.</Empty></div>;
+  const plans = s.roadmap.filter((i) => i.status === 'planned' && s.franchises[i.franchiseId]?.ownerId === s.playerId).sort((a, b) => a.target - b.target);
+  if (!films.length && !shelved.length && !plans.length) return <div className="panel"><Empty title="Nothing in the works" action={<LinkButton kind="primary" to={href('new')}>Create a film</LinkButton>}>Write something of your own, or look through what agents have sent you.</Empty></div>;
   const order = films.map((f) => ({ f, step: nextStep(s, f) })).sort((a, b) => Number(b.step.mine) - Number(a.step.mine));
   return (
     <div className="stack s28">
-      {films.length > 0 && <Stripboard films={films} />}
-      <Section title="Every project">
+      {films.length + plans.length > 0 && <Stripboard films={films} plans={plans} />}
+      {order.length + shelved.length > 0 && <Section title="Every project">
         <div className="panel rows">
           {[...order, ...shelved.map((f) => ({ f, step: nextStep(s, f) }))].map(({ f, step }) => (
             <a key={f.id} className="item" href={href('film', f.id, step.tab ?? '')}>
@@ -47,7 +49,7 @@ function Slate({ films }: { films: Film[] }) {
             </a>
           ))}
         </div>
-      </Section>
+      </Section>}
     </div>
   );
 }
@@ -73,11 +75,11 @@ function strips(s: GameState, f: Film): Strip[] {
   return out;
 }
 /** The slate as a production board: one strip per stage, one row per film. */
-function Stripboard({ films }: { films: Film[] }) {
+function Stripboard({ films, plans }: { films: Film[]; plans: RoadmapItem[] }) {
   const { s } = useGame();
   const rows = films.map((f) => ({ f, strips: strips(s, f) }));
   const from = s.week - 4;
-  const to = Math.min(from + 104, Math.max(from + 36, ...rows.flatMap((r) => r.strips.map((x) => x.to + 2))));
+  const to = Math.min(from + 104, Math.max(from + 36, ...rows.flatMap((r) => r.strips.map((x) => x.to + 2)), ...plans.map((p) => p.target + 6)));
   const span = to - from;
   const x = (w: number) => `${(Math.max(0, Math.min(span, w - from)) / span) * 100}%`;
   const months: { at: number; label: string }[] = [];
@@ -94,6 +96,12 @@ function Stripboard({ films }: { films: Film[] }) {
             <span className="name clip">{f.title}</span>
             {list.length === 0 && <span className="small dim" style={{ position: 'absolute', left: 12, bottom: 5 }}>{nextStep(s, f).title}</span>}
             {list.map((b) => b.to > from && b.from < to && <span key={b.kind} className={`strip ${b.kind}${b.est ? ' est' : ''}`} title={`${b.label}: ${dateShort(s, b.from)} to ${dateShort(s, b.to)}${b.est ? ' (planned)' : ''}`} style={{ left: x(b.from), width: `calc(${x(b.to)} - ${x(b.from)} - 2px)` }}>{b.label}</span>)}
+          </a>
+        ))}
+        {plans.filter((p) => p.target < to).map((p) => (
+          <a key={p.id} className="board-row" href={href('series', p.franchiseId)}>
+            <span className="name clip">{p.title} <span className="small dim">planned</span></span>
+            <span className="strip run est" title={`Aiming for ${dateShort(s, p.target)}`} style={{ left: x(p.target), width: `calc(${x(p.target + 5)} - ${x(p.target)} - 2px)` }}>Target</span>
           </a>
         ))}
         <div className="board-now" style={{ left: x(s.week) }} aria-hidden="true" />
@@ -174,7 +182,7 @@ function OfferSheet({ o, onClose }: { o: PropertyOffer; onClose: () => void }) {
             <div className="small dim">Offered by {o.from} until {dateShort(s, o.expires)}.</div>
           </div>
         </div>
-        <p className="prose">{p.synopsis}</p>
+        <p className="prose">{synopsisText(p.synopsis, p.characters ?? [])}</p>
         <div className="stack s8">
           {(p.kind === 'screenplay' || p.kind === 'turnaround') && <Meter label="Script reader's score, give or take a few points" value={p.reader} />}
           <Meter label="Originality" value={p.originality} />
