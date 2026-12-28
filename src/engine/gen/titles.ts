@@ -47,17 +47,17 @@ const WORDS: Record<string, [string, string, string]> = {
   ambition: ['Climb|Prodigy|Empire|Protégé|Ladder', 'the Corner Office|the Top Floor|Opening Night', 'Hungry|Brilliant|Golden|Ruthless'],
 };
 const TWIST: Record<Genre, string[]> = {
-  drama: ['What the {n} Knew', 'After the {n}', '{a} {n}', 'The Weight of a {n}', 'All Our {n}s', 'The {n} at {p}', 'A {n} for {c}'],
-  comedy: ['Not Another {n}', 'The {a} {n}', '{n} Trouble', 'My {a} {n}', 'Who Invited {c}?', '{c} Ruins Everything', 'The {n} Situation', 'Absolutely No {n}s'],
-  action: ['{a} {n}', '{n} Down', 'Maximum {n}', '{c}: {a} {n}', 'The {n} Directive', '{n} Zero', 'Hard {n}'],
-  scifi: ['{n} Protocol', 'The {a} {n}', '{n} // Zero', 'Beyond {p}', 'The {n} Constant', '{n} Rising', 'We Were the {n}'],
-  thriller: ['The {n}', 'A {a} {n}', 'Dead {n}', '{n} at {p}', 'Nobody Told {c}', 'The {n} Lies', 'Under the {n}'],
-  horror: ['The {n}', 'Don’t Wake the {n}', '{a} {n}', 'It Came to {p}', 'The {n} Below', 'Feed the {n}', '{c} Is Not Home'],
-  musical: ['{n}!', 'The {a} {n}', 'Sing, {c}', '{n} in the Key of {k}', 'The {n} Song', 'Dancing Past {p}'],
-  documentary: ['{n}: A History', 'The {n} Tapes', 'Inside the {n}', 'The Last {n}', 'Finding the {n}', '{p}, Revisited'],
+  drama: ['What the {n} Knew', 'After the {n}', '{a} {n}', 'The Weight of a {n}', 'All Our {n}s', 'The {n} at {p}', 'A {n} for {c}', 'The {n} Years', '{c}, After the {n}', 'Notes on a {n}', 'Nothing but the {n}', 'A Room at {p}', 'The Last {n} on {p}', 'Before the {n}', 'Leaving {p}'],
+  comedy: ['Not Another {n}', 'The {a} {n}', '{n} Trouble', 'My {a} {n}', 'Who Invited {c}?', '{c} Ruins Everything', 'The {n} Situation', 'Absolutely No {n}s', '{c} Has a {n}', 'The {n} Was {c}’s Idea', 'Please Don’t Tell {c}', 'How to Lose a {n}', 'Two {n}s Too Many', '{c} & {c2}', 'Sorry About the {n}', 'Meet Me at {p}', 'The {n} Club', 'It’s Only a {n}'],
+  action: ['{a} {n}', '{n} Down', 'Maximum {n}', '{c}: {a} {n}', 'The {n} Directive', '{n} Zero', 'Hard {n}', 'The Last {n}', 'Run the {n}', '{n} by Dawn', '{c} Holds the Line', 'No More {n}s', 'Storm {p}', 'The {n} Contract', 'Seven Minutes to {p}', '{n} Strike'],
+  scifi: ['{n} Protocol', 'The {a} {n}', '{n} // Zero', 'Beyond {p}', 'The {n} Constant', '{n} Rising', 'We Were the {n}', 'The {n} Equation', '{p} Is Listening', 'A {a} {n}', 'The Second {n}', '{c} at the End of the World', '{n} Theory', 'Children of the {n}', 'The {n} We Built'],
+  thriller: ['The {n}', 'A {a} {n}', 'Dead {n}', '{n} at {p}', 'Nobody Told {c}', 'The {n} Lies', 'Under the {n}', 'What {c} Saw', 'The {n} at {p}', 'Someone Else’s {n}', 'Before the {n}', '{c} Is Lying', 'No Trace of the {n}', 'The Third {n}', 'A {n} in the Dark', 'The {n} Knows'],
+  horror: ['The {n}', 'Don’t Wake the {n}', '{a} {n}', 'It Came to {p}', 'The {n} Below', 'Feed the {n}', '{c} Is Not Home', 'What Came from {p}', 'Nobody Leaves {p}', 'The {a} {n}', '{c}, Wake Up', 'The {n} Is Hungry', 'Listen for the {n}', 'We Buried the {n}', 'Under {p}', '{n} at Midnight', 'Say Goodnight, {c}'],
+  musical: ['{n}!', 'The {a} {n}', 'Sing, {c}', '{n} in the Key of {k}', 'The {n} Song', 'Dancing Past {p}', '{c} on {p}', 'The {n} and the Band', 'Every {n} Has a Song', 'One More {n}', '{c} Can’t Dance', 'The {a} {n} Revue', 'Curtain Up on {p}', 'A Song for {c}'],
+  documentary: ['{n}: A History', 'The {n} Tapes', 'Inside the {n}', 'The Last {n}', 'Finding the {n}', '{p}, Revisited', 'The {n} Question', 'Who Owns the {n}?', 'A Year at {p}', 'Before the {n}', 'The {a} {n} Project'],
 };
 const KEYS = ['C', 'G', 'Blue', 'Summer', 'Rain'];
-const FIRST = `Ada Ambrose Beatrix Cleo Dolores Edie Felix Frankie Gus Hazel Iris Jonah Kit Lola Mabel Marlo Nell Otto Pearl Ruby Sal Tilly Vera Wes Winnie`.split(' ');
+const FIRST = `Ada Ambrose Beatrix Cleo Dolores Edie Felix Frankie Gus Hazel Iris Jonah Kit Lola Mabel Marlo Nell Otto Pearl Ruby Sal Tilly Vera Wes Winnie Agnes Barnaby Clementine Dexter Esme Ferris Greta Hollis Imogen Jasper Lottie Milo Nadia Odette Percy Rosalind Stella Theo Ursula Viola`.split(' ');
 
 export function movieTitle(rng: Rng, genre: Genre, theme: string, used: Record<string, 1>): string {
   const [nouns, places, adjs] = WORDS[theme]!;
@@ -65,7 +65,7 @@ export function movieTitle(rng: Rng, genre: Genre, theme: string, used: Record<s
     const n = rng.pick(nouns.split('|'));
     const p = rng.pick(places.split('|'));
     const a = rng.pick(adjs.split('|'));
-    const pool = rng.chance(0.72) ? TWIST[genre] : ['The {a} {n}', '{a} {n}s', '{P}', 'The {n} of {p}', '{c} and the {n}', '{n} Season', 'One {a} {n}'];
+    const pool = rng.chance(0.72) ? TWIST[genre] : ['The {a} {n}', '{a} {n}s', '{P}', 'The {n} of {p}', '{c} and the {n}', '{n} Season', 'One {a} {n}', 'The Other {n}', '{c}’s {n}', 'Goodbye, {p}'];
     let title = rng
       .pick(pool)
       .replaceAll('{n}', n)
@@ -73,9 +73,10 @@ export function movieTitle(rng: Rng, genre: Genre, theme: string, used: Record<s
       .replaceAll('{P}', p.replace(/^the /, 'The '))
       .replaceAll('{a}', a)
       .replaceAll('{c}', rng.pick(FIRST))
+      .replaceAll('{c2}', rng.pick(FIRST))
       .replaceAll('{k}', rng.pick(KEYS));
     title = title
-      .replace(/\b([Aa]) ([AEIO])/g, '$1n $2')
+      .replace(/\b([Aa]) (?=[AEIO]|U[np])/g, '$1n ')
       .replace(/(\w)ys\b/g, (m, c: string) => (/[aeiou]/.test(c) ? m : `${c}ies`))
       .replace(/(ch|sh|ss|x)s\b/g, '$1es')
       .replace(/([^saeiou])s’?s\b/g, '$1s')
