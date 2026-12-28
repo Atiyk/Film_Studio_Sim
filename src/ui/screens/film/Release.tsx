@@ -290,7 +290,7 @@ function Circuits({ f, own }: { f: Film; own: number[] }) {
                   <div className="actions"><Button kind="primary" small onClick={() => act((g) => takeExhibition(g, o.id), (n) => `Booked on ${num(n)} screens.`)}>Accept</Button><Button kind="quiet" small onClick={() => act((g) => refuseExhibition(g, o.id))}>Decline</Button></div>
                   {o.status === 'open' && <Counter o={o} />}
                 </>
-              ) : <p className="dim">{o?.note || 'You turned them down.'}</p>}
+              ) : <p className="dim">{o?.note || 'You turned them down. A different opening date would restart the talks.'}</p>}
             </article>
           );
         })}

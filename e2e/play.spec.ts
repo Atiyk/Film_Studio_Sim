@@ -71,9 +71,13 @@ test('first film by hand: created, cast, shot, reviewed, self-released, run and 
     await g.button(/^Ask circuits/).click();
     await g.button('Make a counteroffer').click();
     await g.button('Send counteroffer').click();
-    const accept = g.button('Accept');
-    if (await accept.count()) await accept.first().click();
-    if (!(await g.text()).includes('Booked')) test.info().annotations.push({ type: 'note', description: 'The circuit walked away' });
+    if (await g.main.getByText('No deal').count()) {
+      // They walked. Another date brings them back.
+      await g.button('Change date').click();
+      await g.dialog.locator('.item').nth(9).click();
+      await g.button(/^Ask circuits/).click();
+    }
+    await g.main.locator('article').filter({ hasText: 'Guaranteed run' }).getByRole('button', { name: 'Accept' }).click();
     await expect(g.main).toContainText('Booked');
     await g.button('Confirm the release').click();
     await expect(g.main).toContainText('step 8 of 10');
@@ -162,7 +166,7 @@ test('second route: delegated casting, a negotiated distribution deal, and a ful
   });
   await g.until('an opening', async () => / opened /.test(await g.text()), 90);
   await g.tab('Box office');
-  await g.until('several weeks in theatres', async () => (await g.main.getByRole('table', { name: 'Weekly results' }).locator('tbody tr').count()) >= 3, 8);
+  await g.until('several weeks in theatres', async () => (await g.main.getByRole('region', { name: 'Weekly results' }).locator('tbody tr').count()) >= 3, 8);
   await g.tab('Money');
   await expect(g.main).toContainText('Marketing recovered');
   await g.fits();
@@ -183,6 +187,7 @@ test('a star with a clash can be waited for by moving the shoot', async ({ page 
   // The list opens on people who are free and willing. Clear that to see everyone.
   await g.dialog.getByRole('button', { name: /^Filter/ }).click();
   await g.dialog.getByRole('button', { name: /Clear|Reset/ }).click();
+  await g.dialog.getByRole('button', { name: /^Show \d/ }).click();
   await g.dialog.getByLabel('Sort by').selectOption('fame');
   const busy = g.dialog.locator('.item').filter({ hasText: 'Busy until' });
   await busy.first().click();

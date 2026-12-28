@@ -211,7 +211,8 @@ export function pickReleaseWeek(s: GameState, f: Film, from: number, span: numbe
 export function announce(s: GameState, f: Film, week: number): Release {
   if (f.release) {
     f.release.week = week;
-    f.release.moves++;
+    // Only a date the trade has been told about counts as moved.
+    if (f.stage === 'scheduled') f.release.moves++;
   } else f.release = { week, announced: s.week, moves: 0, bookings: [], chainScreens: new Array<number>(17).fill(0), promised: new Array<number>(17).fill(0), weeks: [], daily: [], openingDay: 0, openingWeekend: 0, pool: [], unserved: 0, selfReleased: [] };
   return f.release;
 }
@@ -276,7 +277,7 @@ export function circuitOffers(s: GameState, f: Film): ExhibitionOffer[] {
     if (dealFor(f, r) || s.exhibitionOffers.some((o) => o.filmId === f.id && o.region === r && o.kind === 'opening')) continue;
     const lev = bookingLeverage(s, f, r, arm);
     const u = noise01(s.seedNum, f.id, r, 61);
-    const read = Math.exp((u - 0.5) * 0.7) * (1 - rel.moves * 0.08);
+    const read = Math.exp((u - 0.5) * 0.7) * (1 - Math.min(5, rel.moves) * 0.08);
     const ideal = idealScreens(fc.opening[r]! * read, r, lev);
     const room = sum(splitAcrossCircuits(s, f, r, ideal * 1.35, rel.week, 2));
     const [lo, hi] = REGIONS[r]!.domestic ? BAL.exhibition.shareBounds.domestic : BAL.exhibition.shareBounds.international;
@@ -315,7 +316,7 @@ export function counterExhibition(s: GameState, o: ExhibitionOffer, ask: { scree
     o.note = 'The circuits agree to your terms.';
   } else if (rng.chance(clamp(0.08 + strain * 0.2, 0.05, 0.92))) {
     o.status = 'withdrawn';
-    o.note = 'The circuits pulled the offer.';
+    o.note = 'The circuits pulled the offer. A different opening date would restart the talks.';
     for (const c of CHAINS_BY_REGION[o.region]!) bumpRel(s, f.studioId, chainId(c), -3);
   } else {
     const k = rng.range(0.3, 0.8);

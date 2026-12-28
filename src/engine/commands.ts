@@ -375,6 +375,8 @@ export function setReleaseDate(s: GameState, filmId: number, week: number): Resu
   f.release!.bookings = [];
   for (const b of wanted) bookRegion(s, f, b.region, Math.round(b.openingScreens * 0.92), b.share, b.guaranteeWeeks);
   if (f.campaign) f.campaign.startWeek = Math.max(s.week, week - leadWeeks(f.campaign.budget));
+  // Circuits quoted for the old week, so anything not yet booked is quoted again.
+  s.exhibitionOffers = s.exhibitionOffers.filter((o) => o.filmId !== f.id || o.kind !== 'opening' || o.status === 'accepted');
   for (const o of s.exhibitionOffers) if (o.filmId === f.id && o.kind === 'opening') o.expires = week;
   return fine;
 }

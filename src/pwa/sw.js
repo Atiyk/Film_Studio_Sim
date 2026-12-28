@@ -10,8 +10,8 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   if (e.request.mode === 'navigate') {
     // The page prefers the network so updates arrive, and falls back to the copy it has.
-    e.respondWith(fetch(e.request).catch(() => caches.match('./', { cacheName: CACHE })));
+    e.respondWith(fetch(e.request).catch(() => caches.match('./', { cacheName: CACHE, ignoreVary: true })));
     return;
   }
-  e.respondWith(caches.match(e.request, { cacheName: CACHE }).then((hit) => hit ?? fetch(e.request)));
+  e.respondWith(caches.match(e.request, { cacheName: CACHE, ignoreVary: true }).then((hit) => hit ?? fetch(e.request)));
 });
