@@ -4,24 +4,26 @@
  */
 import * as cmd from '../engine/commands';
 import type { Genre } from '../engine/config/genres';
-import type { Scope } from '../engine/config/story';
+import type { Scope, Tone } from '../engine/config/story';
 import { activeFilms, creditLimit, player, rngFor, spendable, sum } from '../engine/core';
 import { dealFor } from '../engine/systems/marketing';
 import { expectedProducerNet, pickReleaseWeek, planRelease } from '../engine/systems/distribution';
+import { missingRoles } from '../engine/systems/production';
 import { roleFit } from '../engine/systems/casting';
-import { recommendedBudget } from '../engine/systems/filmmath';
+import { type BudgetPreset, exposure, fullBudget, suggestedTotal } from '../engine/systems/budget';
 import type { CastStrategy, Film, GameState, TalentKind } from '../engine/types';
 
 export interface Policy {
   name: string;
   genres: Genre[];
   scopes: Scope[];
+  themes?: string[];
+  tone?: Tone;
   strategy: CastStrategy;
-  /** Budget as a multiple of what the production needs. */
+  /** Budget as a multiple of what the story calls for. */
   level: number;
-  /** Talent budget as a share of the physical budget. */
-  purse: number;
-  /** Share of cash one film may take. */
+  preset: BudgetPreset;
+  /** Share of reachable cash one film may take. */
   bet: number;
   slate: number;
   self: boolean;
@@ -32,11 +34,14 @@ export interface Policy {
   series?: boolean;
 }
 export const POLICIES: Policy[] = [
-  { name: 'Thrifty horror', genres: ['horror', 'horror', 'thriller'], scopes: ['contained'], strategy: 'discovery', level: 0.95, purse: 0.4, bet: 0.5, slate: 3, self: false, investors: 0, series: true },
-  { name: 'Prestige house', genres: ['drama', 'documentary', 'drama'], scopes: ['contained', 'moderate'], strategy: 'craft', level: 1, purse: 0.5, bet: 0.55, slate: 3, self: false, investors: 0.4 },
-  { name: 'Crowd pleaser', genres: ['comedy', 'thriller', 'action'], scopes: ['contained', 'moderate', 'epic'], strategy: 'balanced', level: 0.95, purse: 0.4, bet: 0.6, slate: 3, self: false, investors: 0.4, series: true },
-  { name: 'Self-releaser', genres: ['comedy', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 0.85, purse: 0.35, bet: 0.4, slate: 3, self: true, investors: 0.2 },
-  { name: 'Star chaser', genres: ['drama', 'comedy', 'action'], scopes: ['contained', 'moderate', 'epic'], strategy: 'stars', level: 1.1, purse: 1.6, bet: 0.95, slate: 1, self: false, investors: 0.6, delegate: true },
+  { name: 'Low-budget horror', genres: ['horror', 'horror', 'thriller'], scopes: ['contained'], strategy: 'discovery', level: 0.9, preset: 'balanced', bet: 0.5, slate: 3, self: false, investors: 0, series: true },
+  { name: 'Feel-good romcoms', genres: ['comedy'], themes: ['romance', 'marriage', 'friendship'], tone: 'feelgood', scopes: ['contained', 'moderate'], strategy: 'balanced', level: 0.95, preset: 'balanced', bet: 0.55, slate: 3, self: false, investors: 0.2 },
+  { name: 'Diversified indie', genres: ['horror', 'comedy', 'drama', 'thriller', 'scifi'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 0.95, preset: 'balanced', bet: 0.45, slate: 4, self: false, investors: 0.3, series: true },
+  { name: 'Prestige dramas', genres: ['drama', 'documentary', 'drama'], scopes: ['contained', 'moderate'], strategy: 'craft', level: 1, preset: 'balanced', bet: 0.55, slate: 3, self: false, investors: 0.4 },
+  { name: 'Talent discovery', genres: ['drama', 'comedy', 'horror', 'thriller'], scopes: ['contained'], strategy: 'discovery', level: 1.1, preset: 'screen', bet: 0.45, slate: 4, self: false, investors: 0.2 },
+  { name: 'Franchise builder', genres: ['action', 'horror', 'comedy'], scopes: ['contained', 'moderate', 'epic'], strategy: 'balanced', level: 0.95, preset: 'balanced', bet: 0.6, slate: 3, self: false, investors: 0.4, series: true },
+  { name: 'Bigger mainstream', genres: ['action', 'comedy', 'scifi'], scopes: ['moderate', 'epic'], strategy: 'stars', level: 0.8, preset: 'names', bet: 0.95, slate: 1, self: false, investors: 0.7, delegate: true, series: true },
+  { name: 'Self-releaser', genres: ['comedy', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 0.85, preset: 'balanced', bet: 0.4, slate: 3, self: true, investors: 0.2 },
 ];
 
 /** Does everything a player with this plan would do this week. */
@@ -55,40 +60,44 @@ function start(s: GameState, p: Policy, purse: number): void {
     const best = hit.sort((a, b) => b.popularity - a.popularity)[0];
     if (best && best.popularity > 35) {
       const c = cmd.draftFranchiseFilm(s, best.id, 'sequel');
-      if (c.ok && recommendedBudget(c.value).physical * p.level * 1.6 < purse * p.bet) {
-        const f = cmd.createProject(s, c.value);
+      if (c.ok && suggestedTotal(c.value, p.level) < purse * p.bet) {
+        const f = cmd.createProject(s, c.value, suggestedTotal(c.value, p.level), p.preset);
         if (f.ok) return setup(s, f.value, p);
       }
     }
     for (const f of Object.values(s.films)) if (f.studioId === s.playerId && f.stage === 'library' && !f.franchiseId && (f.reception?.audience ?? 0) > 6.7 && sum(f.gross) > 15e6) cmd.startFranchise(s, f.id);
   }
   for (const scope of p.scopes.slice().reverse()) {
-    const c = cmd.draftConcept(s, { genre: rng.pick(p.genres), scope, format: 'live' });
-    const b = recommendedBudget(c, p.level);
-    if ((b.physical * (1 + p.purse) + b.post + b.contingency) * (1 - p.investors) > purse * p.bet && scope !== p.scopes[0]) continue;
-    const f = cmd.createProject(s, c);
+    const c = cmd.draftConcept(s, { genre: rng.pick(p.genres), scope, format: 'live', ...(p.themes ? { theme: rng.pick(p.themes) } : {}), ...(p.tone ? { tone: p.tone } : {}) });
+    const total = suggestedTotal(c, p.level);
+    if (total * (1 - p.investors) > purse * p.bet && scope !== p.scopes[0]) continue;
+    const f = cmd.createProject(s, c, total, p.preset);
     if (f.ok) setup(s, f.value, p);
     return;
   }
 }
 function setup(s: GameState, f: Film, p: Policy): void {
-  const b = recommendedBudget(f, p.level);
-  cmd.setBudget(s, f.id, b);
-  cmd.setDelegation(s, f.id, { casting: !!p.delegate }, { purse: b.physical * p.purse, strategy: p.strategy });
+  cmd.setDelegation(s, f.id, { casting: !!p.delegate }, { strategy: p.strategy });
 }
 function work(s: GameState, f: Film, p: Policy): void {
   if (f.stage === 'concept') {
-    hire(s, f, 'writer', null, Math.max(40_000, Math.min(spendable(s, player(s)) * 0.1, f.budget.physical * 0.15)), p);
+    hire(s, f, 'writer', null, Math.max(30_000, Math.min(spendable(s, player(s)) * 0.1, f.people.development * 1.3)), p);
   } else if (f.stage === 'packaging') {
     if (f.script.quality < 64 && f.script.drafts < 3 && f.directorId === null) cmd.commissionRevision(s, f.id);
     if (cmd.greenlightProblems(s, f).some((x) => x.startsWith('The shoot must'))) cmd.setShootDate(s, f.id, s.week + f.plan.preWeeks + 3);
     if (p.investors && !f.equityFraction) cmd.setInvestors(s, f.id, Math.min(p.investors, cmd.investorTerms(s, f).maxShare));
     staff(s, f, p);
+    // The people cost more than planned: move money from the shoot, or find a little more.
+    const over = cmd.overBudget(f);
+    if (over > 0 && f.directorId !== null) cmd.setBudget(s, f.id, { ...fullBudget(f), cast: sum(f.characters.map((c) => c.salary)), director: f.directorFee, development: Math.max(f.costs.development, 1), contingency: Math.max(0, f.budget.contingency - over) });
     const g = cmd.greenlight(s, f.id);
     if (!g.ok && s.week - f.created > 70) cmd.abandon(s, f.id);
   } else if (f.stage === 'preproduction') {
     // An overrun elsewhere can cost a film its people after the greenlight.
-    staff(s, f, p);
+    if (missingRoles(f).length || f.directorId === null) {
+      if (exposure(f).room < f.purse * 0.15) cmd.raiseBudget(s, f.id, Math.round(f.purse * 0.15));
+      staff(s, f, p);
+    }
   } else if (f.stage === 'finished' && f.screened !== null) sell(s, f, p);
 }
 function staff(s: GameState, f: Film, p: Policy): void {
