@@ -23,7 +23,7 @@ export const itemOf = (s: GameState, f: Film): RoadmapItem | undefined => s.road
 export function planChapter(s: GameState, rng: Rng, fr: Franchise, mode: FranchiseMode, target: number, title?: string): RoadmapItem {
   const ahead = s.roadmap.filter((x) => x.franchiseId === fr.id && x.status === 'planned').length;
   const lead = fr.characters.slice().sort((a, b) => b.popularity - a.popularity)[mode === 'spinoff' ? 1 : 0]?.name ?? fr.name;
-  const item: RoadmapItem = { id: newId(s), franchiseId: fr.id, mode, title: title ?? franchiseTitle(rng, fr.name, mode, fr.films.length + ahead, lead, s.usedTitles), note: '', target: Math.round(target), announced: false, filmId: null, status: 'planned', created: s.week };
+  const item: RoadmapItem = { id: newId(s), franchiseId: fr.id, mode, title: title ?? franchiseTitle(rng, fr.name, mode, fr.films.length + ahead, lead, s.usedTitles, fr.genre), note: '', target: Math.round(target), announced: false, filmId: null, status: 'planned', created: s.week };
   s.roadmap.push(item);
   return item;
 }

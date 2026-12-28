@@ -7,6 +7,9 @@ import { assembleCraft } from '../src/engine/systems/production';
 import type { Film, GameState } from '../src/engine/types';
 import { actors, copy, must, run, world } from './helpers';
 import { foundFranchise, franchiseResult, modesFor } from '../src/engine/systems/franchise';
+import { yearlyTalent } from '../src/engine/systems/talent';
+import { franchiseTitle } from '../src/engine/gen/titles';
+import { rngFor } from '../src/engine/core';
 import { interestFor } from '../src/engine/systems/marketing';
 import { lab, play } from './helpers';
 
@@ -78,6 +81,15 @@ describe('talent', () => {
 });
 
 describe('studios', () => {
+  it('know-how in a genre rusts at the top and leaves the ordinary alone', () => {
+    const s = world();
+    const t = actors(s)[0]!;
+    t.prof = t.prof.map((_, i) => (i === 0 ? 95 : 50));
+    yearlyTalent(s);
+    expect(t.prof[0]).toBeLessThan(94);
+    expect(t.prof[0]).toBeGreaterThan(85);
+    expect(t.prof[1]).toBe(50);
+  });
   it('rivals keep recognisably different filmographies', () => {
     const s = world('test', 2);
     run(s, 52 * 3);
@@ -108,6 +120,12 @@ describe('studios', () => {
 });
 
 describe('franchises', () => {
+  it('name a comedy sequel like a comedy', () => {
+    const s = world();
+    const names = Array.from({ length: 80 }, () => franchiseTitle(rngFor(s, 'names'), 'Who Invited Rosalind?', 'sequel', 1, 'Rosalind', {}, 'comedy'));
+    expect(names.some((x) => x.includes(': '))).toBe(true);
+    expect(names.filter((x) => /Reckoning|Aftermath|Wildfire|Crossfire/.test(x))).toEqual([]);
+  });
   it('found, tire with overuse, and recover with rest', () => {
     const s = world('lab1');
     const f = play(s, lab(s, { quality: 78, marketing: 40e6, week: s.week + 10 }));

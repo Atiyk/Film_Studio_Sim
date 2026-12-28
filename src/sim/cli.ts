@@ -20,7 +20,7 @@ import { advanceWeek, industry, newGame } from '../engine/game';
 import type { Difficulty, GameState } from '../engine/types';
 import { act, POLICIES } from './bot';
 import { checkInvariants } from './invariants';
-import { bandOf, type IndustryReport, measure, outcomeOf, totalCost } from './metrics';
+import { bandOf, craftOfYear, type IndustryReport, measure, outcomeOf, totalCost } from './metrics';
 
 const arg = (k: string, d: string) => {
   const i = process.argv.indexOf(`--${k}`);
@@ -68,7 +68,7 @@ if (jobs > 1) {
   const got = parts.map((x) => JSON.parse(readFileSync(`${x.out}.json`, 'utf8')) as { results: unknown[] });
   const results = got.flatMap((x) => x.results);
   if (bots) table(results as Row[]);
-  else summary(results as IndustryReport[]);
+  else summary(results as Run[]);
   save(results);
   if (!bots && arg('csv', '')) writeFileSync(arg('csv', ''), parts.map((x, i) => readFileSync(`${x.out}.csv`, 'utf8').split('\n').slice(i ? 1 : 0).join('\n')).join('\n'));
 } else if (bots) {
@@ -98,7 +98,7 @@ if (jobs > 1) {
   if (!quiet) table(rows);
   save(rows);
 } else {
-  const reports: (IndustryReport & { seed: string })[] = [];
+  const reports: Run[] = [];
   const films: string[] = [];
   let broken = 0;
   for (const seed of seeds) {
@@ -106,16 +106,18 @@ if (jobs > 1) {
     const t0 = performance.now();
     let bad: string[] = [];
     let slow = 0;
+    const craft: number[] = [];
     for (let w = 0; w < years * 52; w++) {
       const t = performance.now();
       advanceWeek(s);
       slow = Math.max(slow, performance.now() - t);
+      if (w % 52 === 51) craft.push(craftOfYear(s));
       if (w % 13 === 12 && !bad.length) bad = checkInvariants(s).map((x) => `week ${w + 1}: ${x}`);
     }
     if (bad.length) broken++;
     const took = (performance.now() - t0) / 1000;
     const m = measure(s);
-    reports.push({ seed, ...m });
+    reports.push({ seed, craft, ...m });
     if (arg('csv', '')) for (const f of Object.values(s.films)) if (f.stage === 'library' && f.craft && f.release?.weeks.length) films.push([seed, s.epoch + Math.floor(f.release.week / 52), JSON.stringify(f.title), s.studios[f.studioId]!.name, f.genre, f.theme, f.scope, Math.round(totalCost(f)), Math.round(sum(f.gross)), Math.round(f.gross[0]), f.craft.total, f.reception!.critics, f.reception!.audience, bandOf(f), outcomeOf(s, f)].join(','));
     console.log(`${seed}: ${years} years in ${took.toFixed(1)}s, slowest week ${slow.toFixed(0)}ms, save ${M(JSON.stringify(s).length)} MB, ${bad.length ? `INVARIANTS BROKEN: ${bad.slice(0, 5).join('; ')}` : 'invariants hold'}`);
     if (!quiet) show(m);
@@ -125,6 +127,7 @@ if (jobs > 1) {
   save(reports);
   if (arg('csv', '')) writeFileSync(arg('csv', ''), ['seed,year,title,studio,genre,theme,scope,cost,worldwide,domestic,craft,critics,audience,band,outcome', ...films].join('\n'));
 }
+type Run = IndustryReport & { seed: string; craft: number[] };
 type Row = Record<'seed' | 'plan' | 'end' | 'cash $M' | 'best $M', string> & Record<string, string | number>;
 function table(rows: Row[]): void {
   console.table(rows);
@@ -164,9 +167,10 @@ function general(ms: IndustryReport[]): Record<string, string | number> {
     'average screen use, digital only': `${pct(a((m) => m.avgUtil))}, ${pct(a((m) => m.digitalShare))}`,
   };
 }
-function summary(ms: IndustryReport[]): void {
+function summary(ms: Run[]): void {
   console.log(`\nAcross ${ms.length} seeds, ${years} years`);
-  console.table(general(ms));
+  const at = (i: number) => mean(ms.map((m) => m.craft.at(i) ?? 0)).toFixed(1);
+  console.table({ ...general(ms), 'film craft, first / middle / last year': `${at(0)} / ${at(years >> 1)} / ${at(-1)}` });
   const names = [...new Set(ms.flatMap((m) => m.shares.map((x) => x.name)))];
   const rows = names.map((n) => {
     const l = ms.map((m) => m.shares.find((x) => x.name === n)).filter((x) => x !== undefined);

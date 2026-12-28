@@ -81,6 +81,9 @@ export function corr(a: number[], b: number[]): number {
   return n / Math.sqrt(da * db || 1);
 }
 
+/** Mean craft of the films that opened in the past year. Compared year against year, it shows whether quality is creeping. */
+export const craftOfYear = (s: GameState): number => mean(Object.values(s.films).filter((f) => f.craft && f.release?.weeks.length && f.release.week >= s.week - 52).map((f) => f.craft!.total));
+
 export function measure(s: GameState, fromWeek = 0): IndustryReport {
   const all = Object.values(s.films).filter((f) => !f.archival && f.stage === 'library' );
   const films = all.filter((f) => f.release && f.release.weeks.length && f.release.week >= Math.max(fromWeek, s.week - 208));

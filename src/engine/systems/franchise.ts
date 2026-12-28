@@ -180,7 +180,7 @@ export function franchiseConcept(s: GameState, rng: Rng, fr: Franchise, mode: Fr
     ...base,
     characters,
     relations,
-    title: franchiseTitle(rng, fr.name, mode, fr.films.length, lead.name, s.usedTitles),
+    title: franchiseTitle(rng, fr.name, mode, fr.films.length, lead.name, s.usedTitles, base.genre),
     synopsis: synopsis(rng, base.genre, base.theme, base.structure, characters),
   };
 }

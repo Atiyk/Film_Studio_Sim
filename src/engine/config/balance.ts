@@ -22,11 +22,13 @@ export const BAL = {
     entrantRange: { actor: [25, 45], director: [3, 7], writer: [5, 12] },
     retireFrom: 58,
     /** Development per film, before modifiers. */
-    growth: 2.5,
+    growth: 2,
     /** Random yearly drift in each skill. */
     drift: 1.1,
     /** Yearly pull of every skill toward the middle; staying exceptional takes work. */
-    fade: 0.02,
+    fade: 0.08,
+    /** The same pull on genre know-how. Without it every working veteran ends up a master of everything. */
+    genreFade: 0.07,
     declineAge: 61,
     declinePerYear: 0.55,
     breakthrough: 0.035,

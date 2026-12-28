@@ -33,8 +33,6 @@ export const WINDOWS: readonly SeasonWindow[] = [
 export const HOLIDAYS: Record<number, string> = {
   1: "New Year's", 7: "Valentine's Day", 13: 'Spring break', 22: 'Memorial Day', 27: 'Fourth of July', 36: 'Labor Day', 44: 'Halloween', 48: 'Thanksgiving', 52: 'Christmas',
 };
-export const AWARDS_WEEK = 10;
-export const NOMINATIONS_WEEK = 4;
 
 /** Share of a week's demand on each day, Friday first. */
 export const DAY_SHAPE_OPENING = [0.24, 0.215, 0.15, 0.09, 0.11, 0.1, 0.095];

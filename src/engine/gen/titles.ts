@@ -99,16 +99,22 @@ const ROMAN = ['', '', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const SEQUEL = ['Aftermath', 'Reckoning', 'Homecoming', 'The Long Way Back', 'No Return', 'Second Light', 'Hollow Ground', 'The Next Chapter', 'Crossfire', 'Night Falls', 'All In', 'Wildfire'];
 const PREQUEL = ['Origins', 'First Light', 'Before the Storm', 'The Beginning', 'Year One'];
 const FINALE = ['The Last Stand', 'Endings', 'One Last Time', 'The Final Hour', 'Farewell'];
+/** Comedies and musicals get lighter words. Each list is as long as the one it replaces, so the same rolls land in the same place. */
+const LIGHT_SEQUEL = ['Round Two', 'Back Again', 'Homecoming', 'The Long Weekend', 'No Refunds', 'Second Helping', 'On Vacation', 'The Next Chapter', 'Plus One', 'Up All Night', 'All In', 'Worse Than Before'];
+const LIGHT_PREQUEL = ['The Early Years', 'How It Started', 'Before We Met', 'The Beginning', 'Year One'];
+const LIGHT_FINALE = ['Last Orders', 'Happy Endings', 'One Last Time', 'The Final Bow', 'Farewell'];
+const LIGHT: readonly Genre[] = ['comedy', 'musical'];
 
-export function franchiseTitle(rng: Rng, base: string, mode: string, count: number, lead: string, used: Record<string, 1>): string {
+export function franchiseTitle(rng: Rng, base: string, mode: string, count: number, lead: string, used: Record<string, 1>, genre: Genre): string {
+  const light = LIGHT.includes(genre);
   const opts: string[] = [];
   // A series named after a subtitled film builds on the part before the colon.
   const clean = base.replace(/[!?]$/, '').split(':')[0]!;
   if (mode === 'sequel') {
     if (count < 10) opts.push(`${clean} ${count + 1}`, `${clean} ${ROMAN[Math.min(10, count + 1)]}`);
-    opts.push(...SEQUEL.map((s) => `${clean}: ${s}`));
-  } else if (mode === 'prequel') opts.push(...PREQUEL.map((s) => `${clean}: ${s}`));
-  else if (mode === 'finale') opts.push(...FINALE.map((s) => `${clean}: ${s}`));
+    opts.push(...(light ? LIGHT_SEQUEL : SEQUEL).map((s) => `${clean}: ${s}`));
+  } else if (mode === 'prequel') opts.push(...(light ? LIGHT_PREQUEL : PREQUEL).map((s) => `${clean}: ${s}`));
+  else if (mode === 'finale') opts.push(...(light ? LIGHT_FINALE : FINALE).map((s) => `${clean}: ${s}`));
   else if (mode === 'reboot') opts.push(`${clean} Reborn`, `The New ${clean.replace(/^The /, '')}`, `${clean}: Rebirth`, `${clean} Again`);
   else if (mode === 'spinoff') opts.push(`${lead}: A ${clean.replace(/^(The|A|An) /, '')} Story`, `${lead} Alone`, `The Ballad of ${lead}`);
   else if (mode === 'crossover') opts.push(`${clean}: Collision`, `${clean}: United`, `${clean}: Worlds Apart`);

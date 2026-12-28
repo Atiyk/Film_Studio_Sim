@@ -79,12 +79,20 @@ export function advance(goal: Goal): void {
   const stops: Stop[] = advanceTo(s, goal).flatMap((r) => r.stops);
   dirty = true;
   set({ digest: { from, to: s.week, stops } });
-  if (s.settings.autosave && (s.week - lastAuto >= 4 || stops.some((x) => x.kind !== 'production') || s.gameOver)) void autosave();
+  if (s.settings.autosave && (s.week - lastAuto >= 4 || stops.some((x) => x.kind !== 'production') || s.gameOver)) saveSoon(s);
 }
 
 // ---------------------------------------------------------------- saves
 
 let dirty = false;
+let waiting: ReturnType<typeof setTimeout> | undefined;
+/** Packing a long career takes a moment, so the new week is drawn first. Until then `dirty` keeps it from being lost. */
+function saveSoon(s: GameState): void {
+  clearTimeout(waiting);
+  waiting = setTimeout(() => {
+    if (app.game === s && dirty) void autosave();
+  }, 120);
+}
 let lastAuto = 0;
 let writing: Promise<unknown> = Promise.resolve();
 export const autoId = (career: string) => `auto-${career}`;

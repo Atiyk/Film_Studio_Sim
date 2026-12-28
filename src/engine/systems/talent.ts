@@ -191,6 +191,7 @@ export function yearlyTalent(s: GameState): void {
       if (idle) d -= 0.5;
       t.skills[i] = r1(clamp(t.skills[i]! + d, 5, 99));
     }
+    t.prof = t.prof.map((x) => r1(x - Math.max(0, x - 58) * T.genreFade));
     t.fame = r1(Math.max(0.5, t.fame * (1 - T.fameDecayPerYear * (idle ? 1.7 : 0.55))));
     t.reputation = r1(t.reputation + (45 - t.reputation) * (idle ? 0.05 : 0.02));
     t.followers = Math.round(t.followers * (idle ? 0.93 : 1.01));

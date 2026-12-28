@@ -81,6 +81,7 @@ function ThisWeek() {
   const h = s.market.totalHistory.slice(-52);
   const pick = (g: readonly number[]) => (where === 'ww' ? sum(g) : where === 'dom' ? g[0]! : sum(g) - g[0]!);
   const total = h.length ? pick(h[h.length - 1]!.gross) : 0;
+  if (!h.some((x) => sum(x.gross) > 0)) return <Empty title="Nobody has opened a film yet">The first charts arrive once films reach theatres. The calendar shows what is on the way.</Empty>;
   return (
     <div className="stack s20">
       <Segmented label="Market" value={where} onChange={setWhere} options={[{ id: 'dom', label: 'Domestic' }, { id: 'int', label: 'International' }, { id: 'ww', label: 'Worldwide' }]} />
@@ -131,6 +132,8 @@ function Share() {
   const years = s.years.filter((y) => sum(Object.values(y.distGross)) > 0).map((y) => y.year).reverse();
   const [year, setYear] = useState(0);
   const rows = years.length ? shareTable(s, year ? [year] : years) : Object.values(s.studios).filter((x) => (x.ai?.share ?? 0) >= 2).map((x) => ({ key: x.distributorId ?? x.id, name: x.name, studioId: x.id as number | null, gross: 0, films: 0, share: expectedShare(s, x.id) ?? 0, expected: expectedShare(s, x.id) })).sort((a, b) => b.share - a.share);
+  // Everyone too small for a line of their own, so that the column adds up.
+  if (!years.length) rows.push({ key: -1, name: 'All other companies', studioId: null, gross: 0, films: 0, share: 1 - sum(rows.map((x) => x.share)), expected: null });
   return (
     <div className="stack">
       {years.length > 0 ? <div style={{ maxWidth: 200 }}><Select label="Year" value={year} onChange={setYear} options={[{ id: 0, label: 'Since Year 1' }, ...years.map((x) => ({ id: x, label: yearText(x) }))]} /></div> : <Empty title="Nobody has opened a film yet">These are the shares the trade expects in the first year. Real ones replace them as soon as tickets are sold.</Empty>}
