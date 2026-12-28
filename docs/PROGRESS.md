@@ -19,9 +19,8 @@ Version 0.2.0. The full loop is playable, from concept to library, with no place
 
 ## Known limitations
 
-- **Prestige drama and big mainstream films are hard starts.** In eight-year automated games those two plans ended near zero in most worlds. None closed. Low-budget horror is the most forgiving start.
-- **Outcomes vary widely** by world, even for the same plan. That is partly the point, and partly that the bots do not adapt.
-- **Later decades are tougher and lean toward horror.** Over 20 to 30 years the median film's return slips from about 10% to about -5%, and horror grows from 11% to 20% of the gross in the worlds tested.
+- **Starting plans are not equally viable.** Over eight years and eight worlds, automated studios making low-budget horror ended with a median of $153M. Those making prestige drama, big mainstream films, a mixed slate or betting on newcomers ended close to zero. None closed. The bots do not adapt, so treat this as a warning rather than a verdict.
+- **Later decades are tougher.** The median film's return slips from about 12% over five years to about -10% over twenty, and horror and comedy gain a few points of share at the expense of science fiction.
 - **The leader starts too strong.** Crownlight takes about 33% in the first year against an expected 26%, and Atlas about 15% against 20%. Both settle close to expectations over five to ten years.
 - **Old careers save slowly.** Packing a 20-year game blocks for about 0.3 s on the development machine, after the new week is drawn. On a phone it could be over a second.
 - **Browser coverage.** Tested in Chromium at phone and desktop sizes. Not tested in Safari or Firefox, or on a physical phone.

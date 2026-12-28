@@ -6,7 +6,8 @@ import { ask } from '../src/engine/systems/production';
 import { homeRightsValue } from '../src/engine/commands';
 import { foundFranchise } from '../src/engine/systems/franchise';
 import { libraryValue } from '../src/engine/systems/results';
-import { haggleSeries, listingOf, seriesValue } from '../src/engine/systems/rights';
+import { haggleSeries, list, listingOf, seriesValue } from '../src/engine/systems/rights';
+import { closeStudio } from '../src/engine/tick';
 import { pactTerms, signPact } from '../src/engine/systems/agreements';
 import { makeCampaign } from '../src/engine/systems/marketing';
 import type { Film, GameState } from '../src/engine/types';
@@ -136,6 +137,17 @@ describe('a series', () => {
     expect(listingOf(s, fr.id)).toBeDefined();
     expect(cmd.haggleFranchise(s, fr.id, 1e6).ok).toBe(false);
   });
+});
+
+it('a studio that closes takes its series off the market', () => {
+  const s = world('lab1');
+  const st = Object.values(s.studios).find((x) => x.ai && x.closed === null)!;
+  const fr = foundFranchise(s, play(s, lab(s, { quality: 80, marketing: 40e6, week: s.week + 10 })));
+  fr.ownerId = st.id;
+  list(s, fr, 90e6, 'They need the money.');
+  closeStudio(s, st);
+  expect(fr.ownerId).not.toBe(st.id);
+  expect(listingOf(s, fr.id)).toBeUndefined();
 });
 
 it('a territory that is left and taken up again can be booked again', () => {

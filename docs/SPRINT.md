@@ -54,6 +54,10 @@ The log of the sprint that rebuilt the game on one shared starting world. It rec
 | Late save in a browser | The new week waited for the autosave: 330 ms on a desktop in year 20 | The week is drawn first. It now appears in about 70 ms |
 | Career screen | Sorting crashed on people whose film had not opened | Films without a release sort by the week they began |
 
+## Review
+
+An independent review of the whole branch found 11 bugs, all fixed. `tests/loopholes.test.ts` covers the engine ones and a browser test covers a failed save. The worst two could end a career: a question about a cast member could remove the director after shooting began, and a retired writer could be deleted while their script was still unmade. Four paid out money or quality for nothing: investors funding an unspent contingency, library income sold twice, series made dearer by announcing chapters, and budgets raised without limit. The final simulations then caught one more, a closed studio's series staying on the market for a week.
+
 ## Open issues
 
 See the known limitations in [PROGRESS.md](PROGRESS.md).

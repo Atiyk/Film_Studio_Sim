@@ -325,11 +325,13 @@ function openRivalArm(s: GameState, st: Studio): void {
   st.ai!.strategyShift = s.week;
   news(s, { kind: 'studio', text: `${st.name} will now release its own films, and is looking for others.`, studioId: st.id, weight: 3 });
 }
-function closeStudio(s: GameState, st: Studio): void {
+export function closeStudio(s: GameState, st: Studio): void {
   st.closed = s.week;
   const heirs = Object.values(s.studios).filter((x) => x.closed === null && x.ai && x.cash > 50e6);
   const rng = rngFor(s, 'ai');
   for (const fr of Object.values(s.franchises)) if (fr.ownerId === st.id && heirs.length) fr.ownerId = rng.weighted(heirs, (h) => h.cash).id;
+  // Whatever it had put up for sale is no longer its to sell.
+  s.listings = s.listings.filter((l) => l.sellerId !== st.id);
   for (const f of activeFilms(s)) {
     if (f.studioId !== st.id) continue;
     if (f.stage === 'released' || f.stage === 'scheduled') continue;
