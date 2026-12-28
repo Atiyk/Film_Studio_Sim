@@ -117,7 +117,7 @@ export function baseAwareness(s: GameState, f: Film, r: number): number {
   let followers = 0;
   for (const c of f.characters) if (c.actorId !== null) followers += s.talent[c.actorId]!.followers * (c.importance === 'lead' ? 1 : 0.4);
   // Reviews are news in themselves for the kind of film people choose by its reviews.
-  const press = f.reception ? 0.02 * clamp((f.reception.critics - 72) / 24, 0, 1) * (SERIOUS.includes(f.genre) ? 1 : 0.4) : 0;
+  const press = f.reception ? 0.026 * clamp((f.reception.critics - 60) / 32, 0, 1) * (SERIOUS.includes(f.genre) ? 1 : 0.4) : 0;
   const social = 0.035 * (1 - Math.exp(-followers / 22e6));
   return clamp(0.006 + star ** 2.2 * 0.13 + ((d?.fame ?? 0) / 100) ** 2 * 0.05 + (fr ? (((fr.awareness / 100) ** 1.6 * 0.38 + (fr.hype / 100) * 0.08) * fr.regional[r]!) / 100 : 0) + (studio.recognition / 100) * (0.025 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.02) + press + social, 0, 0.7);
 }
@@ -187,7 +187,7 @@ export function makeCampaign(s: GameState, f: Film, budget: number, regions: num
   const g = genreIdx(f.genre);
   const w = REGIONS.map((x, r) => (regions.includes(r) ? x.population * x.ticketPrice * x.distributorShare * s.market.taste[r]![g]! * (x.domestic ? 1 : GENRE_DEFS[f.genre].travel) * 0.5 : 0));
   const t = sum(w) || 1;
-  return { angle, budget, spent: 0, mix: autoMix(s, f, budget), regions: w.map((x) => x / t) as RegionVec, startWeek: s.week + Math.max(0, weeksOut - leadWeeks(budget)), holdback: 0.12, mismatch: angleMismatch(s, f, angle), reach: vec(), buzz: vec(), log: [] };
+  return { angle, budget, spent: 0, mix: autoMix(s, f, budget), regions: w.map((x) => x / t) as RegionVec, startWeek: s.week + Math.max(0, weeksOut - leadWeeks(budget)), holdback: f.releaseType === 'platform' ? 0.4 : 0.12, mismatch: angleMismatch(s, f, angle), reach: vec(), buzz: vec(), log: [] };
 }
 /**
  * One campaign for a film whose territories belong to different companies. Each partner brings what it promised
@@ -240,7 +240,14 @@ export function stepCampaign(s: GameState, f: Film): void {
       due = ((pre - c.spent) * 2) / (left + 1);
       if (left <= 1) due = pre - c.spent;
     }
-  } else if (s.week - rel.week < 4) due = (c.budget * c.holdback) / 4;
+  } else {
+    // A platform release spends the rest as it widens, and stops paying for a film that is not filling its seats.
+    const open = f.releaseType === 'platform' ? 8 : 4;
+    const age = s.week - rel.week;
+    const last = rel.weeks[rel.weeks.length - 1];
+    const stalled = f.releaseType === 'platform' && age >= 3 && last !== undefined && sum(last.tickets) / 7 < sum(last.screens) * BAL.exhibition.targetTickets * 0.45;
+    if (age < open && !stalled) due = (c.budget * c.holdback) / open;
+  }
   due = Math.min(due, c.budget - c.spent);
   if (due <= 0) return refreshInterest(s, f);
   c.spent += due;

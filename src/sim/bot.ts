@@ -55,7 +55,7 @@ export const POLICIES: Policy[] = [
   { name: 'Low-budget horror', genres: ['horror', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'discovery', level: 1, least: 0.8, preset: 'balanced', bet: 0.3, slate: 3, self: false, investors: 0.2, objective: 'efficient', series: true, script: 62 },
   { name: 'Feel-good romcoms', genres: ['comedy'], themes: ['romance', 'marriage', 'friendship'], tone: 'feelgood', scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.75, preset: 'balanced', bet: 0.3, slate: 3, self: false, investors: 0.4, objective: 'reach', script: 64 },
   { name: 'Diversified indie', genres: ['horror', 'comedy', 'drama', 'thriller', 'scifi'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.27, slate: 4, self: false, investors: 0.4, objective: 'reach', series: true, script: 64 },
-  { name: 'Prestige dramas', genres: ['drama', 'drama', 'thriller', 'documentary'], scopes: ['contained', 'moderate'], strategy: 'craft', level: 1.25, least: 0.75, preset: 'balanced', bet: 0.4, slate: 2, self: false, investors: 0.4, objective: 'prestige', script: 74, writers: 2 },
+  { name: 'Prestige dramas', genres: ['drama', 'drama', 'thriller', 'documentary'], scopes: ['contained', 'moderate'], strategy: 'craft', level: 1.4, least: 0.95, preset: 'balanced', bet: 0.4, slate: 2, self: false, investors: 0.4, objective: 'prestige', script: 74, writers: 2.5 },
   { name: 'Talent discovery', genres: ['drama', 'comedy', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'discovery', level: 1.1, least: 0.85, preset: 'screen', bet: 0.27, slate: 4, self: false, investors: 0.3, objective: 'reach', script: 66, pacts: true },
   { name: 'Franchise builder', genres: ['action', 'horror', 'comedy', 'scifi'], scopes: ['contained', 'moderate', 'epic'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.35, slate: 3, self: false, investors: 0.5, objective: 'franchise', series: true, script: 64, pacts: true, borrows: true },
   { name: 'Bigger mainstream', genres: ['action', 'comedy', 'scifi', 'musical'], scopes: ['contained', 'moderate', 'epic'], strategy: 'stars', level: 1, least: 0.7, preset: 'names', bet: 0.4, slate: 2, self: false, investors: 0.65, objective: 'reach', series: true, script: 66, borrows: true },
@@ -135,7 +135,8 @@ function start(s: GameState, p: Policy, free: number): void {
   const recent = [...player(s).recent, ...activeFilms(s).filter((f) => f.studioId === s.playerId)].slice(-5);
   const fresh = (g: Genre) => 1 / (1 + recent.filter((x) => x.genre === g).length * 0.7);
   for (const scope of p.scopes.slice().reverse()) {
-    const genre = rng.weighted(p.genres, fresh);
+    // A documentary rarely earns back more than a small budget.
+    const genre = rng.weighted(p.genres.filter((g) => g !== 'documentary' || scope === 'contained'), fresh);
     const themes = p.themes?.filter((t) => recent[recent.length - 1]?.theme !== t);
     // Drafts are free, so it looks at a few and keeps the one the market wants most.
     let c: Concept | null = null;
