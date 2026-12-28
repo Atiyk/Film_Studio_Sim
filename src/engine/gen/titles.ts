@@ -59,6 +59,9 @@ const TWIST: Record<Genre, string[]> = {
 const KEYS = ['C', 'G', 'Blue', 'Summer', 'Rain'];
 const FIRST = `Ada Ambrose Beatrix Cleo Dolores Edie Felix Frankie Gus Hazel Iris Jonah Kit Lola Mabel Marlo Nell Otto Pearl Ruby Sal Tilly Vera Wes Winnie Agnes Barnaby Clementine Dexter Esme Ferris Greta Hollis Imogen Jasper Lottie Milo Nadia Odette Percy Rosalind Stella Theo Ursula Viola`.split(' ');
 
+/** "Chorus" becomes "Choruses". Words that are already plural stay as they are. */
+const plural = (n: string) => (/sis$/.test(n) ? n.replace(/sis$/, 'ses') : /([^saeiou]s|[aeiou]gs)$/.test(n) && !/ss$/.test(n) ? n : /(s|x|ch|sh)$/.test(n) ? `${n}es` : `${n}s`);
+const article = (x: string) => `${/^([AEIO]|U[^sn]|Un[^i])/.test(x) ? 'An' : 'A'} ${x}`;
 export function movieTitle(rng: Rng, genre: Genre, theme: string, used: Record<string, 1>): string {
   const [nouns, places, adjs] = WORDS[theme]!;
   for (let i = 0; i < 60; i++) {
@@ -68,6 +71,7 @@ export function movieTitle(rng: Rng, genre: Genre, theme: string, used: Record<s
     const pool = rng.chance(0.72) ? TWIST[genre] : ['The {a} {n}', '{a} {n}s', '{P}', 'The {n} of {p}', '{c} and the {n}', '{n} Season', 'One {a} {n}', 'The Other {n}', '{c}’s {n}', 'Goodbye, {p}'];
     let title = rng
       .pick(pool)
+      .replaceAll('{n}s', plural(n))
       .replaceAll('{n}', n)
       .replaceAll('{p}', p)
       .replaceAll('{P}', p.replace(/^the /, 'The '))
@@ -116,7 +120,7 @@ export function franchiseTitle(rng: Rng, base: string, mode: string, count: numb
   } else if (mode === 'prequel') opts.push(...(light ? LIGHT_PREQUEL : PREQUEL).map((s) => `${clean}: ${s}`));
   else if (mode === 'finale') opts.push(...(light ? LIGHT_FINALE : FINALE).map((s) => `${clean}: ${s}`));
   else if (mode === 'reboot') opts.push(`${clean} Reborn`, `The New ${clean.replace(/^The /, '')}`, `${clean}: Rebirth`, `${clean} Again`);
-  else if (mode === 'spinoff') opts.push(`${lead}: A ${clean.replace(/^(The|A|An) /, '')} Story`, `${lead} Alone`, `The Ballad of ${lead}`);
+  else if (mode === 'spinoff') opts.push(`${lead}: ${article(clean.replace(/^(The|A|An) /, ''))} Story`, `${lead} Alone`, `The Ballad of ${lead}`);
   else if (mode === 'crossover') opts.push(`${clean}: Collision`, `${clean}: United`, `${clean}: Worlds Apart`);
   else opts.push(`Tales of ${clean.replace(/^(The|A|An) /, '')}`, `${clean}: Another Story`, `${clean}: Elsewhere`);
   const free = opts.filter((o) => !used[o]);

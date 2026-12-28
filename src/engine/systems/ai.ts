@@ -159,7 +159,8 @@ export function cancelFilm(s: GameState, f: Film): void {
 
 function packageAi(s: GameState, st: Studio, f: Film, rng: Rng): void {
   const age = s.week - f.created;
-  if (f.script.quality < 52 && f.script.drafts < 3 && f.directorId === null && rng.chance(0.45) && f.script.writerId !== null && s.talent[f.script.writerId]!.retired === null) {
+  // A producer living film to film cannot afford a weak script. A major with a slate to fill sometimes shoots one.
+  if (f.script.quality < (st.distributorId === null ? 62 : 54) && f.script.drafts < 3 && f.directorId === null && rng.chance(0.45) && f.script.writerId !== null && s.talent[f.script.writerId]!.retired === null) {
     if (st.cash > revisionCost(f) * 4) return void startRevision(s, f);
   }
   if (f.plan.start < s.week + 3 || (shootPeople(s, f).length === 0 && f.plan.start < s.week + f.plan.preWeeks)) {

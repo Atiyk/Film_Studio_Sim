@@ -312,15 +312,20 @@ function endYear(s: GameState): void {
     const limit = creditLimit(s, st);
     st.prestige = clamp(st.prestige * 0.985, 0, 100);
     st.commercial = clamp(st.commercial * 0.985, 0, 100);
-    const last = st.yearly[st.yearly.length - 1];
-    const profit = last ? last.revenue - last.costs : 0;
+    // Two years together, so one hit or one flop does not change the plan.
+    const recent = st.yearly.slice(-2);
+    const margin = sum(recent.map((y) => y.revenue)) / Math.max(1, sum(recent.map((y) => y.costs)));
     if (st.cash < -limit * 0.5 && ai.strategyShift < s.week - 40) {
       ai.slate = Math.max(2, ai.slate * 0.75);
       ai.budgetMu = Math.max(Math.log(0.8e6), ai.budgetMu - 0.28);
       ai.range = [ai.range[0] * 0.8, ai.range[1] * 0.8];
       ai.strategyShift = s.week;
       news(s, { kind: 'distress', text: `${st.name} is cutting its slate after a run of losses.`, studioId: st.id, weight: 3 });
-    } else if (st.cash > limit * 2.5 && profit > 0 && rng.chance(0.5)) {
+    } else if (recent.length === 2 && margin < 0.98 && rng.chance(0.6)) {
+      // A crowded market pays everyone less. Studios feel it and make fewer, cheaper films until it pays again.
+      ai.slate = Math.max(2, ai.slate * 0.95);
+      ai.budgetMu = Math.max(Math.log(0.8e6), ai.budgetMu - 0.05);
+    } else if (st.cash > limit * 2.5 && margin > 1.15 && rng.chance(0.5)) {
       ai.slate = Math.min(22, ai.slate * 1.03 + 0.08);
       ai.budgetMu = Math.min(Math.log(130e6), ai.budgetMu + 0.04);
       ai.range = [ai.range[0], Math.min(280e6, ai.range[1] * 1.05)];
@@ -336,9 +341,11 @@ function endYear(s: GameState): void {
     }
     // Success breeds more of the same.
     st.identity.genre.forEach((x, i) => (ai.genreBias[i] = Math.max(0.01, ai.genreBias[i]! * (0.9 + x * 0.3))));
-    if (st.distressWeeks > 60 && st.cash < -limit * 1.4) closeStudio(s, st);
-    else if (st.cash < -limit && rng.chance(0.5)) {
-      book(s, st, limit * 1.2 + Math.exp(ai.budgetMu) * 1.5, 'New investors', 'finance');
+    // A producer with nothing in the works and no money to start anything finds new backers or shuts.
+    const idle = st.cash < Math.exp(ai.budgetMu) * 0.6 && !activeFilms(s).some((f) => f.studioId === st.id && f.stage !== 'released');
+    if ((st.distressWeeks > 60 && st.cash < -limit * 1.4) || (idle && rng.chance(0.35))) closeStudio(s, st);
+    else if (idle || (st.cash < -limit && rng.chance(0.5))) {
+      book(s, st, Math.max(0, -st.cash) + Math.exp(ai.budgetMu) * 4, 'New investors', 'finance');
       st.distressWeeks = 0;
       ai.genreBias = ai.genreBias.map((x) => Math.max(0.05, x * rng.range(0.5, 1.7)));
       news(s, { kind: 'studio', text: `${st.name} has new owners and a new plan.`, studioId: st.id, weight: 2 });

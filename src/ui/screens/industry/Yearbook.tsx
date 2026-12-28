@@ -39,7 +39,7 @@ export function YearbookScreen({ sub }: { sub: string }) {
           <div className="stack s8"><span className="small dim">Biggest film of the year. {genreName(lead)}</span><span className="cover-title">{lead.title}</span><span>{s.studios[lead.studioId]!.name} took {usd(worldwide(lead))} worldwide{top[1] && `, ahead of ${top[1].title} on ${usd(worldwide(top[1]))}`}.</span></div>
         </a>
       )}
-      <Facts items={[['Worldwide', <>{usd(b.worldwide)}{grew !== null && <span className={`small ${grew >= 0 ? 'good' : 'bad'}`}> &nbsp;{grew >= 0 ? '+' : ''}{pct(grew)}</span>}</>], ['Domestic', usd(b.domestic)], ['Domestic tickets', `${num(b.tickets / 1e6)}M`], ['Films in theatres', num(b.films)]]} />
+      <Facts items={[['Worldwide', <>{usd(b.worldwide)}{grew !== null && <span className={`small ${grew >= 0 ? 'good' : 'bad'}`}> &nbsp;{grew >= 0 ? '+' : ''}{pct(grew)}</span>}</>], ['Domestic', usd(b.domestic)], ['Tickets sold', `${(b.tickets / 1e9).toFixed(2)}B`], ['Films in theatres', num(b.films)]]} />
       {b.player && (
         <Section title="Your year">
           <p className="panel pad">{b.player.films ? <>You released {plural(b.player.films, 'film')} that took {usd(b.player.gross)} worldwide.{film(b.player.best) && <> The biggest was <FilmLink f={film(b.player.best)!} />.</>}</> : 'You did not release a film this year.'} The studio ended the year with {usd(b.player.cash)}.</p>

@@ -73,7 +73,7 @@ function SeriesList() {
   return (
     <div className="stack s28">
       <Section title="Yours"><div className="panel rows">{mine.length ? mine.map(row) : <Empty title="No franchises yet">Once a film has opened you can start a franchise from its page, or buy one from another studio.</Empty>}</div></Section>
-      <Section title="Everyone else's"><div className="panel rows">{rest.map(row)}{!rest.length && <Empty title="None" />}</div></Section>
+      <Section title="Everyone else’s"><div className="panel rows">{rest.map(row)}{!rest.length && <Empty title="None" />}</div></Section>
     </div>
   );
 }

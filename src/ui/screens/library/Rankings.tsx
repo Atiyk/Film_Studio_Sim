@@ -12,7 +12,7 @@ import { href, swap } from '../../router';
 import { useGame } from '../../store';
 import { KIND_NAME } from '../../talentTools';
 
-const GROUPS = [{ id: 'films', label: 'Films' }, { id: 'people', label: 'People' }, { id: 'studios', label: 'Studios' }, { id: 'series', label: 'Franchise' }];
+const GROUPS = [{ id: 'films', label: 'Films' }, { id: 'people', label: 'People' }, { id: 'studios', label: 'Studios' }, { id: 'series', label: 'Franchises' }];
 export function Rankings({ sub }: { sub: string }) {
   const at = GROUPS.some((g) => g.id === sub) ? sub : 'films';
   return (
