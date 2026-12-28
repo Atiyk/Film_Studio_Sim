@@ -68,6 +68,39 @@ describe('a career begun before the shared world', () => {
   });
 });
 
+describe('a career begun in version 0.2', () => {
+  const open = () => decode(new Uint8Array(readFileSync(new URL('./fixtures/save-v3.atl', import.meta.url))));
+  it('keeps its money, films and series, and gains the new records', async () => {
+    const s = await open();
+    expect(s.schema).toBe(SCHEMA);
+    // It was saved on the hardest of the four old settings.
+    expect(s.difficulty).toBe('hard');
+    expect(player(s).cash).toBe(372433);
+    expect(s.worldVersion).toBe(1);
+    const mine = Object.values(s.films).filter((f) => f.studioId === s.playerId);
+    expect(mine).toHaveLength(10);
+    expect(mine.every((f) => f.releaseType === 'wide' && f.backend.length === 0)).toBe(true);
+    expect(s.staff).toEqual([]);
+    expect(s.loans).toEqual([]);
+    for (const fr of Object.values(s.franchises)) expect(fr.awareness).toBeGreaterThan(0);
+    // The quarterly accounts add up to the cash in hand, with investor money kept apart from income.
+    expect(s.books.at(-1)!.close).toBe(player(s).cash);
+    for (const [i, q] of s.books.entries()) {
+      expect(q.close - q.open).toBe(Object.values(q.flows).reduce((a, x) => a + x, 0));
+      if (i) expect(q.open).toBe(s.books[i - 1]!.close);
+    }
+    expect(s.ledger.some((e) => e.kind === 'equity')).toBe(true);
+    expect(checkInvariants(s)).toEqual([]);
+  });
+  it('plays on for two years and saves in the new format', async () => {
+    const s = await open();
+    run(s, 104);
+    expect(checkInvariants(s)).toEqual([]);
+    expect(s.yearbooks.length).toBeGreaterThan(0);
+    expect((await decode(await encode(s))).week).toBe(s.week);
+  });
+});
+
 describe('save slots', () => {
   it('keeps several careers side by side', async () => {
     const a = world('test');

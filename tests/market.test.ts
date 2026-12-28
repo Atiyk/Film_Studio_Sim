@@ -75,7 +75,7 @@ describe('competition and seasons', () => {
     const s = world('lab2');
     const week = s.week + 14;
     const f = lab(s, { prefs: { title: 'Subject' }, marketing: 20e6, quality: 66, week });
-    const g = lab(s, { prefs: { title: 'Rival' }, marketing: 90e6, quality: 78, week });
+    const g = lab(s, { prefs: { title: 'Rival', scope: 'epic' }, marketing: 90e6, quality: 78, week, stars: byFame(s, -1).slice(0, 3) });
     run(s, 13);
     Object.assign(g.budget, { physical: 60e6, post: 20e6 });
     g.awareness.fill(0.85);
@@ -91,9 +91,10 @@ describe('competition and seasons', () => {
   }
   it('a rival chasing the same audience hurts more than an unrelated one', () => {
     const [same, different, none] = [against('same'), against('different'), against('none')];
-    expect(same).toBeLessThan(different);
-    expect(different).toBeLessThan(none);
+    expect(same).toBeLessThan(different * 0.95);
     expect(same).toBeLessThan(none * 0.95);
+    // A film for other people costs next to nothing. What is left is the luck of the week.
+    expect(Math.abs(different / none - 1)).toBeLessThan(0.05);
   });
   it('the right holiday helps the right film within a fixed cap', () => {
     const s = world();

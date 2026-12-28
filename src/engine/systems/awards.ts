@@ -3,7 +3,9 @@ import type { Genre } from '../config/genres';
 import { bumpRel, calendarYear, news, rngFor, sum } from '../core';
 import { clamp, noiseN, type Rng } from '../rng';
 import type { AwardRecord, AwardShow, Film, GameState } from '../types';
+import { reached } from './marketing';
 import { ask } from './production';
+import { catalogueLift } from './results';
 
 type Nominee = { filmId: number; talentId: number | null };
 interface ShowDef {
@@ -129,6 +131,9 @@ export function nominate(s: GameState, show: 'meridian' | 'laurel'): AwardRecord
     for (const n of list) s.films[n.filmId]!.awards.push({ show, year: rec.year, category: name, talentId: n.talentId, won: false });
   }
   s.awards.push(rec);
+  const named = new Map<number, number>();
+  for (const c of rec.categories) for (const n of c.nominees) named.set(n.filmId, (named.get(n.filmId) ?? 0) + (TOP.has(c.name) ? 2 : 1));
+  for (const [id, n] of named) spotlight(s, s.films[id]!, Math.min(6, n) * 0.35 * D.weight);
   const lead = rec.categories.find((c) => c.name === 'Best Picture') ?? rec.categories[0];
   if (lead) news(s, { kind: 'award', text: `${D.name} nominations are out. ${s.films[lead.nominees[0]!.filmId]!.title} leads the field for ${lead.name}.`, filmId: lead.nominees[0]!.filmId, weight: 2 });
   offerPush(s, rec, show);
@@ -159,6 +164,20 @@ function offerPush(s: GameState, rec: AwardRecord, show: 'meridian' | 'laurel'):
   }
 }
 
+/**
+ * What awards attention does for the film itself. In theatres, more people hear of it and may still go.
+ * Finished films are worth more to anyone who licenses them, for as long as the prize is on the cover.
+ */
+function spotlight(s: GameState, f: Film, size: number): void {
+  if (f.stage === 'released' && f.release?.pool.length) {
+    for (let r = 0; r < f.awareness.length; r++) {
+      const was = f.awareness[r]!;
+      f.awareness[r] = 1 - (1 - was) * (1 - Math.min(0.12, size * 0.02));
+      reached(s, f, r, f.awareness[r]! - was);
+    }
+  } else if (f.stage === 'library') catalogueLift(f, size * 0.035);
+}
+
 export function ceremony(s: GameState, show: 'meridian' | 'laurel'): AwardRecord | null {
   const rec = s.awards.findLast((x) => x.show === show);
   if (!rec || rec.categories.every((c) => c.winner >= 0)) return null;
@@ -181,6 +200,7 @@ export function ceremony(s: GameState, show: 'meridian' | 'laurel'): AwardRecord
     if (entry) entry.won = true;
     const major = TOP.has(c.name) || c.name.startsWith('Best Act') || c.name.includes('Screenplay');
     st.prestige = clamp(st.prestige + scale(TOP.has(c.name) ? 5.5 : major ? 2.4 : 1.4, 1 - st.prestige / 120), 0, 100);
+    spotlight(s, f, (TOP.has(c.name) ? 4 : major ? 1.6 : 0.8) * D.weight);
     if (w.talentId !== null) {
       const t = s.talent[w.talentId]!;
       t.reputation = clamp(t.reputation + scale(major ? 8 : 5, 1 - t.reputation / 115), 0, 99);

@@ -25,7 +25,7 @@ import { refreshInterest, stepCampaign } from './systems/marketing';
 import { ask, missingRoles, revisionCost, startRevision, stepProduction } from './systems/production';
 import { stepProperties } from './systems/properties';
 import { audienceVerdict, criticsScreening } from './systems/reception';
-import { closeRun, libraryValue, openingNews, stepLibrary } from './systems/results';
+import { catalogueLift, closeRun, libraryValue, openingNews, stepLibrary } from './systems/results';
 import { REGIONS } from './config/regions';
 import { stepRights } from './systems/rights';
 import { stepRoadmaps } from './systems/roadmap';
@@ -166,6 +166,9 @@ function open(s: GameState, f: Film, stop: (x: Stop) => void): void {
   openPools(s, f);
   noteSupply(s, f);
   f.stage = 'released';
+  // A new chapter sends people back to the old ones, as long as they have heard of it.
+  const fr = f.franchiseId === null ? undefined : s.franchises[f.franchiseId];
+  if (fr) for (const id of fr.films) if (id !== f.id && s.films[id]?.stage === 'library') catalogueLift(s.films[id]!, 0.02 + (fr.hype / 100) * 0.08);
 }
 
 /** Work the player has handed to their own staff. Uses the same functions, limits and prices as rival studios. */

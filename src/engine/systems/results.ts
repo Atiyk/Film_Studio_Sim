@@ -129,7 +129,7 @@ export function stepLibrary(s: GameState): void {
 
 /** What a film would bring in a normal year once its first five are over. */
 export function yearlyLicence(f: Film): number {
-  if (!f.library || !f.reception) return 0;
+  if (!f.library || f.library.sold || !f.reception) return 0;
   const r = f.reception;
   const lasting = clamp((r.audience - 5.8) / 2, 0, 1.3) * 0.7 + clamp((r.critics - 60) / 35, 0, 1) * 0.5 + (f.awards.some((a) => a.won) ? 0.3 : 0);
   const x = Math.round(f.library.total * BAL.ancillary.tail * lasting);
@@ -142,7 +142,7 @@ function relicense(s: GameState, f: Film): void {
 }
 /** New attention for a finished film: an award, or the next chapter of its series. Adds to what home release still owes. */
 export function catalogueLift(f: Film, share: number): void {
-  if (f.library && f.library.total > 0) f.library.total += Math.round(f.library.total * share);
+  if (f.library && !f.library.sold) f.library.total += Math.round(f.library.total * share);
 }
 
 export function toLibrary(s: GameState, f: Film): void {

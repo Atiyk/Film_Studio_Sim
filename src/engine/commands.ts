@@ -960,6 +960,7 @@ export function sellHomeRights(s: GameState, filmId: number): Result<number> {
   const v = homeRightsValue(s, f);
   if (!v) return no('There is nothing left to sell.');
   f.library!.total = f.library!.paid;
+  f.library!.sold = true;
   receive(s, f, v, 'ancillary', 'Home rights sold');
   return ok(v);
 }

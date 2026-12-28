@@ -79,7 +79,7 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
       if (choice === 'library') {
         // Priced again today: home rights may have been sold film by film since the bank called.
         const value = libraryValue(s, st);
-        for (const x of Object.values(s.films)) if (x.studioId === st.id && x.library) x.library.total = x.library.paid;
+        for (const x of Object.values(s.films)) if (x.studioId === st.id && x.library) Object.assign(x.library, { total: x.library.paid, sold: true });
         if (value) book(s, st, value, 'Library income sold', 'library');
       } else if (choice === 'rescue') {
         const limit = creditLimit(s, st);

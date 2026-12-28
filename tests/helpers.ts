@@ -11,7 +11,7 @@ const worlds = new Map<string, string>();
 /** A fresh copy of a generated world. Worlds are built once per seed and file. */
 export function world(seed = 'test', historyYears = 2): GameState {
   const key = `${seed}:${historyYears}`;
-  if (!worlds.has(key)) worlds.set(key, JSON.stringify(newGame({ seed, studioName: 'Test Pictures', color: '#2f43c4', mark: 0, difficulty: 'standard', historyYears })));
+  if (!worlds.has(key)) worlds.set(key, JSON.stringify(newGame({ seed, studioName: 'Test Pictures', color: '#2f43c4', mark: 0, difficulty: 'normal', historyYears })));
   return JSON.parse(worlds.get(key)!) as GameState;
 }
 export const copy = (s: GameState) => JSON.parse(JSON.stringify(s)) as GameState;

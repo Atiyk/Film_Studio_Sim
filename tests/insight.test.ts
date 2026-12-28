@@ -4,7 +4,7 @@ import * as cmd from '../src/engine/commands';
 import { player, sum } from '../src/engine/core';
 import { byCountry } from '../src/engine/insight/countries';
 import { lookAt } from '../src/engine/insight/dates';
-import { filmBooks, outlook, trouble } from '../src/engine/insight/finance';
+import { filmBooks, outlook, sustainableSpend, trouble, worth } from '../src/engine/insight/finance';
 import { intel, underserved } from '../src/engine/insight/market';
 import { channelValues } from '../src/engine/insight/marketing';
 import { career, studioRecord } from '../src/engine/insight/people';
@@ -16,7 +16,8 @@ import { bidsFor } from '../src/engine/systems/distribution';
 import { interestFor, productionPull } from '../src/engine/systems/marketing';
 import { usualBudget, suggestedTotal } from '../src/engine/systems/budget';
 import { rngFor } from '../src/engine/core';
-import { weeklyOverhead } from '../src/engine/tick';
+import { takeLoan } from '../src/engine/systems/loans';
+import { candidates } from '../src/engine/systems/staff';
 import { parseMoney } from '../src/ui/components/ui';
 import { byFame, copy, lab, must, play, run, world } from './helpers';
 
@@ -36,7 +37,9 @@ describe('everything the research and planning screens work out', () => {
     for (const t of Object.values(s.talent)) career(s, t);
     for (const st of Object.values(s.studios)) studioRecord(s, st);
     search(s, 'the');
-    outlook(s, weeklyOverhead(s, player(s)));
+    outlook(s);
+    worth(s);
+    sustainableSpend(s);
     filmBooks(s, next);
     expect(JSON.stringify(s) === before).toBe(true);
   });
@@ -49,10 +52,12 @@ describe('everything the research and planning screens work out', () => {
 });
 
 describe('the cash projection', () => {
-  it('only loses the overhead when nothing is being made', () => {
+  it('costs a quiet studio nothing until it hires someone', () => {
     const s = world('quiet');
-    const h = outlook(s, 10_000, 26);
-    expect(h.points[h.points.length - 1]!.cash).toBeCloseTo(player(s).cash - 26 * 10_000, -4);
+    expect(outlook(s, 26).points.at(-1)!.cash).toBe(player(s).cash);
+    must(cmd.hireStaff(s, 'marketing', candidates(s, 'marketing')[1]!.name));
+    const h = outlook(s, 26);
+    expect(h.points[h.points.length - 1]!.cash).toBeCloseTo(player(s).cash - s.staff[0]!.salary / 2, -4);
     expect([h.production, h.marketing, h.theatrical]).toEqual([0, 0, 0]);
   });
   it('lands near what really happens to a film with everything arranged', () => {
@@ -60,7 +65,7 @@ describe('the cash projection', () => {
     const f = lab(s, { marketing: 10e6, week: s.week + 8 });
     f.delegate.release = false;
     const st = player(s);
-    const h = outlook(s, weeklyOverhead(s, st), 40);
+    const h = outlook(s, 40);
     const start = st.cash;
     run(s, 40);
     const swing = Math.max(10e6, sum(f.gross) * 0.5);
@@ -68,10 +73,11 @@ describe('the cash projection', () => {
   });
   it('warns before the credit limit, not after', () => {
     const s = world('quiet');
+    takeLoan(s, 'bank', 8e6, 0.002);
     player(s).cash = 200_000;
-    expect(trouble(s, outlook(s, 150_000, 52))).toBe('limit');
+    expect(trouble(s, outlook(s, 52))).toBe('limit');
     player(s).cash = 1e9;
-    expect(trouble(s, outlook(s, 150_000, 52))).toBeNull();
+    expect(trouble(s, outlook(s, 52))).toBeNull();
   });
 });
 

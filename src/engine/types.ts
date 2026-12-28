@@ -416,7 +416,7 @@ export interface Film {
   releaseType: ReleaseType;
   /** Campaign moments already used, with the week they happened. */
   beats: Partial<Record<Beat, number>>;
-  library: { start: number; total: number; paid: number } | null;
+  library: { start: number; total: number; paid: number; /** The home rights were sold, so nothing more comes from them. */ sold?: true } | null;
   digitalOnly: boolean;
   franchiseId: number | null;
   mode: FranchiseMode | null;

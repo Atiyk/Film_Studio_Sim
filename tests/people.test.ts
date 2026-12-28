@@ -140,10 +140,12 @@ describe('franchises', () => {
       return v;
     };
     expect(want(90)).toBeLessThan(want(5));
-    for (let i = 0; i < 4; i++) {
-      const g = { ...f, id: 90_000 + i, characters: [], relations: [], franchiseId: fr.id, mode: 'sequel' as const, release: { ...f.release!, week: fr.lastRelease + 26 } };
-      franchiseResult(s, g);
-    }
+    const chapter = (i: number, audience: number, gap: number) => franchiseResult(s, { ...f, id: 90_000 + i, characters: [], relations: [], franchiseId: fr.id, mode: 'sequel' as const, reception: { ...f.reception!, audience }, release: { ...f.release!, week: fr.lastRelease + gap } });
+    // Loved films with time between them do not wear a series out.
+    for (let i = 0; i < 4; i++) chapter(i, 7.8, 110);
+    expect(fr.fatigue).toBeLessThan(15);
+    // Weaker ones every six months do.
+    for (let i = 4; i < 7; i++) chapter(i, 5.4, 26);
     const tired = fr.fatigue;
     expect(tired).toBeGreaterThan(55);
     run(s, 52);
