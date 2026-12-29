@@ -295,7 +295,10 @@ function tilt(f: Film, abroad: number): void {
 export function goDigital(s: GameState, f: Film, why: NonNullable<Film['digitalWhy']> = 'chosen', buyer?: number): 'digital' {
   closeListing(s, f);
   const offers = premiereOffers(s, f);
-  const v = (offers.find((o) => o.buyer === buyer) ?? offers[0])?.price ?? 0;
+  const taken = offers.find((o) => o.buyer === buyer) ?? offers[0];
+  const v = taken?.price ?? 0;
+  if (taken) f.window = { buyer: taken.buyer, price: v, from: s.week, until: s.week + taken.years * 52 };
+  if (f.studioId === s.playerId) s.openings.push(f.id);
   f.release = null;
   f.digitalOnly = true;
   f.digitalWhy = why;

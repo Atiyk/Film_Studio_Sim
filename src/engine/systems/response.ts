@@ -1,6 +1,8 @@
 import { BAL } from '../config/balance';
 import { REGIONS } from '../config/regions';
-import { sum } from '../core';
+import { filmCost, news, sum } from '../core';
+import { line } from '../config/lines';
+import { money } from './production';
 import { clamp, noiseN } from '../rng';
 import type { Film, GameState } from '../types';
 import { roomFor } from './room';
@@ -69,6 +71,7 @@ export function stepResponse(s: GameState, running: Film[]): void {
     const liked = clamp((aud - R.loved) / 1.1, 0, 2);
     const sour = clamp((R.sourAt - aud) / 1.2, 0, 2);
     const loudest = Math.max(...rel.swell);
+    const lowest = Math.min(...rel.swell);
     for (let r = 0; r < REGIONS.length; r++) {
       const was = rel.swell[r]!;
       const age = s.week - (rel.joined[r] ?? rel.week);
@@ -92,6 +95,36 @@ export function stepResponse(s: GameState, running: Film[]): void {
       }
       rel.swell[r] = r3(clamp(now, -1, R.most));
     }
+    report(s, f, loudest, lowest);
+  }
+}
+/** Tells the trade when the public has made up its mind about a film, once each way it can go. Never on opening week: nobody knows yet. */
+function report(s: GameState, f: Film, was: number, low: number): void {
+  const n = f.release!.weeks.length;
+  const now = Math.max(...f.release!.swell);
+  const total = sum(f.gross);
+  if (n < 3) return;
+  const say = (key: 'grows' | 'phenomenon' | 'collapses', kind: 'hit' | 'flop', weight: 2 | 3) => {
+    const text = line(s, key, f.id, { film: f.title, money: money(total), first: money(sum(f.release!.weeks[0]!.gross)), n });
+    news(s, { kind, text, filmId: f.id, studioId: f.studioId, weight });
+    f.incidents.push({ week: s.week, text, good: kind === 'hit' });
+  };
+  const mine = f.studioId === s.playerId;
+  if (was < 1 && now >= 1 && total > 25e6) say('phenomenon', 'hit', 3);
+  else if (was < 0.45 && now >= 0.45 && now < 1 && total > 4e6) say('grows', 'hit', mine || total > 60e6 ? 3 : 2);
+  else if (low > -0.6 && Math.min(...f.release!.swell) <= -0.6 && (filmCost(f) > 60e6 || mine)) say('collapses', 'flop', filmCost(f) > 100e6 || mine ? 3 : 2);
+}
+/** Says so when a film passes everything released before it. Nothing is a record until there is a history to beat. */
+export function recordNews(s: GameState, running: Film[]): void {
+  if (s.week < 78) return;
+  const big = running.filter((f) => sum(f.gross) > 4e8);
+  if (!big.length) return;
+  for (const f of big) {
+    const total = sum(f.gross);
+    const before = total - sum(f.release!.weeks[f.release!.weeks.length - 1]!.gross);
+    let top: Film | null = null;
+    for (const id in s.films) if (Number(id) !== f.id && sum(s.films[id]!.gross) > (top ? sum(top.gross) : 0)) top = s.films[id]!;
+    if (top && before <= sum(top.gross) && total > sum(top.gross)) news(s, { kind: 'record', text: line(s, 'tops', f.id, { film: f.title, money: money(total), old: top.title }), filmId: f.id, studioId: f.studioId, weight: 4 });
   }
 }
 /** The loudest a film is being talked about anywhere, from -1 to above 1. */

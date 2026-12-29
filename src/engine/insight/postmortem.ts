@@ -3,6 +3,7 @@ import { IMPORTANCE } from '../config/story';
 import { filmCost, filmProfit, sum } from '../core';
 import { castChemistry } from '../systems/casting';
 import { adequacy, complexity, crowding, overlap, productionNeeds, seasonBoost, segmentAppeal, teamCapacity } from '../systems/filmmath';
+import { carry, legs, resonance, turnout } from '../systems/response';
 import { finalForecast } from '../systems/tracking';
 import type { Film, GameState } from '../types';
 import { reportedBudget } from './market';
@@ -110,6 +111,15 @@ export function postmortem(s: GameState, f: Film): Postmortem {
     const hold = sum(w[1]!.gross) / Math.max(1, first);
     why((hold - 0.58) * 2.6, `Word of mouth carried it. Audiences rated it ${rec.audience.toFixed(1)} out of 10.`, rec.audience < 6 ? `Word of mouth was poor, at ${rec.audience.toFixed(1)} out of 10, and it fell fast.` : 'It fell fast after opening. The people who wanted it came at once.');
   }
+  // What audiences made of it. Nobody could have known these beforehand, but afterwards anyone can see them.
+  const caught = resonance(s, f);
+  why(Math.abs(caught) > 0.45 ? caught * 0.7 : 0, 'The idea caught on while it was being sold, beyond what anyone paid for.', 'The idea never caught on, however it was sold.');
+  const night = turnout(s, f, rel.bookings[0]?.region ?? 0) - 1;
+  if (Math.abs(night) > 0.18) reasons.push(night > 0 ? { good: true, text: 'More people turned up on opening night than the tracking said would.', k: 0.42 } : { good: false, text: 'People told the tracking they would come, and stayed at home.', k: 0.42 });
+  const run = legs(f);
+  if (w.length > 5 && run > 4.6) reasons.push({ good: true, text: `It kept finding new people for ${w.length} weeks and made ${run.toFixed(1)} times its first week.`, k: 0.8 });
+  else if (f.stage === 'library' && run < 1.9 && w.length > 1) reasons.push({ good: false, text: 'Nobody was still talking about it after two weeks, and theatres moved on.', k: 0.5 });
+  if (w.length > 3 && carry(s, f) > 0.7) reasons.push({ good: true, text: f.script.originality >= 62 ? 'It gave people something they had not seen before, and they passed it on.' : 'It gave people a performance to talk about, and they did.', k: 0.45 });
   const cost = filmCost(f);
   const mult = gross / Math.max(1, reportedBudget(s, f));
   if (f.stage === 'library' || w.length > 4) {

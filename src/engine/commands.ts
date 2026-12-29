@@ -1185,6 +1185,11 @@ export function decide(s: GameState, decisionId: number, option: string): Result
   applyDecision(s, decisionId, option);
   return fine;
 }
+/** Marks opening reports as read, so a loaded game does not play them again. The reports themselves stay on each film's page. */
+export function closeOpenings(s: GameState, ids: number[] = s.openings): Result {
+  s.openings = s.openings.filter((id) => !ids.includes(id));
+  return fine;
+}
 export function setSettings(s: GameState, patch: Partial<Settings>): Result {
   Object.assign(s.settings, patch);
   return fine;

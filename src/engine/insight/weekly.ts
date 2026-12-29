@@ -1,0 +1,132 @@
+import { REGIONS } from '../config/regions';
+import { isOut, sum } from '../core';
+import { talkWord } from '../systems/response';
+import type { Film, GameState } from '../types';
+import { milestones } from './studio';
+
+/**
+ * What a week meant for the player's own studio. Worked out from the films each time it is asked for, so there is nothing to keep in
+ * step and nothing to show before there is something to say.
+ */
+const mine = (s: GameState): Film[] => Object.values(s.films).filter((f) => f.studioId === s.playerId);
+const between = (f: Film, from: number, to: number) => sum((f.release?.weeks ?? []).filter((w) => w.week >= from && w.week <= to).map((w) => sum(w.gross)));
+
+export interface StudioWeek {
+  /** First and last week covered, both included. */
+  from: number;
+  to: number;
+  development: number;
+  production: number;
+  ready: number;
+  playing: number;
+  /** Worldwide tickets sold in the period by films the studio made. Null when none of them were in theatres. */
+  gross: number | null;
+  /** The same for as many weeks before, when there were any. */
+  before: number | null;
+  /** The studio's best placed film last week, by worldwide gross. */
+  best: { film: Film; rank: number } | null;
+  /** One thing worth knowing, if there is one. */
+  note: { text: string; filmId?: number } | null;
+}
+export function studioWeek(s: GameState, from = s.week - 1, to = s.week - 1): StudioWeek {
+  const films = mine(s);
+  const count = (...stages: Film['stage'][]) => films.filter((f) => stages.includes(f.stage)).length;
+  const gross = sum(films.map((f) => between(f, from, to)));
+  const span = to - from + 1;
+  const before = sum(films.map((f) => between(f, from - span, from - 1)));
+  const last = films.flatMap((f) => { const w = f.release?.weeks.at(-1); return w && w.week === to && w.rank > 0 ? [{ film: f, rank: w.rank }] : []; }).sort((a, b) => a.rank - b.rank)[0] ?? null;
+  const mark = milestones(s).find((m) => m.week >= from && m.week <= to && m.filmId !== undefined);
+  const loud = films.filter((f) => f.stage === 'released').map((f) => ({ f, t: talkWord(f) })).find((x) => x.t && (x.f.release?.weeks.length ?? 0) > 1);
+  return {
+    from,
+    to,
+    development: count('concept', 'writing', 'packaging'),
+    production: count('preproduction', 'shooting', 'post'),
+    ready: count('finished', 'scheduled'),
+    playing: count('released'),
+    gross: films.some((f) => f.release?.weeks.some((w) => w.week >= from && w.week <= to)) ? gross : null,
+    before: before > 0 ? before : null,
+    best: last,
+    note: mark ? { text: mark.text, ...(mark.filmId !== undefined ? { filmId: mark.filmId } : {}) } : loud ? { text: `${loud.f.title}: ${loud.t!.note}`, filmId: loud.f.id } : null,
+  };
+}
+
+export type Opening = 'huge' | 'strong' | 'steady' | 'soft' | 'poor';
+export interface OpeningReport {
+  film: Film;
+  week: number;
+  /** Friday, Saturday and Sunday at home. Null when the film did not open there. */
+  days: [number, number, number] | null;
+  weekend: number;
+  /** Everything it took in its first seven days, by region it played in. */
+  domestic: number;
+  worldwide: number;
+  places: { region: number; screens: number; gross: number }[];
+  screens: number;
+  perScreen: number | null;
+  /** Place on that week's worldwide chart. */
+  rank: number;
+  /** Other films that opened the same week, biggest first. */
+  against: { film: Film; gross: number }[];
+  /** Against what was expected on the day. */
+  result: Opening;
+  /** Things that are true and worth saying. */
+  marks: string[];
+}
+/** How a film opened, once its first week is in the books. Null before that, and for films that never played in a theatre. */
+export function openingReport(s: GameState, f: Film): OpeningReport | null {
+  const rel = f.release;
+  const w = rel?.weeks[0];
+  if (!rel || !w || f.digitalOnly) return null;
+  const all = Object.values(s.films);
+  const home = w.screens[0] > 0;
+  const total = sum(w.gross);
+  const past = all.filter((g) => g.id !== f.id && isOut(g) && g.release && g.release.weeks.length > 0 && g.release.week <= rel.week);
+  const own = past.filter((g) => g.studioId === f.studioId);
+  const first = (g: Film) => sum(g.release!.weeks[0]!.gross);
+  const marks: string[] = [];
+  const beats = (list: Film[], get: (g: Film) => number, me: number) => list.length > 0 && me > 0 && list.every((g) => get(g) < me);
+  if (!own.length) marks.push('Your first film in theatres.');
+  else if (beats(own, first, total)) marks.push('The biggest opening your studio has had.');
+  if (home && past.length >= 60 && beats(past, (g) => g.release!.openingWeekend, rel.openingWeekend)) marks.push('The biggest opening weekend on record.');
+  else if (home && past.filter((g) => g.genre === f.genre).length >= 12 && beats(past.filter((g) => g.genre === f.genre), (g) => g.release!.openingWeekend, rel.openingWeekend)) marks.push('The biggest opening weekend of its genre so far.');
+  if (w.rank === 1) marks.push('Number one in the world this week.');
+  if (rel.unserved > sum(w.tickets) * 0.2) marks.push('Showings sold out. People were turned away.');
+  const x = f.expected > 0 ? total / f.expected : 1;
+  return {
+    film: f,
+    week: w.week,
+    days: home && rel.daily.length >= 3 ? [rel.daily[0]!, rel.daily[1]!, rel.daily[2]!] : null,
+    weekend: home ? rel.openingWeekend : 0,
+    domestic: w.gross[0],
+    worldwide: total,
+    places: REGIONS.map((_, r) => ({ region: r, screens: w.screens[r]!, gross: w.gross[r]! })).filter((p) => p.screens > 0),
+    screens: sum(w.screens),
+    perScreen: home ? rel.openingWeekend / w.screens[0] : null,
+    rank: w.rank,
+    against: past.filter((g) => g.release!.weeks[0]!.week === w.week).map((g) => ({ film: g, gross: first(g) })).sort((a, b) => b.gross - a.gross).slice(0, 4),
+    result: x >= 1.6 ? 'huge' : x >= 1.12 ? 'strong' : x >= 0.85 ? 'steady' : x >= 0.55 ? 'soft' : 'poor',
+    marks: marks.slice(0, 3),
+  };
+}
+
+export interface Turn { week: number; text: string; good: boolean }
+/** What has changed since a film opened: only turns that mattered. */
+export function sinceOpening(f: Film): Turn[] {
+  const w = f.release?.weeks ?? [];
+  const out: Turn[] = [];
+  const pct = (x: number) => `${Math.round(Math.abs(x) * 100)}%`;
+  for (let i = 1; i < w.length; i++) {
+    const [a, b] = [w[i - 1]!, w[i]!];
+    const [ga, gb] = [sum(a.gross), sum(b.gross)];
+    const [sa, sb] = [sum(a.screens), sum(b.screens)];
+    if (ga < 1e5 && gb < 1e5) continue;
+    const c = gb / Math.max(1, ga) - 1;
+    if (sb > sa * 1.25 && sb - sa >= 40) out.push({ week: b.week, good: true, text: `Grew from ${Math.round(sa).toLocaleString('en-US')} to ${Math.round(sb).toLocaleString('en-US')} screens in week ${i + 1}.` });
+    else if (c > 0.05) out.push({ week: b.week, good: true, text: `Took ${pct(c)} more in week ${i + 1} than the week before.` });
+    else if (i === 1 && c > -0.25) out.push({ week: b.week, good: true, text: `Held in its second week, down only ${pct(c)}.` });
+    else if (i <= 3 && c < -0.62) out.push({ week: b.week, good: false, text: `Fell ${pct(c)} in week ${i + 1}.` });
+    else if (i <= 5 && sb < sa * 0.45 && sa > 200) out.push({ week: b.week, good: false, text: `Lost more than half its screens in week ${i + 1}.` });
+  }
+  return out.slice(0, 6);
+}

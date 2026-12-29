@@ -27,7 +27,7 @@ import { announce, bidsFor, isTentpole, refreshOffer, reviewRuns } from './syste
 import { genreIdx, memoWeek } from './systems/filmmath';
 import { stepWorldEvents } from './systems/events';
 import { spendHunger, stepFranchises } from './systems/franchise';
-import { stepResponse } from './systems/response';
+import { recordNews, stepResponse } from './systems/response';
 import { stepMoments } from './systems/moments';
 import { stepResearch } from './systems/research';
 import { noteSupply, stepMarket } from './systems/market';
@@ -123,6 +123,7 @@ function runWeek(s: GameState): TickReport {
   // 5. The week at the movies.
   const running = runBoxOffice(s);
   stepResponse(s, running);
+  recordNews(s, running);
   stepMoments(s, running);
   for (const f of running) {
     if (f.release!.weeks.length === 1) {
