@@ -23,6 +23,7 @@ import { chemistry, knownChemistry, negotiationOf, openNegotiation, shootWindow 
 import { stepCourtship, suitor } from '../src/engine/systems/courtship';
 import { nextLevel } from '../src/engine/systems/departments';
 import { announce } from '../src/engine/systems/distribution';
+import { allocateScreens, forecast, learnFrom } from '../src/engine/systems/boxoffice';
 import { survey, truth } from '../src/engine/systems/research';
 import { adaptRivals } from '../src/engine/systems/rivals';
 import { reviewCapacity, screensIn } from '../src/engine/systems/screens';
@@ -230,6 +231,39 @@ describe('theatres', () => {
       expect(screensIn(busy, r)).toBeLessThanOrEqual(REGIONS[r]!.screens * 1.6);
     }
     expect(busy.market.building.every((b) => b.to > b.from && b.to < b.from * 1.25)).toBe(true);
+  });
+});
+
+describe('what the trade expects', () => {
+  it('leans toward how films have been opening, slowly and within limits, for every studio alike', () => {
+    const s = world('hind');
+    const f = lab(s, { marketing: 10e6, week: s.week + 8 });
+    s.market.hindsight = 1;
+    const before = sum(forecast(s, f, f.release!.week).opening);
+    const flop = { ...f, expected: 50e6, releaseType: 'wide', release: { ...f.release!, weeks: [{ gross: [5e6, 0, 0, 0, 0, 0] }] } } as unknown as Film;
+    learnFrom(s, flop);
+    expect(s.market.hindsight).toBeGreaterThan(0.98);
+    expect(s.market.hindsight).toBeLessThan(1);
+    for (let i = 0; i < 500; i++) learnFrom(s, flop);
+    expect(s.market.hindsight).toBeGreaterThan(0.5);
+    expect(sum(forecast(s, f, f.release!.week).opening)).toBeLessThan(before);
+    const hit = { ...flop, expected: 5e6, release: { ...flop.release!, weeks: [{ gross: [50e6, 0, 0, 0, 0, 0] }] } } as unknown as Film;
+    for (let i = 0; i < 900; i++) learnFrom(s, hit);
+    expect(s.market.hindsight).toBeLessThan(1.3);
+  });
+  it('gives screens nobody wants to films that are playing, and never more than there are', () => {
+    const s = world('spread', 30);
+    const films = Object.values(s.films).filter((f) => f.stage === 'released');
+    const total = () => sum(films.map((f) => sum(f.release!.chainScreens)));
+    allocateScreens(s, films);
+    const shared = total();
+    // With every other film gone, the ones left spread out.
+    const few = films.slice(0, 4);
+    const crowd = sum(few.map((f) => sum(f.release!.chainScreens)));
+    allocateScreens(s, few);
+    expect(sum(few.map((f) => sum(f.release!.chainScreens)))).toBeGreaterThanOrEqual(crowd);
+    expect(shared).toBeLessThanOrEqual(sum(s.market.screens));
+    expect(checkInvariants(s)).toEqual([]);
   });
 });
 
