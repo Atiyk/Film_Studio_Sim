@@ -134,7 +134,7 @@ export function interest(s: GameState, t: Talent, f: Film, studio: Studio, c: Ch
   score += add(pull - stature * 0.25, 'Your studio can carry a name like theirs', 'Your studio is still small for someone at this level', 6) + stature * 0.25;
   if (f.script.drafts > 0) score += add((f.script.quality - 54) * 0.62 * (creative ? 1.2 : 1), 'Admires the script', 'Unconvinced by the script');
   if (f.script.originality > 0 && creative) score += add((f.script.originality - 52) * 0.2, 'Drawn to an original idea', 'Finds the idea familiar');
-  score += add(t.pref[genreIdx(f.genre)]! * 9, `Wants to make ${GENRE_DEFS[f.genre].label.toLowerCase()}`, `Not looking for ${GENRE_DEFS[f.genre].label.toLowerCase()}`);
+  score += add(t.pref[genreIdx(f.genre)]! * 9, `Enjoys working in ${GENRE_DEFS[f.genre].label.toLowerCase()}`, `Not looking for ${GENRE_DEFS[f.genre].label.toLowerCase()}`);
   if (c) {
     const role = c.importance === 'lead' ? 7 : c.importance === 'supporting' ? -t.fame * 0.12 : -t.fame * 0.42;
     score += add(role, 'It is a leading role', 'The part is too small');

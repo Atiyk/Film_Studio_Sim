@@ -5,14 +5,14 @@
 | Command | Covers | Last result |
 | --- | --- | --- |
 | `npm run typecheck`, `npm run lint` | Strict TypeScript, ESLint | Clean |
-| `npm test` | 170 engine and save tests, about three minutes | All pass |
-| `npm run e2e -- --trace off` | 21 scenarios in the production build, each at phone (390 x 844) and desktop (1280 x 860) | All 42 pass |
+| `npm test` | 215 engine and save tests in 16 files, about six minutes on a busy machine | All pass |
+| `npm run e2e -- --trace off` | 27 scenarios in the production build, each at phone (390 x 844) and desktop (1280 x 860) | All 54 pass |
 
 `npm run e2e` reuses a server already running on port 4173. If one is running, rebuild first or it will test old code.
 
-The engine tests check behavior, not only return values: a gifted unknown beats a famous average actor, money opens a bad film but cannot hold it, direct competition hurts more than unrelated competition, circuits book exactly the number agreed, a budget never grows unless the player raises it, exclusive people cannot be hired by anyone else, no research screen changes the game, a reloaded game continues identically, films do not get better every year, and every dollar of cash appears in the ledger.
+The engine tests check behavior, not only return values: a gifted unknown beats a famous average actor, money opens a bad film but cannot hold it, direct competition hurts more than unrelated competition, circuits book exactly the number agreed, a budget never grows unless the player raises it, exclusive people cannot be hired by anyone else, no research screen changes the game, a reloaded game continues identically, the best market research always matches the market, a department costs what it says, no rival is lost to bankruptcy, a concept never drops what the player chose, a rival bid is a real film with real money, films do not get better every year, and every dollar of cash appears in the ledger.
 
-The browser tests play whole workflows: a first romantic comedy from a blank page to its analysis, saved and reopened; a self-released film with an exact campaign and bargained theatres; a series with a roadmap; scouting and signing people; years of industry news, awards and changing demand; a delegated film with a distributor; a clash resolved by moving the shoot; and a run extension. Others cover export and import, a damaged save, a full disk, offline play, and the fit and control names of every screen in a new game and a later one.
+The browser tests play whole workflows: a first romantic comedy from a blank page to its analysis, saved and reopened; a self-released film with an exact campaign and bargained theatres; a series with a roadmap; scouting and signing people; years of industry news, awards and changing demand; a delegated film with a distributor; a clash resolved by moving the shoot; and a run extension. The newest cover the first-film guide, market research that shows words and no money, opening and canceling a department, the date picker, a film's profit and loss, and the trades in an empty and a busy industry. Others cover export and import, a damaged save, a full disk, offline play, and the fit and control names of every screen in a new game and a later one.
 
 ## Invariants
 
@@ -86,21 +86,25 @@ What these figures mean, and what falls short, is in [BALANCE.md](BALANCE.md).
 
 ## Player strategies
 
-Eight automated plans on 32 seeds: `npm run sim -- --bots --years 8 --runs 32`. Bigger starts: `npm run sim -- --bots --years 6 --runs 8 --stage established` (or `mini`, `major`). Results are in [BALANCE.md](BALANCE.md). The Easy and Hard starts were not run again after the last balance change.
+Eight automated plans on 32 seeds: `npm run sim -- --bots --years 8 --runs 32`, and 16 seeds with `--difficulty easy` and `--difficulty hard`. Bigger starts: `npm run sim -- --bots --years 6 --runs 8 --stage established` (or `mini`, `major`). Market research: `npx tsx scripts/research.ts 6 3`. Results are in [BALANCE.md](BALANCE.md).
+
+## Notices
+
+In nine automated careers, news about a rival's date near one of the player's films came 0 to 16 times in the last year. It never stops time. Notices of one film moving back and forth are at least three weeks apart.
 
 ## Size and speed
 
-Development machine with other work running, so these are on the slow side.
+One world on the development machine with other work running, so these are on the slow side.
 
 | | 10 years | 20 years | 30 years |
 | --- | --- | --- | --- |
-| One week, median / slowest | 28 / 79 ms | 28 / 74 ms | 37 / 250 ms |
-| State as text | 11.6 MB | 19.6 MB | 27.6 MB |
-| Saved file | 2.5 MB | 4.2 MB | 5.9 MB |
-| Packing / opening a save | 0.5 / 0.4 s | 0.7 / 0.5 s | 1.0 / 0.8 s |
+| One week, median / slowest | 47 / 102 ms | 50 / 214 ms | 50 / 316 ms |
+| State as text | 13.4 MB | 22.8 MB | 32.0 MB |
+| Saved file | 3.1 MB | 5.3 MB | 7.3 MB |
+| Packing / opening a save | 0.6 / 0.5 s | 0.9 / 0.8 s | 1.2 / 1.0 s |
 
-Opening any screen takes at most 111 ms on a desktop and 478 ms at phone size with the processor slowed four times. Next week takes 100 to 150 ms on a desktop and 250 to 700 ms on the slowed phone. In the industry runs, with four going at once, the slowest single week was 380 ms.
+In the industry runs, with four going at once, the slowest single week was 460 ms. Saves are about a fifth larger than in 0.3, because no company closes and each keeps making films. A save now waits for a pause of up to ten seconds in a long career, so it does not interrupt a click.
 
 ## Not covered
 
-Safari, Firefox, physical phones, real screen readers, and play by people other than the developer.
+Safari and Firefox were not available. Nor were physical phones, real screen readers, or play by people other than the developer.

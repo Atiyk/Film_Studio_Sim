@@ -65,7 +65,7 @@ function Overview() {
   // Only what applies. A studio with no debt or departments is not shown empty boxes for them.
   const facts: [string, React.ReactNode][] = [
     ...(result !== undefined && Math.abs(result) >= 1000 ? [[result >= 0 ? 'Profit this year' : 'Loss this year', <span key="r" className={profitTone(result)}>{signed(Math.round(result))}</span>] as [string, React.ReactNode]] : []),
-    ...(due > 0 ? [['Committed, next 12 months', usd(due)] as [string, React.ReactNode]] : []),
+    ...(due > 0 ? [['Owed on films in progress', usd(due)] as [string, React.ReactNode]] : []),
     ...(burn > 0 ? [['Departments, a year', usd(yearlyPayroll(s))] as [string, React.ReactNode]] : []),
     ...(owed > 0 ? [['Debt', usd(owed)] as [string, React.ReactNode]] : []),
   ];

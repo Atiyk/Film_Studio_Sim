@@ -38,7 +38,7 @@ export function MoneyTab({ f }: { f: Film }) {
         </div>
         <p className="small dim prose" style={{ marginTop: 8 }}>
           Only money already paid or received.
-          {p.owed > 0 && ` ${usd(p.owed)} more is due from distributors.`}
+          {p.owed >= 1000 && ` ${usd(p.owed)} more is due from distributors.`}
           {f.equity.share > 0 && ` Investors receive ${pct(f.equity.share, 1)} of the income.`}
           {f.library && !f.library.sold && f.library.paid < f.library.total && ` Home and television income is paid over ${BAL.ancillary.years} years.`}
         </p>
