@@ -4,7 +4,7 @@ Version 0.4.0. The full loop is playable, from concept to library, with no place
 
 ## Done
 
-- **World:** one shared start in Year 1, Week 1. 21 rival studios, six more distributors, about 690 people and 230 films already in the works, so that something opens in week one. No invented history.
+- **World:** one shared start in Year 1, Week 1. 21 rival studios, six more distributors, about 690 people and 228 films already in the works, so that something opens in week one. No invented history.
 - **Market:** demand for 8 genres, 41 themes and their pairs, worldwide and in 6 regions, that drifts over years. Six seasonal windows. Market research in words, as good as your Marketing department.
 - **Development:** original and generated concepts, characters with roles and relationships, reader reports, revisions, scripts and rights to buy. Ten presets, and a guide for the first film.
 - **People:** separate skill, fame and charisma, search and shortlist, three-offer talks, three kinds of long-term agreement, careers that rise and fade, chemistry from working together. Career phases, auditions, ways to search, and rivals who bid for the same people.
