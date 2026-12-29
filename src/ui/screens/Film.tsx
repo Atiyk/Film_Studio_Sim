@@ -150,7 +150,7 @@ function Overview({ f }: { f: Film }) {
         {f.awards.length > 0 && (
           <Section title="Awards"><ul className="panel rows">{f.awards.map((a, i) => <li key={i} className="item" style={{ minHeight: 44 }}><span className={a.won ? 'warn' : 'dimmer'}><Icon name="award" size={18} /></span><span className="grow">{a.category}{a.talentId !== null && !isDoc(f) && s.talent[a.talentId] ? <span className="small dim">, {s.talent[a.talentId]!.name}</span> : null}</span><span className="small dim">{a.won ? 'Won' : 'Nominated'}, {showName(a.show)}, {yearText(a.year)}</span></li>)}</ul></Section>
         )}
-        {mine && f.incidents.length > 0 && <Section title="During production"><ul className="panel rows">{f.incidents.slice(-6).reverse().map((x, i) => <li key={i} className="pad" style={{ paddingBlock: 9 }}>{x.text}<span className="small dimmer"> {dateShort(s, x.week)}</span></li>)}</ul></Section>}
+        {mine && f.incidents.length > 0 && <Section title={isOut(f) ? 'The story so far' : 'During production'}><ul className="panel rows">{f.incidents.slice(-6).reverse().map((x, i) => <li key={i} className="pad" style={{ paddingBlock: 9 }}>{x.text}<span className="small dimmer"> {dateShort(s, x.week)}</span></li>)}</ul></Section>}
         {mine && f.stage === 'abandoned' && <Note>{player(s).name} gave up on this film. {filmCost(f) > 0 && `${usd(filmCost(f))} was spent.`}</Note>}
       </div>
     </div>
