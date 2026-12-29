@@ -4,7 +4,7 @@ import { GENRE_DEFS } from '../config/genres';
 import { CHAINS_BY_REGION, NR, REGIONS } from '../config/regions';
 import { activeFilms, bumpRel, chainId, isPublic, newId, news, productionCost, relValue, rngFor, sum, vec } from '../core';
 import { clamp, noise01, noiseN, type Rng } from '../rng';
-import type { Deal, DealTerms, DistributionOffer, Distributor, ExhibitionOffer, Film, GameState, Release, ReleaseType } from '../types';
+import type { Deal, DealTerms, DistributionOffer, Distributor, ExhibitionOffer, Film, GameState, RegionBooking, Release, ReleaseType } from '../types';
 import { forecast, formatCap, marketHeat, payProducer, seasonDemand, splitAcrossCircuits } from './boxoffice';
 import { genreIdx, overlap, roundMoney, seasonBoost, segmentAppeal } from './filmmath';
 import { awarenessFrom, baseAwareness, combineAwareness, dealFor, effectiveSpend, autoMix, interestFor, leadWeeks, makeCampaign, partnerEdge, SERIOUS } from './marketing';
@@ -501,31 +501,39 @@ export function rebooking(s: GameState, f: Film, week: number): { region: number
 /** Films whose commitment has ended face the circuits again. Returns films whose run is over everywhere. */
 export function reviewRuns(s: GameState, running: Film[], askPlayer: (f: Film, r: number, screens: number, weeks: number) => void): Film[] {
   const E = BAL.exhibition;
-  const done: Film[] = [];
+  const due: { f: Film; b: RegionBooking; busy: number }[] = [];
   for (const f of running) {
+    const last = f.release!.weeks[f.release!.weeks.length - 1]!;
+    for (const b of f.release!.bookings) if (!b.closed && s.week + 1 >= b.until) due.push({ f, b, busy: last.screens[b.region]! > 0 ? last.tickets[b.region]! / last.screens[b.region]! : 0 });
+  }
+  // The fullest rooms are renewed first.
+  due.sort((x, y) => y.busy - x.busy || x.f.id - y.f.id || x.b.region - y.b.region);
+  for (const { f, b } of due) {
     const rel = f.release!;
     const last = rel.weeks[rel.weeks.length - 1]!;
-    for (const b of rel.bookings) {
-      if (b.closed || s.week + 1 < b.until) continue;
-      const r = b.region;
-      const screens = last.screens[r]!;
-      const per = screens > 0 ? last.tickets[r]! / 7 / screens : 0;
-      const talk = rel.swell[r]!;
-      const trend = clamp(0.62 + (f.reception!.audience - 6) * 0.09 + talk * 0.1, 0.3, 1.05);
-      if (per * trend < E.dropTickets || last.gross[r]! < BAL.boxOffice.minRunGross * (r === 0 ? 1 : 0.4) || s.week - rel.week > 26 + Math.max(0, talk) * 14) {
-        b.closed = true;
-        continue;
-      }
-      const hot = per * trend > E.targetTickets * 1.05;
-      const weeks = per * trend > E.targetTickets * 0.6 ? 2 : 1;
-      const next = Math.max(E.minScreens, Math.round(clamp((per * trend) / E.targetTickets, 0.35, hot ? 2.6 : 1) * screens));
-      if (rel.selfReleased.includes(r) && !dealFor(f, r) && s.studios[f.studioId]!.isPlayer && !f.delegate.release) {
-        if (!s.exhibitionOffers.some((o) => o.filmId === f.id && o.region === r && o.kind === 'extension' && (o.status === 'open' || o.status === 'final'))) askPlayer(f, r, next, weeks + 1);
-      } else extendRun(s, f, r, next, weeks, s.week + 1);
+    const r = b.region;
+    const screens = last.screens[r]!;
+    const per = screens > 0 ? last.tickets[r]! / 7 / screens : 0;
+    const talk = rel.swell[r]!;
+    const trend = clamp(0.62 + (f.reception!.audience - 6) * 0.09 + talk * 0.1, 0.3, 1.05);
+    if (per * trend < E.dropTickets || last.gross[r]! < BAL.boxOffice.minRunGross * (r === 0 ? 1 : 0.4) || s.week - rel.week > 26 + Math.max(0, talk) * 14) {
+      b.closed = true;
+      continue;
     }
-    if (rel.bookings.every((b) => b.closed)) done.push(f);
+    const hot = per * trend > E.targetTickets * 1.05;
+    const weeks = per * trend > E.targetTickets * 0.6 ? 2 : 1;
+    const next = Math.max(E.minScreens, Math.round(clamp((per * trend) / E.targetTickets, 0.35, hot ? 2.6 : 1) * screens));
+    if (rel.selfReleased.includes(r) && !dealFor(f, r) && s.studios[f.studioId]!.isPlayer && !f.delegate.release) {
+      if (!s.exhibitionOffers.some((o) => o.filmId === f.id && o.region === r && o.kind === 'extension' && (o.status === 'open' || o.status === 'final'))) askPlayer(f, r, next, weeks + 1);
+      continue;
+    }
+    // Only a minimum is promised, and never most of what is left, so one renewal cannot shut out a film people still want. The rest follows ticket sales.
+    const room = (w: number) => Math.round(screensOpen(s, f, r, s.week + 1, w) * E.renewal);
+    const floor = Math.max(E.minScreens, Math.floor(next * E.guaranteeFloor));
+    const w = weeks > 1 && room(weeks) < floor ? 1 : weeks;
+    extendRun(s, f, r, Math.min(floor, Math.max(E.minScreens, room(w))), w, s.week + 1, Infinity);
   }
-  return done;
+  return running.filter((f) => f.release!.bookings.every((b) => b.closed));
 }
 export function extendRun(s: GameState, f: Film, r: number, screens: number, weeks: number, from: number, floor = Math.floor(screens * BAL.exhibition.guaranteeFloor)): void {
   const rel = f.release!;
@@ -540,7 +548,8 @@ export function extendRun(s: GameState, f: Film, r: number, screens: number, wee
   }
   CHAINS_BY_REGION[r]!.forEach((c, i) => (rel.promised[c] = split[i]!));
   b.base = got;
-  b.fullWeek = from;
+  // Agreed terms are met in full in the first week. A bare minimum is topped up by demand from the start.
+  b.fullWeek = floor === Infinity ? from - 1 : from;
   b.until = from + weeks;
   b.floor = Math.min(got, floor);
 }

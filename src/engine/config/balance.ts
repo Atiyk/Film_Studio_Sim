@@ -172,7 +172,9 @@ export const BAL = {
     /** How far a playing film may spread into screens nobody else wants. */
     spread: 2.2,
     /** Share of its screens a circuit never promises to films that have yet to open, so films already playing can stay. */
-    holdover: 0.05,
+    holdover: 0.1,
+    /** Most of the screens still free that one renewed run may be promised. It plays on more when tickets justify it. */
+    renewal: 0.35,
     guaranteeFloor: 0.55,
     /** A circuit wants to clear this many tickets per screen per day before giving a film more room. */
     targetTickets: 105,

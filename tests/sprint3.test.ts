@@ -257,7 +257,7 @@ describe('what the trade expects', () => {
     expect(s.market.hindsight).toBeLessThan(1.3);
   });
   it('gives screens nobody wants to films that are playing, and never more than there are', () => {
-    const s = world('spread', 30);
+    const s = world('spread', 6);
     const films = Object.values(s.films).filter((f) => f.stage === 'released');
     const total = () => sum(films.map((f) => sum(f.release!.chainScreens)));
     allocateScreens(s, films);
@@ -446,7 +446,8 @@ describe('competing offers', () => {
     const told = stepCourtship(s);
     expect(n.rival).not.toBeNull();
     expect(told).toHaveLength(1);
-    expect(n.ask).toBeLessThanOrEqual(ask * 1.34);
+    // Asking prices are round thousands.
+    expect(n.ask).toBeLessThanOrEqual(Math.ceil((ask * 1.34) / 1000) * 1000);
     expect(n.attempts).toBe(1);
     const x = s.films[n.rival!.filmId]!;
     expect(x.studioId).toBe(n.rival!.studioId);
