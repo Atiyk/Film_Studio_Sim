@@ -1,4 +1,3 @@
-import { BAL } from './config/balance';
 import canon from './data/world.json' with { type: 'json' };
 import { diverge } from './gen/canon';
 import { Rng, seedState } from './rng';
@@ -8,12 +7,10 @@ import { advanceWeek } from './tick';
 import type { GameState } from './types';
 
 /** The shared starting world: Year 1, week 1, before anyone has founded a new studio. */
-export function industry(seed: string, difficulty: GameState['difficulty'] = 'standard'): GameState {
+export function industry(seed: string, difficulty: GameState['difficulty'] = 'normal'): GameState {
   const s = JSON.parse(JSON.stringify(canon)) as GameState;
   s.difficulty = difficulty;
-  // Difficulty changes how well rivals read the business. It does not change who or what exists.
-  const k = BAL.difficulty[difficulty].aiSkill / BAL.difficulty.standard.aiSkill;
-  for (const st of Object.values(s.studios)) st.ai!.skill = Math.min(1.05, Math.round(st.ai!.skill * k * 1000) / 1000);
+
   diverge(s, seed);
   return s;
 }

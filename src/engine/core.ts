@@ -2,7 +2,7 @@ import { BAL } from './config/balance';
 import { weekOfYear, yearIndex } from './config/calendar';
 import { REGIONS, type RegionVec } from './config/regions';
 import { Rng, type StreamName } from './rng';
-import type { CostSheet, Film, GameState, LedgerEntry, NewsItem, Relation, Studio, Talent } from './types';
+import type { CostSheet, Film, GameState, LedgerKind, NewsItem, Relation, Studio, Talent } from './types';
 
 export const rngFor = (s: GameState, stream: StreamName) => new Rng(s.rng[stream]);
 export const newId = (s: GameState) => s.nextId++;
@@ -49,9 +49,12 @@ export function bumpRel(s: GameState, a: number, b: number, dv: number, together
 
 // ---------------------------------------------------------------- money
 
-export function book(s: GameState, studio: Studio, amount: number, label: string, kind: LedgerEntry['kind'], film?: Film): void {
+/** Money that changes who the studio owes, not how it is doing. Never counted as revenue or cost. */
+export const CAPITAL: readonly LedgerKind[] = ['equity', 'loan', 'finance'];
+export function book(s: GameState, studio: Studio, amount: number, label: string, kind: LedgerKind, film?: Film): void {
   if (!amount) return;
   amount = Math.round(amount);
+  const before = studio.cash;
   studio.cash += amount;
   const year = calendarYear(s);
   let y = studio.yearly[studio.yearly.length - 1];
@@ -59,10 +62,17 @@ export function book(s: GameState, studio: Studio, amount: number, label: string
     y = { year, revenue: 0, costs: 0, films: 0, gross: 0, cash: studio.cash };
     studio.yearly.push(y);
   }
-  if (amount > 0) y.revenue += amount;
-  else y.costs -= amount;
+  if (!CAPITAL.includes(kind)) {
+    if (amount > 0) y.revenue += amount;
+    else y.costs -= amount;
+  }
   y.cash = studio.cash;
   if (!studio.isPlayer) return;
+  const quarter = Math.min(4, Math.floor((woy(s.week) - 1) / 13) + 1);
+  let q = s.books[s.books.length - 1];
+  if (!q || q.year !== year || q.quarter !== quarter) s.books.push((q = { year, quarter, open: before, close: before, flows: {} }));
+  q.flows[kind] = (q.flows[kind] ?? 0) + amount;
+  q.close = studio.cash;
   // Merge repeated weekly entries so the ledger stays readable.
   for (let i = s.ledger.length - 1; i >= 0 && s.ledger[i]!.week === s.week; i--) {
     const e = s.ledger[i]!;
@@ -74,7 +84,7 @@ export function book(s: GameState, studio: Studio, amount: number, label: string
   s.ledger.push({ week: s.week, amount, label, kind, ...(film ? { filmId: film.id } : {}) });
 }
 
-const COST_LABEL: Record<keyof CostSheet, [string, LedgerEntry['kind']]> = {
+const COST_LABEL: Record<keyof CostSheet, [string, LedgerKind]> = {
   rights: ['Rights', 'rights'],
   development: ['Script development', 'talent'],
   talent: ['Talent fees', 'talent'],
@@ -108,14 +118,35 @@ export function receive(s: GameState, film: Film, amount: number, kind: 'theatri
   if (film.equity.share > 0) {
     const cut = Math.round(amount * film.equity.share);
     film.investorPaid += cut;
-    book(s, studio, -cut, 'Investor share', 'finance', film);
+    book(s, studio, -cut, 'Investor share', 'payout', film);
+  }
+  // Talent with a share of the profit is paid as soon as there is one.
+  if (film.backend.length) {
+    const due = Math.floor(backendShare(film) * Math.max(0, filmProfit(film) + film.backendPaid)) - film.backendPaid;
+    if (due > 0) {
+      film.backendPaid += due;
+      book(s, studio, -due, 'Talent profit share', 'participation', film);
+    }
   }
 }
-/** Profit to the studio: receipts and investor money in, every cost and investor payout out. */
-export const filmProfit = (f: Film) => f.receipts + f.equity.amount - f.investorPaid - filmCost(f);
+/** Profit to the studio: its part of the receipts less its part of every cost. Investors carry the rest of both. */
+/** The week the public could first see a film, in theatres or at home. Before that, the week work on it began. */
+export const outWeek = (f: Film): number => f.release?.week ?? (f.digitalOnly ? (f.reception?.history[0]?.week ?? f.library?.start) : undefined) ?? f.created;
+/** Profit promised to people who signed. An offer someone never took costs nothing. */
+export const backendShare = (f: Film) => sum(f.backend.filter((b) => f.directorId === b.talentId || f.characters.some((c) => c.actorId === b.talentId)).map((b) => b.pct));
+export const filmProfit = (f: Film) => f.receipts + f.equity.amount - f.investorPaid - f.backendPaid - filmCost(f);
 
+/** Home income still to come from finished films, before investors take their part. */
+export const libraryLeft = (f: Film) => (f.library ? Math.max(0, f.library.total - f.library.paid) * (1 - f.equity.share) : 0);
+/** What lenders will cover: standing, plus part of the library income the player already has under contract. */
 export function creditLimit(s: GameState, studio: Studio): number {
-  const d = BAL.difficulty[s.difficulty];
-  return Math.round((BAL.finance.creditBase + (studio.commercial * 1.2 + studio.prestige * 0.6) * BAL.finance.creditPerReputation * (1 + studio.commercial / 25)) * (studio.isPlayer ? d.credit : 1));
+  const F = BAL.finance;
+  const standing = F.creditBase + (studio.commercial * 1.2 + studio.prestige * 0.6) * F.creditPerReputation * (1 + studio.commercial / 25);
+  if (!studio.isPlayer) return Math.round(standing);
+  let library = 0;
+  for (const f of Object.values(s.films)) if (f.studioId === studio.id && f.library) library += libraryLeft(f);
+  // Bank loans use up the same trust. A rescue is priced on its own.
+  const owed = sum(s.loans.filter((l) => l.kind === 'bank').map((l) => l.balance));
+  return Math.max(0, Math.round((standing + library * F.library) * BAL.difficulty[s.difficulty].credit - owed));
 }
 export const spendable = (s: GameState, studio: Studio) => studio.cash + creditLimit(s, studio);

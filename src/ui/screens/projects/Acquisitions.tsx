@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ARM_COST, bidForFilm, filmValuation, withdrawBid } from '../../../engine/commands';
+import { bidForFilm, filmValuation, withdrawBid } from '../../../engine/commands';
 import { REGIONS } from '../../../engine/config/regions';
 import { player, spendable } from '../../../engine/core';
 import { canAcquire } from '../../../engine/systems/filmMarket';
@@ -11,37 +11,31 @@ import { dateShort, pct, plural, usd } from '../../format';
 import { FilmLink, genreName, StudioLink } from '../../lib';
 import { href } from '../../router';
 import { act, useGame } from '../../store';
-import { NewsList } from '../Studio';
 
-/** Things other people are selling: finished films, whole series and stories. */
-export function Deals() {
+/** Finished films and whole series that other people are selling. */
+export function Acquisitions() {
   const { s } = useGame();
   const [bid, setBid] = useState<Film | null>(null);
   const can = canAcquire(s);
   const films = s.filmMarket.flatMap((m) => (s.films[m.filmId]?.stage === 'finished' ? [{ m, f: s.films[m.filmId]! }] : []));
-  const scripts = s.propertyOffers.filter((o) => o.status === 'open' || o.status === 'final').length;
-  const recent = s.news.filter((n) => n.kind === 'deal' || n.kind === 'franchise').slice(-12).reverse();
+  const lists = s.listings.filter((l) => l.expires >= s.week);
   return (
-    <div className="two">
-      <div className="stack s28">
-        <Section title="Finished films looking for a distributor">
-          <div className="panel rows">
-            {!can && <Empty title="Producers want a distributor" action={<LinkButton to={href('studio')}>Your studio</LinkButton>}>Once your studio has its own distribution arm, independent producers bring you finished films to bid on. Opening one takes a commercial reputation of 30 and {usd(ARM_COST)}.</Empty>}
-            {can && films.map(({ m, f }) => <div key={f.id} className="item"><Poster f={f} width={44} /><span className="grow"><FilmLink f={f} /><span className="small dim" style={{ display: 'block' }}>{genreName(f)}, {s.studios[f.studioId]!.name}. CriticWire {f.reception?.critics ?? '-'}%</span><span className="small dim" style={{ display: 'block' }}>{m.bid ? `You bid ${usd(m.bid.minimumGuarantee)} guaranteed. ` : ''}They decide {dateShort(s, m.closes)}</span></span><Button small kind={m.bid ? '' : 'primary'} onClick={() => setBid(f)}>{m.bid ? 'Change bid' : 'Bid'}</Button></div>)}
-            {can && !films.length && <Empty title="Nothing on offer this week">Independent producers show a finished film to buyers for three weeks after the first reviews.</Empty>}
-          </div>
-        </Section>
-        <Section title="Series for sale">
-          <div className="panel rows">
-            {s.listings.filter((l) => l.expires >= s.week).map((l) => { const fr = s.franchises[l.franchiseId]!; return <a key={l.id} className="item" href={href('series', fr.id)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{fr.name}</span><span className="small dim">{plural(fr.films.length, 'film')}, popularity {Math.round(fr.popularity)}. {l.sellerId === s.playerId ? 'Listed by you.' : l.why}</span></span><span className="num strong">{usd(l.ask)}</span><Icon name="right" size={16} /></a>; })}
-            {!s.listings.some((l) => l.expires >= s.week) && <Empty title="No series on the market">Studios sell when they need money or have let a series sleep. You can also make an approach from any series page.</Empty>}
-          </div>
-        </Section>
-        <Section title="Scripts, books and remake rights"><a className="panel item" href={href('projects', 'desk')}><Icon name="news" /><span className="grow">{scripts ? `${plural(scripts, 'offer')} on your desk` : 'Nothing on your desk right now'}</span><Icon name="right" size={16} /></a></Section>
-      </div>
-      <Section title="Recent deals"><NewsList items={recent} /></Section>
+    <>
+      <Section title="Franchises for sale">
+        <div className="panel rows">
+          {lists.map((l) => { const fr = s.franchises[l.franchiseId]!; return <a key={l.id} className="item" href={href('series', fr.id)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{fr.name}</span><span className="small dim">{plural(fr.films.length, 'film')}, awareness {Math.round(fr.awareness)}. {l.sellerId === s.playerId ? 'Listed by you.' : l.why}</span></span><span className="num strong">{usd(l.ask)}</span><Icon name="right" size={16} /></a>; })}
+          {!lists.length && <Empty title="No franchises on the market">You can also approach the owner from any franchise page.</Empty>}
+        </div>
+      </Section>
+      <Section title="Finished films looking for a distributor">
+        <div className="panel rows">
+          {!can && <Empty title="Producers want a distributor" action={<LinkButton to={href('studio', 'team')}>Distribution arm</LinkButton>}>With its own distribution arm the studio can bid on finished films from other producers.</Empty>}
+          {can && films.map(({ m, f }) => <div key={f.id} className="item"><Poster f={f} width={44} /><span className="grow"><FilmLink f={f} /><span className="small dim" style={{ display: 'block' }}>{genreName(f)}, {s.studios[f.studioId]!.name}. CriticWire {f.reception?.critics ?? '-'}%</span><span className="small dim" style={{ display: 'block' }}>{m.bid ? `You bid ${usd(m.bid.minimumGuarantee)} guaranteed. ` : ''}They decide {dateShort(s, m.closes)}</span></span><Button small kind={m.bid ? '' : 'primary'} onClick={() => setBid(f)}>{m.bid ? 'Change bid' : 'Bid'}</Button></div>)}
+          {can && !films.length && <Empty title="Nothing on offer this week">Producers show a finished film to buyers for three weeks after the first reviews.</Empty>}
+        </div>
+      </Section>
       {bid && <Bid f={bid} onClose={() => setBid(null)} />}
-    </div>
+    </>
   );
 }
 function Bid({ f, onClose }: { f: Film; onClose: () => void }) {

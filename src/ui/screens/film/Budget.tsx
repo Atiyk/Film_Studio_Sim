@@ -11,6 +11,7 @@ import { Icon } from '../../components/Icon';
 import { Button, Check, Confirm, cx, KV, Meter, MoneyInput, Note, Section, Slider } from '../../components/ui';
 import { dateShort, exact, pct, usd, weeks } from '../../format';
 import { act, useGame } from '../../store';
+import { Moments } from './Campaign';
 import { Notes } from './Notes';
 
 const grade = (x: number) => (x >= 84 ? 'Lavish' : x >= 74 ? 'Comfortable' : x >= 62 ? 'Enough' : x >= 45 ? 'Tight' : 'Threadbare');
@@ -125,6 +126,7 @@ function Making({ f }: { f: Film }) {
             </div>
           </Section>
         )}
+        {making && <Moments f={f} />}
         {making && (
           <Section title="Producer">
             <div className="panel pad"><Check label="Let my producer handle problems" note="Disputes, injuries, overruns and test screenings on this film are settled without asking you." checked={f.delegate.production} onChange={(production) => act((g) => setDelegation(g, f.id, { production }))} /></div>

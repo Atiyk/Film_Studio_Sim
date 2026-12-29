@@ -5,13 +5,13 @@ import type { ConceptPrefs } from '../src/engine/gen/concept';
 import { announce, autoBook } from '../src/engine/systems/distribution';
 import { makeCampaign, refreshInterest } from '../src/engine/systems/marketing';
 import { criticsScreening } from '../src/engine/systems/reception';
-import type { Angle, Craft, Film, GameState, Talent } from '../src/engine/types';
+import type { Angle, Craft, Film, GameState, Talent, ReleaseType } from '../src/engine/types';
 
 const worlds = new Map<string, string>();
 /** A fresh copy of a generated world. Worlds are built once per seed and file. */
 export function world(seed = 'test', historyYears = 2): GameState {
   const key = `${seed}:${historyYears}`;
-  if (!worlds.has(key)) worlds.set(key, JSON.stringify(newGame({ seed, studioName: 'Test Pictures', color: '#2f43c4', mark: 0, difficulty: 'standard', historyYears })));
+  if (!worlds.has(key)) worlds.set(key, JSON.stringify(newGame({ seed, studioName: 'Test Pictures', color: '#2f43c4', mark: 0, difficulty: 'normal', historyYears })));
   return JSON.parse(worlds.get(key)!) as GameState;
 }
 export const copy = (s: GameState) => JSON.parse(JSON.stringify(s)) as GameState;
@@ -38,6 +38,7 @@ export interface Lab {
   angle?: Angle;
   week: number;
   regions?: number[];
+  type?: ReleaseType;
 }
 /** Puts a finished film with known qualities into a release slot, through the same code every studio uses. */
 export function lab(s: GameState, o: Lab): Film {
@@ -58,6 +59,7 @@ export function lab(s: GameState, o: Lab): Film {
   criticsScreening(s, f);
   if (o.critics !== undefined) f.reception!.critics = o.critics;
   refreshInterest(s, f);
+  if (o.type) f.releaseType = o.type;
   const regions = o.regions ?? [0, 1, 2, 3, 4, 5];
   announce(s, f, o.week).selfReleased = regions;
   f.campaign = makeCampaign(s, f, o.marketing, regions, o.week - s.week);

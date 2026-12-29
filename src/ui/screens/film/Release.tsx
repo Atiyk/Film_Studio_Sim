@@ -18,6 +18,7 @@ import { dateShort, exact, num, pct, plural, usd, weeks } from '../../format';
 import { FilmLink, genreName, Mark } from '../../lib';
 import { act, useGame } from '../../store';
 import { Counter } from '../Report';
+import { Brief, Format, FORMATS, Moments } from './Campaign';
 import { CampaignLog, Forecasts, range, TrackingCharts } from './Forecasts';
 
 const live = (o: { status: string }) => o.status === 'open' || o.status === 'final';
@@ -100,7 +101,7 @@ function Deals({ f }: { f: Film }) {
         {f.deals.map((d) => (
           <div key={d.distributorId} className="pad stack s8">
             <div className="row between base"><h3>{s.distributors[d.distributorId]!.name}</h3><span className="tag good">Signed</span></div>
-            <KV items={[['Territories', names(d.regions)], ['Fee', pct(d.feePct, 1)], ['Marketing they pay for', usd(d.marketing)], d.minimumGuarantee > 0 && ['Guarantee, already paid', usd(d.minimumGuarantee)], ['Release date', d.timing === 'distributor' ? 'They choose' : 'You choose']]} />
+            <KV items={[['Territories', names(d.regions)], ['Fee', pct(d.feePct, 1)], ['Marketing they pay for', usd(d.marketing)], d.minimumGuarantee > 0 && ['Guarantee, already paid', usd(d.minimumGuarantee)], ['Opens', FORMATS[d.format].label], ['Release date', d.timing === 'distributor' ? 'They choose' : 'You choose']]} />
           </div>
         ))}
       </div>
@@ -121,7 +122,7 @@ function Offer({ f, o, net, gross, home, best }: { f: Film; o: DistributionOffer
         <div className="grow"><h3 style={{ fontSize: 17 }}>{d.name}</h3><div className="small dim">{names(t.regions)}. Until {dateShort(s, o.expires)}</div></div>
         {best && <span className="tag accent">Best expected return</span>}
       </div>
-      <KV items={[['Guarantee, paid on signing', t.minimumGuarantee ? usd(t.minimumGuarantee) : 'None'], ['Their fee', pct(t.feePct, 1)], ['Marketing they put in', usd(t.marketing)], ['Theatres they aim for', `${num(sum(t.reach))} screens`], ['Release date', t.timing === 'distributor' ? 'They choose' : 'You choose'], ['They hold the rights', `${t.rightsYears} years`], ['Estimate from theatres', usd(net)], ['Estimate from home release', usd(home)], ['Trade estimate reaching you', usd(net + home), 'total']]} />
+      <KV items={[['Guarantee, paid on signing', t.minimumGuarantee ? usd(t.minimumGuarantee) : 'None'], ['Their fee', pct(t.feePct, 1)], ['Marketing they put in', usd(t.marketing)], ['Theatres they aim for', `${num(sum(t.reach))} screens, ${FORMATS[t.format].label.toLowerCase()}`], ['Release date', t.timing === 'distributor' ? 'They choose' : 'You choose'], ['They hold the rights', `${t.rightsYears} years`], ['Estimate from theatres', usd(net)], ['Estimate from home release', usd(home)], ['Trade estimate reaching you', usd(net + home), 'total']]} />
       <p className="small dim">Estimate assumes {usd(gross)} at the box office. From theatres, they keep their fee, then recover {t.recoupPct >= 1 ? 'all' : pct(t.recoupPct)} of the marketing, before anything beyond the guarantee reaches you. Real results often land at half or double.</p>
       {o.note && <Note tone="good">{o.note}</Note>}
       <div className="actions">
@@ -173,6 +174,7 @@ function SelfRelease({ f }: { f: Film }) {
       <Section title={sold ? 'Release date' : 'Release it yourself'}>
         <div className="panel pad stack">
           {!sold && <p className="dim">You pay for the campaign and the bookings, and keep the full distributor's share. You can do this in any territory you have not sold.{advice && advice.receipts > 0 && ` For ${own.length ? 'the territories below' : 'everything unsold'}, the trade would spend about ${usd(advice.marketing)} and expect ${usd(advice.receipts)} back from theatres. Home release comes on top.`}</p>}
+          {!sold && <Format f={f} />}
           <div className="row between wrap"><div><div className="small dim">Opening</div><div className="strong" style={{ fontSize: 18 }}>{rel ? dateShort(s, rel.week) : 'No date yet'}</div></div>{!boss ? <Button kind={rel ? '' : 'primary'} icon="calendar" onClick={() => setPick(true)}>{rel ? 'Change date' : 'Pick a date'}</Button> : <span className="small dim">Set by your distributor</span>}</div>
           {rel && !sold && (
             <fieldset className="stack s4">
@@ -183,6 +185,7 @@ function SelfRelease({ f }: { f: Film }) {
           )}
         </div>
       </Section>
+      <Moments f={f} />
       {rel && own.length > 0 && <CampaignEditor f={f} own={own} advised={advice?.marketing ?? 0} />}
       {rel && own.length > 0 && f.campaign && <Circuits f={f} own={own} />}
       {rel && <Forecasts f={f} />}
@@ -259,6 +262,7 @@ const hype = (f: Film) => { const x = f.awareness[0] * (0.4 + f.interest[0] * 2)
 function CampaignEditor({ f, own, advised }: { f: Film; own: number[]; advised: number }) {
   const { s } = useGame();
   const [deep, setDeep] = useState(false);
+  const [team, setTeam] = useState(false);
   const c = f.campaign;
   const cash = spendable(s, player(s));
   const theirs = sum(f.deals.map((d) => d.marketing));
@@ -266,7 +270,7 @@ function CampaignEditor({ f, own, advised }: { f: Film; own: number[]; advised: 
     const start = neat(Math.max(60_000, Math.min(advised || 200_000, Math.max(60_000, cash * 0.8))));
     return (
       <Section title="Campaign">
-        <div className="panel pad stack"><p className="dim">Few people will hear about the film unless you tell them. Circuits also want to see a plan.</p><div><Button kind="primary" onClick={() => act((g) => setCampaign(g, f.id, { budget: start, angle: adviseAngle(g, f), mix: suggestedMix(g, f, start), holdback: 0.12 }))}>Plan a campaign from {usd(start)}</Button></div></div>
+        <div className="panel pad stack"><p className="dim">Few people will hear about the film unless you tell them. Circuits also want to see a plan. Give your team a brief, or set every part yourself.</p><Brief f={f} most={cash} /><div><Button kind="primary" onClick={() => act((g) => setCampaign(g, f.id, { budget: start, angle: adviseAngle(g, f), mix: suggestedMix(g, f, start), holdback: 0.12 }))}>Plan it myself from {usd(start)}</Button></div></div>
       </Section>
     );
   }
@@ -285,12 +289,13 @@ function CampaignEditor({ f, own, advised }: { f: Film; own: number[]; advised: 
   return (
     <Section title="Campaign">
       <div className="stack">
-        <div className="panel pad stack">
+        {(f.delegate.marketing || team) && <div className="panel pad"><Brief f={f} most={cash} /></div>}
+        {f.delegate.marketing ? <div className="panel pad"><KV items={[['Planned spend', usd(mine)], ['Spent so far', usd(c.spent)], ['Selling it on', ANGLES[c.angle].label], ['Held back for after opening', pct(c.holdback)]]} /></div> : <div className="panel pad stack">
           <MoneyInput label="Your campaign budget" value={Math.round(mine)} min={20_000} max={Math.max(mine, 20_000, Math.floor(cash))} onChange={(budget) => set({ budget })} hint={`${c.spent > 0 ? `${usd(c.spent)} already spent. ` : ''}Runs about ${weeks(lead)} before opening.${f.release!.week - s.week < lead - 2 ? ' There is less time than that, so money will go out fast.' : ''}`} />
           <Select label="Sell it on" value={c.angle} onChange={(angle: Angle) => set({ angle })} options={fits.map(({ a, fit }) => ({ id: a, label: `${ANGLES[a].label}${fit >= 0.7 ? ' (true to the film)' : fit < 0.4 ? ' (a stretch)' : ''}` }))} hint={ANGLES[c.angle].note} />
           {c.mismatch > 0.35 && <Note tone="warn">The film is not really this. More people may come, and more of them will feel misled.</Note>}
           <Slider label="Held back for after opening" value={c.holdback} min={0} max={0.5} step={0.01} onChange={(holdback) => set({ holdback })} show={pct} />
-          <div><Button small kind="quiet" onClick={() => setDeep(!deep)}><Icon name={deep ? 'up' : 'down'} size={16} />Channels and regions</Button></div>
+          <div className="actions"><Button small kind="quiet" onClick={() => setDeep(!deep)}><Icon name={deep ? 'up' : 'down'} size={16} />Channels and regions</Button><Button small kind="quiet" onClick={() => setTeam(!team)}><Icon name={team ? 'up' : 'down'} size={16} />Give it to my team</Button></div>
           {deep && (
             <div className="stack">
               <div className="row between"><h3>Channels</h3><Button small onClick={() => set({ mix: suggestedMix(s, f, mine) })}>Use the suggested mix</Button></div>
@@ -299,7 +304,7 @@ function CampaignEditor({ f, own, advised }: { f: Film; own: number[]; advised: 
               {own.length > 1 && <><h3>Regions</h3>{own.map((r) => <Slider key={r} label={REGIONS[r]!.name} value={Math.round((weights[r]! / (sum(weights) || 1)) * 100)} min={0} max={100} onChange={(x) => { const rest = sum(own.filter((k) => k !== r).map((k) => weights[k]!)); const k = rest > 0 ? (100 - x) / rest : 0; set({ regions: REGIONS.map((_, q) => (q === r ? x : own.includes(q) ? weights[q]! * k : 0)) }); }} show={(x) => `${x}%, ${usd((x / 100) * mine)}`} />)}</>}
             </div>
           )}
-        </div>
+        </div>}
         <div className="panel">
           <Table label="Campaign outlook by region" rows={own} id={(r) => r} columns={[
             { id: 'r', label: 'Territory', left: true, show: (r) => REGIONS[r]!.name },
@@ -376,6 +381,7 @@ function Dated({ f }: { f: Film }) {
         </div>
         {f.campaign && <p className="small dim" style={{ marginTop: 8 }}>Campaign: {usd(f.campaign.spent)} of {usd(f.campaign.budget)} spent, selling {ANGLES[f.campaign.angle].label.toLowerCase()}.</p>}
       </Section>
+      <Moments f={f} />
       <TrackingCharts f={f} />
       <Forecasts f={f} />
       <CampaignLog f={f} />

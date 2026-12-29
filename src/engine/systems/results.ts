@@ -6,7 +6,7 @@ import { clamp } from '../rng';
 import type { Deal, Film, GameState, Studio } from '../types';
 import { payProducer } from './boxoffice';
 import { deactivate } from './film';
-import { genreIdx, regionShare } from './filmmath';
+import { castFame, genreIdx, productionNeeds, regionShare } from './filmmath';
 import { canFound, foundFranchise, franchiseResult } from './franchise';
 import { noteResult } from './market';
 import { careerEffects } from './talent';
@@ -33,7 +33,7 @@ export function studioResult(s: GameState, f: Film): void {
   const rec = f.reception!;
   const gross = sum(f.gross);
   const cost = Math.max(1, filmCost(f));
-  const outlook = f.receipts + projectedAncillary(f) * (1 - f.equity.share) - f.investorPaid + f.equity.amount;
+  const outlook = f.receipts + projectedAncillary(f) * (1 - f.equity.share) - f.investorPaid + f.equity.amount - f.backendPaid;
   const roi = clamp(outlook / cost - 1, -1, 3);
   const size = clamp(Math.log10(Math.max(1, gross) / 1e6) / 3, 0, 1);
   // Both standings chase what the studio's recent films actually did, so neither can only go up.
@@ -80,9 +80,13 @@ function homeValue(f: Film, gross: number, deals: (HomeTerms & { spent: number; 
   const cr = f.reception?.critics ?? 45;
   const love = clamp(0.38 + (aud - 5) * 0.27 + (cr - 45) / 150, 0.15, 2.2);
   const size = f.scope === 'epic' ? 6 : f.scope === 'moderate' ? 2.6 : 1.5;
-  const evergreen = f.genre === 'documentary' ? 1.6 : [f.theme, f.theme2].includes('christmas') ? 1.35 : f.format === 'animation' ? 1.25 : 1;
+  const evergreen = f.genre === 'documentary' ? 1.1 : [f.theme, f.theme2].includes('christmas') ? 1.35 : f.format === 'animation' ? 1.25 : 1;
+  // Services pay for titles their subscribers have heard of. A film nobody saw brings little, unless critics made its name.
+  const heard = clamp(Math.log10(Math.max(1, gross) / 2.5e5) / 2.1, 0, 1);
+  const serious = ['drama', 'documentary', 'thriller', 'musical'].includes(f.genre) ? 1 : 0.6;
+  const acclaim = clamp((cr - 68) / 28, 0, 1) * serious;
   // Home value grows more slowly than the box office.
-  const value = (A.base * size + A.perGross * Math.pow(gross, 0.94) * 3.05) * love * evergreen;
+  const value = (A.base * size * Math.min(1.5, 0.08 + heard * 0.92 + acclaim * 0.8) + A.perGross * Math.pow(gross, 0.9) * (1 + acclaim * 0.2)) * love * evergreen;
   let keep = 0;
   for (let r = 0; r < NR; r++) {
     const w = [0.52, 0.18, 0.13, 0.04, 0.07, 0.06][r]!;
@@ -110,13 +114,35 @@ export function stepLibrary(s: GameState): void {
   if (s.week % 4 !== 0) return;
   for (const f of Object.values(s.films)) {
     const L = f.library;
-    if (!L || L.paid >= L.total || s.week < L.start) continue;
+    if (!L || s.week < L.start) continue;
+    // Old films people still love are licensed again every year. Forgotten ones are not.
+    const age = s.week - L.start;
+    if (age >= BAL.ancillary.years * 52 && Math.floor(age / 52) !== Math.floor((age - 4) / 52)) relicense(s, f);
+    if (L.paid >= L.total) continue;
     const t = s.week - L.start + 4;
     const due = libraryBy(L, s.week) - L.paid;
     if (due <= 0) continue;
     L.paid += due;
     receive(s, f, due, 'ancillary', t <= 26 ? 'Digital and home release' : t <= 104 ? 'Streaming and television' : 'Library licensing');
   }
+}
+
+/** What a film would bring in a normal year once its first five are over. */
+export function yearlyLicence(f: Film): number {
+  if (!f.library || f.library.sold || !f.reception) return 0;
+  const r = f.reception;
+  const lasting = clamp((r.audience - 5.8) / 2, 0, 1.3) * 0.7 + clamp((r.critics - 60) / 35, 0, 1) * 0.5 + (f.awards.some((a) => a.won) ? 0.3 : 0);
+  const x = Math.round(f.library.total * BAL.ancillary.tail * lasting);
+  return x >= 5_000 ? x : 0;
+}
+function relicense(s: GameState, f: Film): void {
+  const x = yearlyLicence(f);
+  if (!x || s.studios[f.studioId]!.closed !== null) return;
+  f.library!.total += x;
+}
+/** New attention for a finished film: an award, or the next chapter of its series. Adds to what home release still owes. */
+export function catalogueLift(f: Film, share: number): void {
+  if (f.library && !f.library.sold) f.library.total += Math.round(f.library.total * share);
 }
 
 export function toLibrary(s: GameState, f: Film): void {
@@ -148,15 +174,21 @@ export function closeRun(s: GameState, f: Film): void {
   // Rival studios turn their own successes into series.
   if (st.ai && canFound(s, f) && gross > Math.max(60e6, all * 3) && f.reception!.audience > 6.6 && rngFor(s, 'ai').chance(0.1 + st.ai.series * 0.35)) {
     const fr = foundFranchise(s, f);
-    news(s, { kind: 'franchise', text: `${st.name} plans to build a series around ${f.title}.`, ...base, franchiseId: fr.id, weight: 2 });
+    news(s, { kind: 'franchise', text: `${st.name} plans to build a franchise around ${f.title}.`, ...base, franchiseId: fr.id, weight: 2 });
   }
 }
 
-/** A straight-to-digital licence: small, certain, immediate. */
+/**
+ * A straight-to-digital licence: small, certain, immediate. Services look at how the film plays, who is in it and
+ * whether it looks like a real production, so a film made for next to nothing sells for next to nothing.
+ */
 export function digitalValue(s: GameState, f: Film): number {
   const c = f.craft!;
-  const base = { contained: 0.85e6, moderate: 4e6, epic: 13e6 }[f.scope];
-  return Math.round((base * clamp(0.45 + (c.crowd - 45) / 28, 0.3, 1.9) * clamp(0.8 + (f.reception!.critics - 50) / 180, 0.5, 1.2) * (0.85 + s.market.genre[genreIdx(f.genre)]! * 0.15)) / 1000) * 1000;
+  const base = { contained: 0.8e6, moderate: 4e6, epic: 13e6 }[f.scope];
+  const need = productionNeeds(f);
+  const look = clamp((f.budget.physical + f.budget.post) / (need.physical + need.post), 0.02, 1) ** 0.8;
+  const names = 0.85 + (castFame(f, s.talent) / 100) * 0.6;
+  return Math.round((base * look * names * clamp(0.45 + (c.crowd - 45) / 28, 0.2, 1.9) * clamp(0.8 + (f.reception!.critics - 50) / 180, 0.5, 1.2) * (0.85 + s.market.genre[genreIdx(f.genre)]! * 0.15)) / 1000) * 1000;
 }
 
 /** What a buyer pays in a hurry for everything a studio's films still have to earn at home. */

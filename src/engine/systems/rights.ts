@@ -4,8 +4,8 @@ import type { Franchise, GameState, Listing, Studio } from '../types';
 import { roundMoney } from './filmmath';
 import { ask, money } from './production';
 
-/** What a series is worth to someone who would keep making it. */
-export const seriesValue = (fr: Franchise) => 2.5e6 * Math.exp(fr.popularity * 0.052) * (1 - fr.fatigue / 260) * (fr.concluded ? 0.7 : 1);
+/** What a series is worth to someone who would keep making it. A name few people know is worth next to nothing. */
+export const seriesValue = (fr: Franchise) => 90e6 * (fr.popularity / 70) ** 5 * (1 - fr.fatigue / 260) * (fr.concluded ? 0.7 : 1);
 const busy = (s: GameState, fr: Franchise) => activeFilms(s).some((f) => f.franchiseId === fr.id);
 export const listingOf = (s: GameState, franchiseId: number): Listing | undefined => s.listings.find((l) => l.franchiseId === franchiseId);
 
@@ -29,8 +29,10 @@ export function transfer(s: GameState, fr: Franchise, buyer: Studio, price: numb
   bumpRel(s, seller.id, buyer.id, 6);
   fr.ownerId = buyer.id;
   s.listings = s.listings.filter((l) => l.franchiseId !== fr.id);
+  // People promised films in this series are still owed them, so their deals now count for any film.
+  for (const a of Object.values(s.agreements)) if (a.franchiseId === fr.id && a.studioId === seller.id) a.franchiseId = null;
   for (const i of s.roadmap) if (i.franchiseId === fr.id && i.status === 'planned') i.announced = false;
-  news(s, { kind: 'franchise', text: `${buyer.name} buys the ${fr.name} series from ${seller.name} for ${money(price)}.`, franchiseId: fr.id, studioId: buyer.id, weight: 3 });
+  news(s, { kind: 'franchise', text: `${buyer.name} buys the ${fr.name} franchise from ${seller.name} for ${money(price)}.`, franchiseId: fr.id, studioId: buyer.id, weight: 3 });
 }
 export function list(s: GameState, fr: Franchise, askPrice: number, why: string): Listing {
   const l: Listing = { id: newId(s), franchiseId: fr.id, sellerId: fr.ownerId, ask: Math.round(askPrice), floor: Math.round(seriesValue(fr) * 0.82), created: s.week, expires: s.week + 20, why, countered: false };
@@ -49,7 +51,7 @@ export function stepRights(s: GameState): void {
       const asleep = s.week - fr.lastRelease > 52 * 5;
       if (!(broke ? rng.chance(0.12) : asleep && rng.chance(0.02))) continue;
       list(s, fr, roundMoney(seriesValue(fr) * (broke ? 0.92 : 1.15)), broke ? `${o.name} needs the money.` : 'It has been quiet for years, and the owner has other plans.');
-      news(s, { kind: 'franchise', text: `${o.name} is looking for a buyer for the ${fr.name} series.`, franchiseId: fr.id, studioId: o.id, weight: 2 });
+      news(s, { kind: 'franchise', text: `${o.name} is looking for a buyer for the ${fr.name} franchise.`, franchiseId: fr.id, studioId: o.id, weight: 2 });
     }
   }
   for (const l of s.listings.slice()) {
@@ -72,7 +74,7 @@ export function stepRights(s: GameState): void {
       kind: 'rights',
       film: null,
       title: `${buyer.name} wants ${fr.name}`,
-      body: `They offer ${money(bid)} for the series, its characters and every film still to come. You asked for ${money(l.ask)}. The films you have already made stay yours.`,
+      body: `They offer ${money(bid)} for the franchise, its characters and every film still to come. You asked for ${money(l.ask)}. The films you have already made stay yours.`,
       options: [
         { id: 'sell', label: `Sell for ${money(bid)}`, detail: 'Final. You could only buy it back.' },
         { id: 'keep', label: 'Turn it down', detail: 'The listing stays open and others may call.' },

@@ -7,6 +7,7 @@ import { SCHEMA } from '../src/engine/gen/world';
 import { readFileSync } from 'node:fs';
 import { player } from '../src/engine/core';
 import { checkInvariants } from '../src/sim/invariants';
+import type { GameState } from '../src/engine/types';
 import { copy, run, world } from './helpers';
 
 const slot = (id: string) => ({ id, career: 'c1', kind: 'manual' as const, label: 'Before the premiere' });
@@ -64,6 +65,45 @@ describe('a career begun before the shared world', () => {
     expect(cash).toBeTypeOf('number');
     run(s, 60);
     expect(checkInvariants(s)).toEqual([]);
+    expect((await decode(await encode(s))).week).toBe(s.week);
+  });
+});
+
+describe('a career begun in version 0.2', () => {
+  const open = () => decode(new Uint8Array(readFileSync(new URL('./fixtures/save-v3.atl', import.meta.url))));
+  it('keeps its money, films and series, and gains the new records', async () => {
+    const s = await open();
+    expect(s.schema).toBe(SCHEMA);
+    // It was saved on the hardest of the four old settings.
+    expect(s.difficulty).toBe('hard');
+    expect(player(s).cash).toBe(372433);
+    expect(s.worldVersion).toBe(1);
+    const mine = Object.values(s.films).filter((f) => f.studioId === s.playerId);
+    expect(mine).toHaveLength(10);
+    expect(mine.every((f) => f.releaseType === 'wide' && f.backend.length === 0)).toBe(true);
+    expect(s.staff).toEqual([]);
+    expect(s.loans).toEqual([]);
+    for (const fr of Object.values(s.franchises)) expect(fr.awareness).toBeGreaterThan(0);
+    // The quarterly accounts add up to the cash in hand, with investor money kept apart from income.
+    expect(s.books.at(-1)!.close).toBe(player(s).cash);
+    for (const [i, q] of s.books.entries()) {
+      expect(q.close - q.open).toBe(Object.values(q.flows).reduce((a, x) => a + x, 0));
+      if (i) expect(q.open).toBe(s.books[i - 1]!.close);
+    }
+    expect(s.ledger.some((e) => e.kind === 'equity')).toBe(true);
+    expect(checkInvariants(s)).toEqual([]);
+  });
+  it('remembers that home rights were sold', () => {
+    const film = (id: number, start: number, total: number, paid: number) => ({ id, studioId: 1, stage: 'library', release: null, delegate: {}, deals: [], reception: null, library: { start, total, paid } });
+    const old = { schema: 3, week: 400, epoch: 1, playerId: 1, difficulty: 'standard', studios: { 1: { id: 1, name: 'Old House', cash: 1 } }, films: { 1: film(1, 380, 5e5, 5e5), 2: film(2, 380, 5e6, 5e5), 3: film(3, 20, 5e5, 5e5) }, franchises: {}, agreements: {}, talent: {}, distributionOffers: [], ledger: [], decisions: [], rng: {}, market: { genre: [] }, active: [] };
+    const s = migrate(old as never) as unknown as GameState;
+    expect([1, 2, 3].map((i) => s.films[i]!.library!.sold)).toEqual([true, undefined, undefined]);
+  });
+  it('plays on for two years and saves in the new format', async () => {
+    const s = await open();
+    run(s, 104);
+    expect(checkInvariants(s)).toEqual([]);
+    expect(s.yearbooks.length).toBeGreaterThan(0);
     expect((await decode(await encode(s))).week).toBe(s.week);
   });
 });

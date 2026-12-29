@@ -92,6 +92,8 @@ export type Stage =
   | 'abandoned';
 
 export type Source = 'original' | 'generated' | 'screenplay' | 'pitch' | 'book' | 'graphic' | 'remake' | 'turnaround' | 'franchise';
+/** How a film meets the public. Wide opens everywhere at once; limited stays small; platform starts small and earns its screens. */
+export type ReleaseType = 'wide' | 'limited' | 'platform';
 export type FranchiseMode = 'sequel' | 'prequel' | 'spinoff' | 'crossover' | 'reboot' | 'finale' | 'standalone';
 
 export interface Script {
@@ -139,8 +141,16 @@ export interface Reception {
   /** Enthusiasts, out of 5. */
   fans: number;
   fanVotes: number;
+  /** How the scores moved from the first reviews until they settled. */
+  history: RatingPoint[];
   /** The facts the reviews are written from, strongest first. */
   reasons: ReviewReason[];
+}
+export interface RatingPoint {
+  week: number;
+  critics: number;
+  audience: number;
+  fans: number;
 }
 export interface ReviewReason {
   key: 'script' | 'direction' | 'cast' | 'performance' | 'chemistry' | 'production' | 'post' | 'crowded' | 'originality' | 'misleading' | 'recast' | 'fatigue' | 'tone';
@@ -153,6 +163,10 @@ export interface ReviewReason {
 export type Channel = 'social' | 'digital' | 'tv' | 'trailers' | 'outdoor' | 'press' | 'previews' | 'talent';
 export type Angle = 'humor' | 'action' | 'romance' | 'emotion' | 'suspense' | 'star' | 'spectacle' | 'acclaim' | 'franchise';
 
+/** What a delegated or suggested campaign is trying to do. */
+export type Objective = 'reach' | 'efficient' | 'international' | 'franchise' | 'prestige';
+/** Public moments in the selling of a film. Each happens at most once. */
+export type Beat = 'announcement' | 'trailer' | 'launch' | 'final' | 'extension' | 'awards';
 export interface Campaign {
   angle: Angle;
   /** Total committed spend. */
@@ -214,6 +228,8 @@ export interface DealTerms {
   /** Opening screens the distributor intends to book, per region. */
   reach: RegionVec;
   timing: 'mutual' | 'distributor';
+  /** How the buyer means to release it. */
+  format: ReleaseType;
   rightsYears: number;
 }
 export interface Deal extends DealTerms {
@@ -329,6 +345,8 @@ export interface FilmDelegation {
   writing: boolean;
   casting: boolean;
   production: boolean;
+  /** Runs the campaign inside the brief: a budget and an objective. */
+  marketing: boolean;
   release: boolean;
 }
 
@@ -392,7 +410,13 @@ export interface Film {
   theatrical: number;
   ancillary: number;
   investorPaid: number;
-  library: { start: number; total: number; paid: number } | null;
+  /** Profit shares promised to talent, as fractions of the studio's profit on the film, and what has been paid. */
+  backend: { talentId: number; pct: number }[];
+  backendPaid: number;
+  releaseType: ReleaseType;
+  /** Campaign moments already used, with the week they happened. */
+  beats: Partial<Record<Beat, number>>;
+  library: { start: number; total: number; paid: number; /** The home rights were sold, so nothing more comes from them. */ sold?: true } | null;
   digitalOnly: boolean;
   franchiseId: number | null;
   mode: FranchiseMode | null;
@@ -408,6 +432,8 @@ export interface Film {
   archival?: boolean;
   castStrategy: CastStrategy;
   releaseStyle: ReleaseStyle;
+  /** What the marketing team has been told to do. A null budget means whatever they judge best. */
+  brief: { budget: number | null; objective: Objective };
   /** Region whose industry and language the film comes from. 0 is North America. */
   origin: number;
   /** The rest of the production budget: what is set aside for the script and the people. */
@@ -463,6 +489,10 @@ export interface Studio {
   tag: string;
   color: string;
   mark: number;
+  /** Letters for monogram and wordmark logos. */
+  initials: string;
+  /** Second logo color. */
+  accent: string;
   founded: number;
   closed: number | null;
   isPlayer: boolean;
@@ -482,7 +512,9 @@ export interface Studio {
   distributorId: number | null;
   ai: AiProfile | null;
   distressWeeks: number;
-  yearly: { year: number; revenue: number; costs: number; films: number; gross: number; cash: number }[];
+  /** What it opened over the past two years. Audiences notice a studio repeating itself. */
+  recent: { week: number; genre: string; theme: string }[];
+  yearly: { year: number; revenue: number; costs: number; films: number; gross: number; cash: number; /** Where the player's reputation stood when the year ended. */ standing?: { prestige: number; commercial: number; recognition: number; known: string | null } }[];
 }
 
 export interface Distributor {
@@ -525,12 +557,17 @@ export interface Franchise {
   genre2: Genre | null;
   theme: string;
   theme2: string | null;
+  /** How much people like it, 0-100. */
   popularity: number;
+  /** How many people know it exists, 0-100. Fades slowly and never below what it once was by much. */
+  awareness: number;
+  /** Anticipation for the next chapter, 0-100. Rises and falls with announcements, trailers and dates. */
+  hype: number;
   regional: RegionVec;
   loyalty: number;
   fatigue: number;
   lastRelease: number;
-  history: { week: number; popularity: number; fatigue: number }[];
+  history: { week: number; popularity: number; fatigue: number; loyalty?: number; hype?: number }[];
   concluded: boolean;
 }
 
@@ -567,6 +604,14 @@ export interface Agreement {
   rate: number;
   /** Due if promised films never happen. */
   penalty: number;
+  /** Fee for the first film of a multi-picture deal, before the size of the part. */
+  base: number;
+  /** Raise agreed for each further film. */
+  raise: number;
+  /** Share of the studio's profit on each covered film. */
+  backend: number;
+  /** Series the films are promised to, if any. */
+  franchiseId: number | null;
   status: 'active' | 'ended';
   warned: boolean;
 }
@@ -741,12 +786,66 @@ export interface AwardRecord {
   categories: { name: string; nominees: { filmId: number; talentId: number | null }[]; winner: number }[];
 }
 
+export type LedgerKind = 'production' | 'talent' | 'participation' | 'rights' | 'marketing' | 'receipts' | 'library' | 'equity' | 'payout' | 'loan' | 'interest' | 'payroll' | 'finance' | 'overhead' | 'other';
 export interface LedgerEntry {
   week: number;
   amount: number;
   label: string;
-  kind: 'production' | 'talent' | 'rights' | 'marketing' | 'receipts' | 'library' | 'finance' | 'overhead' | 'other';
+  kind: LedgerKind;
   filmId?: number;
+}
+/** One quarter of the player's books. Kept for good, while the week-by-week ledger is trimmed. */
+export interface QuarterBook {
+  year: number;
+  quarter: number;
+  open: number;
+  close: number;
+  flows: Partial<Record<LedgerKind, number>>;
+  /** Film costs carried forward when the quarter ended: money spent on films that have yet to earn it back. */
+  carried?: number;
+}
+export interface Loan {
+  id: number;
+  kind: 'bank' | 'rescue';
+  principal: number;
+  balance: number;
+  /** Weekly interest. */
+  rate: number;
+  /** Paid every week, interest included. */
+  payment: number;
+  start: number;
+}
+export type StaffRole = 'coordinator' | 'casting' | 'development' | 'marketing' | 'distribution' | 'international';
+export interface Staff {
+  id: number;
+  role: StaffRole;
+  name: string;
+  /** Yearly pay. */
+  salary: number;
+  /** 0-100. */
+  skill: number;
+  hired: number;
+}
+/** A finished year, written up from what really happened. */
+export interface Yearbook {
+  year: number;
+  domestic: number;
+  worldwide: number;
+  tickets: number;
+  films: number;
+  /** Highest grossing, best reviewed and most loved films of the year. */
+  top: number[];
+  critics: number[];
+  audience: number[];
+  /** Film that did best against what it was expected to do. */
+  surprise: number | null;
+  breakout: number | null;
+  director: number | null;
+  genres: { id: string; gross: number; films: number }[];
+  themes: { id: string; gross: number; films: number }[];
+  shares: { name: string; studioId: number | null; share: number }[];
+  franchises: { id: number; gross: number }[];
+  player: { films: number; gross: number; best: number | null; cash: number } | null;
 }
 
 export interface YearStats {
@@ -769,7 +868,7 @@ export interface Settings {
   autosave: boolean;
 }
 
-export type Difficulty = 'relaxed' | 'standard' | 'tough' | 'brutal';
+export type Difficulty = 'easy' | 'normal' | 'hard';
 
 export interface GameState {
   schema: number;
@@ -805,6 +904,11 @@ export interface GameState {
   roadmap: RoadmapItem[];
   listings: Listing[];
   filmMarket: MarketFilm[];
+  /** People on the player's payroll. */
+  staff: Staff[];
+  loans: Loan[];
+  books: QuarterBook[];
+  yearbooks: Yearbook[];
   /** People the player is keeping an eye on. */
   shortlist: number[];
   /** Version of the starting world. 0 marks games begun before there was a shared one. */

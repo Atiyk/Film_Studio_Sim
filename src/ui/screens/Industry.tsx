@@ -3,7 +3,7 @@ import { COUNTRIES } from '../../engine/config/countries';
 import { fridayLabel, HOLIDAYS, SEASON_DEMAND, weekOfYear } from '../../engine/config/calendar';
 import { activeFilms, sum } from '../../engine/core';
 import { reportedBudget } from '../../engine/insight/market';
-import { nextDates, SHOWS, showName } from '../../engine/systems/awards';
+import { nextDates, SHOWS } from '../../engine/systems/awards';
 import { expectedShare, releasedBy, shareTable } from '../../engine/systems/shares';
 import type { Film, GameState, NewsKind, Studio } from '../../engine/types';
 import { Columns, LineChart } from '../components/charts';
@@ -12,13 +12,11 @@ import { dateShort, num, pct, usd, yearAt, yearOf, yearShort, yearText } from '.
 import { FilmLink, genreName, isOut, Mark, StudioLink, worldwide } from '../lib';
 import { href, swap } from '../router';
 import { useGame } from '../store';
-import { AwardsTable } from './Awards';
-import { Deals } from './industry/Deals';
 import { Market } from './industry/Market';
-import { Records } from './industry/Records';
-import { NewsList } from './Studio';
+import { YearbookScreen } from './industry/Yearbook';
+import { NewsList } from '../components/NewsList';
 
-const TABS = [{ id: 'news', label: 'News' }, { id: 'boxoffice', label: 'Box office' }, { id: 'calendar', label: 'Calendar' }, { id: 'market', label: 'Market' }, { id: 'deals', label: 'Deals' }, { id: 'records', label: 'Records' }, { id: 'studios', label: 'Studios' }, { id: 'awards', label: 'Awards' }];
+const TABS = [{ id: 'news', label: 'News' }, { id: 'boxoffice', label: 'Box office' }, { id: 'calendar', label: 'Calendar' }, { id: 'market', label: 'Market research' }, { id: 'studios', label: 'Studios' }, { id: 'yearbook', label: 'Yearbook' }];
 export function Industry({ tab, sub }: { tab: string; sub: string }) {
   const at = TABS.some((t) => t.id === tab) ? tab : 'news';
   return (
@@ -29,10 +27,8 @@ export function Industry({ tab, sub }: { tab: string; sub: string }) {
       {at === 'boxoffice' && <BoxOffice sub={sub} />}
       {at === 'calendar' && <Calendar />}
       {at === 'market' && <Market sub={sub} />}
-      {at === 'deals' && <Deals />}
-      {at === 'records' && <Records sub={sub} />}
       {at === 'studios' && <Studios />}
-      {at === 'awards' && <Awards />}
+      {at === 'yearbook' && <YearbookScreen sub={sub} />}
     </>
   );
 }
@@ -191,7 +187,10 @@ function distName(s: GameState, f: Film): string {
 }
 function Studios() {
   const { s } = useGame();
-  const year = s.years.findLast((y) => sum(Object.values(y.studioGross)) > 0);
+  const now = yearOf(s, s.week);
+  const year = s.years.findLast((y) => y.year < now) ?? s.years.findLast((y) => sum(Object.values(y.studioGross)) > 0);
+  const count = new Map<number, number>();
+  for (const f of Object.values(s.films)) if (f.release && isOut(f) && f.release.week >= s.week - 52) count.set(f.studioId, (count.get(f.studioId) ?? 0) + 1);
   const open = Object.values(s.studios).filter((x) => x.closed === null);
   const gone = Object.values(s.studios).filter((x) => x.closed !== null);
   const g = (st: Studio) => year?.studioGross[st.id] ?? 0;
@@ -201,29 +200,10 @@ function Studios() {
         <Table label="Studios" rows={open} sort="g" id={(x) => x.id} me={(x) => x.isPlayer} go={(x) => (x.isPlayer ? href('studio') : href('rival', x.id))} columns={[
           { id: 'n', label: 'Studio', left: true, main: true, show: (x) => <span className="row"><Mark st={x} size={26} /><span className="strong"><StudioLink st={x} /></span></span> },
           { id: 'g', label: year ? `Gross, ${yearText(year.year)}` : 'Gross', key: g, show: (x) => (g(x) ? usd(g(x)) : '') },
-          { id: 'c', label: 'Commercial', key: (x) => x.commercial, show: (x) => Math.round(x.commercial) }, { id: 'r', label: 'Films a year', hide: true, show: (x) => (x.ai ? `${x.ai.releases[0]} to ${x.ai.releases[1]}` : '-') }, { id: 'p', label: 'Prestige', key: (x) => x.prestige, show: (x) => Math.round(x.prestige) }, { id: 'f', label: 'Founded', hide: true, key: (x) => x.founded, show: (x) => yearAt(s, x.founded) },
+          { id: 'c', label: 'Commercial', key: (x) => x.commercial, show: (x) => Math.round(x.commercial) }, { id: 'r', label: 'Films, past year', hide: true, key: (x) => count.get(x.id) ?? 0, show: (x) => count.get(x.id) ?? '-' }, { id: 'p', label: 'Prestige', key: (x) => x.prestige, show: (x) => Math.round(x.prestige) }, { id: 'f', label: 'Founded', hide: true, key: (x) => x.founded, show: (x) => yearAt(s, x.founded) },
         ]} />
       </div>
       {gone.length > 0 && <Section title="No longer with us"><div className="panel rows">{gone.map((x) => <a key={x.id} className="item" href={href('rival', x.id)}><Mark st={x} /><span className="grow">{x.name}</span><span className="small dim">Closed {yearAt(s, x.closed!)}</span></a>)}</div></Section>}
-    </div>
-  );
-}
-function Awards() {
-  const { s } = useGame();
-  const [i, setI] = useState(-1);
-  const rec = s.awards[i] ?? s.awards[s.awards.length - 1];
-  const dates = nextDates(s.week);
-  return (
-    <div className="two">
-      {rec ? (
-        <Section title={`${showName(rec.show)}, films of ${yearText(rec.year)}`} action={<div style={{ width: 210 }}><Select label="Ceremony" hideLabel value={s.awards.indexOf(rec)} onChange={setI} options={s.awards.map((a, k) => ({ id: k, label: `${a.show === 'lanterns' ? 'Lanterns' : SHOWS[a.show].short}, ${yearText(a.year)}` })).reverse()} /></div>}>
-          <AwardsTable rec={rec} />
-        </Section>
-      ) : <div className="panel"><Empty title="No ceremony has been held yet">Awards honor the year before, so the first come after a full year of releases.</Empty></div>}
-      <Section title="Awards season">
-        <div className="panel rows">{dates.map((d) => <div key={d.show + d.what} className="item"><span className="grow"><span className="strong" style={{ display: 'block' }}>{SHOWS[d.show].name}</span><span className="small dim">{d.what === 'nominations' ? 'Nominations' : 'Ceremony'}</span></span><span className="num">{dateShort(s, d.week)}</span></div>)}</div>
-        <p className="small dim" style={{ marginTop: 8 }}>The Meridians like films people saw. The Laurels like daring ones. When a film of yours is in the running you will be asked whether to campaign.</p>
-      </Section>
     </div>
   );
 }

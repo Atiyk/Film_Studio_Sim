@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { career, multipleOf } from '../../engine/insight/people';
+import { tradeBooks } from '../../engine/insight/market';
+import { career } from '../../engine/insight/people';
 import { PACT_DEFS, pactOf } from '../../engine/systems/agreements';
 import { showName } from '../../engine/systems/awards';
+import { partnersOf } from '../../engine/systems/partners';
 import { tieOf } from '../../engine/systems/events';
 import { StarButton } from '../components/Compare';
 import { PactSheet } from '../components/PactSheet';
 import { GENRE_DEFS, GENRES } from '../../engine/config/genres';
 import { REGIONS } from '../../engine/config/regions';
 import { IMPORTANCE, TRAITS } from '../../engine/config/story';
-import { ageOf, regionalScore, relOf, relValue } from '../../engine/core';
+import { outWeek, ageOf, regionalScore, relOf, relValue } from '../../engine/core';
 import { earliestFree, marketRate } from '../../engine/systems/casting';
 import type { Film, Talent } from '../../engine/types';
 import { Back } from '../components/Back';
@@ -16,15 +18,15 @@ import { Bars } from '../components/charts';
 import { Icon } from '../components/Icon';
 import { Portrait } from '../components/Portrait';
 import { Button, Empty, Facts, KV, Meter, Note, Section, Table } from '../components/ui';
-import { date, dateShort, short, usd, yearAt, yearText } from '../format';
-import { FilmLink, isOut, isPublic, relationWord, TalentItem, waitingFilms, worldwide } from '../lib';
+import { date, dateShort, short, signed, usd, yearAt, yearText } from '../format';
+import { FilmLink, isOut, isPublic, profitTone, relationWord, TalentItem, waitingFilms, worldwide } from '../lib';
 import { href } from '../router';
 import { useGame } from '../store';
 import { KIND_NAME, SKILLS } from '../talentTools';
 
 export function Person({ t }: { t: Talent }) {
   const { s } = useGame();
-  const films = t.films.map((id) => s.films[id]).filter((f): f is Film => !!f).sort((a, b) => (b.release?.week ?? b.created) - (a.release?.week ?? a.created));
+  const films = t.films.map((id) => s.films[id]).filter((f): f is Film => !!f).sort((a, b) => (outWeek(b)) - (outWeek(a)));
   const roleIn = (f: Film) => { const c = f.characters.find((x) => x.actorId === t.id); return c ? `${c.name}, ${IMPORTANCE[c.importance].label.toLowerCase()}` : f.directorId === t.id ? 'Director' : f.script.writerId === t.id ? 'Writer' : ''; };
   const perfOf = (f: Film) => f.characters.find((x) => x.actorId === t.id)?.perf;
   const rel = relOf(s, t.id, s.playerId);
@@ -39,6 +41,7 @@ export function Person({ t }: { t: Talent }) {
   const pact = pactOf(s, t);
   const tie = tieOf(s, t);
   const [deal, setDeal] = useState(false);
+  const team = new Set(partnersOf(s, t.id).map((p) => p.id));
   const drift = t.skills.map((x, i) => x - t.prev[i]!);
   return (
     <>
@@ -68,12 +71,12 @@ export function Person({ t }: { t: Talent }) {
             <div className="panel">
               {films.length ? (
                 <Table label="Filmography" rows={films} step={20} go={(f) => href('film', f.id)} id={(f) => f.id} columns={[
-                  { id: 'y', label: 'Year', left: true, key: (f) => f.release?.week ?? 1e9, show: (f) => (isOut(f) ? yearAt(s, f.release?.week ?? f.created) : 'Coming') },
+                  { id: 'y', label: 'Year', left: true, key: (f) => f.release?.week ?? 1e9, show: (f) => (isOut(f) ? yearAt(s, outWeek(f)) : 'Coming') },
                   { id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{roleIn(f)}</div></> },
                   { id: 'c', label: 'Critics', key: (f) => f.reception?.critics ?? -1, show: (f) => (f.reception ? `${f.reception.critics}%` : '') },
                   ...(t.kind === 'actor' ? [{ id: 'p', label: 'Performance', hide: true, key: (f: Film) => perfOf(f) ?? -1, show: (f: Film) => (isOut(f) && perfOf(f) ? Math.round(perfOf(f)!) : '') }] : []),
                   { id: 'g', label: 'Worldwide', key: worldwide, show: (f) => (worldwide(f) ? usd(worldwide(f)) : '') },
-                  { id: 'm', label: 'Over budget', hide: true, key: (f) => (isOut(f) ? multipleOf(s, f) : -1), show: (f) => (isOut(f) && worldwide(f) ? `${multipleOf(s, f).toFixed(1)}x` : '') },
+                  { id: 'm', label: 'Est. result', hide: true, key: (f) => (f.stage === 'library' ? tradeBooks(s, f).net : -1e12), show: (f) => (f.stage === 'library' && worldwide(f) ? <span className={profitTone(tradeBooks(s, f).net)}>{signed(tradeBooks(s, f).net)}</span> : '') },
                 ]} />
               ) : <Empty title="No credits yet">Everyone starts somewhere.</Empty>}
             </div>
@@ -90,6 +93,7 @@ export function Person({ t }: { t: Talent }) {
             <Section title="Working together">
               <div className="panel pad stack">
                 {tie && tie.film.studioId === s.playerId && <p>On <FilmLink f={tie.film} /> now.</p>}
+                {team.has(s.playerId) && <p className="good">A regular partner of your studio. Two good films together made them easier to sign and calmer on set.</p>}
                 {pact ? <p>{PACT_DEFS[pact.kind].label} agreement with {pact.studioId === s.playerId ? 'you' : s.studios[pact.studioId]!.name}, until {dateShort(s, pact.end)}.{pact.studioId !== s.playerId && pact.kind === 'exclusive' && ' They cannot work for anyone else.'}</p> : <p className="dim">No long-term agreement with anyone.</p>}
                 {!pact && <div><Button onClick={() => setDeal(true)}>Offer an agreement</Button></div>}
               </div>
@@ -114,7 +118,7 @@ export function Person({ t }: { t: Talent }) {
             </div>
           </Section>
           <Section title="Popularity by region"><div className="panel pad"><Bars max={100} show={(x) => String(Math.round(x))} items={REGIONS.map((r, i) => ({ key: r.id, label: r.name, value: regionalScore(t.fame, t.regional, i) }))} /></div></Section>
-          {known.length > 0 && <Section title="Relationships"><div className="panel rows">{known.slice(0, 5).map(({ o, n, v }) => <TalentItem key={o.id} s={s} t={o} sub={`${n} film${n > 1 ? 's' : ''} together`} right={<span className={v >= 10 ? 'good' : v <= -10 ? 'bad' : 'dim'}>{relationWord(v)}</span>} />)}</div></Section>}
+          {known.length > 0 && <Section title="Relationships"><div className="panel rows">{known.slice(0, 5).map(({ o, n, v }) => <TalentItem key={o.id} s={s} t={o} sub={`${n} film${n > 1 ? 's' : ''} together${team.has(o.id) ? ', regular team' : ''}`} right={<span className={v >= 10 ? 'good' : v <= -10 ? 'bad' : 'dim'}>{relationWord(v)}</span>} />)}</div></Section>}
           {wins.length > 0 && <Section title="Awards"><ul className="panel rows">{wins.map((a, i) => <li key={i} className="item" style={{ minHeight: 44 }}><span className={a.won ? 'warn' : 'dimmer'}><Icon name="award" size={18} /></span><span className="grow">{a.category}<span className="small dim">, {a.f.title}</span></span><span className="small dim">{a.won ? 'Won' : 'Nominated'}, {showName(a.show)}, {yearText(a.year)}</span></li>)}</ul></Section>}
           {(rel?.v ?? 0) < -30 && <Note tone="warn">There is bad blood here. Time helps a little. A good offer on a good film helps more.</Note>}
         </div>

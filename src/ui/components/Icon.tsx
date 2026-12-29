@@ -29,6 +29,10 @@ const P: Record<string, string> = {
   award: 'M6 3.500h8V8a4 4 0 0 1-8 0zM6 5H3.500c0 2.5 1 3.8 2.7 4M14 5h2.500c0 2.5-1 3.8-2.7 4M10 12v2.500M7 16.500h6',
   news: 'M4 4h10v12.500H5.500A1.5 1.5 0 0 1 4 15zM14 8h2.500v7a1.5 1.5 0 0 1-3 0M6.5 7h5M6.5 10h5M6.5 13h3',
   help: 'M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM8 8.200c.1-1.3 1-2 2.1-2 1.2 0 2 .800 2 1.8 0 1.5-2 1.7-2 3.300M10 13.600v.1',
+  more: 'M5 10h.1M10 10h.1M15 10h.1',
+  bell: 'M5.500 14V9.500a4.500 4.500 0 0 1 9 0V14l1.500 1.500H4zM8.500 17.200h3',
+  chart: 'M3.5 16.500h13M4.5 13l3.500-4 3 2.500 4.500-6',
+  people: 'M7.5 9.500a2.600 2.600 0 1 0 0-5.200 2.600 2.600 0 0 0 0 5.200zM2.800 15.700c.3-2.500 2.200-3.700 4.700-3.700s4.400 1.200 4.700 3.700M13 9.300a2.200 2.200 0 1 0-.6-4.300M14 12.100c1.900.2 3 1.400 3.200 3.400',
   swap: 'M4 7h11.500M12.5 4l3 3-3 3M16 13H4.500M7.5 10l-3 3 3 3',
 };
 export type IconName = keyof typeof P;
@@ -36,29 +40,6 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
   return (
     <svg className="icon" width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={P[name] ?? ''} />
-    </svg>
-  );
-}
-/** The studio's mark: eight simple devices, coloured by the studio. */
-export function StudioMark({ mark, color, size = 28, title }: { mark: number; color: string; size?: number; title?: string }) {
-  const m = ((mark % 10) + 10) % 10;
-  const ink = '#f6f4ee';
-  const shape = [
-    <path key="a" d="M6 20 14 7l8 13z" fill={ink} />,
-    <circle key="b" cx="14" cy="14" r="6.5" fill="none" stroke={ink} strokeWidth="3" />,
-    <path key="c" d="M7 8h14v3H7zM7 12.500h14v3H7zM7 17h14v3H7z" fill={ink} />,
-    <path key="d" d="M14 6.5 21.5 14 14 21.5 6.5 14z" fill={ink} />,
-    <path key="e" d="M7 7h6v14H7zM15 13h6v8h-6z" fill={ink} />,
-    <path key="f" d="M7 21V11a7 7 0 0 1 14 0v10h-4.500V11a2.5 2.5 0 0 0-5 0v10z" fill={ink} />,
-    <path key="g" d="M14 6a8 8 0 1 0 0 16V6z" fill={ink} />,
-    <path key="h" d="M7 7h14L7 21z" fill={ink} />,
-    <path key="i" d="M12 6.500h4V12h5.500v4H16v5.500h-4V16H6.500v-4H12z" fill={ink} />,
-    <path key="j" d="M6.5 17c0-4.2 3.4-7.5 7.5-7.500s7.5 3.3 7.5 7.500zM13 5h2v3h-2zM6.5 18.500h15V21h-15z" fill={ink} />,
-  ][m];
-  return (
-    <svg className="mark" width={size} height={size} viewBox="0 0 28 28" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
-      <rect width="28" height="28" rx="6" fill={color} />
-      {shape}
     </svg>
   );
 }

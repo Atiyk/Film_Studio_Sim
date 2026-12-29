@@ -3,6 +3,8 @@
  *   npm run sim -- --years 20 --seeds alpha,bravo          the industry on its own
  *   npm run sim -- --years 10 --runs 24                    seeds run-1 to run-24
  *   npm run sim -- --bots --years 10 --seeds alpha         player strategies from a standard start
+ *   npm run sim -- --bots --stage mini --seeds a           the same plans with a larger studio: startup, established, mini, major
+ *   npm run sim -- --bots --rows                           every run, not only the summary
  *   npm run sim -- --bots --plans "Low-budget horror"      only the named strategies
  *   npm run sim -- --years 10 --set market.fatigue=0.03    try another value of one constant
  *   npm run sim -- --years 10 --json out.json --csv films.csv
@@ -15,9 +17,11 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BAL } from '../engine/config/balance';
 import { REFERENCE_MIX } from '../engine/config/demand';
-import { player, sum } from '../engine/core';
+import { filmCost, filmProfit, libraryLeft, player, sum } from '../engine/core';
 import { advanceWeek, industry, newGame } from '../engine/game';
-import type { Difficulty, GameState } from '../engine/types';
+import { worth } from '../engine/insight/finance';
+import { debt } from '../engine/systems/loans';
+import type { Difficulty, Film, GameState } from '../engine/types';
 import { act, POLICIES } from './bot';
 import { checkInvariants } from './invariants';
 import { bandOf, craftOfYear, type IndustryReport, measure, outcomeOf, totalCost } from './metrics';
@@ -30,7 +34,7 @@ const all = (k: string) => process.argv.flatMap((x, i) => (x === `--${k}` ? [pro
 const years = Number(arg('years', '10'));
 const runs = Number(arg('runs', '0'));
 const seeds = runs ? Array.from({ length: runs }, (_, i) => `run-${i + 1 + Number(arg('from', '0'))}`) : arg('seeds', 'alpha').split(',');
-const difficulty = arg('difficulty', 'standard') as Difficulty;
+const difficulty = arg('difficulty', 'normal') as Difficulty;
 const quiet = process.argv.includes('--quiet');
 const M = (x: number) => (x / 1e6).toFixed(1);
 const pct = (x: number, d = 0) => `${(x * 100).toFixed(d)}%`;
@@ -44,6 +48,18 @@ for (const x of all('set')) {
   const last = keys[keys.length - 1]!;
   if (!at || !(last in at)) throw new Error(`No such constant: ${path}`);
   at[last] = JSON.parse(raw);
+}
+
+/** Where a studio might stand when a test begins. Only for testing: every real game starts small. */
+const STAGES: Record<string, { cash: number; prestige: number; commercial: number }> = {
+  startup: { cash: 10e6, prestige: 0, commercial: 0 },
+  established: { cash: 40e6, prestige: 25, commercial: 28 },
+  mini: { cash: 180e6, prestige: 38, commercial: 48 },
+  major: { cash: 600e6, prestige: 50, commercial: 70 },
+};
+const stage = arg('stage', '');
+function grow(s: GameState, x: { cash: number; prestige: number; commercial: number }): void {
+  Object.assign(player(s), { ...x, recognition: x.commercial * 0.6 });
 }
 
 const bots = process.argv.includes('--bots');
@@ -76,22 +92,39 @@ if (jobs > 1) {
   const plans = names ? POLICIES.filter((p) => names.split(',').includes(p.name)) : POLICIES;
   const rows: Row[] = [];
   for (const seed of seeds) {
-    const world = JSON.stringify(newGame({ seed, studioName: 'Test Pictures', color: '#2f43c4', mark: 0, difficulty }));
+    const fresh = newGame({ seed, studioName: 'Test Pictures', color: '#2f43c4', mark: 0, difficulty });
+    if (stage) grow(fresh, STAGES[stage]!);
+    const world = JSON.stringify(fresh);
     for (const p of plans) {
       const s = JSON.parse(world) as GameState;
+      const start = player(s).cash;
       let low = Infinity;
       let mid = 0;
+      let owed = 0;
+      let rescues = 0;
       let bad: string[] = [];
       for (let w = 0; w < years * 52 && !s.gameOver; w++) {
+        const loans = s.loans.length;
         act(s, p);
+        if (s.loans.length > loans && s.loans[s.loans.length - 1]!.kind === 'rescue') rescues++;
         advanceWeek(s);
         low = Math.min(low, player(s).cash);
-        if (w === 52 * 5) mid = player(s).cash;
+        owed = Math.max(owed, debt(s));
+        if (w === Math.min(52 * 5, years * 26)) mid = worth(s).total;
         if (w % 26 === 25 && !bad.length) bad = checkInvariants(s);
       }
       const films = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage === 'library');
       const me = player(s);
-      rows.push({ seed, plan: p.name, end: s.gameOver ? `closed yr ${(s.week / 52).toFixed(1)}` : 'open', 'cash $M': M(me.cash), 'yr5 $M': M(mid), 'low $M': M(low), films: films.length, digital: films.filter((f) => f.digitalOnly).length, 'gross $M': M(sum(films.map((f) => sum(f.gross)))), 'best $M': M(Math.max(0, ...films.map((f) => sum(f.gross)))), critics: Math.round(mean(films.map((f) => f.reception!.critics))), prestige: Math.round(me.prestige), commercial: Math.round(me.commercial), awards: sum(films.map((f) => f.awards.filter((a) => a.won).length)) });
+      const v = worth(s);
+      const own = (f: Film) => filmCost(f) - f.equity.amount;
+      const profit = films.map((f) => filmProfit(f) + libraryLeft(f));
+      const opened = films.filter((f) => !f.digitalOnly);
+      rows.push({
+        seed, plan: p.name, end: s.gameOver ? `closed yr ${(s.week / 52).toFixed(1)}` : 'open', 'cash $M': M(me.cash), 'start $M': M(start), 'mid value $M': M(mid), 'value $M': M(v.total), 'low $M': M(low), 'peak debt $M': M(owed), rescues,
+        films: films.length, digital: films.length - opened.length, 'gross $M': M(sum(films.map((f) => sum(f.gross)))), 'best $M': M(Math.max(0, ...films.map((f) => sum(f.gross)))),
+        'profit $M': M(sum(profit)), 'best profit $M': M(Math.max(0, ...profit)), 'worst profit $M': M(Math.min(0, ...profit)), 'film ROI': sum(films.map(own)) > 0 ? pct(sum(profit) / sum(films.map(own))) : '0%', hits: pct(mean(profit.map((x) => (x > 0 ? 1 : 0)))), 'mean cost $M': M(mean(films.map(filmCost))),
+        critics: Math.round(mean(films.map((f) => f.reception!.critics))), prestige: Math.round(me.prestige), commercial: Math.round(me.commercial), awards: sum(films.map((f) => f.awards.filter((a) => a.won).length)),
+      });
       if (bad.length) console.log(`INVARIANTS BROKEN  --seeds ${seed} --plans "${p.name}":`, bad.slice(0, 5));
     }
   }
@@ -118,25 +151,34 @@ if (jobs > 1) {
     const took = (performance.now() - t0) / 1000;
     const m = measure(s);
     reports.push({ seed, craft, ...m });
-    if (arg('csv', '')) for (const f of Object.values(s.films)) if (f.stage === 'library' && f.craft && f.release?.weeks.length) films.push([seed, s.epoch + Math.floor(f.release.week / 52), JSON.stringify(f.title), s.studios[f.studioId]!.name, f.genre, f.theme, f.scope, Math.round(totalCost(f)), Math.round(sum(f.gross)), Math.round(f.gross[0]), f.craft.total, f.reception!.critics, f.reception!.audience, bandOf(f), outcomeOf(s, f)].join(','));
+    if (arg('csv', '')) for (const f of Object.values(s.films)) if (f.stage === 'library' && f.craft && f.release?.weeks.length) films.push([seed, s.epoch + Math.floor(f.release.week / 52), JSON.stringify(f.title), s.studios[f.studioId]!.name, f.genre, f.theme, f.scope, Math.round(totalCost(f)), Math.round(sum(f.gross)), Math.round(f.gross[0]), f.craft.total, f.reception!.critics, f.reception!.audience, bandOf(f), outcomeOf(s, f), f.releaseType, Math.round(f.costs.marketing + sum(f.deals.map((d) => d.marketingSpent))), Math.round(filmProfit(f) + libraryLeft(f))].join(','));
     console.log(`${seed}: ${years} years in ${took.toFixed(1)}s, slowest week ${slow.toFixed(0)}ms, save ${M(JSON.stringify(s).length)} MB, ${bad.length ? `INVARIANTS BROKEN: ${bad.slice(0, 5).join('; ')}` : 'invariants hold'}`);
     if (!quiet) show(m);
   }
   if (seeds.length > 1) summary(reports);
   if (broken) console.log(`${broken} of ${seeds.length} runs broke an invariant.`);
   save(reports);
-  if (arg('csv', '')) writeFileSync(arg('csv', ''), ['seed,year,title,studio,genre,theme,scope,cost,worldwide,domestic,craft,critics,audience,band,outcome', ...films].join('\n'));
+  if (arg('csv', '')) writeFileSync(arg('csv', ''), ['seed,year,title,studio,genre,theme,scope,cost,worldwide,domestic,craft,critics,audience,band,outcome,type,marketing,net', ...films].join('\n'));
 }
 type Run = IndustryReport & { seed: string; craft: number[] };
 type Row = Record<'seed' | 'plan' | 'end' | 'cash $M' | 'best $M', string> & Record<string, string | number>;
 function table(rows: Row[]): void {
-  console.table(rows);
-  const mid = (a: number[]) => a.slice().sort((x, y) => x - y)[a.length >> 1]!.toFixed(1);
+  if (process.argv.includes('--rows')) console.table(rows);
+  const at = (a: number[], q: number) => a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * q))]!.toFixed(1);
   const names = [...new Set(rows.map((r) => r.plan))];
+  const num = (l: Row[], k: string) => l.map((r) => Number.parseFloat(String(r[k])));
   console.table(Object.fromEntries(names.map((n) => {
     const l = rows.filter((r) => r.plan === n);
-    const cash = l.map((r) => Number(r['cash $M']));
-    return [n, { runs: l.length, 'still open': pct(l.filter((r) => r.end === 'open').length / l.length), 'cash $M, worst': Math.min(...cash).toFixed(1), median: mid(cash), best: Math.max(...cash).toFixed(1), 'median biggest film $M': mid(l.map((r) => Number(r['best $M']))) }];
+    const v = num(l, 'value $M');
+    return [n, {
+      runs: l.length, open: pct(l.filter((r) => r.end === 'open').length / l.length), rescued: pct(mean(l.map((r) => (Number(r.rescues) > 0 ? 1 : 0)))),
+      'cash $M p10': at(num(l, 'cash $M'), 0.1), 'cash p50': at(num(l, 'cash $M'), 0.5), 'cash p90': at(num(l, 'cash $M'), 0.9),
+      'value $M p10': at(v, 0.1), 'value p50': at(v, 0.5), 'value p90': at(v, 0.9), grew: pct(mean(l.map((r) => (Number(r['value $M']) > Number(r['start $M']) ? 1 : 0)))),
+    }];
+  })));
+  console.table(Object.fromEntries(names.map((n) => {
+    const l = rows.filter((r) => r.plan === n);
+    return [n, { films: at(num(l, 'films'), 0.5), 'mean cost $M': at(num(l, 'mean cost $M'), 0.5), 'profit $M': at(num(l, 'profit $M'), 0.5), ROI: `${at(num(l, 'film ROI'), 0.5)}%`, 'profitable films': `${at(num(l, 'hits'), 0.5)}%`, 'best film gross $M': at(num(l, 'best $M'), 0.5), 'best film profit $M': at(num(l, 'best profit $M'), 0.5), 'worst film $M': at(num(l, 'worst profit $M'), 0.5), 'peak debt $M': at(num(l, 'peak debt $M'), 0.5), critics: at(num(l, 'critics'), 0.5), prestige: at(num(l, 'prestige'), 0.5), commercial: at(num(l, 'commercial'), 0.5), awards: at(num(l, 'awards'), 0.5) }];
   })));
 }
 function save(x: unknown): void {

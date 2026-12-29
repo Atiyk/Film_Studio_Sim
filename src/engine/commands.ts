@@ -6,14 +6,19 @@ import { BAL } from './config/balance';
 import { CHANNEL_IDS } from './config/marketing';
 import { CHAINS_BY_REGION, REGIONS, type RegionVec } from './config/regions';
 import { ARCHETYPES, isDocStructure, type RelationType, STRUCTURES } from './config/story';
-import { activeFilms, bumpRel, creditLimit, book, newId, news, player, receive, relValue, rngFor, spend, spendable, sum, vec } from './core';
+import { backendShare, activeFilms, bumpRel, creditLimit, book, newId, news, player, receive, relValue, rngFor, spend, spendable, sum, vec } from './core';
 import { type Concept, type ConceptPrefs, generateConcept, makeCharacter, newFaces, newPremise, reshape } from './gen/concept';
 import { linkNames, relink } from './gen/synopsis';
 import { clamp, noise01 } from './rng';
 import { cancelFilm, goDigital } from './systems/ai';
 import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistribution, counterExhibition, passedOver, pickReleaseWeek, rebooking, refreshOffer } from './systems/distribution';
-import { interest, isFree, makeOffer, negotiationOf, openNegotiation, release, shootPeople, shootWindow, sign, talentCommitments } from './systems/casting';
-import { endPact, heldElsewhere, pactInterest, type PactKind, pactOf, pactTerms, type PactTerms, signPact } from './systems/agreements';
+import { beatState, runBeat } from './systems/beats';
+import { planBrief } from './systems/brief';
+import { loanTerms, repay, takeLoan } from './systems/loans';
+import { candidates, staffIn } from './systems/staff';
+import { initialsOf } from './gen/world';
+import { backendDiscount, interest, isFree, makeOffer, MAX_BACKEND, negotiationOf, nice, openNegotiation, release, shareFits, shootPeople, shootWindow, sign, talentCommitments } from './systems/casting';
+import { endPact, heldElsewhere, pactFee, pactInterest, type PactExtras, type PactKind, pactOf, pactTerms, type PactTerms, signPact } from './systems/agreements';
 import { addMoney } from './systems/buzz';
 import { allocate, applyBudget, approveMore, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, budgetTotal, exposure, type FullBudget, MIN_BUDGET, usualBudget } from './systems/budget';
 import { acceptExtension, applyDecision, declineExtension, extensionAsk } from './systems/decisions';
@@ -28,7 +33,7 @@ import { angleMismatch, autoMix, dealFor, leadWeeks, jointCampaign, refreshInter
 import { beginPreproduction, missingRoles, moveShoot, recalcPlan, revisionCost, startRevision, startWriting, writingWeeks } from './systems/production';
 import { developProperty, OPTION_WEEKS, optionPrice } from './systems/properties';
 import { digitalValue } from './systems/results';
-import type { Angle, Campaign, CastStrategy, Channel, Character, Film, FilmDelegation, Franchise, FranchiseMode, GameState, Negotiation, ReleaseStyle, RoadmapItem, Settings, Talent } from './types';
+import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Film, FilmDelegation, Franchise, FranchiseMode, GameState, Loan, Negotiation, Objective, ReleaseStyle, ReleaseType, RoadmapItem, Settings, Staff, StaffRole, Talent } from './types';
 
 export type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
@@ -198,6 +203,7 @@ export function offer(s: GameState, filmId: number, talentId: number, characterI
   const f = mine(s, filmId);
   const t = s.talent[talentId]!;
   if (t.kind === 'writer' && !affordable(s, amount)) return broke(s, amount);
+  if (t.kind !== 'writer' && !shareFits(s, f, t)) return no(`All profit shares together can be at most ${MAX_BACKEND * 100}%. Offer a smaller one.`);
   const room = t.kind !== 'writer' && f.stage === 'preproduction' ? exposure(f).room : Infinity;
   if (amount > room) return no(`Only ${usd(room)} is left in the approved budget. Raise the budget or offer less.`);
   const accepted = makeOffer(s, n, amount);
@@ -208,6 +214,27 @@ export function offer(s: GameState, filmId: number, talentId: number, characterI
     }
   }
   return ok({ accepted, negotiation: n });
+}
+/** Promises someone a share of the studio's profit on this film. It lowers what they ask for up front. Only while nothing is signed. */
+export function setBackend(s: GameState, filmId: number, talentId: number, pct: number): Result {
+  const f = mine(s, filmId);
+  const t = s.talent[talentId];
+  if (!t || t.kind === 'writer') return no('Writers are paid when they start work.');
+  if (f.directorId === talentId || f.characters.some((c) => c.actorId === talentId)) return no('Their deal is signed.');
+  if (pactFee(s, t, f, 1) !== null) return no('Your multi-picture deal already sets their fee and their share.');
+  if (!(pct >= 0 && pct <= 0.1)) return no('A profit share can be up to 10%.');
+  const others = backendShare(f);
+  if (others + pct > MAX_BACKEND + 1e-9) return no(`All profit shares together can be at most ${MAX_BACKEND * 100}%.`);
+  const before = 1 - backendDiscount(s, f, t);
+  f.backend = f.backend.filter((b) => b.talentId !== talentId);
+  if (pct > 0) f.backend.push({ talentId, pct });
+  const n = negotiationOf(s, filmId, talentId);
+  if (n?.status === 'open') {
+    const k = (1 - backendDiscount(s, f, t)) / before;
+    n.ask = nice(n.ask * k);
+    n.floor = Math.round(n.floor * k);
+  }
+  return fine;
 }
 /** Letting someone go before cameras roll costs a tenth of the fee and a good deal of goodwill. */
 export function dismiss(s: GameState, filmId: number, characterId: number | null): Result {
@@ -288,11 +315,19 @@ export function setShootDate(s: GameState, filmId: number, start: number): Resul
   if (f.stage === 'preproduction') f.weeksLeft = start - s.week;
   return fine;
 }
-export function setDelegation(s: GameState, filmId: number, patch: Partial<FilmDelegation>, opts: { strategy?: CastStrategy; style?: ReleaseStyle } = {}): Result {
+export function setDelegation(s: GameState, filmId: number, patch: Partial<FilmDelegation>, opts: { strategy?: CastStrategy; style?: ReleaseStyle; brief?: Film['brief'] } = {}): Result {
   const f = mine(s, filmId);
+  if (opts.brief?.budget != null && !(opts.brief.budget >= 0)) return no('Enter a budget, or leave it to the team.');
   Object.assign(f.delegate, patch);
+  const changed = opts.brief && (opts.brief.budget !== f.brief.budget || opts.brief.objective !== f.brief.objective);
+  if (opts.brief) f.brief = { ...opts.brief };
   if (opts.strategy) f.castStrategy = opts.strategy;
   if (opts.style) f.releaseStyle = opts.style;
+  // A campaign already planned follows the new brief. What has been spent stays spent.
+  if (f.delegate.marketing && !f.delegate.release && f.campaign && (changed || patch.marketing) && f.release?.selfReleased.length && (f.stage === 'finished' || f.stage === 'scheduled')) {
+    const r = briefCampaign(s, filmId, f.brief.budget, f.brief.objective);
+    if (!r.ok) return r;
+  }
   return fine;
 }
 
@@ -301,7 +336,8 @@ export function investorTerms(s: GameState, f: Film): { maxShare: number; premiu
   const st = player(s);
   const director = f.directorId !== null ? s.talent[f.directorId]! : null;
   const faith = st.commercial * 0.35 + st.prestige * 0.2 + st.reliability * 0.12 + castFame(f, s.talent) * 0.35 + (director ? director.reputation * 0.2 : 0) + (f.script.quality - 50) * 0.5 + (f.franchiseId ? 15 : 0);
-  return { maxShare: clamp(0.15 + faith / 130, 0.1, 0.75), premium: clamp(1.42 - faith / 240 + noise01(s.seedNum, f.id, 91) * 0.08, 1.04, 1.45) };
+  const climate = BAL.difficulty[s.difficulty].investors;
+  return { maxShare: clamp(0.15 + faith / 130 + climate, 0.1, 0.75), premium: clamp(1.42 - faith / 240 - climate + noise01(s.seedNum, f.id, 91) * 0.08, 1.04, 1.5) };
 }
 export function setInvestors(s: GameState, filmId: number, fraction: number): Result {
   const f = mine(s, filmId);
@@ -337,7 +373,7 @@ export function greenlight(s: GameState, filmId: number): Result {
   if (p.length) return no(p[0]!);
   if (f.equityFraction) {
     f.equity.amount = investorCash(f);
-    book(s, player(s), f.equity.amount, 'Investor money', 'finance', f);
+    book(s, player(s), f.equity.amount, 'Investor money', 'equity', f);
   }
   beginPreproduction(s, f);
   return fine;
@@ -354,7 +390,7 @@ export function abandon(s: GameState, filmId: number): Result {
     const left = Math.max(0, f.equity.amount - sum(Object.values(f.costs)) * (f.equityFraction ?? 0));
     if (left > 0) {
       f.investorPaid += Math.round(left);
-      book(s, player(s), -left, 'Returned to investors', 'finance', f);
+      book(s, player(s), -left, 'Returned to investors', 'payout', f);
     }
   }
   cancelFilm(s, f);
@@ -423,6 +459,43 @@ export function setSelfRelease(s: GameState, filmId: number, regions: number[]):
   f.release.selfReleased = next;
   if (f.campaign) f.campaign = null;
   return fine;
+}
+/** Wide, limited or platform. Theatres and money are planned around this, so changing it starts the booking again. */
+export function setReleaseType(s: GameState, filmId: number, type: ReleaseType): Result {
+  const f = mine(s, filmId);
+  if (f.stage !== 'finished') return no('The release plan is locked.');
+  if (f.deals.length) return no('The format is part of the deal you signed.');
+  if (f.releaseType === type) return fine;
+  f.releaseType = type;
+  s.exhibitionOffers = s.exhibitionOffers.filter((o) => o.filmId !== f.id);
+  if (f.release) {
+    f.release.bookings = [];
+    f.release.promised.fill(0);
+  }
+  if (f.campaign) refreshInterest(s, f);
+  return fine;
+}
+/** Uses one of a film's campaign moments. */
+export function useBeat(s: GameState, filmId: number, beat: Beat): Result {
+  const f = mine(s, filmId);
+  const b = beatState(s, f, beat);
+  if (b.why) return no(b.why);
+  if (beat === 'extension' || beat === 'awards') return no('Choose how much to spend first.');
+  if (!affordable(s, b.cost)) return broke(s, b.cost);
+  runBeat(s, f, beat);
+  if (f.campaign && f.release) refreshInterest(s, f);
+  return fine;
+}
+/** Has the marketing team plan and set the campaign now, inside a budget and an objective. */
+export function briefCampaign(s: GameState, filmId: number, budget: number | null, objective: Objective): Result<Campaign> {
+  const f = mine(s, filmId);
+  if (budget !== null && !(budget >= 0)) return no('Enter a budget, or leave it to the team.');
+  if (!f.release) return no('Pick a release date first.');
+  if (!f.release.selfReleased.length) return no('Your distributor is running this campaign.');
+  const plan = planBrief(s, f, budget, objective);
+  const r = setCampaign(s, filmId, plan);
+  if (r.ok) f.brief = { budget, objective };
+  return r;
 }
 export function rescheduleCost(s: GameState, f: Film): number {
   if (!f.release || f.stage !== 'scheduled') return 0;
@@ -568,6 +641,7 @@ export function boostCampaign(s: GameState, filmId: number, amount: number): Res
   const left = c.budget - c.spent;
   addMoney(f, Math.round(amount));
   c.holdback = Math.max(c.holdback, Math.min(1, (left + amount) / c.budget));
+  f.beats.extension ??= s.week;
   c.log.push({ week: s.week, kind: 'spend', text: `Added ${usd(amount)} after opening.`, good: true });
   return fine;
 }
@@ -718,12 +792,12 @@ export const exerciseOption = (s: GameState, propertyId: number) => purchase(s, 
 export function startFranchise(s: GameState, filmId: number): Result<Franchise> {
   const f = mine(s, filmId);
   if (f.franchiseId) return ok(s.franchises[f.franchiseId]!);
-  if (!canFound(s, f)) return no('Only a released, scripted film can start a series.');
+  if (!canFound(s, f)) return no('Only a released, scripted film can start a franchise.');
   return ok(foundFranchise(s, f));
 }
 export function draftFranchiseFilm(s: GameState, franchiseId: number, mode: FranchiseMode): Result<Concept> {
   const fr = s.franchises[franchiseId];
-  if (!fr || fr.ownerId !== s.playerId) return no('You do not own this series.');
+  if (!fr || fr.ownerId !== s.playerId) return no('You do not own this franchise.');
   if (!modesFor(s, fr).includes(mode)) return no('The story so far does not allow that.');
   return ok(franchiseConcept(s, rngFor(s, 'names'), fr, mode));
 }
@@ -748,8 +822,8 @@ export function haggleFranchise(s: GameState, franchiseId: number, amount: numbe
 }
 export function listFranchise(s: GameState, franchiseId: number, ask: number): Result {
   const fr = s.franchises[franchiseId];
-  if (!fr || fr.ownerId !== s.playerId) return no('You do not own this series.');
-  if (listingOf(s, fr.id)) return no('This series is already on the market.');
+  if (!fr || fr.ownerId !== s.playerId) return no('You do not own this franchise.');
+  if (listingOf(s, fr.id)) return no('This franchise is already on the market.');
   if (activeFilms(s).some((f) => f.franchiseId === fr.id)) return no('Finish the chapter you are making first.');
   if (!(ask > 0)) return no('Enter an asking price.');
   if (ask > seriesValue(fr) * 6) return no('Nobody will call at that price.');
@@ -757,7 +831,7 @@ export function listFranchise(s: GameState, franchiseId: number, ask: number): R
   return fine;
 }
 export function unlistFranchise(s: GameState, franchiseId: number): Result {
-  if (s.franchises[franchiseId]?.ownerId !== s.playerId) return no('You do not own this series.');
+  if (s.franchises[franchiseId]?.ownerId !== s.playerId) return no('You do not own this franchise.');
   s.listings = s.listings.filter((l) => l.franchiseId !== franchiseId);
   s.decisions = s.decisions.filter((d) => !(d.kind === 'rights' && d.data.franchiseId === franchiseId));
   return fine;
@@ -772,7 +846,7 @@ function chapter(s: GameState, id: number): RoadmapItem {
 }
 export function addChapter(s: GameState, franchiseId: number, mode: FranchiseMode, target: number, title?: string): Result<RoadmapItem> {
   const fr = s.franchises[franchiseId];
-  if (!fr || fr.ownerId !== s.playerId) return no('You do not own this series.');
+  if (!fr || fr.ownerId !== s.playerId) return no('You do not own this franchise.');
   if (!modesFor(s, fr).includes(mode)) return no('The story so far does not allow that.');
   if (target < s.week + 30) return no('A film needs at least 30 weeks. Pick a later date.');
   if (s.roadmap.filter((x) => x.franchiseId === fr.id && x.status === 'planned').length >= 8) return no('Eight planned chapters is the limit.');
@@ -830,17 +904,18 @@ export interface PactTalks {
   willing: boolean;
   reasons: { good: boolean; text: string }[];
 }
-export function pactTalks(s: GameState, talentId: number, kind: PactKind, films = 2, sweeten = 1): Result<PactTalks> {
+export function pactTalks(s: GameState, talentId: number, kind: PactKind, films = 2, sweeten = 1, extras: PactExtras = {}): Result<PactTalks> {
   const t = s.talent[talentId]!;
   if (t.retired !== null) return no(`${t.name} has retired.`);
   if (t.pact !== null) return no(pactOf(s, t)?.studioId === s.playerId ? 'You already have an agreement.' : `${t.name} has an agreement with another studio.`);
   if (Object.values(s.agreements).filter((a) => a.studioId === s.playerId).length >= 12) return no('Twelve agreements at once is the limit.');
   sweeten = clamp(sweeten, 1, 1.5);
-  const i = pactInterest(s, t, player(s), kind, sweeten);
-  return ok({ terms: pactTerms(t, kind, films, sweeten), willing: i.willing, reasons: i.reasons });
+  if (extras.franchiseId != null && s.franchises[extras.franchiseId]?.ownerId !== s.playerId) return no('You do not own this franchise.');
+  const i = pactInterest(s, t, player(s), kind, sweeten, extras);
+  return ok({ terms: pactTerms(t, kind, films, sweeten, extras), willing: i.willing, reasons: i.reasons });
 }
-export function signAgreement(s: GameState, talentId: number, kind: PactKind, films = 2, sweeten = 1): Result {
-  const r = pactTalks(s, talentId, kind, films, sweeten);
+export function signAgreement(s: GameState, talentId: number, kind: PactKind, films = 2, sweeten = 1, extras: PactExtras = {}): Result {
+  const r = pactTalks(s, talentId, kind, films, sweeten, extras);
   if (!r.ok) return r;
   if (!r.value.willing) return no('They are not interested in that arrangement.');
   if (!affordable(s, r.value.terms.signing)) return broke(s, r.value.terms.signing);
@@ -892,6 +967,7 @@ export function sellHomeRights(s: GameState, filmId: number): Result<number> {
   const v = homeRightsValue(s, f);
   if (!v) return no('There is nothing left to sell.');
   f.library!.total = f.library!.paid;
+  f.library!.sold = true;
   receive(s, f, v, 'ancillary', 'Home rights sold');
   return ok(v);
 }
@@ -930,6 +1006,47 @@ export function openArm(s: GameState): Result {
   const id = newId(s);
   s.distributors[id] = { id, name: `${st.name} Distribution`, kind: 'specialty', studioId: st.id, leverage: 0.5, regions: [0, 1, 2, 3, 4, 5], genreBias: Array.from({ length: 8 }, () => 0), prestigeTaste: 0, fee: 0.22, maxMarketing: 0, cash: 0, acquire: 0, pickups: [] };
   st.distributorId = id;
+  return fine;
+}
+
+/** Puts one of this quarter's candidates on the payroll. */
+export function hireStaff(s: GameState, role: StaffRole, name: string): Result<Staff> {
+  if (staffIn(s, role)) return no('That job is filled.');
+  const c = candidates(s, role).find((x) => x.name === name);
+  if (!c) return no('They have taken another job.');
+  if (!affordable(s, c.salary / 4)) return broke(s, c.salary / 4);
+  const x: Staff = { id: newId(s), ...c, hired: s.week };
+  s.staff.push(x);
+  return ok(x);
+}
+export const severance = (x: Staff) => Math.round((x.salary / 52) * 8);
+export function dismissStaff(s: GameState, id: number): Result {
+  const x = s.staff.find((y) => y.id === id);
+  if (!x) return no('They no longer work here.');
+  book(s, player(s), -severance(x), `Severance for ${x.name}`, 'payroll');
+  s.staff = s.staff.filter((y) => y !== x);
+  return fine;
+}
+export function borrow(s: GameState, amount: number): Result<Loan> {
+  const t = loanTerms(s);
+  if (!(amount >= 100_000)) return no('Banks do not write loans under $100K.');
+  if (s.loans.length >= 4) return no('Four loans at once is the limit.');
+  if (amount > t.most) return no(t.most >= 100_000 ? `The bank will lend up to ${usd(t.most)}.` : 'No bank will lend to you now.');
+  return ok(takeLoan(s, 'bank', amount, t.rate));
+}
+export function payOff(s: GameState, loanId: number, amount: number): Result {
+  const l = s.loans.find((x) => x.id === loanId);
+  if (!l) return no('That loan is paid.');
+  if (!(amount > 0)) return no('Enter an amount.');
+  if (player(s).cash < Math.min(amount, l.balance)) return no('You do not have that much cash.');
+  repay(s, l, amount);
+  return fine;
+}
+/** Changes the studio's look. Nothing else about the studio changes. */
+export function rebrand(s: GameState, look: { mark: number; color: string; accent: string; initials: string }): Result {
+  if (!/^#[0-9a-f]{6}$/i.test(look.color) || !/^#[0-9a-f]{6}$/i.test(look.accent)) return no('Pick two colors.');
+  const st = player(s);
+  Object.assign(st, { mark: look.mark, color: look.color, accent: look.accent, initials: look.initials.trim().slice(0, 4).toUpperCase() || initialsOf(st.name) });
   return fine;
 }
 

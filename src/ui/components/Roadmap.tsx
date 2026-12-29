@@ -10,7 +10,7 @@ import { Icon } from './Icon';
 import { Button, Confirm, Empty, Section, Select, Sheet, Text } from './ui';
 
 const TONE: Record<ReturnType<typeof statusOf>, string> = { proposed: '', development: 'accent', greenlit: 'accent', production: 'accent', announced: 'warn', released: 'good', cancelled: 'bad' };
-export const MODE_NOTE: Record<FranchiseMode, string> = { sequel: 'What happens next, with whoever survived.', prequel: 'Before it all began. The dead can return.', spinoff: 'One character gets a story of their own.', crossover: 'Meets another series you own.', reboot: 'Start again with a clean slate and new faces.', finale: 'The end of the story. One big goodbye.', standalone: 'Same world, new people.' };
+export const MODE_NOTE: Record<FranchiseMode, string> = { sequel: 'What happens next, with whoever survived.', prequel: 'Before it all began. The dead can return.', spinoff: 'One character gets a story of their own.', crossover: 'Meets another franchise you own.', reboot: 'Start again with a clean slate and new faces.', finale: 'The end of the story. One big goodbye.', standalone: 'Same world, new people.' };
 /** The plan for a series: what comes next, when, and how far along it is. */
 export function Roadmap({ fr }: { fr: Franchise }) {
   const { s } = useGame();

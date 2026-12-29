@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { newGame } from '../src/engine/game';
 import type { GameState } from '../src/engine/types';
 import { encode } from '../src/persistence/codec';
 
@@ -14,17 +15,27 @@ export class Game {
   get main(): Locator { return this.page.locator('main'); }
   text = () => this.main.innerText();
 
-  async found(seed: string, o: { name?: string; rich?: boolean } = {}) {
+  /** Founds a studio through the start screen. The seed fixes the luck a real player would get at random. */
+  async found(seed: string, o: { name?: string; difficulty?: 'Easy' | 'Normal' | 'Hard' } = {}) {
     const name = o.name ?? 'Low Tide Pictures';
+    await this.page.addInitScript((x) => {
+      crypto.getRandomValues = ((a: Uint8Array) => {
+        for (let i = 0; i < a.length; i++) a[i] = (x.charCodeAt(i % x.length) * 7 + i * 13) % 251;
+        return a;
+      }) as typeof crypto.getRandomValues;
+    }, seed);
     await this.page.goto('/');
     await this.button('New studio').click();
     await this.page.getByLabel('Studio name').fill(name);
-    await this.page.getByLabel('Seed').fill(seed);
-    if (o.rich) {
-      await this.money('Starting capital', '100m');
-    }
+    await this.page.getByRole('radio', { name: new RegExp(`^${o.difficulty ?? 'Normal'}`) }).click();
     await this.button('Open the studio').click();
     await expect(this.page.getByRole('heading', { name, level: 1 })).toBeVisible({ timeout: 40_000 });
+  }
+  /** A new studio with money to spare, for stories that are not about money. */
+  async rich(seed: string, name: string) {
+    const s = newGame({ seed, studioName: name, color: '#2f43c4', mark: 0, difficulty: 'normal' });
+    s.studios[s.playerId]!.cash = 100e6;
+    await this.import(s);
   }
   async open(path: string) {
     await this.page.evaluate((x) => { location.hash = `#/${x}`; }, path);

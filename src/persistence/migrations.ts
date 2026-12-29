@@ -79,6 +79,67 @@ const STEPS: Record<number, (s: Raw) => void> = {
     m.told ??= m.genre.map(() => -999);
     for (const h of m.history) h.theme ??= m.theme.map(() => 1);
   },
+  // 3 -> 4: three difficulties, release types, campaign moments, payroll, loans, series metrics, kept accounts and yearbooks.
+  // Cash, standing, contracts and results stay exactly as they were.
+  3: (s) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const each = (x: unknown) => Object.values((x ?? {}) as Record<string, Any>);
+    const now = s.week as number;
+    s.difficulty = ({ relaxed: 'easy', standard: 'normal', tough: 'hard', brutal: 'hard' } as Record<string, string>)[s.difficulty as string] ?? 'normal';
+    Object.assign(s, { staff: [], loans: [], books: [], yearbooks: [] });
+    const letters = (name: string) => name.split(/\s+/).filter((w) => w && !/^(the|and|of|a|&)$/i.test(w)).map((w) => w[0]).join('').slice(0, 3).toUpperCase() || 'S';
+    for (const st of each(s.studios)) {
+      st.initials ??= letters(String(st.name));
+      st.accent ??= '#ffffff';
+      st.recent ??= each(s.films)
+        .filter((f) => f.studioId === st.id && f.release?.weeks?.length > 0 && now - f.release.week <= 104)
+        .sort((a, b) => a.release.week - b.release.week)
+        .map((f) => ({ week: f.release.week, genre: f.genre, theme: f.theme }));
+    }
+    for (const f of each(s.films)) {
+      f.backend ??= [];
+      f.backendPaid ??= 0;
+      f.releaseType ??= 'wide';
+      f.beats ??= f.stage === 'scheduled' || f.stage === 'released' ? { announcement: f.release.week - 20, trailer: Math.min(now, f.release.week - 10) } : {};
+      f.brief ??= { budget: null, objective: 'reach' };
+      f.delegate.marketing ??= false;
+      // Home income is never paid in full before its five years are up, unless the rights were sold.
+      if (f.library?.paid > 0 && f.library.total === f.library.paid && now - f.library.start < 250) f.library.sold = true;
+      if (f.reception) f.reception.history ??= f.release?.weeks?.length ? [{ week: f.release.week, critics: f.reception.critics, audience: f.reception.audience, fans: f.reception.fans }] : [];
+      for (const d of f.deals) d.format ??= 'wide';
+    }
+    for (const o of s.distributionOffers as Any[]) o.terms.format ??= 'wide';
+    for (const fr of each(s.franchises)) {
+      fr.awareness ??= Math.round(Math.min(99, Math.max(Number(fr.popularity), Number(fr.loyalty) * 0.8, 5)));
+      fr.hype ??= 0;
+    }
+    // Deals signed before the fee was fixed in advance start from what the person was last paid.
+    for (const a of each(s.agreements)) {
+      const t = (s.talent as Record<string, Any>)[a.talentId];
+      a.base ??= a.kind === 'multi' ? Math.max(2000, Math.round((a.penalty / 0.25) * a.rate) || Number(t?.lastSalary) || 0) : 0;
+      a.raise ??= 0;
+      a.backend ??= 0;
+      a.franchiseId ??= null;
+    }
+    const kinds: Record<string, string> = { 'Investor money': 'equity', 'Investor share': 'payout', 'Returned to investors': 'payout', 'Interest on credit': 'interest', 'Rescue loan': 'loan', 'Library income sold': 'library' };
+    const ledger = s.ledger as Any[];
+    for (const e of ledger) e.kind = kinds[e.label] ?? e.kind;
+    // Quarterly accounts are rebuilt from the weeks the old ledger still holds, working back from today's cash.
+    const books = s.books as Any[];
+    const at = (w: number) => ({ year: (s.epoch as number) + Math.floor(w / 52), quarter: Math.min(4, Math.floor((((w % 52) + 52) % 52) / 13) + 1) });
+    for (const e of ledger) {
+      const { year, quarter } = at(e.week);
+      let q = books[books.length - 1];
+      if (!q || q.year !== year || q.quarter !== quarter) books.push((q = { year, quarter, open: 0, close: 0, flows: {} }));
+      q.flows[e.kind] = (q.flows[e.kind] ?? 0) + e.amount;
+    }
+    let cash = Number((s.studios as Record<string, Any>)[s.playerId as number]?.cash ?? 0);
+    for (const q of books.slice().reverse()) {
+      q.close = cash;
+      cash -= (Object.values(q.flows) as number[]).reduce((a, x) => a + x, 0);
+      q.open = cash;
+    }
+  },
 };
 
 export class SaveError extends Error {}

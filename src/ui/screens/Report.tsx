@@ -15,7 +15,7 @@ import { useState } from 'react';
 import { criticQuotes } from '../reviews';
 import { AwardsTable } from './Awards';
 
-const LOUD: Stop['kind'][] = ['decision', 'offers', 'reviews', 'release', 'run', 'awards', 'over', 'money', 'production'];
+const LOUD: Stop['kind'][] = ['decision', 'offers', 'reviews', 'release', 'run', 'awards', 'over', 'money', 'expiring', 'production'];
 export const worthReporting = (d: Digest) => d.stops.some((x) => LOUD.includes(x.kind));
 
 /** What just happened. Only appears when something did. */

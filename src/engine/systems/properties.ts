@@ -9,6 +9,7 @@ import { clamp, type Rng } from '../rng';
 import type { Film, GameState, Property, PropertyOffer } from '../types';
 import { nice } from './casting';
 import { createFilm } from './film';
+import { staffSkill } from './staff';
 
 const KINDS: Property['kind'][] = ['screenplay', 'pitch', 'book', 'graphic', 'remake', 'turnaround'];
 export const KIND_LABEL: Record<Property['kind'], string> = { screenplay: 'Finished screenplay', pitch: 'Original pitch', book: 'Book adaptation', graphic: 'Graphic novel', remake: 'Remake rights', turnaround: 'Abandoned project', franchise: 'Franchise rights' };
@@ -84,7 +85,8 @@ export function stepProperties(s: GameState, target: number): void {
   s.propertyOffers = s.propertyOffers.filter((o) => s.properties[o.propertyId] && (o.expires >= s.week || o.status === 'accepted') && o.status !== 'accepted');
   if (availableProperties(s).length < target && rng.chance(0.5)) makeProperty(s, rng);
   const me = s.studios[s.playerId];
-  if (!me || !rng.chance(clamp(0.085 + me.prestige / 420 + me.commercial / 520, 0, 0.42))) return;
+  const scout = staffSkill(s, s.playerId, 'development');
+  if (!me || !rng.chance(clamp((0.1 + me.prestige / 420 + me.commercial / 520) * (1 + scout * 0.7), 0, 0.5))) return;
   if (s.propertyOffers.filter((o) => o.status === 'open').length >= 6) return;
   const weight = me.identity.genre;
   const pool = availableProperties(s).filter((p) => p.ask < Math.max(250_000, me.cash * 0.6));
@@ -92,12 +94,15 @@ export function stepProperties(s: GameState, target: number): void {
     // Standing attracts better material; identity attracts the matching kind.
     const g = rng.weighted(GENRE_LIST, (_, i) => 0.25 + weight[i]! * 2).id;
     pool.length = 0;
-    pool.push(makeProperty(s, rng, { genre: g, quality: 52 + me.prestige * 0.17 }));
+    pool.push(makeProperty(s, rng, { genre: g, quality: 52 + me.prestige * 0.17 + scout * 4 }));
   }
   offerProperty(s, rng, rng.weighted(pool, (p) => 0.3 + weight[GENRES.indexOf(p.genre)]!));
 }
 export function offerProperty(s: GameState, rng: Rng, p: Property): PropertyOffer {
   const me = player(s);
+  // A good reader on staff gets closer to the truth than the agent's cover letter does.
+  const reads = staffSkill(s, s.playerId, 'development');
+  if (reads > 0) p.reader = Math.round(p.reader + (p.quality - p.reader) * reads * 0.7);
   const ask = nice(p.ask * rng.range(0.95, 1.25));
   const o: PropertyOffer = { id: newId(s), propertyId: p.id, from: rng.pick(SENDER[p.kind]).replace('{n}', personName(rng, rng.chance(0.5) ? 'f' : 'm', {})), ask, floor: ask * rng.range(0.68, 0.92) * (1 - clamp(me.prestige, 0, 60) / 900), countered: false, status: 'open', expires: s.week + rng.int(5, 9), note: '' };
   s.propertyOffers.push(o);

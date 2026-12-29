@@ -10,15 +10,18 @@ import { makeProperty } from '../systems/properties';
 import { makeTalent } from '../systems/talent';
 import { studioName } from './names';
 
-export const SCHEMA = 3;
+export const SCHEMA = 4;
 /** Raise this whenever the shared starting world changes, then run `npm run world`. */
-export const WORLD_VERSION = 1;
+export const WORLD_VERSION = 2;
 
 export interface NewGameOptions {
   seed: string;
   studioName: string;
   color: string;
   mark: number;
+  /** Letters for monogram and wordmark logos. Taken from the name when left out. */
+  initials?: string;
+  accent?: string;
   difficulty: Difficulty;
   cash?: number;
   /** For tests and tools: lets the industry run this long before the studio is founded. */
@@ -60,6 +63,10 @@ export function emptyState(o: Pick<NewGameOptions, 'seed' | 'difficulty'>): Game
     roadmap: [],
     listings: [],
     filmMarket: [],
+    staff: [],
+    loans: [],
+    books: [],
+    yearbooks: [],
     shortlist: [],
     worldVersion: WORLD_VERSION,
     settings: { autoEvents: false, autosave: true },
@@ -67,6 +74,14 @@ export function emptyState(o: Pick<NewGameOptions, 'seed' | 'difficulty'>): Game
     usedTitles: {},
     usedNames: {},
   };
+}
+
+export const ACCENT = '#ffffff';
+/** First letters of the words that matter, up to three. */
+export function initialsOf(name: string): string {
+  const words = name.replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter((w) => w && !['the', 'and', 'of', 'a', 'co'].includes(w.toLowerCase()));
+  const from = words.length ? words : name.trim().split(/\s+/);
+  return from.map((w) => [...w][0] ?? '').join('').slice(0, 3).toUpperCase() || 'S';
 }
 
 /** `newcomer`: opens during play, smaller than its model and under a name of its own. */
@@ -84,6 +99,8 @@ export function makeStudio(s: GameState, rng: Rng, seed: StudioSeed, newcomer = 
     tag: seed.archetype,
     color: STUDIO_COLORS[Object.keys(s.studios).length % STUDIO_COLORS.length]!,
     mark: rng.int(0, 11),
+    initials: initialsOf(name),
+    accent: ACCENT,
     founded: newcomer ? s.week : -52 * (6 + ((id * 37) % 61)),
     closed: null,
     isPlayer: false,
@@ -114,12 +131,13 @@ export function makeStudio(s: GameState, rng: Rng, seed: StudioSeed, newcomer = 
       genreBias: bias,
       risk: clamp(seed.risk + wobble(0.08), 0.1, 0.95),
       taste: clamp(seed.taste + wobble(0.06), 0, 1),
-      skill: clamp(seed.skill * (newcomer ? BAL.difficulty[s.difficulty].aiSkill / BAL.difficulty.standard.aiSkill : 1) * 0.92 + wobble(0.03), 0.4, 1.03),
+      skill: clamp(seed.skill * 0.92 + wobble(0.03), 0.4, 1.03),
       marketingLean: seed.marketing,
       strategyShift: s.week,
       nextProject: s.week,
     },
     distressWeeks: 0,
+    recent: [],
     yearly: [],
   };
   s.studios[id] = st;
@@ -156,21 +174,25 @@ export function foundPlayerStudio(s: GameState, o: NewGameOptions): Studio {
     tag: 'Independent',
     color: o.color,
     mark: o.mark,
+    initials: (o.initials ?? '').trim().slice(0, 4) || initialsOf(o.studioName),
+    accent: o.accent ?? ACCENT,
     founded: s.week,
     closed: null,
     isPlayer: true,
     cash: Math.round(o.cash ?? d.cash),
-    prestige: 8,
-    commercial: 6,
+    // Nobody has heard of the studio. Talent and partners have no opinion yet, which the numbers hold as neutral.
+    prestige: 0,
+    commercial: 0,
     talentStanding: 50,
     reliability: 50,
     regional: vec(100),
-    recognition: 1,
+    recognition: 0,
     identity: { genre: Array.from({ length: NG }, () => 0), theme: {}, pair: {} },
     home: 0,
     distributorId: null,
     ai: null,
     distressWeeks: 0,
+    recent: [],
     yearly: [],
   };
   s.studios[id] = st;

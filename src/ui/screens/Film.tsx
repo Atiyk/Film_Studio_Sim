@@ -15,17 +15,18 @@ import { Poster } from '../components/Poster';
 import { Button, Confirm, KV, LinkButton, Note, Section, SubTabs } from '../components/ui';
 import { date, dateShort, num, STAGE_LABEL, usd, yearText } from '../format';
 import { genreName, isDoc, isMine, isOut, isPublic, nextStep, StageBar, StudioLink, TalentLink, themeName, worldwide } from '../lib';
-import { criticQuotes, publicQuotes, reasonLabel } from '../reviews';
+import { criticQuotes, reasonLabel } from '../reviews';
 import { go, href, swap } from '../router';
 import { act, useGame } from '../store';
 import { BudgetTab } from './film/Budget';
 import { CastTab } from './film/Cast';
 import { ReleaseTab } from './film/Release';
 import { AnalysisTab, MoneyTab, RunTab } from './film/Results';
+import { RatingsTab } from './film/Ratings';
 import { roleLine, ScriptTab } from './film/Script';
 import { Quotes } from './Report';
 
-const SOURCE: Record<Film['source'], string> = { original: 'Original idea', generated: 'Original idea', screenplay: 'Purchased screenplay', pitch: 'Original pitch', book: 'Based on a book', graphic: 'Based on a graphic novel', remake: 'Remake', turnaround: 'Rescued project', franchise: 'Part of a series' };
+const SOURCE: Record<Film['source'], string> = { original: 'Original idea', generated: 'Original idea', screenplay: 'Purchased screenplay', pitch: 'Original pitch', book: 'Based on a book', graphic: 'Based on a graphic novel', remake: 'Remake', turnaround: 'Rescued project', franchise: 'Part of a franchise' };
 
 export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
   const { s } = useGame();
@@ -34,11 +35,12 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
   const step = mine && !out && f.stage !== 'abandoned' ? nextStep(s, f) : null;
   if (!mine && !isPublic(f)) return <><Back to="industry" title="In development" /><p className="dim">{s.studios[f.studioId]!.name} has not announced this film.</p></>;
   const tabs = !mine
-    ? [{ id: 'overview', label: 'Overview' }, ...(f.release?.weeks.length ? [{ id: 'results', label: 'Box office' }] : [])]
+    ? [{ id: 'overview', label: 'Overview' }, ...(f.reception ? [{ id: 'ratings', label: 'Ratings' }] : []), ...(f.release?.weeks.length ? [{ id: 'results', label: 'Box office' }] : [])]
     : [
         { id: 'overview', label: 'Overview' },
         ...(out || f.stage === 'abandoned' ? [] : [{ id: 'script', label: 'Script' }, { id: 'cast', label: 'Cast' }, { id: 'budget', label: ['concept', 'writing', 'packaging'].includes(f.stage) ? 'Budget and dates' : 'Production' }]),
         ...(['finished', 'scheduled', 'shelved'].includes(f.stage) ? [{ id: 'release', label: 'Release' }] : []),
+        ...(f.reception ? [{ id: 'ratings', label: 'Ratings' }] : []),
         ...(f.release?.weeks.length ? [{ id: 'results', label: 'Box office' }] : []),
         ...(f.craft && f.reception ? [{ id: 'analysis', label: 'Analysis' }] : []),
         ...(out || f.receipts > 0 ? [{ id: 'money', label: 'Money' }] : []),
@@ -75,6 +77,7 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
       {at === 'cast' && <CastTab f={f} />}
       {at === 'budget' && <BudgetTab f={f} />}
       {at === 'release' && <ReleaseTab f={f} />}
+      {at === 'ratings' && <RatingsTab f={f} />}
       {at === 'results' && <RunTab f={f} />}
       {at === 'analysis' && <AnalysisTab f={f} />}
       {at === 'money' && <MoneyTab f={f} />}
@@ -88,13 +91,13 @@ function FilmMenu({ f }: { f: Film }) {
   const can = !isOut(f) && f.stage !== 'shelved' && !f.deals.length;
   return (
     <>
-      {canFound(s, f) && <Button small onClick={() => setAsk('series')}>Start a series</Button>}
-      {f.franchiseId !== null && <LinkButton small to={href('series', f.franchiseId)}>Series</LinkButton>}
+      {canFound(s, f) && <Button small onClick={() => setAsk('series')}>Start a franchise</Button>}
+      {f.franchiseId !== null && <LinkButton small to={href('series', f.franchiseId)}>Franchise</LinkButton>}
       {developing && <Button small onClick={() => setAsk('sell')}>Sell project</Button>}
       {can && <button type="button" className="iconbtn" aria-label="Abandon this film" title="Abandon this film" onClick={() => setAsk('abandon')}><Icon name="trash" size={18} /></button>}
       {ask === 'abandon' && <Confirm title={`Abandon ${f.title}?`} yes="Abandon the film" danger onClose={() => setAsk(null)} onYes={() => { if (act((g) => abandon(g, f.id), `${f.title} is over.`)) go('projects'); }}><p>{filmCost(f) > 0 ? `The ${usd(filmCost(f))} spent so far is gone.` : 'Nothing has been spent yet.'} {f.directorId !== null || f.characters.some((c) => c.actorId !== null) ? 'Everyone attached is released and will remember it.' : ''}</p></Confirm>}
       {ask === 'sell' && <Confirm title={`Sell ${f.title}?`} yes={`Sell for ${usd(projectValue(s, f))}`} onClose={() => setAsk(null)} onYes={() => { if (act((g) => sellProject(g, f.id), (v) => `Sold for ${usd(v)}.`)) go('projects'); }}><p>The script goes to whoever wants it. You have put {usd(filmCost(f))} into it so far. A rival may make it.</p></Confirm>}
-      {ask === 'series' && <Confirm title={`Make ${f.title} the first of a series?`} yes="Start the series" onClose={() => setAsk(null)} onYes={() => { const r = act((g) => startFranchise(g, f.id), 'The series is yours to build.'); if (r) go('series', r.value.id); }}><p>Its characters carry over, with their fates and the actors who played them. Audiences bring their feelings about this film to the next one.</p></Confirm>}
+      {ask === 'series' && <Confirm title={`Make ${f.title} the first of a franchise?`} yes="Start the franchise" onClose={() => setAsk(null)} onYes={() => { const r = act((g) => startFranchise(g, f.id), 'The franchise is yours to build.'); if (r) go('series', r.value.id); }}><p>Its characters carry over, with their fates and the actors who played them. Audiences bring their feelings about this film to the next one.</p></Confirm>}
     </>
   );
 }
@@ -114,14 +117,11 @@ function Overview({ f }: { f: Film }) {
       <div className="stack s28">
         {f.synopsis ? <p className="prose" style={{ fontSize: 16 }}>{synopsisText(f.synopsis, f.characters)}</p> : mine && f.stage === 'concept' ? <p className="dim">No premise yet. Write one under Script.</p> : null}
         {rec && (
-          <Section title="Reception">
+          <Section title="Reception" action={<button type="button" className="link small" onClick={() => swap('film', f.id, 'ratings')}>All ratings</button>}>
             <div className="stack">
               <Scores f={f} />
-              {rec.votes > 0 && rec.critics >= 65 && rec.audience < 6 && <p className="small dim">Critics liked it far more than the public did.</p>}
-              {rec.votes > 0 && rec.critics < 50 && rec.audience >= 7 && <p className="small dim">The public liked it far more than critics did.</p>}
-              {rec.reasons.length > 0 && <div className="chips">{[...rec.reasons].sort((a, b) => b.weight - a.weight).map((r, i) => <span key={i} className={`tag ${r.good ? 'good' : 'bad'}`}><Icon name={r.good ? 'up' : 'down'} size={13} />{reasonLabel(s, r)}</span>)}</div>}
-              <Quotes list={criticQuotes(s, f, 4)} />
-              {rec.votes > 0 && <><h3>On Framebook</h3><Quotes list={publicQuotes(s, f, 3)} /></>}
+              {rec.reasons.length > 0 && <div className="chips">{[...rec.reasons].sort((a, b) => b.weight - a.weight).slice(0, 4).map((r, i) => <span key={i} className={`tag ${r.good ? 'good' : 'bad'}`}><Icon name={r.good ? 'up' : 'down'} size={13} />{reasonLabel(s, r)}</span>)}</div>}
+              <Quotes list={criticQuotes(s, f, 2)} />
             </div>
           </Section>
         )}
@@ -138,7 +138,7 @@ function Overview({ f }: { f: Film }) {
         <Section title="Details">
           <div className="panel pad">
             <KV items={[
-              ['Origin', SOURCE[f.source]], fr && ['Series', <a key="s" className="link" href={href('series', fr.id)}>{fr.name}</a>], fr && f.mode && ['Place in the series', MODE_LABEL[f.mode]], ['Tone', TONE_DEFS[f.tone].label], f.format === 'animation' && ['Format', 'Animation'], sold.length > 0 && ['Distributor', sold.join(', ')], f.release && f.release.selfReleased.length > 0 && ['Released by', s.studios[f.studioId]!.name],
+              ['Origin', SOURCE[f.source]], fr && ['Franchise', <a key="s" className="link" href={href('series', fr.id)}>{fr.name}</a>], fr && f.mode && ['Place in the franchise', MODE_LABEL[f.mode]], ['Tone', TONE_DEFS[f.tone].label], f.format === 'animation' && ['Format', 'Animation'], sold.length > 0 && ['Distributor', sold.join(', ')], f.release && f.release.selfReleased.length > 0 && ['Released by', s.studios[f.studioId]!.name],
               !early && ['Production budget', mine ? usd(filmCost(f) - f.costs.marketing) : `About ${usd(reportedBudget(s, f))}`], mine && (f.campaign?.spent ?? 0) > 0 && ['Marketing', usd(f.campaign!.spent)], item !== undefined && ['On the roadmap', STATUS_LABEL[statusOf(s, item)]], isOut(f) && ['Worldwide gross', f.digitalOnly ? 'Digital release' : usd(worldwide(f))], isOut(f) && f.tickets > 0 && ['Tickets', num(f.tickets)],
             ]} />
           </div>

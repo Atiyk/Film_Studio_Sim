@@ -8,7 +8,7 @@ import { rngFor } from '../src/engine/core';
 import type { Deal, DistributionOffer } from '../src/engine/types';
 import { lab, must, play, run, world } from './helpers';
 
-const deal = (x: Partial<Deal> = {}): Deal => ({ distributorId: 0, regions: [0], feePct: 0.25, marketing: 10e6, recoupPct: 1, minimumGuarantee: 0, reach: [0, 0, 0, 0, 0, 0], timing: 'mutual', rightsYears: 7, signedWeek: 0, receipts: 0, marketingSpent: 0, paidToProducer: 0, ancillary: 0, ...x });
+const deal = (x: Partial<Deal> = {}): Deal => ({ distributorId: 0, regions: [0], feePct: 0.25, marketing: 10e6, recoupPct: 1, minimumGuarantee: 0, reach: [0, 0, 0, 0, 0, 0], timing: 'mutual', format: 'wide', rightsYears: 7, signedWeek: 0, receipts: 0, marketingSpent: 0, paidToProducer: 0, ancillary: 0, ...x });
 
 describe('distribution waterfall', () => {
   it('pays receipts less fee less marketing, and never less than the guarantee', () => {

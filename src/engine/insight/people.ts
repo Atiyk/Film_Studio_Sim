@@ -1,7 +1,7 @@
 import { GENRES, type Genre } from '../config/genres';
-import { isOut, sum } from '../core';
+import { outWeek, isOut, sum } from '../core';
 import type { Film, GameState, Studio, Talent } from '../types';
-import { reportedBudget } from './market';
+import { reportedBudget, tradeBooks } from './market';
 
 export interface Career {
   films: Film[];
@@ -43,7 +43,7 @@ export function career(s: GameState, t: Talent): Career {
     wins: mine.filter((a) => a.won).length,
     nominations: mine.length,
     genres: [...count].map(([genre, n]) => ({ genre, n })).sort((a, b) => b.n - a.n || GENRES.indexOf(a.genre) - GENRES.indexOf(b.genre)),
-    perf: films.flatMap((f) => (role(f)?.perf ? [{ film: f, perf: role(f)!.perf! }] : [])).sort((a, b) => (a.film.release?.week ?? a.film.created) - (b.film.release?.week ?? b.film.created)),
+    perf: films.flatMap((f) => (role(f)?.perf ? [{ film: f, perf: role(f)!.perf! }] : [])).sort((a, b) => (outWeek(a.film)) - (outWeek(b.film))),
   };
 }
 export interface StudioRecord {
@@ -55,7 +55,5 @@ export interface StudioRecord {
 }
 export function studioRecord(s: GameState, st: Studio, films = Object.values(s.films)): StudioRecord {
   const mine = films.filter((f) => f.studioId === st.id && isOut(f) && f.reception);
-  return { films: mine, gross: sum(mine.map((f) => sum(f.gross))), critics: mean(mine.map((f) => f.reception!.critics)), wins: sum(mine.map((f) => f.awards.filter((a) => a.won).length)), hits: mine.filter((f) => sum(f.gross) > reportedBudget(s, f) * 2.5).length };
+  return { films: mine, gross: sum(mine.map((f) => sum(f.gross))), critics: mean(mine.map((f) => f.reception!.critics)), wins: sum(mine.map((f) => f.awards.filter((a) => a.won).length)), hits: mine.filter((f) => f.stage === 'library' && tradeBooks(s, f).net > 0).length };
 }
-/** Gross over reported budget. Only the player's own films have exact books. */
-export const multipleOf = (s: GameState, f: Film) => sum(f.gross) / Math.max(1, reportedBudget(s, f));

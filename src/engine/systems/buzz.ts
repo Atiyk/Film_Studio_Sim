@@ -16,7 +16,7 @@ export function addBuzz(f: Film, amount: number, region: number | null = null): 
   for (let r = 0; r < b.length; r++) if (region === null || r === region) b[r] = Math.round(clamp(b[r]! + amount, -0.5, 0.6) * 1000) / 1000;
 }
 /** Whether the player runs this campaign and wants to be asked. */
-const mine = (s: GameState, f: Film) => f.studioId === s.playerId && !f.delegate.release && !s.settings.autoEvents && f.release!.selfReleased.length > 0;
+const mine = (s: GameState, f: Film) => f.studioId === s.playerId && !f.delegate.release && !f.delegate.marketing && !s.settings.autoEvents && f.release!.selfReleased.length > 0;
 
 /**
  * Something may happen to a campaign this week. Every event has a cause in the film, its people or its
@@ -65,7 +65,10 @@ export function campaignEvents(s: GameState, f: Film): void {
       { id: 'recut', label: `Cut a new trailer, ${money(cost)}`, detail: 'Usually wins back most of what was lost.' },
       { id: 'stay', label: 'Keep it', detail: 'Save the money and trust the rest of the campaign.' },
     ], 'stay', { cost, hit: Math.round(hit * 1000), k: 2 });
-    else if (rng.chance(0.6)) addBuzz(f, -hit * 0.6);
+    else if (rng.chance(0.6)) {
+      if (rel.selfReleased.length) spend(s, f, 'marketing', cost);
+      addBuzz(f, -hit * 0.6);
+    }
   } else if (kind === 'interview' && star) {
     const good = rng.chance(clamp(0.45 + (star.skills[1] - 50) / 130 + (star.traits.includes('outgoing') ? 0.2 : 0) - (star.traits.includes('temperamental') ? 0.2 : 0), 0.1, 0.92));
     addBuzz(f, (good ? rng.range(0.03, 0.1) : -rng.range(0.03, 0.09)) * (0.5 + star.fame / 90));
@@ -96,7 +99,7 @@ export function campaignEvents(s: GameState, f: Film): void {
       { id: 'honest', label: 'Sell the film it is', detail: 'Switches to the pitch that fits best. A few percent of the budget is lost in the change.' },
       { id: 'stay', label: 'Keep the current pitch', detail: 'A bigger opening, perhaps, and a steeper fall.' },
     ], 'stay', { k: 5 });
-    else if (better !== c.angle && s.studios[f.studioId]!.ai && rng.chance(0.5)) retarget(s, f);
+    else if (better !== c.angle && (s.studios[f.studioId]!.ai || f.delegate.marketing) && rng.chance(0.5)) retarget(s, f);
   }
 }
 function question(s: GameState, f: Film, kind: 'campaign', title: string, body: string, options: { id: string; label: string; detail: string }[], fallback: string, data: Record<string, number>): void {

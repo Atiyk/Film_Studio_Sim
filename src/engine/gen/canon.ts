@@ -2,14 +2,16 @@ import { BAL } from '../config/balance';
 import { activeFilms, rngFor } from '../core';
 import { hashString, makeStreams } from '../rng';
 import { prepareRelease, stepStudio } from '../systems/ai';
+import { autoBeats } from '../systems/beats';
 import { refreshInterest, stepCampaign } from '../systems/marketing';
 import { stepProduction } from '../systems/production';
 import { stepProperties } from '../systems/properties';
 import { criticsScreening } from '../systems/reception';
 import type { GameState } from '../types';
-import { emptyState, seedWorld, WORLD_VERSION } from './world';
+import { emptyState, seedWorld } from './world';
 
-export const CANON_SEED = `above-the-line/world/${WORLD_VERSION}`;
+/** The people and companies stay the same when the world is rebuilt. Only the pipeline before Year 1 is worked out again. */
+export const CANON_SEED = 'above-the-line/world/1';
 
 /**
  * Builds the starting world that every standard game shares. Studios spend the weeks before Year 1
@@ -18,7 +20,7 @@ export const CANON_SEED = `above-the-line/world/${WORLD_VERSION}`;
  * no credits, charts, awards or accounts. The result is stored in data/world.json by `npm run world`.
  */
 export function buildCanon(): GameState {
-  const s = emptyState({ seed: CANON_SEED, difficulty: 'standard' });
+  const s = emptyState({ seed: CANON_SEED, difficulty: 'normal' });
   seedWorld(s);
   const opening = Object.fromEntries(Object.values(s.studios).map((st) => [st.id, st.cash]));
   const talents = JSON.parse(JSON.stringify(Object.fromEntries(Object.values(s.talent).map((t) => [t.id, [t.skills, t.prof, t.fame, t.reputation]])))) as Record<number, [number[], number[], number, number]>;
@@ -29,6 +31,7 @@ export function buildCanon(): GameState {
   for (s.week = -BAL.world.pipelineWeeks; s.week < 0; s.week++) {
     for (const st of ai.shuffle(Object.values(s.studios))) stepStudio(s, st);
     for (const f of activeFilms(s)) {
+      autoBeats(s, f);
       stepProduction(s, f);
       if (f.stage === 'finished' && f.screened === null && f.weeksLeft-- <= 0) {
         criticsScreening(s, f);

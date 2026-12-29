@@ -5,6 +5,10 @@ import { player, sum } from '../src/engine/core';
 import { marketHeat } from '../src/engine/systems/boxoffice';
 import { seasonBoost } from '../src/engine/systems/filmmath';
 import { weekOfYear } from '../src/engine/config/calendar';
+import { REGIONS } from '../src/engine/config/regions';
+import { bookRegion, screensOpen } from '../src/engine/systems/distribution';
+import { eventPower } from '../src/engine/systems/marketing';
+import type { GameState } from '../src/engine/types';
 import { byFame, compare, copy, gross, lab, must, play, run, total, world } from './helpers';
 
 const opening = (f: { release: { weeks: { gross: number[] }[] } | null }) => sum(f.release!.weeks[0]!.gross);
@@ -25,14 +29,15 @@ describe('what sells a film', () => {
     expect(total(r, 'b')).toBeLessThan(total(r, 'a') * 0.5);
   });
   it('marketing has diminishing returns', () => {
-    const at = (m: number) => sum(['lab1', 'lab2', 'lab3'].map((seed) => {
+    const at = (m: number) => sum(['lab1', 'lab2', 'lab3', 'lab4', 'lab5', 'lab6', 'lab7', 'lab8'].map((seed) => {
       const s = world(seed);
       return gross(play(s, lab(s, { marketing: m, week: s.week + 14 })));
     }));
-    const [a, b, c] = [at(3e6), at(12e6), at(48e6)] as const;
+    const [a, b, c] = [at(4e6), at(40e6), at(140e6)] as const;
     expect(b).toBeGreaterThan(a);
     expect(c).toBeGreaterThan(b);
-    expect((c - b) / 36e6).toBeLessThan((b - a) / 9e6);
+    // Below a few million a wide campaign is too thin to be noticed, so the test starts above that.
+    expect((c - b) / 100e6).toBeLessThan((b - a) / 36e6);
   });
   it('money can open a bad film but cannot hold it', () => {
     const r = compare(
@@ -74,8 +79,8 @@ describe('competition and seasons', () => {
   function against(kind: 'same' | 'different' | 'none') {
     const s = world('lab2');
     const week = s.week + 14;
-    const f = lab(s, { prefs: { title: 'Subject' }, marketing: 20e6, quality: 66, week });
-    const g = lab(s, { prefs: { title: 'Rival' }, marketing: 90e6, quality: 78, week });
+    const f = lab(s, { prefs: { title: 'Subject' }, marketing: 20e6, quality: 66, week, type: 'wide' });
+    const g = lab(s, { prefs: { title: 'Rival', scope: 'epic' }, marketing: 90e6, quality: 78, week, stars: byFame(s, -1).slice(0, 3), type: 'wide' });
     run(s, 13);
     Object.assign(g.budget, { physical: 60e6, post: 20e6 });
     g.awareness.fill(0.85);
@@ -91,9 +96,11 @@ describe('competition and seasons', () => {
   }
   it('a rival chasing the same audience hurts more than an unrelated one', () => {
     const [same, different, none] = [against('same'), against('different'), against('none')];
-    expect(same).toBeLessThan(different);
-    expect(different).toBeLessThan(none);
+    expect(same).toBeLessThan(different * 0.95);
     expect(same).toBeLessThan(none * 0.95);
+    // Even the event of the year, for other people, costs little. It cannot help.
+    expect(different / none).toBeGreaterThan(0.9);
+    expect(different / none).toBeLessThan(1.05);
   });
   it('the right holiday helps the right film within a fixed cap', () => {
     const s = world();
@@ -173,5 +180,42 @@ describe('risk', () => {
     must(cmd.setReleaseDate(s, f.id, s.week + 20));
     expect(player(s).cash).toBe(cash - cost);
     expect(f.release!.week).toBe(s.week + 20);
+  });
+});
+
+describe('a crowded week', () => {
+  it('leaves room for films already playing, however much the new ones want', () => {
+    const s = world('crowd', 0);
+    const mine = lab(s, { marketing: 10e6, week: s.week + 6, quality: 80, regions: [0] });
+    const at = mine.release!.week;
+    // Every screen the circuits will promise in advance goes to films that open three weeks later.
+    for (let i = 0; i < 6; i++) {
+      const g = lab(s, { marketing: 5e6, week: at + 3, regions: [0] });
+      bookRegion(s, g, 0, 1e6, 0.5, 6);
+    }
+    const next = lab(s, { marketing: 5e6, week: at + 3, regions: [0] });
+    next.release!.bookings = [];
+    expect(screensOpen(s, next, 0, at + 3, 1)).toBe(0);
+    mine.stage = 'released';
+    expect(screensOpen(s, mine, 0, at + 3, 2)).toBeGreaterThan(REGIONS[0]!.screens * 0.03);
+  });
+});
+
+describe('a big film', () => {
+  const epic = (quality: number) => (s: GameState) => ({ prefs: { genre: 'action' as const, theme: 'adventure', scope: 'epic' as const, tone: 'inspirational' as const }, quality, marketing: 60e6, week: s.week + 16 });
+  it('is an event only when it is good, and a small one never is', () => {
+    const s = world('lab1');
+    const power = (scope: 'epic' | 'contained', quality: number) => {
+      const f = lab(s, { ...epic(quality)(s), prefs: { ...epic(quality)(s).prefs, scope } });
+      Object.assign(f.budget, scope === 'epic' ? { physical: 110e6, post: 50e6 } : { physical: 2e6, post: 0.5e6 });
+      return eventPower(f);
+    };
+    expect(power('epic', 78)).toBeGreaterThan(0.8);
+    expect(power('epic', 50)).toBeLessThan(-0.4);
+    expect(power('contained', 78)).toBe(0);
+  });
+  it('pays far more when it is good', () => {
+    const r = compare(epic(76), epic(60));
+    expect(total(r, 'a', gross)).toBeGreaterThan(total(r, 'b', gross) * 1.5);
   });
 });

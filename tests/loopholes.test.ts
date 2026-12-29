@@ -95,14 +95,22 @@ describe('money', () => {
     expect(cmd.raiseBudget(s, f.id, 5e9).ok).toBe(false);
   });
   it('for a retainer is what the agreement said', () => {
-    const s = world();
-    const t = actors(s).find((x) => x.pact === null && x.fame < 20 && s.week - x.born < 40 * 52)!;
-    const terms = pactTerms(t, 'exclusive', 0);
-    signPact(s, player(s), t, terms);
-    const from = s.week;
-    player(s).cash = 50e6;
-    run(s, terms.years * 52 + 1);
-    const paid = -s.ledger.filter((e) => e.week >= from && e.label === 'Talent retainers').reduce((a, e) => a + e.amount, 0);
+    // Someone who leaves the business early is not paid to the end, so take the first who stays.
+    const picks = actors(world()).filter((x) => x.pact === null && x.fame > 20 && x.fame < 40).slice(0, 6);
+    let done: { terms: ReturnType<typeof pactTerms>; paid: number } | null = null;
+    for (const { id } of picks) {
+      const s = world();
+      const t = s.talent[id]!;
+      const terms = pactTerms(t, 'exclusive', 0);
+      signPact(s, player(s), t, terms);
+      const from = s.week;
+      player(s).cash = 50e6;
+      run(s, terms.years * 52 + 1);
+      if (t.retired !== null) continue;
+      done = { terms, paid: -s.ledger.filter((e) => e.week >= from && e.label === 'Talent retainers').reduce((a, e) => a + e.amount, 0) };
+      break;
+    }
+    const { terms, paid } = done!;
     expect(paid + terms.signing).toBe(terms.floor);
   });
 });

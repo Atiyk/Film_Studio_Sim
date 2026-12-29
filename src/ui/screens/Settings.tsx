@@ -42,7 +42,7 @@ export function SettingsScreen() {
               <Check label="Let producers settle problems on set" note="Disputes, injuries, overruns and test screenings are handled for you. You can also set this film by film." checked={s.settings.autoEvents} onChange={(v) => act((g) => setSettings(g, { autoEvents: v }))} />
             </div>
           </Section>
-          <Section title="This world"><div className="panel pad"><KV items={[['Seed', <span key="s" style={{ userSelect: 'all' }}>{s.seed}</span>], ['Difficulty', DIFFICULTY[s.difficulty].label], ['Your studio opened', yearAt(s, s.playerStart)], ['Game', TITLE]]} /></div></Section>
+          <Section title="This world"><div className="panel pad"><KV items={[['Difficulty', DIFFICULTY[s.difficulty].label], ['Your studio opened', yearAt(s, s.playerStart)], ['Game', TITLE]]} /></div></Section>
           <div><Button onClick={() => setLeave(true)}>Leave this game</Button></div>
         </div>
       </div>

@@ -9,6 +9,8 @@ import { usePact } from './agreements';
 import { absorb, approveMore, exposure } from './budget';
 import { adequacy, complexity, complexityEffect, crowding, genreIdx, genreProf, planDurations, productionNeeds, teamCapacity } from './filmmath';
 import { developFromFilm } from './talent';
+import { partnerSpirit } from './partners';
+import { strain } from './staff';
 
 // ---------------------------------------------------------------- decisions
 
@@ -217,7 +219,8 @@ export function environmentScore(s: GameState, f: Film): number {
   if (pairs) e += bond / pairs / 70;
   const need = productionNeeds(f);
   e += clamp(f.budget.physical / need.physical - 0.9, -0.5, 0.25) * 0.5;
-  e -= f.delays * 0.025;
+  e -= f.delays * 0.025 + strain(s, f.studioId) * 0.07;
+  e += partnerSpirit(s, all.map((t) => t.id));
   return clamp(e, -1, 1);
 }
 
@@ -442,7 +445,7 @@ export function stepProduction(s: GameState, f: Film): string | null {
     const left = Math.max(0, f.budget.physical - f.costs.physical);
     spend(s, f, 'physical', left / Math.max(1, f.weeksLeft));
     spend(s, f, 'talent', Math.max(0, f.castPromise - f.costs.talent) / Math.max(1, f.weeksLeft));
-    if (f.weeksLeft > 1 && rng.chance(BAL.production.eventChance * (f.scope === 'epic' ? 1.25 : 1)) && castOf(s, f).length) rng.weighted(EVENTS, (e) => e.weight(s, f)).run(s, f, rng);
+    if (f.weeksLeft > 1 && rng.chance(BAL.production.eventChance * (f.scope === 'epic' ? 1.25 : 1) * (1 + strain(s, f.studioId) * 0.35)) && castOf(s, f).length) rng.weighted(EVENTS, (e) => e.weight(s, f)).run(s, f, rng);
     if (--f.weeksLeft > 0) return started;
     f.stage = 'post';
     f.weeksLeft = f.plan.postWeeks;

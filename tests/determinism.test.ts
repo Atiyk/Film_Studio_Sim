@@ -6,7 +6,7 @@ import { act, POLICIES } from '../src/sim/bot';
 import { advanceWeek } from '../src/engine/tick';
 import { copy, run, world } from './helpers';
 
-const opts = { studioName: 'Test Pictures', color: '#2f43c4', mark: 0, difficulty: 'standard', historyYears: 1 } as const;
+const opts = { studioName: 'Test Pictures', color: '#2f43c4', mark: 0, difficulty: 'normal', historyYears: 1 } as const;
 
 describe('seeded randomness', () => {
   it('gives the same future for the same seed and a different one for another', () => {

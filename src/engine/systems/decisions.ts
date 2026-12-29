@@ -8,6 +8,7 @@ import { endPact, pactTerms, signPact } from './agreements';
 import { absorb } from './budget';
 import { answerCampaign } from './buzz';
 import { answerTalent } from './events';
+import { takeLoan } from './loans';
 import { libraryValue } from './results';
 import { answerRights } from './rights';
 import { applyDispute, applyInjury, applyTest, ask, displace, moveShoot, payAgreed, resolveConflict } from './production';
@@ -51,7 +52,10 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
     case 'awardpush': {
       const cost = choice === 'big' ? (d.data.big ?? 2_500_000) : choice === 'small' ? (d.data.small ?? 400_000) : 0;
       f!.awardPush = choice === 'big' ? 1.7 : choice === 'small' ? 0.8 : 0;
-      if (cost) spend(s, f!, 'marketing', cost);
+      if (cost) {
+        spend(s, f!, 'marketing', cost);
+        f!.beats.awards = s.week;
+      }
       return;
     }
     case 'campaign':
@@ -65,7 +69,7 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
       if (!a || choice !== 'renew') return;
       const t = s.talent[a.talentId]!;
       endPact(s, a);
-      signPact(s, player(s), t, pactTerms(t, a.kind, a.films || 2));
+      signPact(s, player(s), t, pactTerms(t, a.kind, a.films || 2, 1, a));
       return;
     }
     case 'controversy':
@@ -75,12 +79,12 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
       if (choice === 'library') {
         // Priced again today: home rights may have been sold film by film since the bank called.
         const value = libraryValue(s, st);
-        for (const x of Object.values(s.films)) if (x.studioId === st.id && x.library) x.library.total = x.library.paid;
-        if (value) book(s, st, value, 'Library income sold', 'finance');
+        for (const x of Object.values(s.films)) if (x.studioId === st.id && x.library) Object.assign(x.library, { total: x.library.paid, sold: true });
+        if (value) book(s, st, value, 'Library income sold', 'library');
       } else if (choice === 'rescue') {
         const limit = creditLimit(s, st);
         const need = Math.max(0, -limit * 0.5 - st.cash);
-        book(s, st, need, 'Rescue loan', 'finance');
+        if (need > 0) takeLoan(s, 'rescue', need, BAL.finance.rescueRate);
         st.commercial *= 0.8;
         st.prestige *= 0.8;
         st.reliability = Math.max(0, st.reliability - 15);
@@ -106,6 +110,8 @@ export function extensionAsk(s: GameState, f: Film, r: number, screens: number, 
   const lev = bookingLeverage(s, f, r, null);
   // Between weeks the clock already points at the next one; during a week it does not.
   const from = extra ? s.week : s.week + 1;
+  // A shorter run on real screens beats a longer one on screens that are already promised.
+  while (weeks > 1 && screensOpen(s, f, r, from, weeks) < Math.min(screens, last) * 0.5) weeks--;
   screens = Math.max(1, Math.min(screens, screensOpen(s, f, r, from, weeks)));
   const o: ExhibitionOffer = { id: newId(s), filmId: f.id, region: r, kind: 'extension', screens, share: b.share, weeks, limitScreens: Math.round(screens * (1.08 + lev * 0.4)), limitShare: b.share + 0.01 + lev * 0.02, limitWeeks: weeks + 1, floor: Math.floor(screens * BAL.exhibition.guaranteeFloor), limitFloor: BAL.exhibition.guaranteeFloor + 0.06 + lev * 0.28, countered: false, status: 'open', expires: s.week + 1, note: '', ...(extra ? { extra: true as const } : {}) };
   s.exhibitionOffers.push(o);

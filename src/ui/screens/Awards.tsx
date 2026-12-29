@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import type { AwardRecord } from '../../engine/types';
 import { FilmLink, TalentLink } from '../lib';
 import { Icon } from '../components/Icon';
 import { useGame } from '../store';
-import { nextDates } from '../../engine/systems/awards';
-import { dateShort } from '../format';
+import { nextDates, SHOWS, showName } from '../../engine/systems/awards';
+import { Empty, Section, Select } from '../components/ui';
+import { dateShort, yearText } from '../format';
 
 export function AwardsTable({ rec }: { rec: AwardRecord }) {
   const { s } = useGame();
@@ -35,6 +37,26 @@ export function AwardsTable({ rec }: { rec: AwardRecord }) {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+export function Awards() {
+  const { s } = useGame();
+  const [i, setI] = useState(-1);
+  const rec = s.awards[i] ?? s.awards[s.awards.length - 1];
+  const dates = nextDates(s.week);
+  return (
+    <div className="two">
+      {rec ? (
+        <Section title={`${showName(rec.show)}, films of ${yearText(rec.year)}`} action={<div style={{ width: 210 }}><Select label="Ceremony" hideLabel value={s.awards.indexOf(rec)} onChange={setI} options={s.awards.map((a, k) => ({ id: k, label: `${a.show === 'lanterns' ? 'Lanterns' : SHOWS[a.show].short}, ${yearText(a.year)}` })).reverse()} /></div>}>
+          <AwardsTable rec={rec} />
+        </Section>
+      ) : <div className="panel"><Empty title="No ceremony has been held yet">Awards honor the year before, so the first come after a full year of releases.</Empty></div>}
+      <Section title="Awards season">
+        <div className="panel rows">{dates.map((d) => <div key={d.show + d.what} className="item"><span className="grow"><span className="strong" style={{ display: 'block' }}>{SHOWS[d.show].name}</span><span className="small dim">{d.what === 'nominations' ? 'Nominations' : 'Ceremony'}</span></span><span className="num">{dateShort(s, d.week)}</span></div>)}</div>
+        <p className="small dim" style={{ marginTop: 8 }}>The Meridians like films people saw. The Laurels like daring ones. When a film of yours is in the running you will be asked whether to campaign.</p>
+      </Section>
     </div>
   );
 }

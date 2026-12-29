@@ -17,11 +17,11 @@ Screens read the world through `src/engine/insight`. Those functions never chang
 3. World events, then every production advances. Finished films are screened for critics, and distributors bid.
 4. Campaigns spend. Films whose date has come open.
 5. Circuits allocate screens, tickets are sold day by day, money is settled, and runs are reviewed.
-6. Library income, series, properties, overheads, awards and year end.
+6. Library income, franchises, properties, payroll, loan payments, awards and year end, when the yearbook is written.
 
 ## Quality
 
-Five craft components: script, direction, cast, production and post, weighted 30/25/25/12/8 with adjustments by genre. Each comes from the people involved, how well they fit, money against need, and noise. Fame does not enter craft at all. Complexity helps when the team can handle it and hurts when it cannot.
+Five craft components: script, direction, cast, production and post, weighted 30/25/25/12/8 with adjustments by genre. Each comes from the people involved, how well they fit, money against need, and noise. Need is worked out from genre, theme, scope, characters and format, so $100M helps a space adventure and is wasted on a two-hander. Past the need, more money does steadily less. Fame does not enter craft at all. Complexity helps when the team can handle it and hurts when it cannot.
 
 Craft and crowd appeal are separate results. Critics respond to craft, originality and tone. Audiences respond to crowd appeal, how honest the campaign was, series fatigue and recasting. Both grade against a slowly moving average of recent films, so an improving industry does not end with every film acclaimed.
 
@@ -66,11 +66,28 @@ Mapped, that gives a reference mix of action 35, science fiction 15, horror 13, 
 
 - **Competition** happens in one place, the shared occasions. Films wanted by the same segments, or sharing a genre or theme, count more against each other. Nothing is penalised twice.
 - **Word of mouth** refills the pool from people who saw it. It is strongest for well-liked films few had heard of, which is where sleepers come from.
-- **Awareness** follows a diminishing curve. **Interest** mostly comes from the film, its cast, its reviews and whether the pitch fits.
+- **Repeats.** A studio that releases the same kind of film again within a year or so loses some interest each time.
+- **Awareness** follows a diminishing curve. **Interest** mostly comes from the film, its cast, its reviews, what it looks like against what the story needs, and whether the pitch fits. Genres sold on spectacle gain from money on screen. Others do not.
+- **A big film that is good becomes an event.** From about $30M on screen, craft counts for more: interest, word of mouth and how long a run holds all rise with it, and most of a bad roll of luck is forgiven. A big film with weak craft gets the same effect in reverse. Money sets the scale and only quality decides the direction. The rule is the same for rivals.
+- **Luck has a floor.** Each film has a hidden pull that nobody can predict. The bad end is cut short and the good end is long, so a surprise hit is possible and a strong film is not wiped out by chance alone.
 
 ## Screens
 
-Seventeen circuits share 50,000 domestic and 100,000 international screens. The number in an accepted offer is reserved exactly and is what the film opens on. After opening week, contracted minimums come first. What is left goes to films by last week's sales per screen, taste and relationship, with a 42% cap on one film's share of a circuit. Growth and shrinkage are limited week to week.
+Seventeen circuits share 50,000 domestic and 100,000 international screens. The number in an accepted offer is reserved exactly and is what the film opens on. Circuits never promise their last 5% to films that have yet to open, so a film people like can stay when a crowded week arrives. After opening week, contracted minimums come first. What is left goes to films by last week's sales per screen, taste and relationship, with a 42% cap on one film's share of a circuit. Growth and shrinkage are limited week to week.
+
+### Three ways to open
+
+| | Theatres | Advertising | Then |
+| --- | --- | --- | --- |
+| Wide | As many as will take it | Bought everywhere | Falls each week, slower when people like it |
+| Limited | Up to 1.2% of a region's screens | Bought only where it plays, for about an eighth of the price | Holds longer, with a low ceiling |
+| Platform | A handful | As limited, with 40% held back | Grows up to five times a week while rooms are full. If they are not, it stays put and the unspent money is saved |
+
+### Campaigns
+
+Six moments shape a campaign: announcement, first trailer, main campaign, final push, spending after opening, and an awards campaign. Each happens once, at a price shown before you choose. Rivals and distributors use the same moments at the same prices. A distributor that holds every territory pays for them out of the marketing it promised.
+
+A brief gives the team a budget and an objective. They set channels, regions, message and how much to hold back with the same tools the player has, and answer campaign events themselves.
 
 ## Money
 
@@ -80,19 +97,27 @@ receipts      -> distributor fee, then marketing repaid, then you (never less th
 your receipts -> investors' share, then your ledger
 ```
 
-Payments are cumulative against what the contract entitles you to, so a dollar cannot be paid twice. Home income is a function of gross, reception and scope, paid over five years.
+Payments are cumulative against what the contract entitles you to, so a dollar cannot be paid twice. Home income follows the box office, less than one for one, plus an amount that depends on how many people have heard of the title and on its reviews. A film nobody saw earns close to nothing. Marketing a distributor could not recover from theatres comes out first. It is paid over five years. After that, only films people still like are licensed again each year. Awards and a new franchise film lift it.
 
 **Budgets.** A film's approved total is split to the dollar. Commitments that do not fit are refused. Trouble on set is paid from the reserve, then by cutting the film, which lowers its quality. Only the player can raise the total.
 
-**Advances.** A distributor's guarantee is capped at 1.6 times the production cost plus $1.5M, so a guarantee can never be a profit machine.
+**Advances.** A distributor's guarantee is capped at 1.1 times the production cost plus $300,000, so a guarantee can never be a profit machine.
 
-**Series.** On a sequel, people ask for part of what the last film grossed, and somebody new asks for far less.
+**Loans.** A bank lends against reputation and part of the income the library still has to deliver, less what is already owed. A loan is repaid weekly over three years. Money borrowed or put in by investors is never counted as income.
+
+**Profit shares.** People take a lower fee for up to 10% of the studio's profit on the film, 30% in all. It is paid only once the film has covered its costs.
+
+**Payroll.** There is no overhead. Six optional jobs and a distribution arm cost a salary each week from the day they start.
+
+**Franchises.** Returning people ask for their market price, a premium for how much the franchise needs them, and part of what the studio itself made last time, never more than 2.5 times their market price. A multi-picture deal fixes the price before the first hit.
 
 ## Rivals
 
 Rivals pick projects from their taste, budget and reading of the market, develop and shoot them, hire through the same calendar, book the same screens and pay from their own cash. Companies without distribution sell finished films to those that have it, within each distributor's yearly capacity. A film counts once toward domestic share, for the company that released it.
 
-`config/studios.ts` gives each company a plan, a budget range, a yearly slate and an expected share. The share is shown before anybody has opened a film. Nothing reads it to steer a result. Difficulty changes how accurately rivals judge, not the quality of their films.
+`config/studios.ts` gives each company a plan, a budget range, a yearly slate and an expected share. The share is shown before anybody has opened a film. Nothing reads it to steer a result. Difficulty does not touch rivals at all.
+
+A studio looks at what its last two years of films made on what they cost. Under 20%, it makes fewer and cheaper ones. Over 45%, it makes more. It counts only those films, because income from an old library would hide a bad slate. Rivals also go back to their own hits: a popular franchise with rested fans is usually their next big film. A small company that runs out of money finds new investors, or closes.
 
 ## Balancing decisions
 
@@ -105,6 +130,13 @@ Rivals pick projects from their taste, budget and reading of the market, develop
 | Circuits were content with near-empty rooms | They now aim for about 105 tickets per screen per day before giving a film more room |
 | Staff sent decent films straight to digital | They now count expected home income when comparing a theatrical release |
 | Small films could not recover their cost, so careful new studios failed | Home income for contained films raised (size factor 1.35 to 2.3), moderate slightly (2.6 to 2.9) |
+| Two similar numbers decided too much: an even rate for every small film at home, and generous guarantees | Home income now follows how many people know the title. Guarantees are capped just above cost |
+| Spending more on screen barely helped, so large films only carried risk | Interest falls when a film looks cheaper than its story needs. Spectacle genres gain from money above that |
+| Returning casts took all of a hit franchise's gain | Pay follows the studio's profit and has a ceiling |
+| Unrelated films took each other's audiences | General competition lowered, competition between similar films raised |
+| Later decades lost money as small companies died | Small companies refinance or close |
+| Studios with full bank accounts kept growing until every screen was taken and most films lost money | They judge themselves by recent films, not by all income |
+| A strong film above $120M lost money about a third of the time in later decades | Good big films become events. Franchises carry more of the top of the market |
 | Raising digital licences as well made digital the best choice for strong films | Reverted; digital remains a floor |
 
-Measured results are in [TESTING.md](TESTING.md).
+Measured results are in [BALANCE.md](BALANCE.md) and [TESTING.md](TESTING.md).

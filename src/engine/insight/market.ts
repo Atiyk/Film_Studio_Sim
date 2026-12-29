@@ -9,6 +9,7 @@ import { activeFilms, isOut, isPublic, productionCost, sum } from '../core';
 import { marketHeat, supplyDrag } from '../systems/boxoffice';
 import { genreIdx, seasonBoost } from '../systems/filmmath';
 import { fatigueOf } from '../systems/market';
+import { projectedAncillary } from '../systems/results';
 import type { Film, GameState } from '../types';
 
 export type Direction = 'rising' | 'edging up' | 'steady' | 'edging down' | 'falling';
@@ -16,9 +17,12 @@ export type Direction = 'rising' | 'edging up' | 'steady' | 'edging down' | 'fal
 export function reportedBudget(s: GameState, f: Film): number {
   const x = productionCost(f) || f.budget.physical + f.budget.post;
   if (f.studioId === s.playerId) return x;
+  return rounded(x);
+}
+const rounded = (x: number) => {
   const step = x >= 100e6 ? 10e6 : x >= 20e6 ? 5e6 : x >= 5e6 ? 1e6 : x >= 1e6 ? 250_000 : 50_000;
   return Math.max(step, Math.round(x / step) * step);
-}
+};
 const median = (a: number[]) => {
   if (!a.length) return null;
   const x = a.slice().sort((p, q) => p - q);
@@ -45,17 +49,40 @@ export interface Intel {
   released: number;
   budget: number | null;
   gross: number | null;
-  /** Median gross over reported budget. About 2.5 is where a film tends to break even. */
-  multiple: number | null;
-  /** Share of those films that passed that line. */
+  /** Median result over cost, by the trade's estimate, and the share of films that came out ahead. */
+  back: number | null;
   winners: number | null;
   season: { name: string; boost: number; from: number; to: number; weeks: number } | null;
 }
-export const BREAK_EVEN = 2.5;
+/** One film's money, as an outsider could work it out: everybody who shared in it taken together, home income included. */
+export interface TradeBooks {
+  receipts: number;
+  home: number;
+  budget: number;
+  marketing: number;
+  net: number;
+  /** Result over cost. 0 breaks even. */
+  back: number;
+}
+/**
+ * Exact for the player's films. For everyone else's, budgets and campaigns are rounded the way the trade
+ * reports them. There is no multiple of the budget at which films break even: it depends on where the
+ * tickets were sold, what the campaign cost and how the film lives on at home.
+ */
+export function tradeBooks(s: GameState, f: Film): TradeBooks {
+  const budget = reportedBudget(s, f);
+  const mine = f.studioId === s.playerId;
+  const spent = Math.max(f.campaign?.spent ?? 0, sum(f.deals.map((d) => d.marketingSpent)), f.costs.marketing);
+  const marketing = mine ? spent : rounded(spent);
+  const receipts = Math.round(sum(f.gross.map((g, r) => g * REGIONS[r]!.distributorShare)));
+  const home = Math.round(f.library ? Math.max(f.library.total, f.ancillary) : f.ancillary + projectedAncillary(f));
+  const net = receipts + home - budget - marketing;
+  return { receipts, home, budget, marketing, net, back: net / Math.max(1, budget + marketing) };
+}
 const has = (f: Film, genre: Genre | null, theme: string | null) => (!genre || f.genre === genre) && (!theme || f.theme === theme || f.theme2 === theme);
 
 /** Demand level of a kind of film from one snapshot of the market. Either part may be left open. */
-function level(genre: Genre | null, theme: string | null, g: readonly number[], t: readonly number[]): number {
+export function level(genre: Genre | null, theme: string | null, g: readonly number[], t: readonly number[]): number {
   const gv = genre ? GENRE_DEMAND[genre] * g[genreIdx(genre)]! : 1;
   const tv = theme ? (THEME_DEMAND[theme] ?? 1) * t[themeIndex[theme]!]! : 1;
   return genre && theme ? gv * comboDemand(genre, theme) * (0.4 + tv * 0.6) : gv * tv;
@@ -91,7 +118,7 @@ export function intel(s: GameState, genre: Genre | null, theme: string | null, y
   const out = Object.values(s.films).filter((f) => isOut(f) && !f.digitalOnly && f.release && f.release.week >= s.week - years * 52 && f.release.week < s.week && has(f, genre, theme));
   // A film still early in its run says little about the money yet.
   const done = out.filter((f) => f.stage === 'library' || f.release!.weeks.length >= 5);
-  const multiples = done.map((f) => sum(f.gross) / Math.max(1, reportedBudget(s, f)));
+  const backs = done.map((f) => tradeBooks(s, f).back);
   return {
     genre,
     theme,
@@ -106,8 +133,8 @@ export function intel(s: GameState, genre: Genre | null, theme: string | null, y
     released: out.length,
     budget: median(out.map((f) => reportedBudget(s, f))),
     gross: median(done.map((f) => sum(f.gross))),
-    multiple: median(multiples),
-    winners: multiples.length ? multiples.filter((x) => x >= BREAK_EVEN).length / multiples.length : null,
+    back: median(backs),
+    winners: backs.length ? backs.filter((x) => x > 0).length / backs.length : null,
     season: nextSeason(genre, theme, s.week),
   };
 }
