@@ -128,9 +128,9 @@ export const BAL = {
      * Money people can see, spent well, makes a film feel like an occasion. The first millions count for the most and the gain levels
      * off: `half` is the money on screen that earns 63% of it, `fit` how hard a film is marked down for spending less than its story
      * needs. `craft` is the quality that neither helps nor hurts and `per` the points to full effect.
-     * `pull` moves interest in log-odds, `talk` word of mouth, `hold` how many still mean to go next week, `luck` how much of a bad roll is forgiven.
+     * `pull` moves interest in log-odds, `talk` word of mouth, `hold` how many still mean to go next week.
      */
-    event: { half: 55e6, curve: 0.8, fit: 1.2, craft: 62, per: 14, pull: 0.34, talk: 0.4, hold: 0.05, luck: 0.6 },
+    event: { half: 55e6, curve: 0.8, fit: 1.2, craft: 62, per: 14, pull: 0.32, talk: 0.36, hold: 0.05 },
     /**
      * A film with a clear audience can be sold to that audience without paying to reach everyone. `gain` is the most a perfectly aimed
      * campaign for a narrow film saves, and falls to nothing for a film that wants everybody.
@@ -188,17 +188,31 @@ export const BAL = {
     minScreens: 6,
   },
 
+  /**
+   * What audiences make of a film. `idea`: spread, in log-odds of interest, of how an idea lands before opening. `night`: spread of who turns
+   * up against tracking. `shield`: how much of a bad draw a very well made film is spared. `loved` and `sourAt`: audience scores where
+   * people start to press a film on friends, or to warn them. `carry`: how far word of mouth can go for a film loved by a point; `spread`: how
+   * much that differs between films as good as each other; `most`: its limit. `rate`: weekly growth. `lasts`: weeks before it tires.
+   * `talk`, `keep`, `reach`, `screens`, `told`: what full talk adds to word of mouth, to how long interest lasts, to who might come, to how fast circuits add
+   * screens, and to how far the news travels. It stops adding anything once `everyone`, a share of a region's moviegoers, has been. `cold` and `drop`: the same for a film people dislike.
+   */
+  response: { idea: 0.62, night: 0.24, shield: 0.55, loved: 6.7, sourAt: 5.9, carry: 0.2, spread: 0.62, hungry: 0.45, sell: 0.6, most: 1.7, rate: 1.15, lasts: 16, talk: 0.75, keep: 0.05, reach: 0.4, screens: 0.6, told: 1, cold: 0.6, drop: 0.16, everyone: 0.19, hard: { horror: 0.45, documentary: 0.45, thriller: 0.25, drama: 0.2 } },
   boxOffice: {
     /** Log-odds that someone who knows about an ordinary film wants to see it, before anything about the film counts. */
-    interest: -2.91,
+    interest: -2.76,
     /** Share of the aware-and-interested pool that goes in a week, before rush and competition. */
     hazard: 0.54,
+    /** How much more of its audience a film everyone knows about draws in its first week. */
+    event: 0.6,
+    /** How far a film everyone knows about brings out people who were not going to the movies that week, instead of filling the usual seats. */
+    outing: 0.36,
     /** How quickly word of mouth turns viewers into new potential viewers. */
-    wom: 0.34,
+    wom: 0.32,
     /** Extra pull of word of mouth for films few people had heard of. Their audience is still out there to be told. */
     discovery: 1.5,
-    /** Audience score where a film starts being pressed on friends, points until that counts in full, and what it adds to talk and to how long interest keeps. */
-    loved: { from: 6.9, per: 1.4, talk: 0.5, keep: 0.07 },
+    /** Audience score where a film starts being pressed on friends, points until that counts in full, and what it adds to talk and to how long interest keeps. `wait`: how
+     * far people hold out for a loved film that has not reached them. `reach`: how much of everyone who could like it word of mouth can find. */
+    loved: { from: 6.9, per: 1.4, talk: 0.5, keep: 0.07, wait: 0.9, reach: 0.28 },
     /** People each satisfied viewer tells about a film, on top of the ones they bring along. */
     spreads: 2.2,
     /**
@@ -223,7 +237,7 @@ export const BAL = {
   },
 
   /** What a digital service pays for a film that skips theatres, by scale, before its look, names and reviews count. */
-  digital: { contained: 1.35e6, moderate: 4e6, epic: 13e6 },
+  digital: { contained: 1.1e6, moderate: 3.2e6, epic: 10.5e6 },
 
   ancillary: {
     /**
@@ -236,6 +250,8 @@ export const BAL = {
     startAfter: 9,
     /** Yearly licence value after the first window, as a share of what home release made. */
     tail: 0.02,
+    /** One exclusive digital window after a run that passed `gross` and that audiences scored at least `audience`. `share` of the home income still to come is swapped for cash, at about `premium` times its value. */
+    window: { gross: 25e6, audience: 6.4, share: 0.34, premium: 0.98, weeks: 6 },
   },
 
   finance: {
@@ -278,9 +294,9 @@ export const BAL = {
   capacity: { first: 3, every: 4, comfortable: [38, 38, 38, 38, 38, 38], pace: 0.25, most: 0.045, ceiling: 1.3 },
 
   /**
-   * How rivals answer their own results. `par`: return on three years of films that counts as ordinary, and `spread` the distance from it
+   * How rivals answer their own results. `par`: return on three years of films that counts as ordinary (`parIndie` for producers without distribution of their own), and `spread` the distance from it
    * to a clear success or failure. `memory`: how much of last year's judgement carries over. `floor`: the smallest slate and budget a
    * company in trouble falls back to, as shares of what it set out to be. `roof`: the same for one on a long run.
    */
-  ai: { projectOverlap: 1.9, par: 0.4, spread: 0.45, memory: 0.65, floor: { slate: 0.6, budget: 0.5 }, roof: { slate: 1.25, budget: 1.35 }, support: 3 },
+  ai: { projectOverlap: 1.9, par: 0.4, parIndie: 0.08, spread: 0.45, memory: 0.65, floor: { slate: 0.6, budget: 0.5 }, roof: { slate: 1.25, budget: 1.35 }, support: 3 },
 } as const;

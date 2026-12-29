@@ -11,7 +11,9 @@ import { clamp, type Rng } from '../rng';
 import type { Character, DistributionOffer, Film, GameState, ReleaseStyle, Studio } from '../types';
 import { weekOfYear } from '../config/calendar';
 import { autoHire, release, shootPeople, shootWindow, sign } from './casting';
+import { pickDirection } from './direction';
 import { createFilm, deactivate } from './film';
+import { supplyGap, trackRecord } from './brand';
 import { genreIdx, productionNeeds, roundMoney } from './filmmath';
 import { bidAsOffer, closeListing, showToPlayer } from './filmMarket';
 import { franchiseConcept, modesFor } from './franchise';
@@ -22,7 +24,8 @@ import { acceptDistribution, announce, autoBook, bestFormat, bidsFor, expectedPr
 import { dealFor, jointCampaign, leadWeeks, refreshInterest } from './marketing';
 import { availableProperties, developProperty } from './properties';
 import { ask, beginPreproduction, missingRoles, money, moveShoot, recalcPlan, resolveConflict, revisionCost, startRevision, startWriting } from './production';
-import { digitalValue, expectedHome, toLibrary } from './results';
+import { digitalValue, premiereOffers } from './digital';
+import { expectedHome, toLibrary } from './results';
 import { exposure } from './budget';
 
 
@@ -35,8 +38,9 @@ function chooseGenre(s: GameState, st: Studio, rng: Rng): Genre {
   return rng.weighted(GENRES, (g) => {
     const i = genreIdx(g);
     // Identity first, then a noisy reading of the market. Chasing a trend is how trends get crowded.
-    const read = s.market.genre[i]! - s.market.genreLoad[i]! * 0.012 + rng.normal(0, 0.12 * (1.3 - ai.skill));
-    return ai.genreBias[i]! * Math.exp((read - 1) * 3.4) * (0.75 + st.identity.genre[i]! * 0.6);
+    const read = s.market.genre[i]! + rng.normal(0, 0.12 * (1.3 - ai.skill));
+    // What it has done well with, and whether the calendar already has plenty of the same. Better-run companies look harder at both.
+    return ai.genreBias[i]! * Math.exp((read - 1) * 3.4 + supplyGap(s, i) * (0.25 + ai.skill * 0.35) + trackRecord(s, st, i) * 0.45) * (0.75 + st.identity.genre[i]! * 0.6);
   });
 }
 function chooseTheme(s: GameState, g: Genre, st: Studio, rng: Rng): string {
@@ -76,11 +80,18 @@ export function originate(s: GameState, st: Studio): Film | null {
     else f = createFilm(s, st.id, generateConcept(s, rng, { blend: true, genre: g, theme: chooseTheme(s, g, st, rng), scope: scopeFor(total / screenCost(g), rng), source: 'original', ...(DRAWN.includes(g) && total > 3e6 && rng.chance(ai.animation) ? { format: 'animation' as const } : {}) }));
     if (f.scope !== scopeFor(total / screenCost(g), rng) && f.script.drafts > 0) total = Math.max(total, productionNeeds(f).physical);
   }
-  const need = productionNeeds(f);
+  let need = productionNeeds(f);
   // Split the money between the screen and the names.
   const starShare = clamp(rng.normal(0.24 + (1 - ai.taste) * 0.06, 0.07), 0.08, 0.45);
   const below = total * (1 - starShare);
-  const k = clamp(below / (need.physical + need.post), 0.45, 1.7);
+  // A film nobody could pay for properly is made smaller, or given a little more, before anyone is hired.
+  if (below < (need.physical + need.post) * 0.8 && f.scope !== 'contained' && !f.franchiseId) {
+    f.scope = f.scope === 'epic' ? 'moderate' : 'contained';
+    need = productionNeeds(f);
+  }
+  const short = (need.physical + need.post) * 0.85;
+  const k = clamp((below < short ? Math.min(short, below * 1.3) : below) / (need.physical + need.post), 0.45, 1.7);
+  f.direction = pickDirection(st, f, rng);
   f.budget = { physical: roundMoney(need.physical * k), post: roundMoney(need.post * k), contingency: roundMoney((need.physical + need.post) * k * 0.08) };
   f.castStrategy = rng.weighted(['balanced', 'craft', 'stars', 'discovery'] as const, (x) => ({ balanced: 4, craft: 1 + ai.taste * 4, stars: 3 * (1 - ai.taste) + (total > 60e6 ? 1.5 : 0), discovery: total < 12e6 ? 2 : 0.4 })[x]);
   f.delegate = { writing: true, casting: true, production: true, marketing: true, release: true };
@@ -219,7 +230,9 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated
       if (e > v) [v, best] = [e, b];
     }
     const flat = digitalValue(s, f);
-    if (best && v > flat * 0.9) {
+    // Theatres are the only place a small film can become a big one. Makers who know they have something hold out for them.
+    const faith = 0.9 - clamp((f.craft!.crowd - 62) / 12, 0, 1) * 0.45;
+    if (best && v > flat * faith) {
       acceptDistribution(s, best);
       spendPlan = best.terms.marketing;
       ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
@@ -227,7 +240,7 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated
       const most = Math.min(limit, Math.max(6e4, Math.min(st.cash * 0.2, 2.5e6 + f.budget.physical * 0.25)));
       f.releaseType = bestFormat(s, f, [0], most);
       const plan = planRelease(s, f, [0], most, 0.9);
-      if (plan.receipts - plan.marketing + expectedHome(f, plan.receipts / REGIONS[0]!.distributorShare, plan.receipts, null) > flat && plan.receipts > 1e5) {
+      if (plan.receipts - plan.marketing + expectedHome(f, plan.receipts / REGIONS[0]!.distributorShare, plan.receipts, null) > flat * faith && plan.receipts > 1e5) {
         spendPlan = plan.marketing;
         ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
         f.release!.selfReleased = [0];
@@ -247,6 +260,12 @@ function skipTheatres(s: GameState, f: Film, why: 'paid' | 'unwanted', bids: Dis
   if (s.decisions.some((d) => d.kind === 'digital' && d.filmId === f.id)) return 'waiting';
   for (const b of bids) if (!s.distributionOffers.includes(b)) s.distributionOffers.push(b);
   const v = digitalValue(s, f);
+  if (!v) {
+    // Nobody is buying either. The film goes back to the player with nothing decided for them.
+    f.delegate.release = false;
+    news(s, { kind: 'release', text: `Neither theatres nor digital services want ${f.title} as it is.`, filmId: f.id, studioId: f.studioId, weight: 2 });
+    return 'waiting';
+  }
   ask(s, { kind: 'digital', film: f, title: `${f.title} may be worth more outside theatres`, body: `Your team found no theatrical release likely to beat a digital sale of ${money(v)}. A sale is final and the film will not open in theatres.`, options: [{ id: 'keep', label: 'I will arrange it', detail: 'Any offers stay open for you to compare.' }, { id: 'sell', label: `Sell for ${money(v)}`, detail: 'Paid today. No theatres, no box office.' }], fallback: 'keep', weeks: 3, data: why === 'unwanted' ? { unwanted: 1 } : {} });
   return 'waiting';
 }
@@ -273,9 +292,10 @@ function tilt(f: Film, abroad: number): void {
   const t = sum(w) || 1;
   c.regions = w.map((x) => x / t) as typeof c.regions;
 }
-export function goDigital(s: GameState, f: Film, why: NonNullable<Film['digitalWhy']> = 'chosen'): 'digital' {
+export function goDigital(s: GameState, f: Film, why: NonNullable<Film['digitalWhy']> = 'chosen', buyer?: number): 'digital' {
   closeListing(s, f);
-  const v = digitalValue(s, f);
+  const offers = premiereOffers(s, f);
+  const v = (offers.find((o) => o.buyer === buyer) ?? offers[0])?.price ?? 0;
   f.release = null;
   f.digitalOnly = true;
   f.digitalWhy = why;
@@ -284,7 +304,7 @@ export function goDigital(s: GameState, f: Film, why: NonNullable<Film['digitalW
   f.reception!.votes = 400 + Math.round(v / 900);
   f.reception!.fanVotes = 200 + Math.round(v / 2500);
   noteRatings(s, f);
-  receive(s, f, v, 'ancillary', 'Digital licence');
+  if (v) receive(s, f, v, 'ancillary', 'Digital licence');
   toLibrary(s, f);
   f.library!.total = Math.round(v * 0.15);
   return 'digital';

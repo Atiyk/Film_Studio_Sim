@@ -1,0 +1,119 @@
+import { BAL } from '../config/balance';
+import { REGIONS } from '../config/regions';
+import { sum } from '../core';
+import { clamp, noiseN } from '../rng';
+import type { Film, GameState } from '../types';
+import { roomFor } from './room';
+
+/**
+ * Three things decide what a film takes, and they are kept apart on purpose.
+ *
+ * Potential: what is on paper and could be known. The idea, the people, the money on screen, the campaign, the date (systems/marketing.ts).
+ * Execution: how good the finished film is (systems/production.ts).
+ * Response: what audiences make of it, which nobody controls. It lives here, and it is never one roll on the final gross. It has four
+ * parts, each with a cause anyone could point to: whether the idea caught on before opening, who turned up on the night, whether
+ * the film has something in it that people pass on, and what then happens week by week.
+ */
+const R = BAL.response as typeof BAL.response & { hard: Partial<Record<Film['genre'], number>> };
+
+/** How far a film's fate is open. An original idea can go further either way than the fifth chapter of something. */
+function openness(f: Film): number {
+  const fresh = clamp((f.script.originality - 50) / 35, -0.6, 1);
+  return clamp(1 + fresh * 0.3 - (f.franchiseId !== null && f.mode !== 'reboot' ? 0.3 : 0) + (f.direction === 'artistic' || f.direction === 'filmmaker' ? 0.1 : f.direction === 'commercial' ? -0.1 : 0), 0.55, 1.4);
+}
+/** How well made and properly paid for a film is, from 0 to 1. This is what a studio controls, and what protects it. */
+export function solidity(f: Film): number {
+  if (!f.craft) return 0.4;
+  return clamp((f.craft.total * 0.5 + f.craft.crowd * 0.5 - 56) / 24, 0, 1);
+}
+/** Whether the idea caught on while the film was being sold, in log-odds of interest. Good work takes the worst off a bad draw and nothing off a good one. */
+export function resonance(s: GameState, f: Film): number {
+  const z = clamp(noiseN(s.seedNum, f.id, 41), -2.2, 3);
+  return z * R.idea * openness(f) * (z < 0 ? 1 - solidity(f) * R.shield : 1);
+}
+/** Who turned up on the night against what tracking said. Tracking is surest about series and about films everybody has heard of. */
+export function turnout(s: GameState, f: Film, r: number): number {
+  const z = clamp(noiseN(s.seedNum, f.id, 47) * 0.85 + noiseN(s.seedNum, f.id, 48, r) * 0.5, -2.2, 2.4);
+  const sure = (f.franchiseId !== null ? 0.75 : 1) * (1.15 - f.awareness[r]! * 0.4);
+  return Math.exp(z * R.night * sure * openness(f) * (z < 0 ? 1 - solidity(f) * R.shield : 1));
+}
+/** How well a film went down for its kind. Horror and documentary crowds mark hard, and still drag their friends along. */
+const warmth = (f: Film): number => (f.reception ? f.reception.audience + (R.hard[f.genre] ?? 0) : 0);
+/** Whether the film is what some audience has been waiting for, 0 to 1. People who are rarely served tell each other when they are. */
+const hungry = (s: GameState, f: Film): number => clamp(Math.max(...REGIONS.map((_, r) => (roomFor(s, f, r) - 1) / BAL.boxOffice.room.gain[f.scope])), 0, 1);
+/**
+ * How much of the film people carry out with them: a performance to imitate, an ending to argue over, an idea they have not seen before.
+ * It sets how far word of mouth can go once it starts, and it is worth nothing unless people liked the film.
+ */
+export function carry(s: GameState, f: Film): number {
+  const aud = warmth(f);
+  const loved = (aud - R.loved) / 1.1;
+  if (loved <= 0) return 0;
+  const best = Math.max(0, ...f.characters.filter((c) => c.importance !== 'minor').map((c) => c.perf ?? 0));
+  const x = (loved - 1) * 0.85 + clamp((f.script.originality - 52) / 28, -0.8, 1.2) * 0.45 + clamp((best - 72) / 16, -1, 1) * 0.35 + hungry(s, f) * R.hungry + (f.franchiseId !== null ? -0.15 : 0) + clamp(noiseN(s.seedNum, f.id, 51), -2.2, 2.6) * R.spread;
+  return clamp(R.carry * Math.exp(x), 0.02, R.most);
+}
+
+/**
+ * After each week, talk about a film feeds on itself. Full rooms and good holds make it grow, faster the more of it there already is, until
+ * everyone it could reach has been reached. A film people disliked does the reverse, and does it fastest when a great many saw it at once.
+ * Success in one part of the world is heard about in the others.
+ */
+export function stepResponse(s: GameState, running: Film[]): void {
+  for (const f of running) {
+    const rel = f.release!;
+    const aud = warmth(f);
+    const last = rel.weeks[rel.weeks.length - 1]!;
+    const before = rel.weeks[rel.weeks.length - 2];
+    const top = carry(s, f);
+    const liked = clamp((aud - R.loved) / 1.1, 0, 2);
+    const sour = clamp((R.sourAt - aud) / 1.2, 0, 2);
+    const loudest = Math.max(...rel.swell);
+    for (let r = 0; r < REGIONS.length; r++) {
+      const was = rel.swell[r]!;
+      const age = s.week - (rel.joined[r] ?? rel.week);
+      if (!last.screens[r]) {
+        // Not playing there. The news still arrives.
+        rel.swell[r] = r3(loudest > was ? was + (loudest * 0.5 - was) * 0.2 : was * 0.9);
+        continue;
+      }
+      const full = last.tickets[r]! / 7 / last.screens[r]! / BAL.exhibition.targetTickets;
+      const hold = before && before.tickets[r]! > 0 ? last.tickets[r]! / before.tickets[r]! : 0.75;
+      let now: number;
+      if (sour > 0) {
+        const goal = -sour * (0.45 + f.awareness[r]! * 0.75);
+        now = was + (goal - was) * 0.6;
+      } else {
+        const alive = clamp(0.35 + (full - 0.45) * 0.7 + (hold - 0.72) * 1.5, 0, 1.7);
+        const tired = age > R.lasts ? 0.86 ** (age - R.lasts) : 1;
+        const spark = 0.035 + Math.max(0, loudest - was) * 0.12;
+        now = was + R.rate * liked * alive * (Math.max(0, was) + spark) * (1 - was / Math.max(0.05, top * tired));
+        if (alive < 0.35) now -= was * 0.18;
+      }
+      rel.swell[r] = r3(clamp(now, -1, R.most));
+    }
+  }
+}
+/** The loudest a film is being talked about anywhere, from -1 to above 1. */
+export const swellOf = (f: Film): number => {
+  const v = f.release?.swell ?? [];
+  const up = Math.max(0, ...v);
+  return up > 0.05 ? up : Math.min(0, ...v);
+};
+/** How the public talk about a film stands, in words. Null when it is ordinary. */
+export function talkWord(f: Film): { word: string; good: boolean; note: string } | null {
+  if (f.stage !== 'released') return null;
+  const x = swellOf(f);
+  if (x >= 0.9) return { word: 'A phenomenon', good: true, note: 'People who never go to the movies are going to this one.' };
+  if (x >= 0.45) return { word: 'Catching fire', good: true, note: 'Every week brings people the campaign never reached.' };
+  if (x >= 0.18) return { word: 'Building', good: true, note: 'People are telling their friends.' };
+  if (x <= -0.55) return { word: 'Rejected', good: false, note: 'Audiences are warning each other off it, and circuits have noticed.' };
+  if (x <= -0.2) return { word: 'Souring', good: false, note: 'People who saw it are not recommending it.' };
+  return null;
+}
+/** Total tickets as a share of what a film sold in its first week. Used to tell a sleeper from a hit that opened big. */
+export const legs = (f: Film): number => {
+  const w = f.release?.weeks ?? [];
+  return w.length ? sum(w.map((x) => sum(x.gross))) / Math.max(1, sum(w[0]!.gross)) : 0;
+};
+const r3 = (x: number) => (x === 0 ? 0 : Math.round(x * 1000) / 1000 || 0);

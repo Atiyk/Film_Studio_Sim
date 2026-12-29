@@ -216,6 +216,7 @@ const STEPS: Record<number, (s: Raw) => void> = {
       if (f.release) {
         f.release.late ??= 0;
         f.release.joined ??= {};
+        f.release.swell ??= [0, 0, 0, 0, 0, 0];
       }
     }
   },

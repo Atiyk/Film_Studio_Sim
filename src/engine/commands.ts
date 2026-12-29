@@ -10,6 +10,7 @@ import { backendShare, activeFilms, bumpRel, creditLimit, book, newId, news, pla
 import { type Concept, type ConceptPrefs, followLead, followShape, generateConcept, makeCharacter, newFaces, reshape, restory } from './gen/concept';
 import { linkNames, relink } from './gen/synopsis';
 import { clamp, noise01 } from './rng';
+import { openLate, unsold } from './systems/late';
 import { cancelFilm, goDigital } from './systems/ai';
 import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistribution, counterExhibition, passedOver, pickReleaseWeek, rebooking, refreshOffer } from './systems/distribution';
 import { beatState, runBeat } from './systems/beats';
@@ -33,8 +34,9 @@ import { canFound, foundFranchise, franchiseConcept, modesFor } from './systems/
 import { angleMismatch, autoMix, dealFor, leadWeeks, jointCampaign, refreshInterest } from './systems/marketing';
 import { beginPreproduction, missingRoles, moveShoot, recalcPlan, revisionCost, startRevision, startWriting, writingWeeks } from './systems/production';
 import { developProperty, OPTION_WEEKS, optionPrice } from './systems/properties';
-import { digitalValue } from './systems/results';
-import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Film, FilmDelegation, Franchise, FranchiseMode, GameState, Loan, Negotiation, Objective, ReleaseStyle, ReleaseType, RoadmapItem, Settings, DepartmentId, Talent } from './types';
+import { premiereOffers, sellWindow } from './systems/digital';
+import { book as bookScreening, screeningCost } from './systems/screening';
+import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Direction, Film, FilmDelegation, Franchise, FranchiseMode, GameState, Loan, Negotiation, Objective, ReleaseStyle, ReleaseType, RoadmapItem, Settings, DepartmentId, Talent } from './types';
 
 export type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
@@ -489,9 +491,16 @@ export function takeDistribution(s: GameState, offerId: number): Result {
   const o = openOffer(s.distributionOffers, offerId);
   if (!o || (o.status !== 'open' && o.status !== 'final')) return no('That offer is no longer available.');
   const f = mine(s, o.filmId);
+  const d = s.distributors[o.distributorId]!;
+  if (f.stage === 'released') {
+    // A buyer for places the film has not reached. Everything already sold or playing stays as it is.
+    if (o.terms.regions.some((r) => !unsold(f).includes(r))) return no('Those rights are already sold.');
+    openLate(s, f, o, s.week);
+    news(s, { kind: 'deal', text: `${d.name} takes ${f.title} to new territories.`, filmId: f.id, studioId: s.playerId, weight: 2 });
+    return fine;
+  }
   if (f.stage !== 'finished') return no('This film already has a release plan.');
   acceptDistribution(s, o);
-  const d = s.distributors[o.distributorId]!;
   news(s, { kind: 'deal', text: `${d.name} picks up ${f.title} from ${player(s).name}.`, filmId: f.id, studioId: s.playerId, weight: 1 });
   if (f.release) f.release.selfReleased = f.release.selfReleased.filter((r) => !dealFor(f, r));
   if (f.campaign) f.campaign = null;
@@ -740,15 +749,51 @@ export function confirmRelease(s: GameState, filmId: number): Result {
   news(s, { kind: 'release', text: `${player(s).name} dates ${f.title}.`, filmId: f.id, studioId: s.playerId, weight: 1 });
   return fine;
 }
-export function sellDigital(s: GameState, filmId: number): Result<number> {
+export function sellDigital(s: GameState, filmId: number, buyer?: number): Result<number> {
   const f = mine(s, filmId);
   if (f.stage !== 'finished' && f.stage !== 'shelved') return no('Only an unreleased film can go straight to digital.');
   if (f.screened === null) return no('Critics have not seen it yet.');
   if (f.deals.length) return no('You have already sold theatrical rights.');
-  const v = digitalValue(s, f);
+  const offers = premiereOffers(s, f);
+  const v = (buyer === undefined ? offers[0] : offers.find((o) => o.buyer === buyer))?.price ?? 0;
+  if (!v) return no(offers.length ? 'That service is not interested.' : 'No digital service wants this film.');
   if (f.stage === 'shelved') s.active.push(f.id);
-  goDigital(s, f);
+  goDigital(s, f, 'chosen', buyer);
   return ok(v);
+}
+/** Sells the one exclusive window a film gets after a good run. */
+export function takeWindow(s: GameState, offerId: number): Result<number> {
+  const o = openOffer(s.digitalOffers, offerId);
+  if (!o || o.status !== 'open') return no('That offer is no longer available.');
+  const f = mine(s, o.filmId);
+  if (f.window || !f.library || f.library.sold) return no('These rights have already been sold.');
+  sellWindow(s, f, o);
+  return ok(o.price);
+}
+export function refuseWindow(s: GameState, offerId: number): Result {
+  const o = openOffer(s.digitalOffers, offerId);
+  if (!o) return no('That offer is no longer available.');
+  mine(s, o.filmId);
+  s.digitalOffers = s.digitalOffers.filter((x) => x !== o);
+  return fine;
+}
+/** Shows an early cut to strangers before it is finished. Once per film. */
+export function bookTest(s: GameState, filmId: number): Result {
+  const f = mine(s, filmId);
+  if (f.stage !== 'shooting' && f.stage !== 'post') return no(['released', 'library', 'finished', 'scheduled'].includes(f.stage) ? 'The film is finished.' : 'There is nothing to show yet.');
+  if (f.test) return no('This film already has a test screening.');
+  if (f.stage === 'post' && f.weeksLeft < 1) return no('It is too late to change the cut.');
+  const cost = screeningCost(f);
+  if (!affordable(s, cost)) return broke(s, cost);
+  bookScreening(s, f);
+  return fine;
+}
+/** What the studio asks of the film. Everyone hired is told, so it cannot change once they are shooting. */
+export function setDirection(s: GameState, filmId: number, direction: Direction): Result {
+  const f = mine(s, filmId);
+  if (!['concept', 'writing', 'packaging', 'preproduction'].includes(f.stage)) return no('The film is already shooting.');
+  f.direction = direction;
+  return fine;
 }
 export const recutCost = (f: Film) => Math.max(40_000, Math.round((f.budget.post * 0.3) / 1000) * 1000);
 /** One chance to go back to the edit. It may help; critics see it again and buyers bid again. */

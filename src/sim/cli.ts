@@ -151,14 +151,14 @@ if (jobs > 1) {
     const took = (performance.now() - t0) / 1000;
     const m = measure(s);
     reports.push({ seed, craft, ...m });
-    if (arg('csv', '')) for (const f of Object.values(s.films)) if (f.stage === 'library' && f.craft && (f.release?.weeks.length || (f.digitalOnly && !f.archival))) films.push([seed, s.epoch + Math.floor(outWeek(f) / 52), JSON.stringify(f.title), s.studios[f.studioId]!.name, f.genre, f.theme, f.scope, Math.round(totalCost(f)), Math.round(sum(f.gross)), Math.round(f.gross[0]), f.craft.total, f.reception!.critics, f.reception!.audience, bandOf(f), outcomeOf(s, f), f.digitalOnly ? `digital-${f.digitalWhy}` : f.releaseType, Math.round(f.costs.marketing + sum(f.deals.map((d) => d.marketingSpent))), Math.round(filmProfit(f) + libraryLeft(f)), ((f.release?.weeks[0] ? sum(f.release.weeks[0].gross) : 0) / Math.max(1, f.expected)).toFixed(2), f.source, f.release?.weeks.length ?? 0].join(','));
+    if (arg('csv', '')) for (const f of Object.values(s.films)) if (f.stage === 'library' && f.craft && (f.release || f.digitalOnly)) films.push([seed, s.epoch + Math.floor(outWeek(f) / 52), JSON.stringify(f.title), s.studios[f.studioId]!.name, f.genre, f.theme, f.scope, Math.round(totalCost(f)), Math.round(sum(f.gross)), Math.round(f.gross[0]), f.craft.total, f.reception!.critics, f.reception!.audience, bandOf(f), outcomeOf(s, f), f.digitalOnly ? `digital-${f.digitalWhy}` : f.releaseType, Math.round(f.costs.marketing + sum(f.deals.map((d) => d.marketingSpent))), Math.round(filmProfit(f) + libraryLeft(f)), ((f.release?.weeks[0] ? sum(f.release.weeks[0].gross) : 0) / Math.max(1, f.expected)).toFixed(2), f.source, f.release?.weeks.length ?? 0, f.release?.weeks[0] ? Math.round(sum(f.release.weeks[0].gross)) : 0, f.franchiseId !== null && f.mode ? 1 : 0, f.release ? Math.max(0, ...f.release.weeks.map((w, i) => (sum(w.gross) > sum(f.release!.weeks[0]!.gross) * 1.05 ? i + 1 : 0))) : 0].join(','));
     console.log(`${seed}: ${years} years in ${took.toFixed(1)}s, slowest week ${slow.toFixed(0)}ms, save ${M(JSON.stringify(s).length)} MB, ${bad.length ? `INVARIANTS BROKEN: ${bad.slice(0, 5).join('; ')}` : 'invariants hold'}`);
     if (!quiet) show(m);
   }
   if (seeds.length > 1) summary(reports);
   if (broken) console.log(`${broken} of ${seeds.length} runs broke an invariant.`);
   save(reports);
-  if (arg('csv', '')) writeFileSync(arg('csv', ''), ['seed,year,title,studio,genre,theme,scope,cost,worldwide,domestic,craft,critics,audience,band,outcome,type,marketing,net,opening_vs_forecast,source,weeks', ...films].join('\n'));
+  if (arg('csv', '')) writeFileSync(arg('csv', ''), ['seed,year,title,studio,genre,theme,scope,cost,worldwide,domestic,craft,critics,audience,band,outcome,type,marketing,net,opening_vs_forecast,source,weeks,opening,series,peak', ...films].join('\n'));
 }
 type Run = IndustryReport & { seed: string; craft: number[] };
 type Row = Record<'seed' | 'plan' | 'end' | 'cash $M' | 'best $M', string> & Record<string, string | number>;

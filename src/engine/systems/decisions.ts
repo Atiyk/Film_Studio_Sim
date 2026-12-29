@@ -12,6 +12,8 @@ import { answerTalent } from './events';
 import { takeLoan } from './loans';
 import { libraryValue } from './results';
 import { answerRights } from './rights';
+import { applyClash } from './clash';
+import { applyScreening } from './screening';
 import { applyDispute, applyInjury, applyTest, ask, displace, moveShoot, payAgreed, resolveConflict } from './production';
 import { earliestFree, isFree, shootPeople } from './casting';
 
@@ -49,6 +51,10 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
     case 'testscreening':
       if (f!.stage === 'post') applyTest(s, f!, d.data.cost!, choice);
       return;
+    case 'test':
+      return applyScreening(s, f!, choice);
+    case 'creative':
+      return applyClash(s, f!, d.data.id!, d.data.a!, d.data.b!, choice, d.data.cost);
     case 'extension': {
       const o = s.exhibitionOffers.find((x) => x.id === d.data.offerId);
       if (!o || (o.status !== 'open' && o.status !== 'final')) return;

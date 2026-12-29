@@ -14,7 +14,8 @@ export function recentForm(s: GameState, st: Studio): number | null {
   const weight = (f: Film) => 1 - (s.week - releasedAt(f)) / 260;
   const cost = sum(films.map((f) => filmCost(f) * weight(f)));
   const back = sum(films.map((f) => (filmProfit(f) + libraryLeft(f)) * weight(f))) / Math.max(1, cost);
-  return clamp((back - BAL.ai.par) / BAL.ai.spread, -1.5, 1.5);
+  // A producer who sells each film to somebody keeps less of every dollar than a company with its own distribution, in good years too.
+  return clamp((back - (st.distributorId === null ? BAL.ai.parIndie : BAL.ai.par)) / BAL.ai.spread, -1.5, 1.5);
 }
 const releasedAt = (f: Film) => f.release?.week ?? f.library?.start ?? f.created;
 

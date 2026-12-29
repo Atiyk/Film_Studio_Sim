@@ -1,13 +1,13 @@
 import { line } from '../config/lines';
 import { BAL } from '../config/balance';
-import { GENRES, NG } from '../config/genres';
+import { GENRE_DEFS, GENRES, NG } from '../config/genres';
 import { NR, REGIONS, type RegionVec } from '../config/regions';
 import { TRAIT_IDS, type Trait } from '../config/story';
 import { ageOf, bumpRel, news, newId, rngFor, sum } from '../core';
 import { personName } from '../gen/names';
 import { clamp, type Rng } from '../rng';
 import { isPartnership, noteTeam } from './partners';
-import type { Film, GameState, Gender, Talent, TalentKind } from '../types';
+import type { CareerNote, Film, GameState, Gender, Talent, TalentKind } from '../types';
 import { genreIdx } from './filmmath';
 
 const OPPOSED: [Trait, Trait][] = [
@@ -89,8 +89,8 @@ function followersFor(t: Talent, luck: number): number {
   return Math.round(900 * Math.exp(t.fame * BAL.talent.followersPerFame) * k * kind * luck * (0.6 + t.skills[1] / 125));
 }
 
-export function logTalent(s: GameState, t: Talent, text: string): void {
-  t.log.push({ week: s.week, text });
+export function logTalent(s: GameState, t: Talent, text: string, more: Pick<CareerNote, 'kind' | 'filmId'> = {}): void {
+  t.log.push({ week: s.week, text, ...more });
   if (t.log.length > 24) t.log.shift();
 }
 
@@ -123,7 +123,7 @@ export function developFromFilm(s: GameState, film: Film): void {
     if (rng.chance(BAL.talent.breakthrough * (t.skills[0] < 70 ? 1.4 : 0.5) * weight)) {
       const jump = rng.range(4, 10);
       t.skills[0] = r1(clamp(t.skills[0] + jump, 5, 97));
-      logTalent(s, t, `Made a striking leap in craft while working on ${film.title}.`);
+      logTalent(s, t, `Made a striking leap in craft while working on ${film.title}.`, { kind: 'craft', filmId: film.id });
     }
   };
   for (const { c, t } of actors) {
@@ -147,10 +147,11 @@ export function careerEffects(s: GameState, film: Film): void {
   if (film.script.writerId !== null) people.push({ t: s.talent[film.script.writerId]!, weight: 0.4, perf: film.script.quality });
   for (const { t, weight, perf } of people) {
     if (t.retired !== null) continue;
-    const before = t.fame;
+    // Being in a film everyone saw is not the same as being the reason they remember it.
+    const noticed = clamp(0.55 + (perf - 50) / 45, 0.35, 1.45);
     // Exposure pulls fame toward what this audience size supports. Skill is not an input; charisma is.
     const reach = clamp(Math.pow(seen, 2.1) * 100 * (0.45 + 0.55 * weight) * (0.75 + t.skills[1] / 240) * (t.kind === 'actor' ? 1 : t.kind === 'director' ? 0.92 : 0.3), 0, 98);
-    if (reach > t.fame) t.fame += (reach - t.fame) * 0.3 * rng.range(0.4, 1.6) * (0.35 + 0.65 * weight);
+    if (reach > t.fame) t.fame += (reach - t.fame) * 0.3 * rng.range(0.4, 1.6) * (0.35 + 0.65 * weight) * noticed;
     else if (hit < -0.4 && weight > 0.7 && gross > 0) t.fame -= Math.min(5, -hit * 3.2) * rng.range(0.4, 1.2);
     t.fame = r1(clamp(t.fame, 0.5, 99));
     t.reputation = r1(clamp(t.reputation + ((perf - 57) * 0.13 + (rec.critics - 52) * 0.035 + hit * 0.9) * weight * rng.range(0.6, 1.3), 3, 99));
@@ -162,23 +163,57 @@ export function careerEffects(s: GameState, film: Film): void {
     }
     const target = followersFor(t, 1);
     if (target > t.followers) t.followers = Math.round(t.followers + (target - t.followers) * 0.55);
-    if (t.kind === 'actor' && before < 32 && t.fame - before > 14) {
-      logTalent(s, t, `Broke out with ${film.title}.`);
-      news(s, { kind: 'breakout', text: line(s, 'breakout', t.id, { name: t.name, film: film.title }), filmId: film.id, talentId: t.id, weight: 3 });
-    }
+    turningPoint(s, film, t, weight, perf, seen, rng);
   }
-  // Shared success or failure between the people who made it.
+  // How the work went between people counts for much more than how it sold.
   const studio = film.studioId;
-  const mood = film.environment * 9 + clamp(hit, -1, 1.5) * 4 + (rec.critics - 50) * 0.06;
+  const mood = film.environment * 12 + clamp(hit, -1, 1.5) * 1.6 + (rec.critics - 50) * 0.05;
   for (const { t, weight } of people) if (weight > 0.2) bumpRel(s, t.id, studio, mood * (0.6 + weight * 0.4) * (t.traits.includes('loyal') ? 1.35 : 1) + 2, 1);
   const core = people.filter((p) => p.weight > 0.3);
   for (let i = 0; i < core.length; i++)
     for (let j = i + 1; j < core.length; j++) {
       const [a, b] = [core[i]!.t.id, core[j]!.t.id];
       const was = isPartnership(s, a, b);
-      bumpRel(s, a, b, film.environment * 11 + clamp(hit, -0.6, 1) * 3 + rng.normal(0, 5) + (core[i]!.t.traits.includes('reserved') ? -1 : 1.5), 1);
+      bumpRel(s, a, b, film.environment * 13 + clamp(hit, -0.6, 1) * 1 + (rec.critics - 50) * 0.03 + rng.normal(0, 5) + (core[i]!.t.traits.includes('reserved') ? -1 : 1.5), 1);
       noteTeam(s, film, a, b, was);
     }
+}
+
+/**
+ * The film that changes how someone is seen. It takes ability, a part that suited them, work that came off, enough of the film to be noticed
+ * in and an audience to notice it, and then some luck. The same rules hold for everyone, whoever they work for.
+ */
+function turningPoint(s: GameState, film: Film, t: Talent, weight: number, perf: number, seen: number, rng: Rng): void {
+  if (weight < 0.35) return;
+  const g = genreIdx(film.genre);
+  const rec = film.reception!;
+  const mine = film.studioId === s.playerId;
+  const been = (kind: CareerNote['kind']) => t.log.some((l) => l.kind === kind && s.week - l.week < 52 * 6);
+  const shone = clamp((perf - 64) / 20, 0, 1);
+  if (!shone) return;
+  const able = clamp((t.skills[0] - 42) / 30, 0.05, 1);
+  if (t.kind !== 'writer' && t.fame < 48 && !been('breakout')) {
+    const drawn = t.kind === 'actor' ? clamp((t.skills[1] - 40) / 35, 0.08, 1) : 0.7;
+    const p = 1.15 * shone * able * drawn * clamp((seen - 0.38) / 0.42, 0, 1) * (0.35 + weight * 0.65) * clamp((rec.audience - 5.6) / 1.6, 0.1, 1);
+    if (rng.chance(clamp(p, 0, 0.75))) {
+      t.fame = r1(clamp(t.fame + rng.range(12, 24) * (1 - t.fame / 95), 1, 78));
+      t.followers = Math.max(t.followers, followersFor(t, rng.range(1, 1.8)));
+      logTalent(s, t, `Broke out with ${film.title}.`, { kind: 'breakout', filmId: film.id });
+      return news(s, { kind: 'breakout', text: line(s, t.kind === 'director' ? 'breakoutDirector' : 'breakout', t.id, { name: t.name, film: film.title }), filmId: film.id, talentId: t.id, weight: 3 });
+    }
+  }
+  if (t.reputation < 66 && !been('acclaim') && rec.critics >= 70 && rng.chance(0.42 * shone * able * clamp((rec.critics - 62) / 25, 0, 1) * (0.5 + weight * 0.5))) {
+    t.reputation = r1(clamp(t.reputation + rng.range(7, 14), 1, 88));
+    logTalent(s, t, `Won over the critics with ${film.title}.`, { kind: 'acclaim', filmId: film.id });
+    if (mine || t.fame > 22) news(s, { kind: 'breakout', text: line(s, 'acclaim', t.id, { name: t.name, film: film.title }), filmId: film.id, talentId: t.id, weight: mine ? 3 : 1 });
+  } else if (t.prof[g]! < 74 && t.assoc[g]! < 42 && !been('genre') && rng.chance(0.3 * shone * able)) {
+    // A kind of film nobody had thought of them for. What they were good at before is untouched.
+    t.prof[g] = r1(clamp(t.prof[g]! + rng.range(7, 15), 5, 92));
+    t.assoc[g] = r1(clamp(t.assoc[g]! + 12 + seen * 14, 0, 95));
+    const kind = GENRE_DEFS[film.genre].label.toLowerCase();
+    logTalent(s, t, `Found a new side of themselves in ${kind} with ${film.title}.`, { kind: 'genre', filmId: film.id });
+    if (mine || t.fame > 38) news(s, { kind: 'career', text: line(s, 'newGenre', t.id, { name: t.name, film: film.title, kind }), filmId: film.id, talentId: t.id, weight: mine ? 2 : 1 });
+  }
 }
 
 /** Once a year: aging, drift, fading fame, retirements and arrivals. */

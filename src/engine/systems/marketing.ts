@@ -9,6 +9,7 @@ import type { Angle, Campaign, Channel, Deal, Distributor, Film, GameState, Rele
 import { audienceCeiling, SEG_SHARE } from './boxoffice';
 import { effect } from './departments';
 import { inherits, seriesPull } from './series';
+import { resonance } from './response';
 import { castFame, genreIdx, productionNeeds, segmentAppeal, spectacleOf, weekMemo } from './filmmath';
 
 // ---------------------------------------------------------------- positioning
@@ -205,10 +206,7 @@ export function repeatDrag(s: GameState, f: Film): number {
 }
 /** Share of aware people who want to see it. Deterministic for a given film and market state. */
 export function interestFor(s: GameState, f: Film, r: number, campaign: Campaign | null = f.campaign): number {
-  // A concept either catches or it does not; nobody can say why in advance. Bad luck has a floor, so a good film with real money behind it is hurt and not erased.
-  const roll = clamp(noiseN(s.seedNum, f.id, 41), -1.3, 3);
-  const luck = roll < 0 ? roll * (1 - Math.max(0, eventPower(f)) * BAL.marketing.event.luck) : roll;
-  return clamp(logistic(knownPull(s, f, r, campaign) + luck * 0.66 + noiseN(s.seedNum, f.id, 43, r) * (REGIONS[r]!.domestic ? BAL.marketing.local.home : BAL.marketing.local.abroad)), 0.02, 0.72);
+  return clamp(logistic(knownPull(s, f, r, campaign) + resonance(s, f) + noiseN(s.seedNum, f.id, 43, r) * (REGIONS[r]!.domestic ? BAL.marketing.local.home : BAL.marketing.local.abroad)), 0.02, 0.72);
 }
 /** Two people equally famous do not sell a film equally. The watchable one does it better. */
 function charm(s: GameState, f: Film): number {
@@ -357,7 +355,7 @@ export function stepCampaign(s: GameState, f: Film): void {
     f.awareness[r] = 1 - (1 - was) * ((1 - after) / (1 - before));
     stepMomentum(s, f, r, f.awareness[r]! - was);
     // Once the film is out, everyone the campaign still reaches is a new possible viewer. By then they can ask a friend whether it is any good.
-    if (f.stage === 'released' && rel.pool[r]) reached(s, f, r, (f.awareness[r]! - was) * clamp(0.55 + (f.reception!.audience - 5.6) * 0.32, 0.3, 1.4));
+    if (f.stage === 'released' && rel.pool[r]) reached(s, f, r, (f.awareness[r]! - was) * clamp(0.55 + (f.reception!.audience - 5.6) * 0.32, 0.3, 1.4) * (1 + Math.max(0, rel.swell[r]!) * BAL.response.sell));
   }
   refreshInterest(s, f);
 }

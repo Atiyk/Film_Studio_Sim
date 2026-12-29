@@ -247,7 +247,7 @@ export interface TestScreening {
   ready: number;
   cost: number;
   weeks: number;
-  notes: { about: 'script' | 'direction' | 'cast' | 'production' | 'post' | 'audience'; good: boolean; text: string }[];
+  notes: { about: string; good: boolean; text: string }[];
   /** The part of the film the audience had most trouble with, as far as anyone could tell. */
   weak: 'script' | 'cast' | 'post' | null;
   fix: 'keep' | 'recut' | 'reshoot' | null;
@@ -375,6 +375,8 @@ export interface Release {
   selfReleased: number[];
   /** Rounds of late offers for territories nobody had bought. */
   late: number;
+  /** Talk about the film in each region, growing or souring week by week. 0 is ordinary, below 0 people are warning each other, 1 is a phenomenon. */
+  swell: RegionVec;
   /** Regions that opened after the first week, with the week they did. */
   joined: Record<number, number>;
 }

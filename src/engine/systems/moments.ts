@@ -48,7 +48,7 @@ function chance(s: GameState, f: Film, age: number): Moment | null {
     performance: best ? clamp(((best.x.perf ?? 0) - 72) / 18, 0, 1) * clamp((best.t.skills[1] - 45) / 40, 0.1, 1) * 1.1 : 0,
     craze: (['comedy', 'musical', 'horror', 'action', 'scifi'].includes(f.genre) ? 1 : 0.25) * clamp((c.crowd - 63) / 16, 0, 1) * (f.script.originality > 60 ? 1.2 : 0.8),
     region: rec.audience >= 6.4 ? 0.5 : 0,
-    sleeper: age >= 1 ? clamp((rec.audience - 7.1) / 1.2, 0, 1) * clamp((0.45 - f.awareness[0]) / 0.35, 0, 1) * 2.4 : 0,
+    sleeper: age >= 1 ? clamp((rec.audience - 7.1) / 1.2, 0, 1) * clamp((0.45 - f.awareness[0]) / 0.35, 0, 1) * 3 : 0,
     topic: (['documentary', 'drama', 'thriller'].includes(f.genre) ? 1 : 0.2) * clamp((rec.critics - 62) / 25, 0, 1) * 0.7,
   };
   const total = sum(Object.values(w));
@@ -71,6 +71,8 @@ function chance(s: GameState, f: Film, age: number): Moment | null {
 /** More people hear of the film, and some of them go. Everyone it reaches is someone who had not heard, so it can only fill the room that is left. */
 function spread(s: GameState, f: Film, m: Moment): void {
   const rel = f.release!;
+  // A moment is where the talk often starts. Whether it grows from there is up to the film.
+  if (m.week === s.week) rel.swell = rel.swell.map((x, r) => (m.region === null || m.region === r ? Math.round((x + m.strength * 1.6) * 1000) / 1000 : x)) as typeof rel.swell;
   const fade = 1 - (s.week - m.week) / (m.until - m.week + 2);
   for (let r = 0; r < f.awareness.length; r++) {
     if (!rel.pool[r] || !rel.bookings.some((b) => b.region === r && !b.closed) || (m.region !== null && m.region !== r)) continue;

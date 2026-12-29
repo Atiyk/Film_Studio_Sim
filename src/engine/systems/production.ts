@@ -12,6 +12,9 @@ import { adequacy, complexity, complexityEffect, crowding, genreIdx, genreProf, 
 import { developFromFilm } from './talent';
 import { partnerSpirit } from './partners';
 import { effect, strain } from './departments';
+import { stepClash } from './clash';
+import { directionLean } from './direction';
+import { stepScreening } from './screening';
 
 // ---------------------------------------------------------------- decisions
 
@@ -452,6 +455,7 @@ export function stepProduction(s: GameState, f: Film): string | null {
       const avoid = e.id === 'delay' ? effect(s, f.studioId, 'production', 'delay') : 0;
       if (!avoid || !rng.chance(avoid)) e.run(s, f, rng);
     }
+    stepClash(s, f);
     if (--f.weeksLeft > 0) return started;
     f.stage = 'post';
     f.weeksLeft = f.plan.postWeeks;
@@ -464,7 +468,7 @@ export function stepProduction(s: GameState, f: Film): string | null {
   }
   if (f.stage === 'post') {
     spend(s, f, 'post', Math.max(0, f.budget.post - f.costs.post) / Math.max(1, f.weeksLeft));
-    if (f.weeksLeft === 3 && f.scope !== 'contained' && rng.chance(0.16)) testScreening(s, f, rng);
+    stepScreening(s, f);
     if (--f.weeksLeft > 0) return null;
     assembleCraft(s, f);
     f.stage = 'finished';
@@ -478,28 +482,7 @@ export function stepProduction(s: GameState, f: Film): string | null {
   return null;
 }
 
-function testScreening(s: GameState, f: Film, rng: Rng): void {
-  const cost = Math.round((f.budget.physical * 0.08) / 1000) * 1000;
-  if (s.studios[f.studioId]!.isPlayer && !f.delegate.production && !s.settings.autoEvents) {
-    ask(s, {
-      kind: 'testscreening',
-      film: f,
-      title: `A test audience did not love ${f.title}`,
-      body: `The third act lost the room. The director wants reshoots. The editor thinks a tighter cut would do. ${coverNote(f, cost)}`,
-      options: [
-        { id: 'reshoot', label: `Reshoot for ${money(cost)}`, detail: 'Adds three weeks. Usually helps, sometimes muddies the film.' },
-        { id: 'recut', label: 'Recut it', detail: 'Adds a week. A smaller, safer improvement.' },
-        { id: 'keep', label: 'Trust the film', detail: 'No change. Directors appreciate it.' },
-      ],
-      fallback: 'keep',
-      data: { cost },
-    });
-  } else {
-    // Staff may not promise money that has not been approved.
-    const how = rng.pick(['reshoot', 'recut', 'keep']);
-    applyTest(s, f, cost, how === 'reshoot' && exposure(f).room < cost ? 'recut' : how);
-  }
-}
+/** Answers to a question older saves may still hold. New films use systems/screening.ts. */
 export function applyTest(s: GameState, f: Film, cost: number, how: string): void {
   const rng = rngFor(s, 'production');
   if (how === 'reshoot') {
@@ -542,10 +525,11 @@ export function assembleCraft(s: GameState, f: Film): void {
   const cx = complexity(f);
   const env = f.environment;
   const spark = f.alchemy;
+  const aim = directionLean(s, f);
   const dAbility = d.skills[0] * 0.56 + d.skills[1] * 0.15 + d.skills[2] * 0.09 + genreProf(d, f) * 0.2;
   const wild = d.traits.includes('perfectionist') ? 0.85 : d.traits.includes('temperamental') ? 1.25 : 1;
   const w = f.script.writerId !== null ? relValue(s, d.id, f.script.writerId) : 0;
-  const direction = clamp(5 + dAbility * 0.87 + complexityEffect(cx, dAbility) + env * 4 + spark + w / 25 + d.pref[genreIdx(f.genre)]! * 2.5 + (d.traits.includes('perfectionist') ? 1.5 : 0) + rng.normal(0, Q.directorNoise * wild) + f.adjust.direction, 5, 99);
+  const direction = clamp(5 + dAbility * 0.87 + complexityEffect(cx, dAbility) + env * 4 + spark + w / 25 + d.pref[genreIdx(f.genre)]! * 2.5 + (d.traits.includes('perfectionist') ? 1.5 : 0) + rng.normal(0, Q.directorNoise * wild * aim.swing) + f.adjust.direction + aim.direction, 5, 99);
   let cast = 0;
   let weight = 0;
   for (const c of f.characters) {
@@ -565,11 +549,11 @@ export function assembleCraft(s: GameState, f: Film): void {
   }
   const chem = castChemistry(s, f);
   const romance = [f.theme, f.theme2].includes('romance') ? 1.5 : 1;
-  cast = clamp(cast / Math.max(0.1, weight) - 2.5 + chem.value * 6.5 * romance + f.adjust.cast, 4, 99);
+  cast = clamp(cast / Math.max(0.1, weight) - 2.5 + chem.value * 6.5 * romance + f.adjust.cast + aim.cast, 4, 99);
   const need = productionNeeds(f);
-  const production = clamp(adequacy(f.costs.physical * 0.86 + f.costs.overrun * 0.25, need.physical) + env * 3 + rng.normal(0, Q.productionNoise) + f.adjust.production, 4, 97);
+  const production = clamp(adequacy(f.costs.physical * 0.86 + f.costs.overrun * 0.25, need.physical) + env * 3 + rng.normal(0, Q.productionNoise) + f.adjust.production + aim.production, 4, 97);
   const post = clamp(adequacy(f.costs.post, need.post) * 0.8 + direction * 0.2 + rng.normal(0, Q.productionNoise) + f.adjust.post, 4, 97);
-  const script = clamp(f.script.quality + f.adjust.script - crowding(f) * 1.2, 4, 99);
+  const script = clamp(f.script.quality + f.adjust.script + aim.script - crowding(f) * 1.2, 4, 99);
   const lean = GENRE_DEFS[f.genre].craft;
   const parts = [script, direction, cast, production, post];
   let total = 0;
@@ -582,7 +566,7 @@ export function assembleCraft(s: GameState, f: Film): void {
   const scale = f.scope === 'epic' ? 1.35 : f.scope === 'moderate' ? 1 : 0.7;
   const crowd =
     script * 0.24 + direction * 0.17 + cast * 0.2 + charm * 0.13 + production * 0.13 * scale + post * 0.05 + 5.5 * (1.35 - scale) * 1.4 +
-    chem.value * 5 * romance + TONE_DEFS[f.tone].crowd - Math.max(0, cx - teamCapacity((dAbility + script) / 2)) * 1.4 + spark * 0.35 + rng.normal(0, Q.crowdNoise) + 4;
+    chem.value * 5 * romance + TONE_DEFS[f.tone].crowd - Math.max(0, cx - teamCapacity((dAbility + script) / 2)) * 1.4 + spark * 0.35 + rng.normal(0, Q.crowdNoise) + 4 + aim.crowd;
   f.craft = { script: r(script), direction: r(direction), cast: r(cast), production: r(production), post: r(post), total: r(total), crowd: r(clamp(crowd, 4, 99)) };
 }
 const r = (x: number) => Math.round(x * 10) / 10;

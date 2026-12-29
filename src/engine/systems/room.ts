@@ -47,7 +47,8 @@ export function roomFor(s: GameState, f: Film, r: number, seg = segmentAppeal(f)
   const kept = weekMemo.on ? weekMemo.room.get(key) : undefined;
   if (kept !== undefined) return kept;
   const me = { seg, genre: f.genre, genre2: null, theme: f.theme, theme2: null };
-  let supply = 0;
+  // The record begins in Year 1. Audiences did not: until it fills up, assume they were given what they usually are.
+  let supply = R.usual[genreIdx(f.genre)]! * Math.exp(-s.week / R.memory);
   for (const g of served(s)) {
     if (g.id === f.id || !g.regions[r] || !kin(me, g.tag)) continue;
     const o = clamp((overlap(me, g.tag) - 0.45) / 0.5, 0, 1);
