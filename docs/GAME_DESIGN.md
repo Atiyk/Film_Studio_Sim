@@ -2,7 +2,7 @@
 
 ## The idea
 
-You run a film studio in an industry that does not wait for you. Rivals sign the actor you wanted, open against you, wear out your genre and sometimes go broke. Skill is reading that world: who is underpriced, which week is empty, how much marketing a film can use, and when to take a safe deal.
+You run a film studio in an industry that does not wait for you. Rivals sign the actor you wanted, open against you, wear out your genre, and grow or shrink with their own results. Skill is reading that world: who is underpriced, which week is empty, how much marketing a film can use, and when to take a safe deal.
 
 A turn is one week. You can advance one week, or skip ahead until something needs you.
 
@@ -32,7 +32,7 @@ A turn is one week. You can advance one week, or skip ahead until something need
 | A share of the profit | A lower fee now | Up to 10% each and 30% together, paid only when the film makes money |
 | Platform release | A small bill, and a long run if critics love it | It stops where it opened if they do not |
 | Bank loan | A bigger film sooner | Interest and a payment every week, whatever happens |
-| Staff | Better work on everything you hand over | A salary every week, starting the day they join |
+| Departments | Better work, better terms and clearer research | A fee to set up, weeks to build, and a cost every week whether or not you have films |
 | Sequel | Built-in awareness | Pricier cast, fatigue, unhappy fans if recast |
 | Digital licence | Certain cash now | No theatrical upside |
 
@@ -40,6 +40,8 @@ A turn is one week. You can advance one week, or skip ahead until something need
 
 - **Talent:** three offers. Each refusal raises the asking price. After the third, talks are over for that film. Leaving and coming back does not reset anything.
 - **Companies:** one counteroffer. They accept, make a final offer or walk away, and asking for far too much makes walking away likely.
+
+A rival casting over the same dates may want the person you are talking to. They bid once, the price rises one step, and the person decides within three weeks. An audition costs a little and shows how someone plays a part with the people already cast.
 
 ## Long-term agreements
 
@@ -49,9 +51,19 @@ A first-look deal brings someone's ideas to you first. A multi-picture deal fixe
 
 Skill, fame, reputation and charisma are separate. Role fit depends on the part: genre, age, charisma and range. Nobody has a hidden potential number. People improve with work, plateau, decline, retire and occasionally break through. Skill at the very top rusts without work. They remember how you treated them, and two people who make two good films together become partners who work better as a pair. Nobody can be on two shoots at once, so another studio's overrun can take your lead away.
 
+A profile says where someone is in their career, such as emerging, breaking out, established or making a comeback, and why. It is read from what they have done and predicts nothing. Seven ways of looking at a part, from best fit to the director's own picks, answer different questions about the same people.
+
 ## Research
 
-The Industry section holds what the trade knows: demand by genre, theme and pairing in each region, what is coming, who released what, and how open each date is. Opportunities are ranked by what a film of that size could earn, so a small audience that is very keen no longer looks like a gold mine. Seven views cover small budgets, the largest audiences, underserved, growing and saturated kinds, prestige and regions. It shows results and trends, never hidden numbers such as how good a rival's unreleased film is.
+Market research speaks in words: how much people want a kind of film, whether interest is growing, how many rivals are making it, and what that adds up to. It never gives a price, a gross, a return or a chance of success, because nobody has those. Five views show openings, what is growing, what is popular, what is crowded and how regions differ.
+
+How often the words are right depends on your Marketing department. Without one you read the trade papers, which cover genres only and are often late. A better team covers themes, regions and pairings, looks more often and is wrong less. A World-class team is always right about the market as it is today. It still cannot tell you whether your film will be good.
+
+Release dates are advised for each film: recommended, favorable, mixed or difficult, with the reasons. Any date can be picked. If a rival moves a film like yours next to it, or an event lands on it, you are told once.
+
+## Departments
+
+Six teams, each from none to World-class: Production, Marketing, Development, Distribution, International and Casting. A studio starts with none and pays nothing. Each level costs about three times the last, takes longer to build and adds less than three times the help, so a level pays only when there are enough films to use it. A department can be shrunk at any time for a few weeks of notice pay. It never returns the setup fee.
 
 ## Franchises
 
@@ -75,8 +87,18 @@ There are no running costs until you hire someone. The game is still meant to be
 
 ## Delegation
 
-Writing, casting, production problems, marketing and release can each be handed over, film by film, inside limits you set. Staff follow the same rules as rivals and are competent, not brilliant. Six optional jobs make them better, let the studio carry more films at once, or bring in more scripts. Time can move by a week, to the next decision, or to a chosen point in one film, and stops for anything that needs you.
+Writing, casting, production problems, marketing and release can each be handed over from the first film. The studio has a default for each, and every film can differ, inside limits you set. Your people follow the same rules as rivals, are competent rather than brilliant, and get better with the right department. They never go over a budget, sell the film for good or spend past a limit without asking. Time can move by a week, to the next decision, or to a chosen point in one film, and stops for anything that needs you.
+
+## Starting out
+
+Ten presets, such as a workplace comedy or a survival story, fill in a concept you can then change. They carry no bonus. A guide can walk through a first film one step at a time. It can be skipped, closed and opened again, and gives nothing but directions.
+
+A concept hangs together: the title, premise, place, characters and structure come from one idea. Change one part and the generated parts follow. Anything you chose or wrote stays as it is.
+
+## Money on screen
+
+The Studio section shows cash, this year's profit, what is already committed and any debt. Each film has its own profit and loss, read from the money that has actually moved. Loans and investors' money are never shown as income, and income still to come is never counted.
 
 ## Interface
 
-Six sections: Studio, Projects, Talent, Industry, Library, Finances. On a phone the first four sit in the bar and the rest under More. A film's page is the hub for everything about it, and shows the current step first. Detail sits behind tabs. Warm paper background, dark ink, one accent color, and a condensed sans for headings and figures. Posters and portraits are drawn in code from each film's or person's data. There is a dark theme.
+Five sections: Studio, Projects, Talent, Industry, Library. All five sit in the bar on a phone, with cash, the date and Next week always in view. A film's page is the hub for everything about it, and shows the current step first. Detail sits behind tabs. Warm paper background, dark ink, one accent color, and a condensed sans for headings and figures. Posters and portraits are drawn in code from each film's or person's data. There is a dark theme.

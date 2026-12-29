@@ -1,8 +1,31 @@
 # Saves and upgrades
 
-A save is the whole game as JSON, compressed, with a checksum. The current format is 4. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
+A save is the whole game as JSON, compressed, with a checksum. The current format is 5. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
+
+The game saves after every week, and again a moment after you stop making changes, so a reload in the middle of a week loses nothing.
 
 The first time an older game is opened, the original file is copied to its own slot before anything is written, so it can always be reached again.
+
+## What format 5 changed
+
+This is the step for games begun in version 0.3 (format 4). No cash moves, and no studio that has closed comes back.
+
+| Part of the game | After the upgrade |
+| --- | --- |
+| Cash, films, people, contracts, series, accounts and history | Exactly as they were |
+| Staff | Each person becomes a small department at the pay already agreed: Established for someone skilled, Basic otherwise. The usual cost of a level starts only when you change it |
+| Distribution arm | Becomes an Advanced Distribution department at the same yearly cost, together with anyone hired to run it |
+| Market research | None is held. The first survey arrives with the next week, at the level of your Marketing department |
+| Rivals | Their size today becomes the size they settle back to. They start with no record of long success or failure |
+| Theatres | Every region starts from the usual number of screens |
+| Films that skipped theatres | Counted as a choice, because older games did not record why |
+| Titles and premises | Kept word for word. They count as yours, so nothing rewrites them |
+| Delegation defaults | All off |
+| First-film guide | Off for a studio that has released a film |
+
+Links to the old Finances pages open the Studio section.
+
+A returning player will notice that market pages speak in words, that rivals no longer close, and that films still to open follow the new audience and theatre rules. Films already out keep what they have earned.
 
 ## What format 4 changed
 
@@ -36,4 +59,4 @@ A rights sale made more than about five years before the save was written cannot
 
 ## Tested
 
-`tests/saves.test.ts` opens real files from both earlier formats, kept in `tests/fixtures`, checks cash, films, franchises and accounts, runs the full consistency check, plays on for two years, saves and reads the result back. Other tests cover damaged files, files from a newer version, a full disk, several careers side by side and falling back to the previous copy.
+`tests/saves.test.ts` opens real files from the earlier formats, kept in `tests/fixtures`, checks cash, films, franchises and accounts, runs the full consistency check, plays on for two years, saves and reads the result back. Other tests cover damaged files, files from a newer version, a full disk, several careers side by side and falling back to the previous copy.

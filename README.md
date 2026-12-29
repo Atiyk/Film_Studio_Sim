@@ -33,6 +33,7 @@ npm test                                        # engine tests, several minutes
 npm run build && npm run e2e -- --trace off     # plays the built game in Chromium, phone and desktop
 npm run sim -- --years 10 --seeds alpha,bravo   # industry with no player and no interface
 npm run sim -- --bots --years 6 --seeds alpha   # eight automated player strategies
+npx tsx scripts/research.ts                     # how often market research is right at each level
 npm run sim -- --bots --stage mini --runs 4     # the same from a richer start: established, mini or major
 ```
 
@@ -47,8 +48,8 @@ npm run sim -- --bots --stage mini --runs 4     # the same from a richer start: 
 | [docs/SAVES.md](docs/SAVES.md) | The save format, and what changes for older games |
 | [docs/TESTING.md](docs/TESTING.md) | What is tested, and measured results |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | What is done, and known limitations |
-| [docs/SPRINT_2.md](docs/SPRINT_2.md) | The latest sprint, 0.2 to 0.3: brief to code, decisions, problems found |
-| [docs/SPRINT.md](docs/SPRINT.md) | The sprint before it, 0.1 to 0.2 |
+| [docs/SPRINT_3.md](docs/SPRINT_3.md) | The latest sprint, 0.3 to 0.4: brief to code, decisions, problems found |
+| [docs/SPRINT_2.md](docs/SPRINT_2.md), [docs/SPRINT.md](docs/SPRINT.md) | The sprints before it |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What to build next |
 | [CLAUDE.md](CLAUDE.md) | Working rules for anyone changing the code |
 

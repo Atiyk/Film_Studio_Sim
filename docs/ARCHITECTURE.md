@@ -27,20 +27,35 @@ src/sim          plays the engine with no interface: industry runs, bots, checks
 | `ui/store.ts` | The only place that holds the game | |
 | `ui/screens/` | One file for each section, with a folder for its tabs | Edit state, except through `act()` |
 
-## Where this sprint's work lives
+## Where to find it
 
 | Subject | Files |
 | --- | --- |
+| Departments: levels, cost, setup, effects | `config/departments.ts`, `systems/departments.ts` |
+| Market research: what a survey finds, and the words for it | `systems/research.ts`, `insight/intel.ts` |
+| How rivals grow, shrink and get refinanced | `systems/rivals.ts` |
+| How many screens each region has | `systems/screens.ts` |
+| Advice on release dates | `insight/dates.ts` |
+| Rival offers for people the player is talking to | `systems/courtship.ts` |
+| Career phases and highlights | `insight/careers.ts` |
+| Ways to search for a cast | `ui/talentTools.ts` |
+| Profit and loss for one film | `insight/pnl.ts` |
+| Trending, anticipated, predictions, the weekly recap | `insight/trades.ts` |
+| Presets, story ideas, press and set lines | `config/presets.ts`, `config/stories.ts`, `config/lines.ts` |
 | Loans and rescue loans | `systems/loans.ts` |
-| Staff, payroll and how many films a studio can carry | `systems/staff.ts`, `config/staff.ts` |
-| Campaign moments | `systems/beats.ts` |
-| Delegated campaigns | `systems/brief.ts` |
+| Campaign moments and delegated campaigns | `systems/beats.ts`, `systems/brief.ts` |
 | Creative partnerships | `systems/partners.ts` |
-| Yearbooks, written once at year end from that year's results | `systems/yearbook.ts` |
-| Income statement, cash flow, money trail for one film | `insight/accounts.ts` |
-| Market opportunities | `insight/opportunity.ts` |
+| Yearbooks, written once at year end | `systems/yearbook.ts` |
+| Yearly profit, money trail for one film | `insight/accounts.ts` |
 | The three ratings sites | `insight/ratings.ts`, `ui/reviews.ts` |
-| Reputation, identity and business ties | `insight/studio.ts` |
+
+## How market research stays honest
+
+1. `truth()` reads the demand the simulation uses this week.
+2. `survey()` copies it, with an error whose size depends on the Marketing level. The error comes from the seed, the week and the kind of film, not from a random stream, so looking twice gives the same answer. The survey is stored in the save and grows old until the next one.
+3. `classify()` turns either of them into words with the same rules. At the top level the screen reads the truth directly.
+
+The survey keeps its numbers inside the save. No screen shows them, and tests check that the words carry no figures.
 
 ## Rules that keep it honest
 
@@ -52,6 +67,6 @@ src/sim          plays the engine with no interface: industry runs, bots, checks
 
 ## Drawing the interface
 
-State changes in place, so the store keeps a version number that goes up with every change, and anything remembered on a screen depends on it. The new week is drawn first and saved afterwards. Long tables draw in steps. Posters, portraits and the studio marks are drawn in code from data.
+State changes in place, so the store keeps a version number that goes up with every change, and anything remembered on a screen depends on it. The new week is drawn first and saved afterwards. Decisions made between weeks are saved once the player has paused for two and a half seconds, unless saving has become slow. Long tables draw in steps. Posters, portraits and the studio marks are drawn in code from data.
 
 World building runs in a worker, so starting a game never freezes the page.

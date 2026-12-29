@@ -3,7 +3,6 @@ import { book, creditLimit, newId, player } from '../core';
 import type { GameState, Loan } from '../types';
 
 export const debt = (s: GameState): number => Math.round(s.loans.reduce((a, l) => a + l.balance, 0) + Math.max(0, -player(s).cash));
-export const weeklyLoans = (s: GameState): number => s.loans.reduce((a, l) => a + Math.min(l.payment, l.balance * (1 + l.rate)), 0);
 /** Level weekly payment that clears a loan in the usual time. */
 const levelPayment = (amount: number, rate: number) => Math.ceil((amount * rate) / (1 - (1 + rate) ** -BAL.finance.loanWeeks));
 

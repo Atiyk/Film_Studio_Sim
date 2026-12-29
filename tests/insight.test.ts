@@ -4,7 +4,7 @@ import * as cmd from '../src/engine/commands';
 import { player, sum } from '../src/engine/core';
 import { byCountry } from '../src/engine/insight/countries';
 import { lookAt } from '../src/engine/insight/dates';
-import { filmBooks, outlook, sustainableSpend, trouble, worth } from '../src/engine/insight/finance';
+import { filmBooks, outlook, trouble, worth } from '../src/engine/insight/finance';
 import { assessment, LENSES, readMarket, scan, type Lens } from '../src/engine/insight/intel';
 import { careerPhase, highlights } from '../src/engine/insight/careers';
 import { anticipated, predictions, recap, trending } from '../src/engine/insight/trades';
@@ -55,7 +55,6 @@ describe('everything the research and planning screens work out', () => {
     search(s, 'the');
     outlook(s);
     worth(s);
-    sustainableSpend(s);
     filmBooks(s, next);
     expect(JSON.stringify(s) === before).toBe(true);
   });

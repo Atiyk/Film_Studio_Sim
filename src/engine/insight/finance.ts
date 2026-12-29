@@ -11,7 +11,7 @@ import { talentCommitments } from '../systems/casting';
 import { pactPenalty } from '../systems/agreements';
 import { dealFor } from '../systems/marketing';
 import { libraryBy, projectedAncillary, yearlyLicence } from '../systems/results';
-import type { Film, GameState, LedgerKind } from '../types';
+import type { Film, GameState } from '../types';
 
 export interface Horizon {
   /** Weeks from now, in steps of `step`. */
@@ -216,15 +216,4 @@ export function worth(s: GameState): Worth {
   }
   const series = sum(Object.values(s.franchises).filter((x) => x.ownerId === s.playerId).map((x) => seriesValue(x)));
   return { cash, debt: owed, catalogue, series, scripts, total: cash - owed + catalogue + series + scripts };
-}
-/**
- * Production money the studio could put up every year without borrowing: a year of ordinary income, less what
- * it pays whether or not it makes films, plus a third of the cash it holds. Null until there is a year to judge.
- */
-export function sustainableSpend(s: GameState): number | null {
-  const last = s.books.slice(-5, -1);
-  if (last.length < 4) return null;
-  const flow = (k: LedgerKind) => sum(last.map((q) => q.flows[k] ?? 0));
-  const income = flow('receipts') + flow('library') + flow('payout') + flow('participation') + flow('marketing');
-  return Math.max(0, Math.round((income + flow('payroll') + flow('interest') + flow('overhead') + Math.max(0, player(s).cash) / 3) / 1e5) * 1e5);
 }

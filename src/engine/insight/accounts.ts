@@ -79,10 +79,6 @@ export function statement(p: Period): Statement | null {
   const st = { theatrical: x('receipts'), home: x('library'), other: x('other') + x('overhead'), films: x('production') + x('talent') + x('rights') + x('marketing') + x('equity') + p.carried, shares: x('payout') + x('participation'), payroll: x('payroll'), interest: x('interest') };
   return { ...st, profit: sum(Object.values(st)) };
 }
-/** Cash the business itself brought in, leaving out loans and investors. */
-export const operatingCash = (p: Period) => p.close - p.open - financingCash(p);
-export const financingCash = (p: Period) => (p.flows.equity ?? 0) + (p.flows.loan ?? 0) + (p.flows.finance ?? 0);
-
 /** From tickets to the bank, step by step. Every line but the totals is what somebody else kept or was paid. */
 export interface Waterfall {
   domestic: number;
