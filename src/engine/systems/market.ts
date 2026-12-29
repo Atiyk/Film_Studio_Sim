@@ -20,6 +20,7 @@ export function newMarket(): Market {
     themeTarget: THEME_IDS.map(() => 1),
     themeDrift: THEME_IDS.map(() => 0),
     genreLoad: GENRES.map((_, g) => usualLoad(g)),
+    hindsight: 1,
     themeLoad: THEME_IDS.map(() => 0.5),
     comboLoad: {},
     comboHeat: {},

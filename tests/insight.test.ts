@@ -5,7 +5,12 @@ import { player, sum } from '../src/engine/core';
 import { byCountry } from '../src/engine/insight/countries';
 import { lookAt } from '../src/engine/insight/dates';
 import { filmBooks, outlook, sustainableSpend, trouble, worth } from '../src/engine/insight/finance';
-import { intel, underserved } from '../src/engine/insight/market';
+import { assessment, LENSES, readMarket, scan, type Lens } from '../src/engine/insight/intel';
+import { careerPhase, highlights } from '../src/engine/insight/careers';
+import { anticipated, predictions, recap, trending } from '../src/engine/insight/trades';
+import { filmPnl } from '../src/engine/insight/pnl';
+import { adviseDates } from '../src/engine/insight/dates';
+import { ensemble, lensesFor, through } from '../src/ui/talentTools';
 import { channelValues } from '../src/engine/insight/marketing';
 import { career, studioRecord } from '../src/engine/insight/people';
 import { postmortem } from '../src/engine/insight/postmortem';
@@ -17,7 +22,6 @@ import { interestFor, productionPull } from '../src/engine/systems/marketing';
 import { usualBudget, suggestedTotal } from '../src/engine/systems/budget';
 import { rngFor } from '../src/engine/core';
 import { takeLoan } from '../src/engine/systems/loans';
-import { candidates } from '../src/engine/systems/departments';
 import { parseMoney } from '../src/ui/components/ui';
 import { byFame, copy, lab, must, play, run, world } from './helpers';
 
@@ -27,14 +31,26 @@ describe('everything the research and planning screens work out', () => {
     const done = play(s, lab(s, { marketing: 8e6, week: s.week + 8 }));
     const next = lab(s, { marketing: 8e6, week: s.week + 20 });
     const before = JSON.stringify(s);
-    for (const g of [null, ...GENRES]) intel(s, g, null, 3);
-    intel(s, 'comedy', 'romance');
-    underserved(s, 20);
+    for (const g of [null, ...GENRES]) assessment(s, readMarket(s, g, 'romance'));
+    for (const l of Object.keys(LENSES) as Lens[]) scan(s, l);
+    trending(s);
+    anticipated(s);
+    recap(s);
+    predictions(s);
+    filmPnl(s, done);
+    adviseDates(s, next, s.week + 4, 40);
+    ensemble(s, next);
+    const role = { film: next, kind: 'actor' as const, role: next.characters[0]! };
+    for (const l of lensesFor(role)) through(s, role, l.id);
     for (let w = 5; w < 50; w += 5) lookAt(s, next, s.week + w);
     channelValues(s, next, next.campaign!.mix, 5e6);
     readerReport(s, next);
     postmortem(s, done);
-    for (const t of Object.values(s.talent)) career(s, t);
+    for (const t of Object.values(s.talent)) {
+      career(s, t);
+      careerPhase(s, t);
+      highlights(s, t);
+    }
     for (const st of Object.values(s.studios)) studioRecord(s, st);
     search(s, 'the');
     outlook(s);
@@ -52,12 +68,12 @@ describe('everything the research and planning screens work out', () => {
 });
 
 describe('the cash projection', () => {
-  it('costs a quiet studio nothing until it hires someone', () => {
+  it('costs a quiet studio nothing until it opens a department', () => {
     const s = world('quiet');
     expect(outlook(s, 26).points.at(-1)!.cash).toBe(player(s).cash);
-    must(cmd.hireStaff(s, 'marketing', candidates(s, 'marketing')[1]!.name));
+    s.departments.marketing = { level: 2, plan: null, pay: null };
     const h = outlook(s, 26);
-    expect(h.points[h.points.length - 1]!.cash).toBeCloseTo(player(s).cash - s.staff[0]!.salary / 2, -4);
+    expect(h.points[h.points.length - 1]!.cash).toBeCloseTo(player(s).cash - 1.5e6 / 2, -4);
     expect([h.production, h.marketing, h.theatrical]).toEqual([0, 0, 0]);
   });
   it('lands near what really happens to a film with everything arranged', () => {

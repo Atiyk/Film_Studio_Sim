@@ -2,11 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { advanceTo } from '../src/engine/advance';
 import * as cmd from '../src/engine/commands';
-import { ROLE_IDS } from '../src/engine/config/departments';
 import { backendShare, bumpRel, filmCost, outWeek, player, receive, relOf, sum } from '../src/engine/core';
 import { newGame } from '../src/engine/game';
 import { carried, periods, statement, waterfall } from '../src/engine/insight/accounts';
-import { opportunity, scan } from '../src/engine/insight/opportunity';
+import { readMarket, scan } from '../src/engine/insight/intel';
 import { spread } from '../src/engine/insight/ratings';
 import { businessTies, knownFor, regard } from '../src/engine/insight/studio';
 import { endPact, PACT_DEFS, pactFee, pactInterest, pactPenalty, stepAgreements } from '../src/engine/systems/agreements';
@@ -19,7 +18,7 @@ import { fatigueFrom, foundFranchise } from '../src/engine/systems/franchise';
 import { debt } from '../src/engine/systems/loans';
 import { transfer } from '../src/engine/systems/rights';
 import { isPartnership, partnersOf } from '../src/engine/systems/partners';
-import { candidates, weeklyPayroll, yearlyPayroll } from '../src/engine/systems/departments';
+import { nextLevel, weeklyPayroll, yearlyPayroll } from '../src/engine/systems/departments';
 import { worth } from '../src/engine/insight/finance';
 import type { Deal, Film, GameState } from '../src/engine/types';
 import { checkInvariants } from '../src/sim/invariants';
@@ -94,19 +93,21 @@ describe('a bank loan', () => {
   });
 });
 
-describe('staff', () => {
-  it('cost nothing until hired, then their salary, then nothing again', () => {
+describe('departments', () => {
+  it('cost nothing until one opens, then their yearly pay, then nothing again', () => {
     const s = world('staff', 0);
     player(s).cash = 50e6;
-    for (const role of ROLE_IDS) expect(candidates(s, role).length).toBeGreaterThan(0);
-    const c = candidates(s, 'coordinator')[0]!;
-    must(cmd.hireStaff(s, 'coordinator', c.name));
-    expect(yearlyPayroll(s)).toBe(c.salary);
+    const plan = nextLevel(s, 'production')!;
+    must(cmd.expandDepartment(s, 'production'));
+    expect(player(s).cash).toBe(50e6 - plan.fee);
+    expect(yearlyPayroll(s)).toBe(0);
+    run(s, plan.weeks + 1);
+    expect(s.departments.production.level).toBe(1);
+    expect(yearlyPayroll(s)).toBe(plan.yearly);
     const cash = player(s).cash;
     run(s, 4);
-    expect(cash - player(s).cash).toBe(4 * Math.round(c.salary / 52));
-    const id = s.staff[0]!.id;
-    must(cmd.dismissStaff(s, id));
+    expect(cash - player(s).cash).toBe(4 * Math.round(plan.yearly / 52));
+    must(cmd.shrinkDepartment(s, 'production'));
     expect(yearlyPayroll(s)).toBe(0);
   });
 });
@@ -304,11 +305,8 @@ describe('market research', () => {
   it('keeps audience and opportunity apart, and changes nothing by looking', () => {
     const s = world('look', 1);
     const was = JSON.stringify(s);
-    const small = opportunity(s, 'horror', 'supernatural', { scope: 'contained' });
-    const large = opportunity(s, 'action', 'space', { scope: 'epic' });
-    expect(large.audience).toBeGreaterThan(small.audience);
-    expect(large.cost).toBeGreaterThan(small.cost * 5);
-    const lists = (['budget', 'large', 'prestige'] as const).map((l) => scan(s, l).map((x) => `${x.genre}|${x.theme}`));
+    for (const g of ['horror', 'action', null] as const) for (const t of ['supernatural', 'space', null]) readMarket(s, g, t);
+    const lists = (['open', 'crowded'] as const).map((l) => scan(s, l).map((x) => `${x.genre}|${x.theme}`));
     expect(lists[0]).not.toEqual(lists[1]);
     expect(JSON.stringify(s)).toBe(was);
   });
@@ -480,13 +478,13 @@ describe('holes that stay closed', () => {
     expect(f.campaign!.budget).toBeCloseTo(3e6, -1);
     expect(f.campaign!.spent).toBe(1e6);
   });
-  it('let staff go even when there is no money left', () => {
+  it('let a department go even when there is no money left', () => {
     const s = start('hard');
-    const x = must(cmd.hireStaff(s, ROLE_IDS[0]!, candidates(s, ROLE_IDS[0]!)[0]!.name));
+    s.departments.casting = { level: 1, plan: null, pay: null };
     player(s).cash = -50e6;
-    must(cmd.dismissStaff(s, x.id));
-    expect(player(s).cash).toBe(-50e6 - cmd.severance(x));
-    expect(s.staff).toEqual([]);
+    must(cmd.shrinkDepartment(s, 'casting'));
+    expect(player(s).cash).toBeLessThan(-50e6);
+    expect(s.departments.casting.level).toBe(0);
   });
   it('hold a film to the format its distributor paid for', () => {
     const s = world('beats', 0);

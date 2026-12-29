@@ -66,9 +66,11 @@ export function forecast(s: GameState, f: Film, week: number, opts: { awareness?
     // What the pool would sell with every seat in reach, trimmed for the competition a film usually meets.
     const wants = pool * Math.min(0.72, BAL.boxOffice.hazard * rush * season) * BAL.boxOffice.forecastTrim;
     // A film big enough to fill the week also runs into its own limits: people only go to the movies so often.
-    const full = wants / (1 + (wants * BAL.boxOffice.forecastSelf) / (REGIONS[r]!.weeklyOccasions * season));
-    // Without a booking, assume about as many screens as those tickets would fill.
-    const ideal = Math.min(REGIONS[r]!.screens * BAL.exhibition.maxShare, full / 7 / BAL.exhibition.targetTickets);
+    const crowded = (x: number) => x / (1 + (x * BAL.boxOffice.forecastSelf) / (REGIONS[r]!.weeklyOccasions * season));
+    const full = crowded(wants * s.market.hindsight);
+    // Without a booking, assume about as many screens as a good week would fill. Circuits plan for the week they hope for, because an
+    // empty seat costs them less than a queue sent home.
+    const ideal = Math.min(REGIONS[r]!.screens * BAL.exhibition.maxShare, crowded(wants) / 7 / BAL.exhibition.targetTickets);
     const start = Math.min(opts.screens ? opts.screens[r]! : ideal, formatCap(f, r));
     const seats = start * 7 * BAL.exhibition.maxTicketsPerDay * 0.8;
     const o = Math.min(full * screenAccess(start, r), f.releaseType === 'wide' ? Infinity : seats);
@@ -79,6 +81,16 @@ export function forecast(s: GameState, f: Film, week: number, opts: { awareness?
     else total.push(o * legs * (f.releaseType === 'limited' ? 1.25 : 1));
   }
   return { opening, total };
+}
+/**
+ * The trade compares every opening with what was expected of it and leans its next guesses that way. One film barely moves it. A few
+ * years of crowded calendars teach everybody, the player's advisors included, to expect less.
+ */
+export function learnFrom(s: GameState, f: Film): void {
+  const L = BAL.boxOffice.learn;
+  const got = sum(f.release!.weeks[0]!.gross);
+  if (f.releaseType === 'platform' || f.expected < 1e5) return;
+  s.market.hindsight = Math.round(clamp(s.market.hindsight * clamp(got / f.expected, 0.4, 2.2) ** L.rate, L.min, L.max) * 10_000) / 10_000;
 }
 /** Most screens a release plan opens on in a region. */
 export const formatCap = (f: Pick<Film, 'releaseType'>, r: number): number => (f.releaseType === 'wide' ? Infinity : Math.max(BAL.exhibition.minScreens, Math.round(REGIONS[r]!.screens * BAL.formats[f.releaseType])));
@@ -188,16 +200,17 @@ export function allocateScreens(s: GameState, running: Film[]): void {
         const growth = (hot ? (f.reception!.audience >= E.growth.lovedFrom ? E.growth.loved : E.growth.full) : E.growth.base)[plan];
         const ideal = Math.min((daily / E.targetTickets) * share * circuitTaste(s, f, c), Math.max(12, rel.chainScreens[c]! * growth));
         extra = Math.max(0, Math.min(cap, ideal) - base);
-      }
+      } else if (f.releaseType === 'wide') extra = Math.min(cap - base, base * E.opening);
       want.push(extra);
       owed.push(base);
       owedTotal += base;
       wantTotal += extra;
     }
     const room = Math.max(0, inventory - owedTotal);
-    const k = wantTotal > room ? room / wantTotal : 1;
+    // In a crowded week everyone gets less than they asked for. In a quiet one an empty screen earns nothing, so what is playing spreads out.
+    const k = wantTotal > 0 ? Math.min(E.spread, room / wantTotal) : 1;
     running.forEach((f, i) => {
-      f.release!.chainScreens[c] = Math.floor(owed[i]! + want[i]! * k);
+      f.release!.chainScreens[c] = Math.floor(owed[i]! + (k > 1 ? Math.min(want[i]! * k, Math.max(want[i]!, cap - owed[i]!)) : want[i]! * k));
     });
   }
 }

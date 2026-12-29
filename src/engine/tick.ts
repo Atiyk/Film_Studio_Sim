@@ -19,7 +19,7 @@ import { stepCourtship } from './systems/courtship';
 import { stepAgreements } from './systems/agreements';
 import { ceremony, nominate, SHOWS } from './systems/awards';
 import { campaignEvents } from './systems/buzz';
-import { openPools, runBoxOffice } from './systems/boxoffice';
+import { learnFrom, openPools, runBoxOffice } from './systems/boxoffice';
 import { announce, bidsFor, isTentpole, refreshOffer, reviewRuns } from './systems/distribution';
 import { genreIdx, memoWeek } from './systems/filmmath';
 import { stepWorldEvents } from './systems/events';
@@ -120,6 +120,7 @@ function runWeek(s: GameState): TickReport {
   for (const f of running) {
     if (f.release!.weeks.length === 1) {
       openingNews(s, f);
+      learnFrom(s, f);
       if (f.studioId === s.playerId) stop({ kind: 'release', text: `${f.title} has opened.`, filmId: f.id });
     }
   }

@@ -42,8 +42,8 @@ export function Trending() {
   if (!list.length) return <div className="panel"><Empty title="Nothing is trending">Films show up here once they have been in theatres for a week.</Empty></div>;
   return (
     <div className="stack s28">
-      {up.length > 0 && <Section title="Catching on"><ul className="panel rows">{up.map((x) => <Row key={x.film.id} f={x.film} line={x.why} right={<span className="read good">Rising</span>} />)}</ul></Section>}
-      {down.length > 0 && <Section title="Losing people"><ul className="panel rows">{down.map((x) => <Row key={x.film.id} f={x.film} line={x.why} right={<span className="read bad">Falling</span>} />)}</ul></Section>}
+      {up.length > 0 && <Section title="Catching on"><ul className="panel rows">{up.map((x) => <Row key={x.film.id} f={x.film} line={x.why} right={<span className="read good">{x.label}</span>} />)}</ul></Section>}
+      {down.length > 0 && <Section title="Losing people"><ul className="panel rows">{down.map((x) => <Row key={x.film.id} f={x.film} line={x.why} right={<span className="read bad">{x.label}</span>} />)}</ul></Section>}
     </div>
   );
 }

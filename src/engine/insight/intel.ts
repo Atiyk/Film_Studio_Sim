@@ -3,6 +3,7 @@
  * Films already announced are public and always counted correctly. Taste, demand and where they are heading come from research,
  * which is only as good as the Marketing department behind it. At the top level the words are exactly right.
  */
+import { BAL } from '../config/balance';
 import { comboDemand, GENRE_DEMAND, THEME_DEMAND, themeRegion } from '../config/demand';
 import { RESEARCH } from '../config/departments';
 import { type Genre, GENRES } from '../config/genres';
@@ -71,11 +72,15 @@ export function competitionFor(s: GameState, genre: Genre | null, theme: string 
   const exact = films.filter((f) => f.id !== except && has(f, genre, theme));
   let weight = 0;
   if (genre && theme) {
-    const me = { seg: segmentAppeal({ genre, genre2: null, theme, theme2: null } as Film), genre, genre2: null, theme, theme2: null };
-    for (const f of films) if (f.id !== except) weight += Math.max(0, overlap(me, { ...f, seg: segmentAppeal(f) }) - 0.55) * SIZE[f.scope];
+    const me = { seg: segmentAppeal({ genre, genre2: null, theme, theme2: null, tone: 'serious', rating: 'PG-13', format: 'live', scope: 'moderate' }), genre, genre2: null, theme, theme2: null };
+    for (const f of films) if (f.id !== except) weight += Math.max(0, overlap(me, { ...f, seg: segmentAppeal(f) }) - 0.7) * SIZE[f.scope];
     weight /= 0.45;
-  } else weight = sum(exact.map((f) => SIZE[f.scope])) / (genre ? 2.4 : 1);
-  return { level: weight < 1.3 ? 'light' : weight < 3.2 ? 'some' : 'crowded', rivals: exact.sort((a, b) => (a.release?.week ?? 1e9) - (b.release?.week ?? 1e9)) };
+  } else if (genre) {
+    // A genre always has films in it. What matters is whether it has more than its usual part of everything on the calendar.
+    const share = BAL.market.usualLoad[genreIdx(genre)]! / sum(BAL.market.usualLoad);
+    weight = (sum(exact.map((f) => SIZE[f.scope])) / Math.max(4, sum(films.map((f) => SIZE[f.scope]))) / share) * 2.1;
+  } else weight = sum(exact.map((f) => SIZE[f.scope]));
+  return { level: weight < (genre && !theme ? 1.7 : 1.3) ? 'light' : weight < (genre ? 2.6 : 3.2) ? 'some' : 'crowded', rivals: exact.sort((a, b) => (a.release?.week ?? 1e9) - (b.release?.week ?? 1e9)) };
 }
 const REGION_WEIGHT = REGIONS.map((r) => r.population / sum(REGIONS.map((x) => x.population)));
 
@@ -107,15 +112,16 @@ export function readMarket(s: GameState, genre: Genre | null, theme: string | nu
   return { genre, theme, ...classify(d, genre, theme, c.level, Math.min(d.level, level)), competition: c.level, rivals: c.rivals, confidence: RESEARCH.confidence[Math.min(d.level, level)]!, week: d.week, stale: s.week - d.week >= 10 };
 }
 
-const ADJ: Record<string, string> = { romance: 'romantic', comingofage: 'coming-of-age', mob: 'organized crime', music: 'music', timetravel: 'time travel', marriage: 'marriage', medieval: 'medieval' };
+const ADJ: Record<string, string> = { romance: 'romantic', comingofage: 'coming-of-age', holiday: 'holiday', summer: 'summer', christmas: 'Christmas', dystopia: 'dystopian' };
+/** Subjects that do not sit in front of a noun. */
+const ABOUT: Record<string, string> = { animals: 'animals', ambition: 'ambition', friendship: 'friendship', redemption: 'redemption', rebellion: 'rebellion', exploration: 'exploration', mythology: 'myths', music: 'music', marriage: 'marriage', mob: 'organized crime', survival: 'survival', dance: 'dance' };
 const PLURAL: Record<Genre, string> = { drama: 'dramas', comedy: 'comedies', action: 'action films', scifi: 'science fiction films', thriller: 'thrillers', horror: 'horror films', musical: 'musicals', documentary: 'documentaries' };
 const themeWord = (theme: string) => ADJ[theme] ?? THEME_DEFS[theme]!.label.toLowerCase();
 /** "romantic comedies", "heist thrillers", "war films". */
 export const kindName = (genre: Genre | null, theme: string | null): string => {
-  if (!genre) return theme ? `${themeWord(theme)} films` : 'films';
+  if (!genre) return !theme ? 'films' : ABOUT[theme] ? `films about ${ABOUT[theme]}` : `${themeWord(theme)} films`;
   if (!theme) return PLURAL[genre];
-  // "Musical musicals" and the like say the same thing twice.
-  return genre === 'musical' && theme === 'music' ? 'musicals about music' : `${themeWord(theme)} ${PLURAL[genre]}`;
+  return ABOUT[theme] ? `${PLURAL[genre]} about ${ABOUT[theme]}` : `${themeWord(theme)} ${PLURAL[genre]}`;
 };
 /** One or two sentences the way a person at the studio would put it. */
 export function assessment(s: GameState, r: Read): string {
@@ -158,5 +164,7 @@ export function scan(s: GameState, lens: Lens, region = 0, n = 12): Read[] {
   };
   const key = (r: Read) => RANK[r.outlook ?? 'mixed'] * 10 + RIVAL_RANK[r.competition];
   const seen: Partial<Record<Genre, number>> = {};
-  return rows.filter(keep[lens]).sort((a, b) => key(a) - key(b) || kindName(a.genre, a.theme).localeCompare(kindName(b.genre, b.theme))).filter((r) => (seen[r.genre!] = (seen[r.genre!] ?? 0) + 1) <= 3).slice(0, n);
+  const list = rows.filter(keep[lens]).sort((a, b) => key(a) - key(b) || kindName(a.genre, a.theme).localeCompare(kindName(b.genre, b.theme))).map((r) => ({ r, turn: (seen[r.genre!] = (seen[r.genre!] ?? 0) + 1) }));
+  // One of each genre first, so the list shows a range and not eight versions of one idea.
+  return list.filter((x) => x.turn <= 3).sort((a, b) => a.turn - b.turn).slice(0, n).map((x) => x.r);
 }

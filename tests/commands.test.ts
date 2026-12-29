@@ -6,6 +6,7 @@ import { rngFor, sum } from '../src/engine/core';
 import { autoRelease } from '../src/engine/systems/ai';
 import { bidsFor } from '../src/engine/systems/distribution';
 import { movieTitle } from '../src/engine/gen/titles';
+import { rollSeed } from '../src/engine/gen/synopsis';
 import { Rng, seedState } from '../src/engine/rng';
 import { lab, must, run, world } from './helpers';
 
@@ -32,7 +33,7 @@ describe('shaping a concept', () => {
   it('leaves words that end in a double s alone', () => {
     const seen = new Set<string>();
     const rng = new Rng(seedState('titles'));
-    for (let i = 0; i < 4000; i++) seen.add(movieTitle(rng, 'action', ['ambition', 'summer'][i % 2]!, {}));
+    for (let i = 0; i < 4000; i++) seen.add(movieTitle(rng, { genre: 'action', theme: ['ambition', 'summer'][i % 2]!, seed: rollSeed(rng, ['ambition', 'summer'][i % 2]!) }, {}));
     const all = [...seen].join(' ');
     expect(all).toMatch(/Ruthless|Endless/);
     expect(all).not.toMatch(/\b(Ruthles|Endles)\b/);

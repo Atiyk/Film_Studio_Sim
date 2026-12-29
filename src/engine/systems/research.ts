@@ -41,10 +41,10 @@ export function survey(s: GameState): Research {
   return {
     ...t,
     genre: t.genre.map((x, i) => r3(x + miss(1, i))),
-    genreTrend: t.genreTrend.map((x, i) => r3(x + miss(2, i, 0.55))),
+    genreTrend: t.genreTrend.map((x, i) => r3(x + miss(2, i, 0.4))),
     genreSupply: t.genreSupply.map((x, i) => r3(x + miss(3, i, 2))),
     theme: t.theme.map((x, i) => r3(x + miss(4, i))),
-    themeTrend: t.themeTrend.map((x, i) => r3(x + miss(5, i, 0.55))),
+    themeTrend: t.themeTrend.map((x, i) => r3(x + miss(5, i, 0.4))),
     themeSupply: t.themeSupply.map((x, i) => r3(Math.max(0, x + miss(6, i, 2)))),
     taste: Array.from({ length: NR }, (_, r) => Array.from({ length: NG }, (_, g) => r3(t.taste[r]![g]! + miss(7 + r, g, 0.8)))),
     heat: t.level >= RESEARCH.pairs ? Object.fromEntries(Object.entries(t.heat).map(([k, x]) => [k, r3(x)])) : {},

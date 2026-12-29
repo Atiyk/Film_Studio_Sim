@@ -56,7 +56,7 @@ export const EFFECT = {
  * weeks between surveys. At the top level nothing is estimated: the reading is the market as it stands today.
  */
 export const RESEARCH = {
-  error: [0.15, 0.1, 0.065, 0.035, 0.014, 0] as Ladder,
+  error: [0.13, 0.09, 0.06, 0.035, 0.014, 0] as Ladder,
   refresh: [26, 13, 8, 4, 2, 0] as Ladder,
   /** Weeks after which a reading is called out of date. */
   confidence: ['Limited', 'Low', 'Fair', 'Good', 'Very good', 'Exact'] as const,

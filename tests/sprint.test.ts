@@ -1,4 +1,5 @@
 /** Rules added with the shared world: exact budgets, live premises, honest bookings, dated forecasts, long-term deals. */
+import { setLevel } from '../src/engine/systems/departments';
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../src/engine/commands';
 import { filmCost, player, rngFor, sum } from '../src/engine/core';
@@ -346,7 +347,7 @@ describe('releasing other producers’ films', () => {
     const bid = { feePct: 0.2, marketing: 2e6, minimumGuarantee: 1e6, regions: [0] };
     expect(cmd.bidForFilm(s, f.id, bid).ok).toBe(false);
     Object.assign(player(s), { commercial: 50, cash: 100e6 });
-    must(cmd.openArm(s));
+    setLevel(s, 'distribution', 3);
     f.deals = [];
     must(cmd.bidForFilm(s, f.id, bid));
     const o = bidAsOffer(s, f)!;

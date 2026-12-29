@@ -81,7 +81,7 @@ describe('a career begun in version 0.2', () => {
     const mine = Object.values(s.films).filter((f) => f.studioId === s.playerId);
     expect(mine).toHaveLength(10);
     expect(mine.every((f) => f.releaseType === 'wide' && f.backend.length === 0)).toBe(true);
-    expect(s.staff).toEqual([]);
+    expect(Object.values(s.departments).every((d) => d.level === 0 && d.pay === null)).toBe(true);
     expect(s.loans).toEqual([]);
     for (const fr of Object.values(s.franchises)) expect(fr.awareness).toBeGreaterThan(0);
     // The quarterly accounts add up to the cash in hand, with investor money kept apart from income.

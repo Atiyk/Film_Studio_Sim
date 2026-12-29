@@ -6,8 +6,8 @@ import { ask } from '../src/engine/systems/production';
 import { homeRightsValue } from '../src/engine/commands';
 import { foundFranchise } from '../src/engine/systems/franchise';
 import { libraryValue } from '../src/engine/systems/results';
-import { haggleSeries, list, listingOf, seriesValue } from '../src/engine/systems/rights';
-import { closeStudio } from '../src/engine/tick';
+import { haggleSeries, listingOf, seriesValue } from '../src/engine/systems/rights';
+import { adaptRivals } from '../src/engine/systems/rivals';
 import { pactTerms, signPact } from '../src/engine/systems/agreements';
 import { makeCampaign } from '../src/engine/systems/marketing';
 import type { Film, GameState } from '../src/engine/types';
@@ -147,15 +147,27 @@ describe('a series', () => {
   });
 });
 
-it('a studio that closes takes its series off the market', () => {
+it('a rival that runs out of money is refinanced, shrinks, and keeps its series', () => {
   const s = world('lab1');
   const st = Object.values(s.studios).find((x) => x.ai && x.closed === null)!;
   const fr = foundFranchise(s, play(s, lab(s, { quality: 80, marketing: 40e6, week: s.week + 10 })));
   fr.ownerId = st.id;
-  list(s, fr, 90e6, 'They need the money.');
-  closeStudio(s, st);
-  expect(fr.ownerId).not.toBe(st.id);
-  expect(listingOf(s, fr.id)).toBeUndefined();
+  const standing = st.commercial;
+  st.cash = -5e9;
+  adaptRivals(s);
+  expect(st.closed).toBeNull();
+  expect(st.cash).toBeGreaterThan(0);
+  expect(st.commercial).toBeLessThan(standing);
+  expect(st.ai!.stance).toBe('rebuilding');
+  expect(fr.ownerId).toBe(st.id);
+  // Bad years on end never take it below a working slate.
+  for (let i = 0; i < 20; i++) {
+    st.cash = -5e9;
+    adaptRivals(s);
+  }
+  expect(st.closed).toBeNull();
+  expect(st.ai!.slate).toBeGreaterThanOrEqual(1.5);
+  expect(st.ai!.slate).toBeLessThan(st.ai!.base.slate + 1);
 });
 
 it('a territory that is left and taken up again can be booked again', () => {

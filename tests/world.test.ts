@@ -12,8 +12,10 @@ import { checkInvariants } from '../src/sim/invariants';
 
 const o = { studioName: 'Test Pictures', color: '#2f43c4', mark: 0, difficulty: 'normal' } as const;
 const strip = (s: GameState) => {
-  const { rng, seed, seedNum, ...rest } = JSON.parse(JSON.stringify(s)) as GameState;
+  // The first survey of the market carries its own small errors, drawn from the seed.
+  const { rng, seed, seedNum, research, ...rest } = JSON.parse(JSON.stringify(s)) as GameState;
   void rng;
+  void research;
   void seed;
   void seedNum;
   return JSON.stringify(rest);

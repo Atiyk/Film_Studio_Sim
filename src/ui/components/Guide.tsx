@@ -53,15 +53,16 @@ export function Guide({ compact, film }: { compact?: boolean; film?: Film }) {
     if (!cur) return null;
     return <div className="guidebar" role="note"><div className="row between base"><span className="strong">Step {now + 1} of {steps.length}. {cur.title}</span>{hide}</div><p className="dim">{cur.say}</p></div>;
   }
+  // Finished is one line and a way to the numbers, not a page of ticks.
+  if (!cur) return <div className="nextup"><div className="row between base"><h2>You have made a film</h2>{hide}</div><p className="dim">{f!.title} is out and the money is coming in. Reopen the guide any time in Settings.</p><div className="actions"><LinkButton kind="primary" to={href('film', f!.id, 'money')}>Profit and loss</LinkButton></div></div>;
   return (
     <div className="nextup">
-      <div className="row between base"><h2>{cur ? (f ? 'Your first film' : 'Make your first film') : 'You have made a film'}</h2>{hide}</div>
+      <div className="row between base"><h2>{f ? 'Your first film' : 'Make your first film'}</h2>{hide}</div>
       <ol className="steplist">{steps.map((x, i) => <li key={x.title} className={x.done ? 'done' : i === now ? 'now' : undefined} {...(i === now ? { 'aria-current': 'step' as const } : {})}><span className="tick">{x.done ? <Icon name="check" size={14} /> : i + 1}</span><span><span className="strong">{x.title}</span>{i === now && <span className="small dim" style={{ display: 'block' }}>{x.say}</span>}</span></li>)}</ol>
       <div className="actions">
         {!f && <LinkButton kind="primary" to={href('new')}>Create a film</LinkButton>}
         {!f && offers > 0 && <LinkButton to={href('projects', 'incoming')}>Read {offers === 1 ? 'an incoming script' : `${offers} incoming scripts`}</LinkButton>}
-        {f && cur && <LinkButton kind="primary" to={href('film', f.id, next?.mine && next.tab ? next.tab : cur.tab)}>{next?.cta ?? `Open ${f.title}`}</LinkButton>}
-        {f && !cur && <LinkButton kind="primary" to={href('film', f.id, 'money')}>Profit and loss</LinkButton>}
+        {f && <LinkButton kind="primary" to={href('film', f.id, next?.mine && next.tab ? next.tab : cur.tab)}>{next?.cta ?? `Open ${f.title}`}</LinkButton>}
       </div>
     </div>
   );

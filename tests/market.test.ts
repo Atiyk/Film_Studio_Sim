@@ -98,8 +98,8 @@ describe('competition and seasons', () => {
     const [same, different, none] = [against('same'), against('different'), against('none')];
     expect(same).toBeLessThan(different * 0.95);
     expect(same).toBeLessThan(none * 0.95);
-    // Even the event of the year, for other people, costs little. It cannot help.
-    expect(different / none).toBeGreaterThan(0.9);
+    // The event of the year, for other people, takes screens and a little attention. It cannot help.
+    expect(different / none).toBeGreaterThan(0.86);
     expect(different / none).toBeLessThan(1.05);
   });
   it('the right holiday helps the right film within a fixed cap', () => {
@@ -212,7 +212,8 @@ describe('a big film', () => {
     };
     expect(power('epic', 78)).toBeGreaterThan(0.8);
     expect(power('epic', 50)).toBeLessThan(-0.4);
-    expect(power('contained', 78)).toBe(0);
+    // Money on screen helps a little at any size, and a small film cannot buy an event.
+    expect(power('contained', 78)).toBeLessThan(0.15);
   });
   it('pays far more when it is good', () => {
     const r = compare(epic(76), epic(60));

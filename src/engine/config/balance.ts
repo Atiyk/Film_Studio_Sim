@@ -163,6 +163,10 @@ export const BAL = {
     maxTicketsPerDay: 250,
     /** No single film may hold more than this share of a circuit. */
     maxShare: 0.42,
+    /** How far a playing film may spread into screens nobody else wants. */
+    spread: 2.2,
+    /** Extra screens a circuit would like to give a wide opening beyond its contract, if they are free. */
+    opening: 0.12,
     /** Share of its screens a circuit never promises to films that have yet to open, so films already playing can stay. */
     holdover: 0.05,
     guaranteeFloor: 0.55,
@@ -198,6 +202,8 @@ export const BAL = {
     /** What everyone who has to guess an opening allows for the competition an ordinary week brings, and for a very big film's own size. */
     forecastTrim: 0.35,
     forecastSelf: 0.9,
+    /** How much one opening teaches everyone who forecasts, and how far those lessons can go. */
+    learn: { rate: 0.012, min: 0.55, max: 1.25 },
     noise: 0.13,
     dayNoise: 0.05,
     minRunGross: 8_000,

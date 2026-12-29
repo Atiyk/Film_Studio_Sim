@@ -11,7 +11,7 @@ import { reportedBudget } from './market';
  * What the trade papers would print. Everything here is worked out from what anybody can see: tickets sold, scores,
  * announced dates, who is in a film and how well known they are. Nothing looks at a film nobody has seen yet.
  */
-export interface Trend { film: Film; way: 'up' | 'down'; heat: number; why: string }
+export interface Trend { film: Film; way: 'up' | 'down'; label: string; heat: number; why: string }
 const pct = (x: number) => `${Math.round(Math.abs(x) * 100)}%`;
 const usd = (x: number) => (x >= 1e9 ? `$${(x / 1e9).toFixed(2)}B` : x >= 1e6 ? `$${(x / 1e6).toFixed(x >= 1e8 ? 0 : 1).replace(/\.0$/, '')}M` : `$${Math.round(x / 1000)}K`);
 const last = (f: Film, k = 1) => f.release!.weeks[f.release!.weeks.length - k];
@@ -30,13 +30,13 @@ export function trending(s: GameState, n = 8): Trend[] {
     if (was) {
       const change = g / Math.max(1, sum(was.gross)) - 1;
       const heat = (change + 0.38) * 2.2 + (a - 6.6) * 0.12;
-      if (change > 0.02) out.push({ film: f, way: 'up', heat: heat * size, why: `Took ${pct(change)} more than the week before.` });
-      else if (change > -0.24 && f.release!.weeks.length > 1) out.push({ film: f, way: 'up', heat: heat * size, why: `Down only ${pct(change)} in week ${f.release!.weeks.length}.` });
-      else if (change < -0.62) out.push({ film: f, way: 'down', heat: -heat * size, why: `Fell ${pct(change)} in a week.` });
+      if (change > 0.02) out.push({ film: f, way: 'up', label: 'Rising', heat: heat * size, why: `Took ${pct(change)} more than the week before.` });
+      else if (change > -0.24 && f.release!.weeks.length > 1) out.push({ film: f, way: 'up', label: 'Holding', heat: heat * size, why: `Down only ${pct(change)} in week ${f.release!.weeks.length}.` });
+      else if (change < -0.62) out.push({ film: f, way: 'down', label: 'Falling', heat: -heat * size, why: `Fell ${pct(change)} in a week.` });
     } else {
       const x = g / Math.max(1e6, reportedBudget(s, f));
-      if (x > 0.9) out.push({ film: f, way: 'up', heat: (1 + Math.min(2, x * 0.4)) * size, why: `Opened to ${usd(g)} worldwide.` });
-      else if (x < 0.16 && reportedBudget(s, f) > 15e6) out.push({ film: f, way: 'down', heat: 1.1 * size, why: `Opened to ${usd(g)} worldwide, against a reported budget of about ${usd(reportedBudget(s, f))}.` });
+      if (x > 0.9) out.push({ film: f, way: 'up', label: 'New', heat: (1 + Math.min(2, x * 0.4)) * size, why: `Opened to ${usd(g)} worldwide.` });
+      else if (x < 0.16 && reportedBudget(s, f) > 15e6) out.push({ film: f, way: 'down', label: 'Slow start', heat: 1.1 * size, why: `Opened to ${usd(g)} worldwide, against a reported budget of about ${usd(reportedBudget(s, f))}.` });
     }
   }
   return out.sort((x, y) => y.heat - x.heat).slice(0, n);
@@ -81,7 +81,7 @@ export function recap(s: GameState): Recap | null {
   const opened = dom.filter((f) => f.release!.weeks.length === 1 && f !== top);
   for (const f of opened.slice(0, 2)) lines.push({ film: f, text: `${f.title} opened at No. ${dom.indexOf(f) + 1} with ${usd(last(f)!.gross[0])} on ${last(f)!.screens[0].toLocaleString('en-US')} screens.` });
   const held = dom.filter((f) => last(f, 2) && last(f, 2)!.gross[0] > 1e6).map((f) => ({ f, c: last(f)!.gross[0] / last(f, 2)!.gross[0] - 1 })).sort((a, b) => b.c - a.c);
-  if (held[0] && held[0].c > -0.4) lines.push({ film: held[0].f, text: held[0].c > 0 ? `${held[0].f.title} grew ${pct(held[0].c)}, the best hold of the week.` : `${held[0].f.title} held best, down ${pct(held[0].c)}.` });
+  if (held[0] && held[0].c > -0.4) lines.push({ film: held[0].f, text: held[0].c > 0.5 && last(held[0].f)!.screens[0] > last(held[0].f, 2)!.screens[0] * 1.3 ? `${held[0].f.title} widened to ${last(held[0].f)!.screens[0].toLocaleString('en-US')} screens and took ${usd(last(held[0].f)!.gross[0])}.` : held[0].c > 0 ? `${held[0].f.title} grew ${pct(held[0].c)}, the best hold of the week.` : `${held[0].f.title} held best, down ${pct(held[0].c)}.` });
   const worst = held[held.length - 1];
   if (worst && worst.c < -0.58 && worst !== held[0]) lines.push({ film: worst.f, text: `${worst.f.title} fell hardest, down ${pct(worst.c)}.` });
   const abroad = [...films].sort((a, b) => sum(last(b)!.gross) - last(b)!.gross[0] - (sum(last(a)!.gross) - last(a)!.gross[0]))[0];

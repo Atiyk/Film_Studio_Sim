@@ -147,7 +147,8 @@ const Lost = () => (
 function When({ cash }: { cash?: boolean }) {
   const { s } = useGame();
   const c = player(s).cash;
-  return <div className="when"><div className="strong clip">{date(s, s.week)}{cash && <span className={cx('num', c < 0 ? 'bad' : 'dim')}>, {usd(c)}</span>}</div><div className="small dimmer hide-s">Week {weekNo(s.week)} of 52</div></div>;
+  if (cash) return <div className="when"><div className={cx('strong num', c < 0 && 'bad')}>{usd(c)}</div><div className="small dim clip">{date(s, s.week)}</div></div>;
+  return <div className="when"><div className="strong clip">{date(s, s.week)}</div><div className="small dimmer hide-s">Week {weekNo(s.week)} of 52</div></div>;
 }
 function Needs({ onOpen }: { onOpen: () => void }) {
   const { s } = useGame();

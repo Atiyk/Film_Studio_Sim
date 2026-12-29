@@ -161,7 +161,7 @@ const STEPS: Record<number, (s: Raw) => void> = {
     s.departments ??= departments;
     s.research ??= null;
     s.dateNotices ??= {};
-    const settings = s.settings as Any;
+    const settings = (s.settings ??= {}) as Any;
     settings.delegate ??= { writing: false, casting: false, production: false, marketing: false, release: false };
     // The guide is for a first film. A studio that has already released one does not need it opened again.
     settings.guide ??= { on: !each(s.films).some((f) => me && f.studioId === me.id && (f.stage === 'released' || f.stage === 'library')), filmId: null };
@@ -169,6 +169,7 @@ const STEPS: Record<number, (s: Raw) => void> = {
     const m = s.market as Any;
     m.screens ??= screens;
     m.building ??= [];
+    m.hindsight ??= 1;
     for (const st of each(s.studios)) {
       if (!st.ai) continue;
       st.ai.form ??= 0;

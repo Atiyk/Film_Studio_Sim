@@ -807,6 +807,8 @@ export interface Market {
   screens: RegionVec;
   /** Every change in screens since the game began, newest last. */
   building: { week: number; region: number; from: number; to: number }[];
+  /** What recent openings have taught everyone who forecasts. Below 1 means films have been opening under expectations. */
+  hindsight: number;
 }
 
 export type AwardShow = 'meridian' | 'laurel' | 'lanterns';
