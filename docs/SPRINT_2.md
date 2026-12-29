@@ -36,6 +36,8 @@ The plan and log of the sprint that rebalanced the economy, reorganized the game
 - **Prestige films got a business, not a bonus.** Platform releases, cheaper targeted advertising and home income that follows reviews make a small acclaimed film pay. A badly reviewed one still loses money.
 - **Difficulty is only money.** The old settings also changed rivals and people, which made it impossible to say what a hard game was hard at.
 - **Zero reputation is unknown, not bad.** People and distributors use neutral assumptions until there is a record.
+- **Good big films are events.** From about $30M on screen, craft counts for more, in both directions, and rivals get the same rule. This followed a request from the owner to reward good big pictures and franchises. Events also draw people away from smaller films in the same weeks. A version that softened this was tried and dropped, because choosing the date is part of the game.
+- **Strategies are not equal, on purpose.** Franchises are the strongest plan and star-led mainstream films the riskiest. The aim was several plans that work, not eight that tie.
 - **Luck was given a floor.** Lowering all luck would have removed surprise hits. Cutting only the bad end keeps them and spares strong films.
 - **Budgets in the bot runs are the player's own limits.** Bots call the same commands as the interface, so a refusal for the player is a refusal for them.
 
@@ -48,6 +50,9 @@ The plan and log of the sprint that rebalanced the economy, reorganized the game
 | Command tests | A loved film lost every screen because films two weeks away had booked them all | Circuits keep 5% back for films already playing, and shorten an offer before they withdraw it |
 | Screens | The yearbook called worldwide tickets domestic | Corrected |
 | Titles | "Chorusses", "A Agnes's Table Story" | Plurals and articles follow the word |
+
+| 30-year runs | Rich studios kept adding films until 95% of screens were booked and 59% of films lost money | Studios judge themselves on what recent films returned, not on all their income |
+| Browser tests | Four tests relied on an offer one seed happened to produce | They use a seed or a choice that sets up what they need |
 
 ### Independent review
 

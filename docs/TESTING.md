@@ -5,8 +5,8 @@
 | Command | Covers | Last result |
 | --- | --- | --- |
 | `npm run typecheck`, `npm run lint` | Strict TypeScript, ESLint | Clean |
-| `npm test` | 128 engine and save tests in 13 files, about two minutes | All pass |
-| `npm run e2e -- --trace off` | 14 scenarios in the production build, each at phone (390 x 844) and desktop (1280 x 860), just over a minute | 28 of 28 pass |
+| `npm test` | 170 engine and save tests, about three minutes | All pass |
+| `npm run e2e -- --trace off` | 21 scenarios in the production build, each at phone (390 x 844) and desktop (1280 x 860) | All 42 pass |
 
 `npm run e2e` reuses a server already running on port 4173. If one is running, rebuild first or it will test old code.
 
@@ -20,97 +20,81 @@ The browser tests play whole workflows: a first romantic comedy from a blank pag
 
 ## Industry runs
 
-No player, Standard difficulty, final balance. Invariants hold in all 50 runs. One 20-year run first broke a rule about a closed studio's listings; that was fixed and the run repeated. "Craft" is the average of the films that opened in a year.
+No player, final balance. Invariants hold in all 16 runs. "Craft" is the average of the films that opened in a year. Film returns, critics, runs and outcomes describe the last four years of each run. The first column is the old code, for comparison.
 
-| | 1 year | 5 years | 10 years | 20 years | 30 years |
-| --- | --- | --- | --- | --- | --- |
-| Seeds | 12 | 24 | 8 | 4 | 2 |
-| Domestic box office, low / mean / high, $B | 5.8 / 6.2 / 6.6 | 5.8 / 7.6 / 9.9 | 6.0 / 8.3 / 10.1 | 6.0 / 8.9 / 10.3 | 6.0 / 9.1 / 10.3 |
-| Worldwide, low / mean / high, $B | 15.4 / 16.3 / 17.0 | 15.4 / 19.6 / 24.5 | 15.5 / 21.2 / 24.7 | 15.8 / 22.3 / 25.8 | 15.8 / 22.6 / 25.8 |
-| Films a year | 162 to 181 | 127 to 188 | 139 to 189 | 139 to 193 | 148 to 186 |
-| Median return on a film | 2% | 12% | 4% | -11% | -7% |
-| Hits / losses | 18% / 49% | 17% / 44% | 14% / 48% | 9% / 56% | 9% / 54% |
-| Median run, multiple, second-week drop | 8 weeks, 3.44, 46% | 8 weeks, 3.55, 46% | 7 weeks, 3.54, 45% | 6 weeks, 3.50, 47% | 7 weeks, 3.44, 48% |
-| Critics and audience, mean / spread | 50 / 23, 6.35 / 0.85 | 54 / 22, 6.60 / 0.89 | 55 / 22, 6.67 / 0.89 | 55 / 21, 6.68 / 0.89 | 55 / 21, 6.67 / 0.87 |
-| Studios open / closed, series | 21 / 0.0, 4 | 22 / 0.2, 17 | 24 / 0.6, 29 | 24 / 3.5, 51 | 24 / 5.0, 70 |
-| Craft, first / middle / last year | 63.3 / 63.3 / 63.3 | 63.3 / 65.0 / 65.7 | 63.2 / 65.7 / 66.8 | 63.2 / 66.6 / 67.0 | 63.4 / 66.1 / 67.4 |
+| | 0.2, 10 years | 10 years | 20 years | 30 years |
+| --- | --- | --- | --- | --- |
+| Seeds | 4 | 8 | 4 | 4 |
+| Domestic box office, low / mean / high, $B | 5.9 / 8.1 / 9.5 | 7.8 / 10.2 / 11.5 | 7.8 / 10.6 / 11.6 | 7.8 / 10.7 / 11.6 |
+| Worldwide, low / mean / high, $B | 15.4 / 20.9 / 24.1 | 19.9 / 25.9 / 29.1 | 19.9 / 26.7 / 29.3 | 19.9 / 27.1 / 29.3 |
+| Films a year | 140 to 181 | 112 to 158 | 94 to 155 | 84 to 155 |
+| Median cost / gross, $M | 47.5 / 70.3 | 56.7 / 74.4 | 81.0 / 107.5 | 85.3 / 122.3 |
+| Median return on a film | 5% | 1% | 1% | 3% |
+| Hits / losses | 14% / 47% | 10% / 50% | 10% / 50% | 11% / 49% |
+| Median run, multiple, second-week drop | 7 weeks, 3.58, 46% | 9 weeks, 4.02, 39% | 9 weeks, 4.01, 41% | 9 weeks, 4.05, 39% |
+| Critics, audience, mean / spread | 55 / 21, 6.67 / 0.90 | 58 / 20, 6.76 / 0.85 | 57 / 19, 6.77 / 0.86 | 56 / 20, 6.72 / 0.89 |
+| Studios open / closed, series | 24 / 0.5, 32 | 18 / 6.1, 21 | 17 / 12.8, 41 | 17 / 18.5, 50 |
+| Screens in use, digital only | 69%, 35% | 80%, 40% | 90%, 42% | 91%, 41% |
+| Craft, first / middle / last year | 63.1 / 65.9 / 66.4 | 65.4 / 68.0 / 68.5 | 65.4 / 68.7 / 68.6 | 65.4 / 68.5 / 68.4 |
 
-The 20 and 30-year columns rest on few seeds. Film returns, critics, runs and outcomes describe the last four years of each run.
-
-Commands: `npm run sim -- --years 5 --runs 24`, `npm run sim -- --years 10 --seeds alpha,bravo,charlie,delta,echo,foxtrot,golf,hotel`, and the same with fewer of those seeds for longer runs.
+Commands: `npm run sim -- --years 10 --seeds a,b,c,d,e,f,g,h`, and `--years 20` or `--years 30` with `--seeds a,b,c,d`.
 
 ### Share of domestic distribution
 
-| Company | Expected | First year | 5 years, 24 seeds | Lowest and highest seed | Films a year | Range in the brief |
-| --- | --- | --- | --- | --- | --- | --- |
-| Crownlight | 26.0% | 33.1% | 28.6% | 23.6 to 31.7% | 18.7 | 13 to 19 |
-| Atlas | 20.0% | 15.0% | 19.8% | 17.5 to 22.4% | 23.8 | 19 to 27 |
-| Meridian | 11.4% | 8.9% | 8.5% | 6.5 to 10.8% | 6.8 | 4 to 8 |
-| Redwood | 10.4% | 10.7% | 11.2% | 6.9 to 13.9% | 13.6 | 10 to 16 |
-| Stillwater | 7.0% | 5.2% | 5.5% | 4.2 to 7.1% | 14.9 | 10 to 16 |
-| Summit Crest | 6.7% | 8.0% | 7.8% | 5.0 to 10.0% | 9.1 | 6 to 12 |
-| Silvergate | 5.7% | 5.7% | 6.5% | 4.4 to 8.6% | 11.4 | 9 to 15 |
-| Horizon | 3.9% | 3.0% | 3.8% | 2.1 to 5.2% | 17.4 | 18 to 28 |
-| All others | 9.0% | 10.4% | 8.2% | 6.6 to 10.6% | 40.5 | 40 to 65 |
+| Company | Expected | 0.2, 10 years | First year | 10 years | Lowest and highest seed | 20 years | 30 years | Films a year | Range in the brief |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Crownlight Entertainment | 26.0% | 27.4% | 29.7% | 28.0% | 22.8 to 31.2% | 27.6% | 28.7% | 18.5 | 13 to 19 |
+| Atlas Motion Pictures | 20.0% | 20.9% | 17.6% | 22.4% | 16.7 to 27.3% | 25.3% | 26.2% | 20.2 | 19 to 27 |
+| Meridian Entertainment | 11.4% | 8.8% | 11.4% | 12.1% | 11.2 to 14.3% | 12.3% | 12.2% | 7.0 | 4 to 8 |
+| Redwood Studios | 10.4% | 11.5% | 9.8% | 10.1% | 7.9 to 12.4% | 9.2% | 8.7% | 13.7 | 10 to 16 |
+| Stillwater Pictures | 7.0% | 5.6% | 6.6% | 6.7% | 4.0 to 8.1% | 5.9% | 5.4% | 14.1 | 10 to 16 |
+| Summit Crest Pictures | 6.7% | 8.6% | 7.7% | 7.6% | 5.2 to 9.6% | 8.5% | 8.3% | 9.0 | 6 to 12 |
+| Silvergate Entertainment | 5.7% | 6.9% | 5.6% | 6.4% | 4.1 to 7.8% | 6.0% | 5.9% | 10.2 | 9 to 15 |
+| Horizon Pictures | 3.9% | 3.8% | 4.2% | 3.2% | 2.3 to 4.8% | 3.4% | 3.2% | 10.2 | 18 to 28 |
+| Other companies | 9.0% | 6.6% | 7.3% | 3.5% | 2.4 to 5.5% | 1.8% | 1.4% | 29.9 | 40 to 65 |
 
 ### Genres
 
-| Genre | Reference | 5 years | 10 years | 20 years | 30 years | Median return, 5 years |
+| Genre | Reference | 0.2, 10 years | 10 years | 20 years | 30 years | Median return, 10 years |
 | --- | --- | --- | --- | --- | --- | --- |
-| Action | 35% | 35.3% | 36.1% | 36.3% | 32.4% | 25% |
-| Science fiction | 15% | 17.1% | 13.6% | 10.8% | 10.9% | 7% |
-| Horror | 13% | 11.5% | 14.5% | 14.7% | 17.4% | 35% |
-| Comedy | 12% | 10.8% | 13.4% | 16.5% | 16.5% | 13% |
-| Drama | 9% | 7.6% | 6.6% | 7.0% | 5.8% | -12% |
-| Musical | 8% | 9.9% | 9.2% | 7.4% | 7.9% | 10% |
-| Thriller | 7% | 7.5% | 6.4% | 7.2% | 8.9% | -3% |
-| Documentary | 1% | 0.2% | 0.2% | 0.2% | 0.2% | 38% |
+| Drama | 9% | 8.7% | 9.9% | 7.7% | 7.7% | -9% |
+| Comedy | 12% | 13.5% | 16.4% | 16.6% | 16.6% | 6% |
+| Action | 35% | 35.1% | 24.7% | 27.8% | 29.8% | 12% |
+| Science fiction | 15% | 15.2% | 18.1% | 16.4% | 16.1% | 8% |
+| Thriller | 7% | 6.3% | 8.8% | 7.5% | 7.3% | -10% |
+| Horror | 13% | 11.7% | 14.1% | 15.4% | 14.3% | 10% |
+| Musical | 8% | 9.4% | 7.8% | 8.0% | 7.6% | 19% |
+| Documentary | 1% | 0.2% | 0.2% | 0.6% | 0.6% | -6% |
 
 ### Quality and results
 
-14,767 rival films over 24 seeds and five years. Target from the brief in brackets.
+3,849 rival films from the last four years of eight 10-year runs. Target from the brief in brackets.
 
 | Craft | Films | Severe flop | Under target | Meets target | Breakout |
 | --- | --- | --- | --- | --- | --- |
-| Poor, below 52 | 248 | 47% (45) | 30% (35) | 21% (17) | 2% (3) |
-| Average, 52 to 65 | 7,933 | 21% (15) | 29% (35) | 42% (40) | 8% (10) |
-| Strong, 66 to 76 | 6,292 | 8% (3) | 21% (17) | 53% (55) | 19% (25) |
-| Exceptional, 77 and up | 294 | 2% (~0) | 7% (5) | 50% (55) | 41% (40) |
+| Poor, below 52 | 13 | 85% (45) | 15% (35) | 0% (17) | 0% (3) |
+| Average, 52 to 65 | 1,215 | 30% (15) | 35% (35) | 33% (40) | 2% (10) |
+| Strong, 66 to 76 | 2,465 | 11% (3) | 28% (17) | 53% (55) | 8% (25) |
+| Exceptional, 77 and up | 156 | 1% (0) | 11% (5) | 58% (55) | 29% (40) |
 
-Good films still fail more often than the brief asked, and break out a little less.
+What these figures mean, and what falls short, is in [BALANCE.md](BALANCE.md).
 
 ## Player strategies
 
-Eight automated plans, eight seeds (`alpha` to `hotel`), eight years, Standard difficulty, starting with $5M (`npm run sim -- --bots --years 8 --seeds alpha,bravo,charlie,delta,echo,foxtrot,golf,hotel`). Ending cash in $M.
-
-| Plan | Still open | Ended above the $5M start | Worst | Median | Best | Median biggest film |
-| --- | --- | --- | --- | --- | --- | --- |
-| Low-budget horror | 8 of 8 | 6 of 8 | -0.4 | 152.6 | 524.6 | 133.4 |
-| Feel-good romcoms | 8 of 8 | 6 of 8 | -1.1 | 28.6 | 202.0 | 94.8 |
-| Franchise builder | 8 of 8 | 5 of 8 | -1.6 | 21.8 | 256.3 | 85.1 |
-| Self-releaser | 8 of 8 | 4 of 8 | -0.6 | 5.3 | 137.3 | 29.6 |
-| Talent discovery | 8 of 8 | 1 of 8 | -2.2 | -0.1 | 41.8 | 14.4 |
-| Diversified indie | 8 of 8 | 2 of 8 | -2.1 | -0.5 | 337.5 | 30.4 |
-| Prestige dramas | 8 of 8 | 1 of 8 | -1.3 | -0.8 | 7.8 | 10.4 |
-| Bigger mainstream | 8 of 8 | 0 of 8 | -2.5 | -0.9 | 0.9 | 11.8 |
-
-Eight seeds are enough to see that horror is the easiest start and that prestige drama and big mainstream films are the hardest, and too few to rank the plans in between. The bots follow a fixed recipe and never adapt.
+Eight automated plans on 32 seeds: `npm run sim -- --bots --years 8 --runs 32`. Bigger starts: `npm run sim -- --bots --years 6 --runs 8 --stage established` (or `mini`, `major`). Results are in [BALANCE.md](BALANCE.md). The Easy and Hard starts were not run again after the last balance change.
 
 ## Size and speed
 
-Development machine. The 20-year game is a player bot's.
+Development machine with other work running, so these are on the slow side.
 
-| | Measured |
-| --- | --- |
-| One week, median and slowest, industry with a player, year 20 | 37 ms, 140 ms |
-| Slowest week in 30 years, two seeds | 265 ms |
-| State in memory at 5, 20 and 30 years | about 8, 21 and 29 MB |
-| Saved file at 20 years | 4.6 MB |
-| Opening any screen, year 20, desktop | under 50 ms |
-| Opening any screen, year 20, phone size, processor slowed four times | under 200 ms |
-| New week on screen after pressing Next week, year 20, desktop | about 70 ms, was about 330 |
-| The same, phone size, processor slowed four times | about 250 ms, was about 1,500 |
-| Autosave after that, year 20 | blocks for about 0.3 s, or 1.2 s when slowed |
+| | 10 years | 20 years | 30 years |
+| --- | --- | --- | --- |
+| One week, median / slowest | 28 / 79 ms | 28 / 74 ms | 37 / 250 ms |
+| State as text | 11.6 MB | 19.6 MB | 27.6 MB |
+| Saved file | 2.5 MB | 4.2 MB | 5.9 MB |
+| Packing / opening a save | 0.5 / 0.4 s | 0.7 / 0.5 s | 1.0 / 0.8 s |
+
+Opening any screen takes at most 111 ms on a desktop and 478 ms at phone size with the processor slowed four times. Next week takes 100 to 150 ms on a desktop and 250 to 700 ms on the slowed phone. In the industry runs, with four going at once, the slowest single week was 380 ms.
 
 ## Not covered
 

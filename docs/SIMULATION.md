@@ -68,6 +68,7 @@ Mapped, that gives a reference mix of action 35, science fiction 15, horror 13, 
 - **Word of mouth** refills the pool from people who saw it. It is strongest for well-liked films few had heard of, which is where sleepers come from.
 - **Repeats.** A studio that releases the same kind of film again within a year or so loses some interest each time.
 - **Awareness** follows a diminishing curve. **Interest** mostly comes from the film, its cast, its reviews, what it looks like against what the story needs, and whether the pitch fits. Genres sold on spectacle gain from money on screen. Others do not.
+- **A big film that is good becomes an event.** From about $30M on screen, craft counts for more: interest, word of mouth and how long a run holds all rise with it, and most of a bad roll of luck is forgiven. A big film with weak craft gets the same effect in reverse. Money sets the scale and only quality decides the direction. The rule is the same for rivals.
 - **Luck has a floor.** Each film has a hidden pull that nobody can predict. The bad end is cut short and the good end is long, so a surprise hit is possible and a strong film is not wiped out by chance alone.
 
 ## Screens
@@ -116,7 +117,7 @@ Rivals pick projects from their taste, budget and reading of the market, develop
 
 `config/studios.ts` gives each company a plan, a budget range, a yearly slate and an expected share. The share is shown before anybody has opened a film. Nothing reads it to steer a result. Difficulty does not touch rivals at all.
 
-A studio looks at its last two years. Losing money trims its slate and budgets, and a good margin lets them grow. A small company that runs out of money finds new investors, or closes.
+A studio looks at what its last two years of films made on what they cost. Under 20%, it makes fewer and cheaper ones. Over 45%, it makes more. It counts only those films, because income from an old library would hide a bad slate. Rivals also go back to their own hits: a popular franchise with rested fans is usually their next big film. A small company that runs out of money finds new investors, or closes.
 
 ## Balancing decisions
 
@@ -133,7 +134,9 @@ A studio looks at its last two years. Losing money trims its slate and budgets, 
 | Spending more on screen barely helped, so large films only carried risk | Interest falls when a film looks cheaper than its story needs. Spectacle genres gain from money above that |
 | Returning casts took all of a hit franchise's gain | Pay follows the studio's profit and has a ceiling |
 | Unrelated films took each other's audiences | General competition lowered, competition between similar films raised |
-| Later decades lost money as small companies died | Studios react to their results. Small companies refinance or close |
+| Later decades lost money as small companies died | Small companies refinance or close |
+| Studios with full bank accounts kept growing until every screen was taken and most films lost money | They judge themselves by recent films, not by all income |
+| A strong film above $120M lost money about a third of the time in later decades | Good big films become events. Franchises carry more of the top of the market |
 | Raising digital licences as well made digital the best choice for strong films | Reverted; digital remains a floor |
 
 Measured results are in [BALANCE.md](BALANCE.md) and [TESTING.md](TESTING.md).

@@ -57,6 +57,8 @@ The Industry section holds what the trade knows: demand by genre, theme and pair
 
 Any success can become a franchise with its characters and cast attached. Four numbers describe it: awareness, loyalty, hype and fatigue. Awareness and loyalty are earned slowly and fade slowly. Hype rises with announcements, trailers, returning stars and a near date, and is gone after opening. The roadmap plans chapters years ahead, public or private. Fatigue comes from rushing, getting worse, recasting and failed spin-offs. A good film after a rest wins patience back, so a franchise that stays good keeps growing in value. Each new film also lifts the income of the older ones. The rights can be sold, and other companies' can be bought.
 
+Size and quality work together. A good film with a big budget becomes an event: more people want it, they talk about it longer, and bad luck hurts it less. A weak one of the same size falls faster than a small film would. Rivals play by the same rule and return to the franchises that worked for them, so their events are dates to avoid.
+
 ## Awards
 
 Two shows honor the year just ended. The Meridians, in January, like films people saw. The Laurels, in March, like daring ones and are worth more. Nominations bring a choice of campaign. Wins lift prestige, fees and home income for years, and never guarantee a profit.

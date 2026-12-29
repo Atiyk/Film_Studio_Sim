@@ -21,10 +21,10 @@ Version 0.3.0. The full loop is playable, from concept to library, with no place
 
 ## Known limitations
 
-- **Starting plans are not equally viable.** Over eight years and eight worlds, automated studios making low-budget horror ended with a median of $153M. Those making prestige drama, big mainstream films, a mixed slate or betting on newcomers ended close to zero. None closed. The bots do not adapt, so treat this as a warning rather than a verdict.
-- **Later decades are tougher.** The median film's return slips from about 12% over five years to about -10% over twenty, and horror and comedy gain a few points of share at the expense of science fiction.
-- **The leader starts too strong.** Crownlight takes about 33% in the first year against an expected 26%, and Atlas about 15% against 20%. Both settle close to expectations over five to ten years.
-- **Old careers save slowly.** Packing a 20-year game blocks for about 0.3 s on the development machine, after the new week is drawn. On a phone it could be over a second.
+- **Small companies fade.** About 18 studios close in 30 years, against 5 in 0.2, and companies outside the top eight fall to between 1% and 4% of the market. New ones open, but not fast enough.
+- **Mainstream films are a gamble at the start.** An automated studio making star-led films from $10M ended below its start in 22 of 32 worlds. From $40M or more the same plan pays.
+- **Good films still flop.** 11% of strong films do very badly against a target of 3%, mostly in the $20M to $60M range.
+- **Old careers save slowly.** Packing a 20-year game takes about 0.7 s on the development machine, after the new week is drawn, and longer on a phone.
 - **Browser coverage.** Tested in Chromium at phone and desktop sizes. Not tested in Safari or Firefox, or on a physical phone.
 - **Templates.** Titles, loglines, reviews and news come from word lists, so phrases repeat and some titles read oddly.
 - **Portraits and posters** are drawn in code. They are consistent and original, not photographic.

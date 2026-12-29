@@ -2,7 +2,7 @@
 
 In rough order of value to the player.
 
-1. **Balance from human play.** Eight automated plans now all grow, but they follow recipes. Watch real play before tuning further.
+1. **Balance from human play.** Seven of eight automated plans make money from a normal start, but they follow recipes. Watch real play before tuning further.
 2. **A guided first film.** The rules are explained in Help and the next step is always named, but a first-timer can still lose money without seeing why until the analysis.
 3. **Good films that flop.** Strong films still do badly more often than the brief asked. See [BALANCE.md](BALANCE.md).
 4. **Smaller late-game saves.** Films are most of a 30-year save. Characters and review reasons of minor rival films are the largest part that could be dropped.
