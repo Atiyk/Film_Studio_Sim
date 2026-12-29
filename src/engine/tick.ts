@@ -144,6 +144,8 @@ function runWeek(s: GameState): TickReport {
   for (const f of done) {
     closeRun(s, f);
     if (f.studioId === s.playerId) stop({ kind: 'run', text: `${f.title} has finished its theatrical run.`, filmId: f.id });
+    const wanted = s.digitalOffers.filter((o) => o.filmId === f.id).length;
+    if (wanted) stop({ kind: 'offers', text: `${wanted === 1 ? 'A digital service wants' : `${wanted} digital services want`} ${f.title} for its first years at home.`, filmId: f.id });
   }
   recordWeek(s, running);
 

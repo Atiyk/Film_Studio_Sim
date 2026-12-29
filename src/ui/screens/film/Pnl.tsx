@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DIGITAL_BUYERS } from '../../../engine/config/digital';
 import { BAL } from '../../../engine/config/balance';
 import { homeRightsValue, sellHomeRights } from '../../../engine/commands';
 import { filmPnl, type PnlGroup } from '../../../engine/insight/pnl';
@@ -8,6 +9,7 @@ import { Button, Confirm, cx, Note, Section } from '../../components/ui';
 import { pct, usd } from '../../format';
 import { profitTone } from '../../lib';
 import { act, useGame } from '../../store';
+import { Windows } from './Release';
 
 const n = (x: number) => (x < 0 ? `-${usd(-x)}` : usd(x));
 /** One film's money to date, from the ticket window to the studio's account. */
@@ -19,7 +21,7 @@ export function MoneyTab({ f }: { f: Film }) {
   return (
     <div className="stack s28">
       <Section title="Profit and loss" action={<Button small kind="quiet" onClick={() => setOpen(all ? [] : p.groups.map((g) => g.id))}>{all ? 'Hide detail' : 'Show detail'}</Button>}>
-        <div className="panel pnl">
+        <div className="panel pnl" data-tour="pnl">
           <div className="pnl-net">
             <span className="dim">{p.net >= 0 ? 'Profit' : 'Loss'}{p.over ? '' : ' so far'}</span>
             <span className={cx('num', profitTone(p.net))}>{n(p.net)}</span>
@@ -44,6 +46,8 @@ export function MoneyTab({ f }: { f: Film }) {
         </p>
       </Section>
       {f.stage === 'released' && <Note>The run is not over. Theatres pay as they go. Distributors pay once their fee and marketing are covered.</Note>}
+      <Windows f={f} />
+      {f.window && !f.digitalOnly && <Note tone="good">{DIGITAL_BUYERS[f.window.buyer]!.name} paid {usd(f.window.price)} for the first {Math.round((f.window.until - f.window.from) / 52)} years at home.</Note>}
       <HomeRights f={f} />
     </div>
   );

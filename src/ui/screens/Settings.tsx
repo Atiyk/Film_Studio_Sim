@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { setSettings } from '../../engine/commands';
 import type { SlotMeta } from '../../persistence/store';
 import { Back } from '../components/Back';
+import { TourSetting } from '../components/Tour';
 import { Button, Check, Confirm, Empty, KV, Section, Segmented, Text } from '../components/ui';
 import { act, closeGame, exportGame, getTheme, listSaves, manualSave, setTheme, toast, useApp, useGame } from '../store';
 import { DIFFICULTY, ImportButton, SaveList } from './Start';
@@ -40,7 +41,7 @@ export function SettingsScreen() {
           <Section title="Play">
             <div className="panel pad">
               <Check label="Autosave" note="Every four weeks, after anything important, and when you pause or leave." checked={s.settings.autosave} onChange={(v) => act((g) => setSettings(g, { autosave: v }))} />
-              <Check label="Show the first-film guide" note="Steps and advice for one film, on the Studio page and on that film." checked={s.settings.guide.on} onChange={(on) => act((g) => setSettings(g, { guide: { ...g.settings.guide, on } }))} />
+              <TourSetting />
             </div>
           </Section>
           <Section title="Delegation"><Delegation /></Section>

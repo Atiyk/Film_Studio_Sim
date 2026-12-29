@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { careerPhase, highlights } from '../../engine/insight/careers';
+import { honoursOf } from '../../engine/insight/records';
 import { career } from '../../engine/insight/people';
 import { PACT_DEFS, pactOf } from '../../engine/systems/agreements';
 import { showName } from '../../engine/systems/awards';
@@ -31,7 +32,7 @@ export function Person({ t }: { t: Talent }) {
   const perfOf = (f: Film) => f.characters.find((x) => x.actorId === t.id)?.perf;
   const rel = relOf(s, t.id, s.playerId);
   const free = earliestFree(t, s.week, 6);
-  const wins = films.flatMap((f) => f.awards.filter((a) => a.talentId === t.id).map((a) => ({ ...a, f })));
+  const wins = honoursOf(s, { talentId: t.id });
   const ahead = t.bookings.filter((b) => b.end > s.week).sort((a, b) => a.start - b.start);
   const mates = new Map<number, number>();
   for (const f of films) for (const id of new Set([f.directorId, f.script.writerId, ...f.characters.map((c) => c.actorId)])) if (id !== null && id !== t.id && s.talent[id]) mates.set(id, (mates.get(id) ?? 0) + 1);
@@ -122,7 +123,7 @@ export function Person({ t }: { t: Talent }) {
           </Section>
           <Section title="Popularity by region"><div className="panel pad"><Bars max={100} show={(x) => String(Math.round(x))} items={REGIONS.map((r, i) => ({ key: r.id, label: r.name, value: regionalScore(t.fame, t.regional, i) }))} /></div></Section>
           {known.length > 0 && <Section title="Relationships"><div className="panel rows">{known.slice(0, 5).map(({ o, n, v }) => <TalentItem key={o.id} s={s} t={o} sub={`${n} film${n > 1 ? 's' : ''} together${team.has(o.id) ? ', regular team' : ''}`} right={<span className={v >= 10 ? 'good' : v <= -10 ? 'bad' : 'dim'}>{relationWord(v)}</span>} />)}</div></Section>}
-          {wins.length > 0 && <Section title="Awards"><ul className="panel rows">{wins.map((a, i) => <li key={i} className="item" style={{ minHeight: 44 }}><span className={a.won ? 'warn' : 'dimmer'}><Icon name="award" size={18} /></span><span className="grow">{a.category}<span className="small dim">, {a.f.title}</span></span><span className="small dim">{a.won ? 'Won' : 'Nominated'}, {showName(a.show)}, {yearText(a.year)}</span></li>)}</ul></Section>}
+          {wins.length > 0 && <Section title="Awards"><ul className="panel rows">{wins.map((a, i) => <li key={i} className="item" style={{ minHeight: 44 }}><span className={a.won ? 'warn' : 'dimmer'}><Icon name="award" size={18} /></span><span className="grow">{a.category}<span className="small dim">, {a.film.title}</span>{a.mark && <span className="small good" style={{ display: 'block' }}>{a.mark}</span>}</span><span className="small dim">{a.won ? 'Won' : 'Nominated'}, {showName(a.show)}, {yearText(a.year)}</span></li>)}</ul></Section>}
           {(rel?.v ?? 0) < -30 && <Note tone="warn">There is bad blood here. Time helps a little. A good offer on a good film helps more.</Note>}
         </div>
       </div>

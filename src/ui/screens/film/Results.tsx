@@ -13,9 +13,12 @@ import { isMine, worldwide } from '../../lib';
 import { act, useGame } from '../../store';
 import { useState } from 'react';
 import { Icon } from '../../components/Icon';
+import { OpeningEvent } from '../../components/Opening';
+import { sinceOpening } from '../../../engine/insight/weekly';
+import { talkWord } from '../../../engine/systems/response';
 import { CampaignLog, Forecasts, range, TrackingCharts } from './Forecasts';
 import { Notes } from './Notes';
-import { Boost } from './Release';
+import { Boost, LateOffers } from './Release';
 
 export function RunTab({ f }: { f: Film }) {
   const { s } = useGame();
@@ -28,14 +31,28 @@ export function RunTab({ f }: { f: Film }) {
   const fc = finalForecast(f);
   const [map, setMap] = useState<'region' | 'country'>('region');
   const last = w[w.length - 1];
+  const talk = talkWord(f);
+  const turns = sinceOpening(f);
+  const [event, setEvent] = useState(false);
   return (
     <div className="stack s28">
-      <Facts items={[['Worldwide', usd(all)], ['Domestic', usd(f.gross[0]!)], ['International', usd(all - f.gross[0]!)], ['Domestic opening weekend', usd(rel.openingWeekend)], ['Domestic opening day', usd(rel.openingDay)], ...(mult > 0 && f.stage === 'library' ? [['Multiple', `${mult.toFixed(1)}x`] as [string, string]] : [])]} />
+      <Facts tour="results" items={[['Worldwide', usd(all)], ['Domestic', usd(f.gross[0]!)], ['International', usd(all - f.gross[0]!)], ['Domestic opening weekend', usd(rel.openingWeekend)], ['Domestic opening day', usd(rel.openingDay)], ...(mult > 0 && f.stage === 'library' ? [['Multiple', `${mult.toFixed(1)}x`] as [string, string]] : [])]} />
       {fc && w[0] ? <p className="prose">The {FORECAST_LABEL[fc.kind].toLowerCase()} was {range(forecastRange(fc))} worldwide in the first week. It made {usd(sum(w[0].gross))}. {w.length > 2 && holdNote(f)}</p> : w.length > 2 && <p className="prose">{holdNote(f)}</p>}
+      {(talk || turns.length > 0 || (mine && w.length > 0)) && (
+        <Section title="Since it opened" action={mine && w.length > 0 ? <Button small onClick={() => setEvent(true)}>Opening weekend</Button> : undefined}>
+          <div className="panel pad stack s8">
+            {talk && <p><span className={`strong ${talk.good ? 'good' : 'bad'}`}>{talk.word}.</span> {talk.note}</p>}
+            {turns.map((x) => <p key={x.text} className="row s6"><span className={x.good ? 'good' : 'warn'}><Icon name={x.good ? 'up' : 'down'} size={16} /></span>{x.text}</p>)}
+            {!talk && !turns.length && <p className="dim">{w.length < 2 ? 'The second week will say more than the first.' : 'An ordinary run. No surprises either way.'}</p>}
+          </div>
+        </Section>
+      )}
+      {event && <OpeningEvent film={f} onClose={() => setEvent(false)} />}
       <div className="two even">
         {w.length > 1 && <Section title="Week by week"><div className="panel pad"><Columns label="Weekly gross, domestic and international" show={usd} labels={w.map((_, i) => String(i + 1))} series={[{ name: 'Domestic', color: 'var(--c0)', points: w.map((x) => x.gross[0]!) }, { name: 'International', color: 'var(--c1)', points: w.map((x) => sum(x.gross) - x.gross[0]!) }]} /></div></Section>}
         <Section title="Around the world" action={<Segmented label="Show by" value={map} onChange={setMap} options={[{ id: 'region', label: 'Regions' }, { id: 'country', label: 'Countries' }]} />}><div className="panel pad"><Bars show={usd} items={map === 'region' ? REGIONS.map((r, i) => ({ key: r.id, label: r.name, value: f.gross[i]! })) : byCountry(f, f.gross).filter((c) => c.value > 0).sort((a, c) => c.value - a.value).map((c) => ({ key: c.id, label: c.name, value: c.value }))} /></div></Section>
       </div>
+      <LateOffers f={f} />
       <Section title="The run">
         <div className="panel">
           <Table label="Weekly results" rows={w.map((x, i) => ({ ...x, i }))} step={60} id={(x) => x.week} columns={[

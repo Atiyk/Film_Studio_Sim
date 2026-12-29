@@ -1,17 +1,19 @@
 import { debtRoom } from '../../engine/commands';
-import { player, sum } from '../../engine/core';
+import { player } from '../../engine/core';
 import { periods, statement } from '../../engine/insight/accounts';
 import { outlook as project, trouble } from '../../engine/insight/finance';
 import { milestones, regard } from '../../engine/insight/studio';
 import { nextDates, SHOWS } from '../../engine/systems/awards';
 import { weeklyPayroll, yearlyPayroll } from '../../engine/systems/departments';
-import { Guide } from '../components/Guide';
 import { Icon } from '../components/Icon';
+import { Recap } from '../components/Recap';
 import { NewsList } from '../components/NewsList';
-import { Poster } from '../components/Poster';
+import { useState } from 'react';
+import type { Film } from '../../engine/types';
+import { identityOf } from '../../engine/systems/brand';
 import { cx, Facts, LinkButton, Meter, Note, Section, SubTabs } from '../components/ui';
-import { dateShort, plural, signed, usd } from '../format';
-import { FilmItem, Mark, myCatalogue, myFilms, nextStep, outlook, profitTone, worldwide } from '../lib';
+import { dateShort, plural, signed, STAGE_LABEL, usd } from '../format';
+import { Mark, MiniPoster, myCatalogue, myFilms, nextStep, profitTone, progressOf, STAGES, type Step, Track } from '../lib';
 import { href, swap } from '../router';
 import { useGame } from '../store';
 import { Cash, owedTotal } from './studio/Cash';
@@ -29,7 +31,7 @@ export function StudioScreen({ tab }: { tab: string }) {
     <>
       <header className="pagehead">
         <Mark st={st} size={44} />
-        <h1 className="grow clip">{st.name}</h1>
+        <div className="grow" style={{ minWidth: 0 }}><h1 className="clip">{st.name}</h1><Known /></div>
         <a className="iconbtn" href={href('help')} aria-label="How the business works"><Icon name="help" /></a>
         <a className="iconbtn" href={href('settings')} aria-label="Settings and saves"><Icon name="settings" /></a>
       </header>
@@ -48,10 +50,6 @@ function Overview() {
   const { s } = useGame();
   const st = player(s);
   const films = myFilms(s);
-  const steps = films.map((f) => ({ f, step: nextStep(s, f) }));
-  const mine = steps.filter((x) => x.step.mine);
-  const moving = steps.filter((x) => !x.step.mine && x.f.stage !== 'released');
-  const running = films.filter((f) => f.stage === 'released');
   const out = myCatalogue(s);
   const offers = s.propertyOffers.filter((o) => o.status === 'open' || o.status === 'final');
   const burn = weeklyPayroll(s);
@@ -73,6 +71,7 @@ function Overview() {
   const heads = s.news.filter((n) => n.weight >= 3 && n.studioId !== s.playerId && s.week - n.week < 26).slice(-4).reverse();
   return (
     <div className="stack s28">
+      <Recap />
       <a className="cashline" href={href('studio', 'cash')}>
         <span className="dim">Cash</span>
         <span className={cx('num big', st.cash < 0 && 'bad')}>{usd(st.cash)}</span>
@@ -82,38 +81,9 @@ function Overview() {
       {st.cash < -room.limit ? <Note tone="bad">Past the credit limit. The studio closes if this lasts ten weeks. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : st.cash < 0 ? <Note tone="warn">Living on credit at {(room.interest * 5200).toFixed(0)}% a year. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : risk && h ? <Note tone={risk === 'limit' ? 'bad' : 'warn'}>{risk === 'limit' ? 'On current plans you run out of credit' : 'On current plans you go into credit'} around {dateShort(s, h.low.week)}. <a className="link" href={href('studio', 'cash')}>See commitments</a></Note> : null}
       <div className="two">
         <div className="stack s28">
-          <Guide />
-          {mine.length > 0 && (
-            <Section title="Waiting for you">
-              <div className="panel rows">
-                {mine.map(({ f, step }) => (
-                  <a key={f.id} className="item" href={href('film', f.id, step.tab ?? '')}>
-                    <Poster f={f} width={40} />
-                    <div className="grow"><div className="strong clip">{f.title}</div><div className="small" style={{ color: 'var(--accent)', fontWeight: 600 }}>{step.title}</div><div className="small dim clip hide-s">{step.detail}</div></div>
-                    <Icon name="right" size={18} />
-                  </a>
-                ))}
-              </div>
-            </Section>
-          )}
-          {running.length > 0 && (
-            <Section title="In theatres">
-              <div className="panel rows">
-                {running.map((f) => {
-                  const w = f.release!.weeks.at(-1);
-                  const o = outlook(f);
-                  return <FilmItem key={f.id} f={f} sub={w ? `No. ${w.rank || '-'} this week, ${usd(sum(w.gross))}` : 'Opens this week'} right={<><div className="strong">{usd(worldwide(f))}</div><div className={`small ${o.now >= 0 ? 'good' : 'dim'}`}>{signed(o.now)} so far</div></>} />;
-                })}
-              </div>
-            </Section>
-          )}
-          {moving.length > 0 && (
-            <Section title="Moving along" action={<a className="link small" href={href('projects')}>All projects</a>}>
-              <div className="panel rows">{moving.map(({ f, step }) => <FilmItem key={f.id} f={f} sub={<>{step.title}. {step.detail}</>} />)}</div>
-            </Section>
-          )}
-          {films.length === 0 && (out.length > 0 || !s.settings.guide.on) && (
-            <div className="nextup"><h2>Nothing in development</h2><p className="dim">{burn ? `Payroll costs ${usd(burn)} a week whether or not a film is moving.` : 'Nothing is costing you money either. Take your time.'}</p><div className="actions"><LinkButton kind="primary" to={href('new')}>Create a film</LinkButton>{offers.length > 0 && <LinkButton to={href('projects', 'incoming')}>Read {plural(offers.length, 'offer')}</LinkButton>}</div></div>
+          {films.length > 0 && <Pipeline films={films} />}
+          {films.length === 0 && (
+            <div className="nextup"><h2>{out.length ? 'Nothing in development' : 'Make your first film'}</h2><p className="dim">{burn ? `Payroll costs ${usd(burn)} a week whether or not a film is moving.` : 'Start with an idea of your own, or read what agents have sent. Nothing costs money until you hire someone.'}</p><div className="actions"><LinkButton kind="primary" tour="new-film" to={href('new')}>Create a film</LinkButton>{offers.length > 0 && <LinkButton to={href('projects', 'incoming')}>Read {plural(offers.length, 'offer')}</LinkButton>}</div></div>
           )}
           {heads.length > 0 && <Section title="In the trades" action={<a className="link small" href={href('industry')}>All news</a>}><NewsList items={heads} /></Section>}
         </div>
@@ -129,6 +99,41 @@ function Overview() {
   );
 }
 
+/** What the trade calls the studio. Nothing until there are films to say it about. */
+function Known() {
+  const { s } = useGame();
+  const x = identityOf(s, player(s));
+  return <p className="small dim clip">{x.main ? `${x.main}${x.second ? `, ${x.second.toLowerCase()}` : ''}. ${x.reach}` : x.films ? `${x.reach}. ${plural(x.films, 'film')} so far` : 'A new name nobody knows yet'}</p>;
+}
+const VIEWS = { all: 'Everything', mine: 'Needs you' } as const;
+/** Every film in work: where it is, how far along, and what happens next. What waits for the player comes first. */
+function Pipeline({ films }: { films: Film[] }) {
+  const { s } = useGame();
+  const [view, setView] = useState<keyof typeof VIEWS>('all');
+  const asked = (f: Film) => s.decisions.some((d) => d.filmId === f.id);
+  const rows = films.map((f): { f: Film; step: Step; urgent: boolean } => ({ f, step: nextStep(s, f), urgent: nextStep(s, f).mine || asked(f) })).sort((a, b) => Number(b.urgent) - Number(a.urgent) || STAGES.findIndex((x) => x.id === b.f.stage) - STAGES.findIndex((x) => x.id === a.f.stage));
+  const need = rows.filter((r) => r.urgent).length;
+  const list = view === 'mine' ? rows.filter((r) => r.urgent) : rows;
+  return (
+    <Section title="Films in work" action={<a className="link small" href={href('projects')}>All projects</a>}>
+      <div className="stack">
+        {films.length > 3 && <div className="chips" role="group" aria-label="Show">{(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map((k) => <button key={k} type="button" className="chip" aria-pressed={view === k} onClick={() => setView(k)}>{VIEWS[k]} ({k === 'all' ? rows.length : need})</button>)}</div>}
+        <div className="panel rows">
+          {list.map(({ f, step, urgent }) => (
+            <a key={f.id} className="pipe" href={href('film', f.id, step.tab ?? '')}>
+              <MiniPoster f={f} />
+              <span style={{ minWidth: 0 }}><span className="strong clip" style={{ display: 'block' }}>{f.title}</span><span className="small dim">{STAGE_LABEL[f.stage]}</span></span>
+              <span className="small dim num pipe-at">{progressOf(s, f)}<Track f={f} /></span>
+              <span className={cx('small do', urgent && 'mine')}>{asked(f) ? 'Decision waiting' : step.cta ?? (f.stage === 'released' ? 'View results' : step.title.startsWith('Your team') ? 'With your team' : 'On its way')}</span>
+              <Icon name="right" size={18} />
+            </a>
+          ))}
+          {!list.length && <p className="pad dim">Nothing needs you right now.</p>}
+        </div>
+      </div>
+    </Section>
+  );
+}
 /** The next dates that matter: your openings and shoots, and awards nights. */
 function Ahead() {
   const { s } = useGame();

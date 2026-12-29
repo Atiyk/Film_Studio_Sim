@@ -29,7 +29,7 @@ export function Projects({ tab }: { tab: string }) {
   const t = tabs.some((x) => x.id === tab) ? tab : active.length || !early.length ? 'active' : 'development';
   return (
     <>
-      <header className="pagehead"><h1 className="grow">Projects</h1><LinkButton kind="primary" to={href('new')}><Icon name="plus" size={18} />New film</LinkButton></header>
+      <header className="pagehead"><h1 className="grow">Projects</h1><LinkButton kind="primary" tour="new-film" to={href('new')}><Icon name="plus" size={18} />New film</LinkButton></header>
       <SubTabs label="Projects" value={t} onChange={(x) => swap('projects', x)} tabs={tabs} />
       {t === 'active' && <Active films={active} early={early.length} />}
       {t === 'development' && <Development films={early} />}

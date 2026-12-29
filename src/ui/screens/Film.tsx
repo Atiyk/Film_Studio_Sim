@@ -1,19 +1,20 @@
 import { useState } from 'react';
 import { abandon, projectValue, sellProject, startFranchise } from '../../engine/commands';
+import { DIRECTIONS } from '../../engine/config/direction';
 import { TONE_DEFS } from '../../engine/config/story';
 import { filmCost, player } from '../../engine/core';
 import { synopsisText } from '../../engine/gen/synopsis';
 import { reportedBudget } from '../../engine/insight/market';
 import { showName } from '../../engine/systems/awards';
-import { canFound, MODE_LABEL } from '../../engine/systems/franchise';
+import { canFound, MODE_LABEL, modesFor } from '../../engine/systems/franchise';
 import { itemOf, STATUS_LABEL, statusOf } from '../../engine/systems/roadmap';
 import type { Film } from '../../engine/types';
 import { Back } from '../components/Back';
-import { Guide } from '../components/Guide';
+import { handOf, Handoff } from '../components/Handoff';
 import { Icon } from '../components/Icon';
 import { Portrait } from '../components/Portrait';
 import { Poster } from '../components/Poster';
-import { Button, Confirm, KV, LinkButton, Note, Section, SubTabs } from '../components/ui';
+import { Button, Confirm, cx, KV, LinkButton, Note, Section, SubTabs } from '../components/ui';
 import { date, dateShort, num, STAGE_LABEL, usd, yearText } from '../format';
 import { genreName, isDoc, isMine, isOut, isPublic, nextStep, reviewsOf, StageBar, StudioLink, TalentLink, themeName, worldwide } from '../lib';
 import { criticQuotes, reasonLabel } from '../reviews';
@@ -65,15 +66,15 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
           {f.awards.some((a) => a.won) && <div className="row s6 warn small strong"><Icon name="award" size={18} />{f.awards.filter((a) => a.won).length} won, {f.awards.length} nominated</div>}
         </div>
       </div>
-      {step && at !== step.tab && (
-        <div className="nextup">
+      {step && (
+        <section className={cx('work', step.mine && 'mine')} aria-label="Next">
           <div className="row wrap">
             <div className="grow" style={{ minWidth: 200 }}><h2>{step.title}</h2><p className="dim">{step.detail}</p></div>
-            {step.cta && <Button kind="primary" onClick={() => swap('film', f.id, step.tab ?? '')}>{step.cta}</Button>}
+            {step.cta && at !== step.tab && <Button kind="primary" onClick={() => swap('film', f.id, step.tab ?? '')}>{step.cta}</Button>}
           </div>
-        </div>
+          {handOf(f) && <Handoff f={f} />}
+        </section>
       )}
-      {mine && <Guide compact film={f} />}
       <SubTabs label="Film" value={at} tabs={tabs} onChange={(t) => swap('film', f.id, t)} />
       {at === 'overview' && <Overview f={f} />}
       {at === 'script' && <ScriptTab f={f} />}
@@ -94,13 +95,13 @@ function FilmMenu({ f }: { f: Film }) {
   const can = !isOut(f) && f.stage !== 'shelved' && !f.deals.length;
   return (
     <>
-      {canFound(s, f) && <Button small onClick={() => setAsk('series')}>Start a franchise</Button>}
+      {canFound(s, f) && <Button small kind="primary" onClick={() => setAsk('series')}>Create a sequel</Button>}
       {f.franchiseId !== null && <LinkButton small to={href('series', f.franchiseId)}>Franchise</LinkButton>}
       {developing && <Button small onClick={() => setAsk('sell')}>Sell project</Button>}
       {can && <button type="button" className="iconbtn" aria-label="Abandon this film" title="Abandon this film" onClick={() => setAsk('abandon')}><Icon name="trash" size={18} /></button>}
       {ask === 'abandon' && <Confirm title={`Abandon ${f.title}?`} yes="Abandon the film" danger onClose={() => setAsk(null)} onYes={() => { if (act((g) => abandon(g, f.id), `${f.title} is over.`)) go('projects'); }}><p>{filmCost(f) > 0 ? `The ${usd(filmCost(f))} spent so far is gone.` : 'Nothing has been spent yet.'} {f.directorId !== null || f.characters.some((c) => c.actorId !== null) ? 'Everyone attached is released and will remember it.' : ''}</p></Confirm>}
       {ask === 'sell' && <Confirm title={`Sell ${f.title}?`} yes={`Sell for ${usd(projectValue(s, f))}`} onClose={() => setAsk(null)} onYes={() => { if (act((g) => sellProject(g, f.id), (v) => `Sold for ${usd(v)}.`)) go('projects'); }}><p>The script goes to whoever wants it. You have put {usd(filmCost(f))} into it so far. A rival may make it.</p></Confirm>}
-      {ask === 'series' && <Confirm title={`Make ${f.title} the first of a franchise?`} yes="Start the franchise" onClose={() => setAsk(null)} onYes={() => { const r = act((g) => startFranchise(g, f.id), 'The franchise is yours to build.'); if (r) go('series', r.value.id); }}><p>Its characters carry over, with their fates and the actors who played them. Audiences bring their feelings about this film to the next one.</p></Confirm>}
+      {ask === 'series' && <Confirm title={`Make ${f.title} a franchise?`} yes="Start the sequel" onClose={() => setAsk(null)} onYes={() => { const r = act((g) => startFranchise(g, f.id), 'The franchise is yours to build.'); if (r) go('new', `${r.value.id}-${modesFor(s, r.value).includes('sequel') ? 'sequel' : 'standalone'}`); }}><p>Its characters carry over, with their fates and the actors who played them. Audiences bring their feelings about this film to the next one.</p></Confirm>}
     </>
   );
 }
@@ -141,7 +142,7 @@ function Overview({ f }: { f: Film }) {
         <Section title="Details">
           <div className="panel pad">
             <KV items={[
-              ['Origin', SOURCE[f.source]], fr && ['Franchise', <a key="s" className="link" href={href('series', fr.id)}>{fr.name}</a>], fr && f.mode && ['Place in the franchise', MODE_LABEL[f.mode]], ['Tone', TONE_DEFS[f.tone].label], f.format === 'animation' && ['Format', 'Animation'], sold.length > 0 && ['Distributor', sold.join(', ')], f.release && f.release.selfReleased.length > 0 && ['Released by', s.studios[f.studioId]!.name],
+              ['Origin', SOURCE[f.source]], fr && ['Franchise', <a key="s" className="link" href={href('series', fr.id)}>{fr.name}</a>], fr && f.mode && ['Place in the franchise', MODE_LABEL[f.mode]], ['Tone', TONE_DEFS[f.tone].label], (mine || isOut(f)) && f.direction !== 'balanced' && ['Creative direction', DIRECTIONS[f.direction].label], f.format === 'animation' && ['Format', 'Animation'], sold.length > 0 && ['Distributor', sold.join(', ')], f.release && f.release.selfReleased.length > 0 && ['Released by', s.studios[f.studioId]!.name],
               !early && ['Production budget', mine ? usd(filmCost(f) - f.costs.marketing) : `About ${usd(reportedBudget(s, f))}, by trade estimate`], mine && (f.campaign?.spent ?? 0) > 0 && ['Marketing', usd(f.campaign!.spent)], item !== undefined && ['On the roadmap', STATUS_LABEL[statusOf(s, item)]], isOut(f) && ['Worldwide gross', f.digitalOnly ? 'Digital release' : usd(worldwide(f))], isOut(f) && f.tickets > 0 && ['Tickets', num(f.tickets)],
             ]} />
           </div>

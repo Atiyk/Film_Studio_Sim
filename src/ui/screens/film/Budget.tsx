@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { greenlight, greenlightCost, greenlightProblems, investorCash, investorTerms, MAX_BUDGET, overBudget, raiseBudget, setBudget, setBudgetTotal, setDelegation, setInvestors, setShootDate } from '../../../engine/commands';
+import { screeningCost } from '../../../engine/systems/screening';
+import { bookTest, greenlight, greenlightCost, greenlightProblems, investorCash, investorTerms, MAX_BUDGET, overBudget, raiseBudget, setBudget, setBudgetTotal, setInvestors, setShootDate } from '../../../engine/commands';
 import { filmCost, player, spendable } from '../../../engine/core';
 import { budgetNote } from '../../../engine/insight/script';
 import { BUDGET_KEYS, BUDGET_LABEL, type BudgetKey, type BudgetPreset, budgetTotal, exposure, fullBudget, MIN_BUDGET, PRESETS, usualBudget } from '../../../engine/systems/budget';
@@ -8,7 +9,7 @@ import { productionNeeds } from '../../../engine/systems/filmmath';
 import { budgetPreview } from '../../../engine/systems/production';
 import type { Film } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
-import { Button, Check, Confirm, cx, KV, Meter, MoneyInput, Note, Section, Slider } from '../../components/ui';
+import { Button, Confirm, cx, KV, Meter, MoneyInput, Note, Section, Slider } from '../../components/ui';
 import { dateShort, exact, pct, usd, weeks } from '../../format';
 import { act, useGame } from '../../store';
 import { Moments } from './Campaign';
@@ -91,12 +92,36 @@ function Plan({ f }: { f: Film }) {
             <KV items={[['To commit at greenlight', usd(cost), 'total'], frac > 0 && ['Investors', `-${usd(theirs)}`], frac > 0 && ['From you', usd(cost - theirs), 'total'], ['You can reach', <span key="r" className={cx(cost - theirs > room && 'bad')}>{usd(room)}</span>]]} />
             {over > 0 && <Button small onClick={() => act((g) => setBudget(g, f.id, { ...fullBudget(f), director: Math.max(f.people.director, f.directorFee), cast: Math.max(f.people.cast, talentCommitments(f) - f.directorFee), development: Math.max(f.people.development, f.costs.development) }), 'The approved budget now covers everyone who has signed.')}>Raise the budget to cover it</Button>}
             {f.stage === 'packaging' && problems.length > 0 && <ul className="stack s4">{problems.map((x) => <li key={x} className="row s6 top"><span className="warn" style={{ paddingTop: 2 }}><Icon name="alert" size={16} /></span>{x}</li>)}</ul>}
-            {f.stage === 'packaging' ? <Button kind="primary" full disabled={problems.length > 0} why={problems[0]} onClick={() => setSure(true)}>Greenlight</Button> : <p className="small dim">You can greenlight once there is a script, a director and a cast.</p>}
+            {f.stage === 'packaging' ? <Button kind="primary" full disabled={problems.length > 0} why={problems[0]} tour="greenlight" onClick={() => setSure(true)}>Greenlight</Button> : <p className="small dim">You can greenlight once there is a script, a director and a cast.</p>}
           </div>
         </Section>
       </div>
       {sure && <Confirm title={`Greenlight ${f.title}?`} yes="Greenlight" onClose={() => setSure(false)} onYes={() => act((g) => greenlight(g, f.id), `${f.title} is a go.`)}><p>You are committing {exact(cost - theirs)}{frac > 0 && ` of your own money and ${exact(theirs)} from investors`}. It is paid out week by week. Marketing comes on top if you release the film yourself.</p><p className="dim">Stopping later loses whatever has been spent and hurts your name with everyone involved.</p></Confirm>}
     </div>
+  );
+}
+const FIX = { keep: 'You left the film as it was.', recut: 'It went back to the edit.', reshoot: 'New scenes were shot.' } as const;
+/** A private screening. It says what one audience made of one cut, and nothing about money. */
+function Test({ f }: { f: Film }) {
+  const { s } = useGame();
+  const t = f.test;
+  return (
+    <Section title="Test screening">
+      <div className="panel pad stack" data-tour="test">
+        {!t ? (
+          <>
+            <p>Show a cut to an invited audience while it can still change. They say what works and what does not. Nobody outside hears about it.</p>
+            <div><Button onClick={() => act((g) => bookTest(g, f.id), f.stage === 'shooting' ? 'Booked for the first cut.' : 'The screening is booked.')}>Book one, {usd(screeningCost(f))}</Button></div>
+            <p className="small dim">Optional, and a room of strangers can be wrong.</p>
+          </>
+        ) : t.state !== 'done' && !t.notes.length ? <p>{f.stage === 'shooting' ? 'Booked. It happens once there is a cut to show.' : `Booked. The results come in ${dateShort(s, t.ready)}.`}</p> : (
+          <>
+            <ul className="stack s4">{t.notes.map((n) => <li key={n.text} className="row s6 top"><span className={n.good ? 'good' : 'warn'} style={{ paddingTop: 2 }}><Icon name={n.good ? 'check' : 'alert'} size={16} /></span><span>{n.text}</span></li>)}</ul>
+            {t.fix ? <p className="small dim">{FIX[t.fix]}</p> : s.decisions.some((d) => d.kind === 'test' && d.filmId === f.id) && <p className="small dim">Your answer is waiting under decisions.</p>}
+          </>
+        )}
+      </div>
+    </Section>
   );
 }
 function Making({ f }: { f: Film }) {
@@ -126,12 +151,8 @@ function Making({ f }: { f: Film }) {
             </div>
           </Section>
         )}
+        {(f.test || f.stage === 'shooting' || f.stage === 'post') && <Test f={f} />}
         {making && <Moments f={f} />}
-        {making && (
-          <Section title="Producer">
-            <div className="panel pad"><Check label="Let my producer handle problems" note="Disputes, injuries, overruns and test screenings on this film are settled without asking you." checked={f.delegate.production} onChange={(production) => act((g) => setDelegation(g, f.id, { production }))} /></div>
-          </Section>
-        )}
       </div>
       <div className="stack s28">
         {making && x.authorized !== null && (

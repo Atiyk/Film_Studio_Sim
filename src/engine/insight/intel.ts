@@ -51,7 +51,7 @@ export function quality(s: GameState, d = research(s)): Quality {
 }
 const POPULATION = REGIONS.map((r) => r.population / sum(REGIONS.map((x) => x.population)));
 /** Where one word ends and the next begins, by kind of question. Pairings range more widely than genres or themes alone. */
-const EDGES = { one: [0.84, 0.95, 1.07, 1.18], pair: [0.8, 0.94, 1.12, 1.3] } as const;
+const EDGES = { one: [0.84, 0.95, 1.06, 1.17], pair: [0.85, 0.97, 1.14, 1.3] } as const;
 
 /** The level a team needs before it can answer this question. */
 export function needs(genre: Genre | null, theme: string | null, place: Place): number {

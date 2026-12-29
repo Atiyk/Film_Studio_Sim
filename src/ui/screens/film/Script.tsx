@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { addCharacter, commissionRevision, editCharacter, editProject, recastStory, removeCharacter, replaceWriter, restructure, rewritePremise, setDelegation, setRelation } from '../../../engine/commands';
+import { addCharacter, commissionRevision, editCharacter, editProject, recastStory, removeCharacter, replaceWriter, restructure, rewritePremise, setDirection, setRelation } from '../../../engine/commands';
 import { type Archetype, ARCHETYPES, DOC_ARCHETYPES, FICTION_ARCHETYPES, IMPORTANCE, type Importance, RELATION_IDS, RELATION_TYPES, type RelationType, SCOPE_DEFS, STRUCTURES, TONE_DEFS } from '../../../engine/config/story';
 import { rngFor } from '../../../engine/core';
 import { makeCharacter } from '../../../engine/gen/concept';
@@ -7,9 +7,10 @@ import { linkNames, synopsisText } from '../../../engine/gen/synopsis';
 import { READER_ERROR, readerReport } from '../../../engine/insight/script';
 import { crowding } from '../../../engine/systems/filmmath';
 import { revisionCost } from '../../../engine/systems/production';
-import type { Character, CharRelation, Film } from '../../../engine/types';
+import { DIRECTION_IDS, DIRECTIONS } from '../../../engine/config/direction';
+import type { Character, CharRelation, Direction, Film } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
-import { Button, Check, Confirm, KV, Note, Section, Select, Sheet, Slider, Text } from '../../components/ui';
+import { Button, Confirm, KV, Note, Section, Select, Sheet, Slider, Text } from '../../components/ui';
 import { inWeeks, usd } from '../../format';
 import { genreName, isMine, TalentLink, themeName } from '../../lib';
 import { act, useGame } from '../../store';
@@ -117,9 +118,24 @@ function Title({ f }: { f: Film }) {
   const [text, setText] = useState<string | null>(null);
   return <div onBlur={() => setText(null)}><Text label="Title" value={text ?? f.title} onChange={(title) => { setText(title); if (title.trim()) act((g) => editProject(g, f.id, { title })); }} /></div>;
 }
+const CastRows = ({ f }: { f: Film }) => <div className="panel rows">{f.characters.map((c) => <div key={c.id} className="item"><span className="grow"><span className="strong">{c.name}</span><span className="small dim" style={{ display: 'block' }}>{roleLine(c)}</span></span></div>)}</div>;
+/** What the studio asks of everyone who joins. A choice of kind, with no better or worse on its own. */
+function DirectionPick({ f }: { f: Film }) {
+  const can = ['concept', 'writing', 'packaging', 'preproduction'].includes(f.stage);
+  const d = DIRECTIONS[f.direction];
+  return (
+    <Section title="Creative direction">
+      <div className="panel pad stack s8">
+        {can ? <Select label="Creative direction" hideLabel value={f.direction} onChange={(x: Direction) => act((g) => setDirection(g, f.id, x))} options={DIRECTION_IDS.map((id) => ({ id, label: DIRECTIONS[id].label }))} /> : <p className="strong">{d.label}</p>}
+        <p className="small dim">{d.note}</p>
+      </div>
+    </Section>
+  );
+}
 export function ScriptTab({ f }: { f: Film }) {
   const { s } = useGame();
   const [hire, setHire] = useState(false);
+  const [edit, setEdit] = useState(false);
   const [rev, setRev] = useState<'draft' | 'writer' | null>(null);
   const mine = isMine(s, f);
   const writer = f.script.writerId !== null ? s.talent[f.script.writerId]! : null;
@@ -128,40 +144,39 @@ export function ScriptTab({ f }: { f: Film }) {
   const run = (id: string) => act((g) => restructure(g, f.id, id));
   const crowd = crowding(f);
   const signed = f.directorId !== null || f.characters.some((c) => c.actorId !== null);
+  const facts = <div className="panel pad"><KV items={[['Genre', genreName(f)], ['Theme', themeName(f)], ['Tone', TONE_DEFS[f.tone].label], ['Structure', STRUCTURES[f.structure]?.label ?? 'Original'], ['Scale', SCOPE_DEFS[f.scope].label], ['Running time', `${f.runtime} minutes`], ['Rating', f.rating], ['Format', f.format === 'live' ? 'Live action' : 'Animation']]} /></div>;
+  // The story was settled when the film was created. Changing it stays one step away, so that hiring the writer is what this page is about.
+  const story = (
+    <>
+      {editable && (
+        <div className="stack">
+          <Title f={f} />
+          <Text label="Premise" area maxLength={600} value={synopsisText(f.synopsis, f.characters)} onChange={(text) => act((g) => editProject(g, f.id, { synopsis: linkNames(text, f.characters) }))} hint="Names stay in step with the characters below." />
+          <div className="actions">
+            <Button small icon="dice" onClick={() => act((g) => rewritePremise(g, f.id))}>{open && f.idea && !f.idea.own.includes('title') ? 'New title and premise' : 'New premise'}</Button>
+            {open && f.franchiseId === null && <Button small icon="talent" onClick={() => act((g) => recastStory(g, f.id))}>New characters</Button>}
+          </div>
+        </div>
+      )}
+      <Section title="The film">{open ? <Shape c={f} locked={f.franchiseId !== null} set={(p) => act((g) => editProject(g, f.id, p))} restructure={run} /> : facts}</Section>
+      <Section title="Characters">
+        {editable ? (
+          <Characters characters={f.characters} relations={f.relations} doc={f.genre === 'documentary'} shapeOpen={open} actions={{
+            add: () => act((g) => addCharacter(g, f.id)),
+            edit: (id, p) => act((g) => editCharacter(g, f.id, id, p)),
+            remove: (id) => act((g) => removeCharacter(g, f.id, id)),
+            relate: (a, b, t) => act((g) => setRelation(g, f.id, a, b, t)),
+          }} />
+        ) : <CastRows f={f} />}
+      </Section>
+    </>
+  );
   return (
     <div className="two">
       <div className="stack s28">
-        {editable && (
-          <div className="stack">
-            <Title f={f} />
-            <Text label="Premise" area maxLength={600} value={synopsisText(f.synopsis, f.characters)} onChange={(text) => act((g) => editProject(g, f.id, { synopsis: linkNames(text, f.characters) }))} hint="Names stay in step with the characters below." />
-            <div className="actions">
-              <Button small icon="dice" onClick={() => act((g) => rewritePremise(g, f.id))}>{open && f.idea && !f.idea.own.includes('title') ? 'New title and premise' : 'New premise'}</Button>
-              {open && f.franchiseId === null && <Button small icon="talent" onClick={() => act((g) => recastStory(g, f.id))}>New characters</Button>}
-            </div>
-          </div>
-        )}
-        {open ? (
-          <Section title="The film"><Shape c={f} locked={f.franchiseId !== null} set={(p) => act((g) => editProject(g, f.id, p))} restructure={run} /></Section>
-        ) : (
-          <Section title="The film"><div className="panel pad"><KV items={[['Genre', genreName(f)], ['Theme', themeName(f)], ['Tone', TONE_DEFS[f.tone].label], ['Structure', STRUCTURES[f.structure]?.label ?? 'Original'], ['Scale', SCOPE_DEFS[f.scope].label], ['Running time', `${f.runtime} minutes`], ['Rating', f.rating], ['Format', f.format === 'live' ? 'Live action' : 'Animation']]} /></div></Section>
-        )}
-        <Section title="Characters">
-          {crowd > 0.8 && <div style={{ marginBottom: 12 }}><Note tone="warn">There are more people here than {f.runtime} minutes can do justice to. Cut someone, shrink a role, or let the film run longer.</Note></div>}
-          {editable ? (
-            <Characters characters={f.characters} relations={f.relations} doc={f.genre === 'documentary'} shapeOpen={open} actions={{
-              add: () => act((g) => addCharacter(g, f.id)),
-              edit: (id, p) => act((g) => editCharacter(g, f.id, id, p)),
-              remove: (id) => act((g) => removeCharacter(g, f.id, id)),
-              relate: (a, b, t) => act((g) => setRelation(g, f.id, a, b, t)),
-            }} />
-          ) : <div className="panel rows">{f.characters.map((c) => <div key={c.id} className="item"><span className="grow"><span className="strong">{c.name}</span><span className="small dim" style={{ display: 'block' }}>{roleLine(c)}</span></span></div>)}</div>}
-        </Section>
-      </div>
-      <div className="stack s28">
         <Section title="Screenplay">
           <div className="panel pad stack">
-            {f.stage === 'concept' && <><p>{f.script.drafts > 0 ? 'There is a draft, and nobody working on it. The next writer builds on what is there.' : 'No writer yet. They set the ceiling for everything that follows.'}</p>{mine && <Button kind="primary" onClick={() => setHire(true)}>Find a writer</Button>}{mine && <Check label="Let my team hire the writer" note={`They stay inside the ${usd(f.people.development)} script budget and order another draft if the first is weak.`} checked={f.delegate.writing} onChange={(writing) => act((g) => setDelegation(g, f.id, { writing }))} />}</>}
+            {f.stage === 'concept' && <><p>{f.script.drafts > 0 ? 'There is a draft, and nobody working on it. The next writer builds on what is there.' : 'No writer yet. They set the ceiling for everything that follows.'}</p>{mine && !f.delegate.writing && <div className="actions"><Button kind="primary" tour="writer" onClick={() => setHire(true)}>Find a writer</Button></div>}</>}
             {f.stage === 'writing' && <p>{writer && <TalentLink t={writer} />} delivers {inWeeks(f.weeksLeft)}.</p>}
             {f.script.drafts > 0 && <KV items={[['Writer', writer ? <TalentLink key="w" t={writer} /> : 'None'], ['Drafts', f.script.drafts]]} />}
             {f.stage === 'packaging' && (
@@ -172,8 +187,22 @@ export function ScriptTab({ f }: { f: Film }) {
             )}
           </div>
         </Section>
+        {crowd > 0.8 && editable && <Note tone="warn">There are more people here than {f.runtime} minutes can do justice to. Cut someone, shrink a role, or let the film run longer.</Note>}
+        {open && !edit ? (
+          <Section title="The story" action={<Button small icon="edit" onClick={() => setEdit(true)}>Change the story</Button>}>
+            <div className="stack">
+              {f.synopsis && <p className="prose">{synopsisText(f.synopsis, f.characters)}</p>}
+              {facts}
+              <CastRows f={f} />
+              <p className="small dim">It is fixed once a writer starts.</p>
+            </div>
+          </Section>
+        ) : <>{open && <div><Button small onClick={() => setEdit(false)}>Done changing the story</Button></div>}{story}</>}
+      </div>
+      <div className="stack s28">
+        {mine && <DirectionPick f={f} />}
         <Section title="Reader's report">
-          <div className="panel pad"><Notes list={readerReport(s, f).map((x) => (x.score === null ? x : { ...x, word: `${x.word}, about ${Math.round(x.score)}` }))} after={<p className="small dim">{f.script.drafts > 0 ? `One professional's opinion. Scores can be ${READER_ERROR} points out either way.` : 'A first look at the idea. Quality and originality are judged once there is a draft.'}</p>} /></div>
+          <div className="panel pad" data-tour="report"><Notes list={readerReport(s, f).map((x) => (x.score === null ? x : { ...x, word: `${x.word}, about ${Math.round(x.score)}` }))} after={<p className="small dim">{f.script.drafts > 0 ? `One professional's opinion. Scores can be ${READER_ERROR} points out either way.` : 'A first look at the idea. Quality and originality are judged once there is a draft.'}</p>} /></div>
         </Section>
       </div>
       {hire && <Hire job={{ film: f, kind: 'writer', role: null }} onClose={() => setHire(false)} />}

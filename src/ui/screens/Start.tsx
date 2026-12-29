@@ -7,11 +7,10 @@ import type { SlotMeta } from '../../persistence/store';
 import { Icon } from '../components/Icon';
 import { StudioMark } from '../components/Logo';
 import { type Look, LogoPicker, SECOND } from '../components/LogoPicker';
-import { Poster } from '../components/Poster';
-import { Button, Confirm, Note, Text } from '../components/ui';
+import { Button, Confirm, Note, Sheet, Text } from '../components/ui';
 import { plural, usd, yearText } from '../format';
-import { cancelBuild, importFile, load, removeSave, startGame, toast, useApp, listSaves } from '../store';
-import { TITLE, TAGLINE } from '../title';
+import { cancelBuild, getTheme, importFile, setTheme, load, removeSave, startGame, toast, useApp, listSaves } from '../store';
+import { TITLE } from '../title';
 
 /** Money and nothing else. The world, the people and every price are the same at each level. */
 export const DIFFICULTY: Record<Difficulty, { label: string; note: string }> = {
@@ -19,52 +18,55 @@ export const DIFFICULTY: Record<Difficulty, { label: string; note: string }> = {
   normal: { label: 'Normal', note: 'Two or three small films before one has to work.' },
   hard: { label: 'Hard', note: 'One film, perhaps two. Credit is short and costs more.' },
 };
-const ART = [
-  { id: 11, title: 'The Salt Road', genre: 'drama', theme: 'exploration' },
-  { id: 24, title: 'Night Shift at the Observatory', genre: 'scifi', theme: 'space' },
-  { id: 37, title: 'Good Neighbors', genre: 'horror', theme: 'supernatural' },
-  { id: 41, title: 'Two Left Feet', genre: 'musical', theme: 'dance' },
-  { id: 58, title: 'The Understudy', genre: 'thriller', theme: 'detective' },
-];
-
 export function Start() {
   const { building } = useApp();
   const [setup, setSetup] = useState(false);
   if (building) return <Building />;
   return setup ? <Setup onBack={() => setSetup(false)} /> : <Welcome onNew={() => setSetup(true)} />;
 }
+/** The line in the title, drawn: a beam from a projector crossing the page and stopping at the rule. */
+const Beam = () => <div className="beam" aria-hidden="true"><i /><i /><i /></div>;
 function Building() {
   return (
-    <div className="welcome stack s20" style={{ maxWidth: 520 }}>
-      <h1 style={{ fontSize: 44 }}>Opening the doors</h1>
-      <p className="dim prose">Setting up the industry, its people and the films already in production.</p>
-      <div><Button kind="quiet" onClick={cancelBuild}>Cancel</Button></div>
-    </div>
+    <main className="title-page"><Beam />
+      <div className="title-in"><h1 className="title-word small">Opening the doors</h1><hr /><p>Setting up the industry, its people and the films already in production.</p><div><Button kind="quiet" onClick={cancelBuild}>Cancel</Button></div></div>
+    </main>
   );
 }
 function Welcome({ onNew }: { onNew: () => void }) {
   const [saves, setSaves] = useState<SlotMeta[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
   const refresh = () => listSaves().then(setSaves, (e: Error) => { setSaves([]); setError(e.message); });
   useEffect(() => void refresh(), []);
+  const last = saves?.[0];
   return (
-    <div className="welcome stack s28">
-      <div className="stack">
-        <h1>{TITLE}</h1>
-        <p className="prose" style={{ fontSize: 18 }}>{TAGLINE}</p>
+    <main className="title-page"><Beam />
+      <div className="title-in">
+        <h1 className="title-word">{TITLE.split(' ').map((w) => <span key={w}>{w} </span>)}</h1>
+        <hr />
+        {/* The place for the buttons is held while saves are read, so nothing jumps. */}
+        <div className="title-go" style={saves ? undefined : { visibility: 'hidden' }}>
+          {last && <button type="button" className="title-btn first" onClick={() => void open(last)}><StudioMark mark={last.mark} color={last.color} {...(last.accent ? { accent: last.accent } : {})} {...(last.initials ? { initials: last.initials } : {})} name={last.studio} size={44} /><span><b>Continue</b><span>{last.studio}. {yearText(last.year)}, week {(last.week % 52) + 1}, {usd(last.cash)}</span></span></button>}
+          <button type="button" className={`title-btn ${last ? '' : 'first'}`} onClick={onNew}><span><b>New studio</b></span></button>
+        </div>
+        <div className="title-more">
+          {!!saves && saves.length > 1 && <Button kind="quiet" onClick={() => setAll(true)}>All saves</Button>}
+          <ImportButton quiet />
+          <Colors />
+        </div>
+        {error && <Note tone="bad">Saves cannot be reached in this browser: {error}</Note>}
       </div>
-      <div className="row" style={{ gap: 12, overflow: 'hidden' }} aria-hidden="true">
-        {ART.map((a) => <Poster key={a.id} f={a} width={118} />)}
-      </div>
-      <div className="actions">
-        {saves?.[0] && <Button kind="primary" onClick={() => void open(saves[0]!)}>Continue {saves[0].studio}</Button>}
-        <Button kind={saves?.length ? '' : 'primary'} onClick={onNew}>New studio</Button>
-        <ImportButton />
-      </div>
-      {error && <Note tone="bad">Saves cannot be reached in this browser: {error}</Note>}
-      {!!saves?.length && <SaveList saves={saves} onChange={refresh} />}
-    </div>
+      {all && saves && <Sheet title="Saved games" wide onClose={() => setAll(false)}>{saves.length ? <SaveList saves={saves} onChange={refresh} /> : <p className="dim">No saved games.</p>}</Sheet>}
+    </main>
   );
+}
+/** The one setting that matters before a game is open. */
+function Colors() {
+  const [t, setT] = useState(getTheme());
+  const next = { system: 'light', light: 'dark', dark: 'system' } as const;
+  const label = { system: 'Colors: match device', light: 'Colors: light', dark: 'Colors: dark' } as const;
+  return <Button kind="quiet" onClick={() => { setTheme(next[t]); setT(next[t]); }}>{label[t]}</Button>;
 }
 async function open(m: SlotMeta) {
   try {
@@ -73,11 +75,11 @@ async function open(m: SlotMeta) {
     toast(e instanceof Error ? e.message : 'This save could not be opened.', 'bad');
   }
 }
-export function ImportButton() {
+export function ImportButton({ quiet }: { quiet?: boolean }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
     <>
-      <Button icon="upload" onClick={() => ref.current?.click()}>Import a save</Button>
+      <Button {...(quiet ? { kind: 'quiet' as const } : { icon: 'upload' })} onClick={() => ref.current?.click()}>Import a save</Button>
       <input ref={ref} type="file" accept=".studio" hidden aria-label="Save file" onChange={(e) => {
         const file = e.target.files?.[0];
         e.target.value = '';
