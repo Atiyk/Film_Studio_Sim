@@ -1,0 +1,107 @@
+import { filmProfit, isOut, news, relOf, sum } from '../core';
+import type { Feat, Film, GameState, Talent } from '../types';
+import { showName } from './awards';
+
+/**
+ * What the player's studio has reached, written down once each. Every line is read from films, accounts, awards and credits as they
+ * stand, never from a forecast, and reaching one gives nothing but the record of it.
+ */
+export const GROSS_MARKS = [100e6, 1e9] as const;
+export const SERIES_MARKS = [500e6, 1e9, 5e9] as const;
+/** Someone few people had heard of, and someone everybody has. */
+export const UNKNOWN = 22;
+export const LEADING = 72;
+/** Films together before a run of work counts as a partnership worth recording. */
+export const LONG_TEAM = 5;
+/** A record means little until there is something to beat. */
+const RECORD_FROM = 3;
+
+const label = (x: number) => (x >= 1e9 ? `$${x / 1e9} billion` : `$${x / 1e6} million`);
+const total = (f: Film) => sum(f.gross);
+
+interface Found {
+  key: string;
+  text: string;
+  film?: Film;
+  talent?: Talent;
+}
+/** Everything that is true now and not yet written down. */
+function reached(s: GameState, have: Set<string>): Found[] {
+  const out: Found[] = [];
+  const add = (x: Found) => {
+    if (!have.has(x.key)) {
+      have.add(x.key);
+      out.push(x);
+    }
+  };
+  const mine = Object.values(s.films).filter((f) => f.studioId === s.playerId && !f.archival && isOut(f));
+  const name = s.studios[s.playerId]!.name;
+  // The run is over, the theatres have paid, and there is more than the film cost.
+  const paid = mine.find((f) => f.stage === 'library' && filmProfit(f) > 0);
+  if (paid) add({ key: 'profit', text: `${paid.title} is the first film ${name} has made a profit on.`, film: paid });
+  const top = mine.find((f) => f.release?.weeks[0]?.rank === 1);
+  if (top) add({ key: 'first', text: `${top.title} is the first ${name} film to open at number one.`, film: top });
+  for (const mark of GROSS_MARKS) {
+    const f = mine.find((x) => total(x) >= mark);
+    if (f) add({ key: `gross:${mark}`, text: `${f.title} is the first ${name} film to pass ${label(mark)} worldwide.`, film: f });
+  }
+  const played = mine.filter((f) => f.release && total(f) > 0).sort((a, b) => total(b) - total(a));
+  const best = played[0];
+  if (best && played.length > RECORD_FROM && total(best) >= 10e6 && s.week - best.release!.week >= 1) add({ key: `record:${best.id}`, text: `${best.title} is now the highest-grossing film ${name} has made.`, film: best });
+  for (const fr of Object.values(s.franchises)) {
+    if (fr.ownerId !== s.playerId) continue;
+    const films = fr.films.map((id) => s.films[id]).filter((f): f is Film => !!f && f.studioId === s.playerId && total(f) > 0);
+    if (films.length < 2) continue;
+    const all = sum(films.map(total));
+    for (const mark of SERIES_MARKS) if (all >= mark) add({ key: `series:${fr.id}:${mark}`, text: `The ${fr.name} films have passed ${label(mark)} worldwide between them.`, film: films.at(-1)! });
+  }
+  for (const a of s.awards)
+    for (const c of a.categories) {
+      const n = c.nominees[c.winner];
+      const f = n && a.week >= 0 && a.categories.length ? s.films[n.filmId] : undefined;
+      if (!n || !f) continue;
+      const t = n.talentId === null || n.talentId === undefined ? undefined : s.talent[n.talentId];
+      if (f.studioId === s.playerId) add({ key: 'award', text: `${f.title} wins ${c.name} at ${showName(a.show)}, the first for ${name}.`, film: f });
+      const since = t && s.found[t.id];
+      if (t && since && since.fame < UNKNOWN && a.week > since.week) add({ key: `laurel:${t.id}`, text: `${t.name} wins ${c.name} at ${showName(a.show)}. ${firstCredit(s, t)}`, film: f, talent: t });
+    }
+  for (const id in s.found) {
+    const t = s.talent[id];
+    const since = s.found[id]!;
+    if (!t || t.retired !== null) continue;
+    if (since.fame < UNKNOWN && t.kind !== 'writer' && t.fame >= LEADING) add({ key: `star:${t.id}`, text: `${t.name} is now one of the biggest names in the business. ${firstCredit(s, t)}`, talent: t });
+    if ((relOf(s, t.id, s.playerId)?.n ?? 0) >= LONG_TEAM && (relOf(s, t.id, s.playerId)?.v ?? 0) >= 20) add({ key: `team:${t.id}`, text: `${t.name} has now made ${LONG_TEAM} films with ${name}.`, talent: t });
+  }
+  return out;
+}
+/** The plain fact of where someone started with the studio. Null when nobody wrote it down, or when they were already known. */
+export function firstCredit(s: GameState, t: Talent): string | null {
+  const x = s.found[t.id];
+  const f = x && s.films[x.filmId];
+  if (!x || !f || x.fame >= UNKNOWN) return null;
+  return x.debut ? `${s.studios[s.playerId]!.name} gave them their first credit, on ${f.title}.` : `Few people knew the name when they made ${f.title} for ${s.studios[s.playerId]!.name}.`;
+}
+/** Writes down how known everybody was before a first film for the player changes that. Called when a film comes out. */
+export function noteFirsts(s: GameState, f: Film): void {
+  if (f.studioId !== s.playerId) return;
+  const people = [f.directorId, f.script.writerId, ...f.characters.filter((c) => c.importance !== 'minor').map((c) => c.actorId)];
+  for (const id of people) {
+    const t = id === null ? undefined : s.talent[id];
+    if (!t || s.found[t.id]) continue;
+    // Somebody an older save already has a history with is not a discovery made today.
+    if (t.films.some((x) => x !== f.id && s.films[x]?.studioId === s.playerId && isOut(s.films[x]!))) continue;
+    s.found[t.id] = { filmId: f.id, week: s.week, fame: t.fame, debut: t.debut >= 0 && !t.films.some((x) => x !== f.id && s.films[x] && isOut(s.films[x]!)) };
+  }
+}
+/** Once a week. Returns what is new, so a fast-forward can stop for it. */
+export function stepFeats(s: GameState): Feat[] {
+  if (!s.studios[s.playerId]) return [];
+  // An older save: what it had already done is noted without a word.
+  const quiet = s.feats === null;
+  const list = (s.feats ??= []);
+  const fresh = reached(s, new Set(list.map((x) => x.key))).map((x): Feat => ({ key: x.key, week: s.week, text: x.text, filmId: x.film?.id ?? null, talentId: x.talent?.id ?? null, ...(quiet ? { old: true as const } : {}) }));
+  list.push(...fresh);
+  if (quiet) return [];
+  for (const x of fresh) news(s, { kind: x.talentId !== null ? 'career' : 'record', text: x.text, studioId: s.playerId, weight: 3, ...(x.filmId !== null ? { filmId: x.filmId } : {}), ...(x.talentId !== null ? { talentId: x.talentId } : {}) });
+  return fresh;
+}

@@ -46,7 +46,7 @@ export const genreIdx = (g: string) => ORDER.indexOf(g);
  * Results that cannot change while a week is being processed are remembered for that week only.
  * The memo is off outside advanceWeek, so player commands and a reloaded save see identical numbers.
  */
-export const weekMemo = { on: false, seg: new Map<number, number[]>(), channel: new Map<string, number>(), room: new Map<string, number>(), served: null as unknown, ahead: null as number[] | null };
+export const weekMemo = { on: false, seg: new Map<number, number[]>(), channel: new Map<string, number>(), room: new Map<string, number>(), served: null as unknown, recent: null as Film[] | null, ahead: null as number[] | null };
 export function memoWeek<T>(run: () => T): T {
   weekMemo.on = filmsMemo.on = true;
   filmsMemo.by = null;
@@ -54,6 +54,7 @@ export function memoWeek<T>(run: () => T): T {
   weekMemo.channel.clear();
   weekMemo.room.clear();
   weekMemo.served = null;
+  weekMemo.recent = null;
   weekMemo.ahead = null;
   try {
     return run();
@@ -129,6 +130,25 @@ export function overlap(a: { seg: number[]; genre: string; genre2: string | null
   else if ((b.theme2 && a.theme === b.theme2) || (a.theme2 && a.theme2 === b.theme)) tag += 0.18;
   if (a.genre2 && a.genre2 === b.genre2) tag += 0.08;
   return clamp(Math.max(0, cos - 0.55) * 0.9 + tag * 0.75, 0, 1);
+}
+
+type Likeness = Pick<Film, 'genre' | 'genre2' | 'theme' | 'theme2' | 'tone' | 'structure' | 'scope'>;
+/**
+ * How far two films are the same evening out, 0 to 1. The story and the people it is for decide it: main genre and theme first, then tone,
+ * shape and scale. A new title changes nothing, and moving a genre or theme into second place changes very little.
+ */
+export function sameness(a: Likeness, b: Likeness, segA: number[], segB: number[]): number {
+  const same = (x: string, x2: string | null, y: string, y2: string | null) => (x === y ? 1 : x === y2 || x2 === y ? 0.75 : x2 !== null && x2 === y2 ? 0.25 : 0);
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (let i = 0; i < NS; i++) {
+    dot += segA[i]! * segB[i]!;
+    na += segA[i]! ** 2;
+    nb += segB[i]! ** 2;
+  }
+  const crowd = clamp((dot / Math.sqrt(na * nb) - 0.7) / 0.3, 0, 1);
+  return same(a.genre, a.genre2, b.genre, b.genre2) * 0.26 + same(a.theme, a.theme2, b.theme, b.theme2) * 0.26 + (a.tone === b.tone ? 0.12 : 0) + (a.structure === b.structure ? 0.14 : 0) + (a.scope === b.scope ? 0.08 : 0) + crowd * 0.14;
 }
 
 export interface Needs {

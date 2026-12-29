@@ -2,7 +2,7 @@ import { BAL } from '../config/balance';
 import { activeFilms, sum } from '../core';
 import { clamp } from '../rng';
 import type { Film, GameState } from '../types';
-import { genreIdx, overlap, segmentAppeal, weekMemo } from './filmmath';
+import { genreIdx, overlap, sameness, segmentAppeal, weekMemo } from './filmmath';
 
 interface Seen {
   id: number;
@@ -28,10 +28,17 @@ function served(s: GameState): Seen[] {
   if (weekMemo.on) weekMemo.served = out;
   return out;
 }
+/** Every film but the ones that opened too long ago for anybody to remember. A long game has thousands of those, so this looks once a week. */
+function notLongGone(s: GameState): Film[] {
+  if (weekMemo.on && weekMemo.recent) return weekMemo.recent;
+  const most = Math.max(BAL.boxOffice.room.memory * 3, BAL.marketing.echo.memory * 4);
+  const out = Object.values(s.films).filter((f) => !(f.release && f.release.weeks.length > 0 && s.week - f.release.week >= most));
+  if (weekMemo.on) weekMemo.recent = out;
+  return out;
+}
 function recentFilms(s: GameState, weeks: number): Film[] {
   const out: Film[] = [];
-  for (const id in s.films) {
-    const f = s.films[id]!;
+  for (const f of notLongGone(s)) {
     if (f.release && f.release.weeks.length > 0 && s.week - f.release.week < weeks) out.push(f);
   }
   return out;
@@ -58,6 +65,30 @@ export function roomFor(s: GameState, f: Film, r: number, seg = segmentAppeal(f)
   const v = 1 + R.gain[f.scope] * clamp(1 - supply / usual, 0, 1) ** 1.3;
   if (weekMemo.on) weekMemo.room.set(key, v);
   return v;
+}
+/**
+ * How much audiences have lately had of this very film: near-copies of it, by anyone, weighed by how recent they were and how many people
+ * went. A studio's own followers saw its last one whether or not anyone else did. Films that share a genre and little else count for
+ * nothing, so a specialist who varies the story and leaves some air between films pays nothing here.
+ */
+export function sated(s: GameState, f: Film): number {
+  const E = BAL.marketing.echo;
+  const key = `${f.id}|same`;
+  const kept = weekMemo.on ? weekMemo.room.get(key) : undefined;
+  if (kept !== undefined) return kept;
+  const seg = segmentAppeal(f);
+  let n = 0;
+  for (const g of recentFilms(s, E.memory * 4)) {
+    // A series spends its own appetite. It is not counted twice.
+    if (g.id === f.id || (f.franchiseId !== null && g.franchiseId === f.franchiseId)) continue;
+    if (g.genre !== f.genre && g.theme !== f.theme && g.genre2 !== f.genre && g.genre !== f.genre2) continue;
+    const near = clamp((sameness(f, g, seg, segmentAppeal(g)) - E.from) / (1 - E.from), 0, 1);
+    if (near <= 0) continue;
+    const seen = clamp(Math.log10(Math.max(1, sum(g.gross)) / 1.5e6) / 2.2, 0, 1);
+    n += near ** 1.4 * Math.max(seen, g.studioId === f.studioId ? E.own : 0) * Math.exp(-(s.week - g.release!.week) / E.memory);
+  }
+  if (weekMemo.on) weekMemo.room.set(key, n);
+  return n;
 }
 /** Films that share neither a genre nor a theme are never close enough to count. */
 const kin = (a: Seen['tag'], b: Seen['tag']) => a.genre === b.genre || a.genre === b.genre2 || a.theme === b.theme || a.theme === b.theme2;

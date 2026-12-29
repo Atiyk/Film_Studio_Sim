@@ -226,6 +226,17 @@ const STEPS: Record<number, (s: Raw) => void> = {
       }
     }
   },
+  // 6 -> 7: parts named in series contracts, and a record of what the studio has reached.
+  6: (s) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const each = (x: unknown) => Object.values((x ?? {}) as Record<string, Any>);
+    // Contracts signed before parts could be named hold for any part, as they did when they were signed.
+    for (const a of each(s.agreements)) a.role ??= null;
+    // Filled in quietly from the films themselves the next time a week passes. Nothing that already happened is announced again.
+    s.feats ??= null;
+    // Nobody wrote down how well known people were back then, so nothing is claimed about it.
+    s.found ??= {};
+  },
 };
 
 export class SaveError extends Error {}

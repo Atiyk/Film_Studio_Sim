@@ -63,7 +63,9 @@ export function studioResult(s: GameState, f: Film): void {
   // Partners remember whether the film paid off for them.
   for (const d of f.deals) {
     const net = d.receipts - d.marketingSpent - d.paidToProducer;
-    bumpRel(s, d.distributorId, st.id, clamp(net / Math.max(1e6, d.marketingSpent), -1, 1.5) * 7);
+    // Everyone in the trade has had an honest flop. It costs less goodwill than a success earns.
+    const paid = clamp(net / Math.max(1e6, d.marketingSpent), -1, 1.5);
+    bumpRel(s, d.distributorId, st.id, paid * (paid < 0 ? 4 : 7));
   }
   for (const b of f.release!.bookings) {
     const first = f.release!.weeks[0]!;

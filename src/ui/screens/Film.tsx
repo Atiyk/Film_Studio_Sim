@@ -5,6 +5,7 @@ import { TONE_DEFS } from '../../engine/config/story';
 import { filmCost, player } from '../../engine/core';
 import { synopsisText } from '../../engine/gen/synopsis';
 import { reportedBudget } from '../../engine/insight/market';
+import { earliestOpening } from '../../engine/insight/ready';
 import { showName } from '../../engine/systems/awards';
 import { canFound, MODE_LABEL, modesFor } from '../../engine/systems/franchise';
 import { itemOf, STATUS_LABEL, statusOf } from '../../engine/systems/roadmap';
@@ -12,10 +13,12 @@ import type { Film } from '../../engine/types';
 import { Back } from '../components/Back';
 import { handOf, Handoff } from '../components/Handoff';
 import { Icon } from '../components/Icon';
+import { SkipButton } from '../components/Skip';
+import { SeasonNote } from '../components/MarketBrief';
 import { Portrait } from '../components/Portrait';
 import { Poster } from '../components/Poster';
 import { Button, Confirm, cx, KV, LinkButton, Note, Section, SubTabs } from '../components/ui';
-import { date, dateShort, num, STAGE_LABEL, usd, yearText } from '../format';
+import { date, dateShort, monthYear, num, STAGE_LABEL, usd, yearText } from '../format';
 import { genreName, isDoc, isMine, isOut, isPublic, nextStep, reviewsOf, StageBar, StudioLink, TalentLink, themeName, worldwide } from '../lib';
 import { criticQuotes, reasonLabel } from '../reviews';
 import { go, href, swap } from '../router';
@@ -70,6 +73,7 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
         <section className={cx('work', step.mine && 'mine')} aria-label="Next">
           <div className="row wrap">
             <div className="grow" style={{ minWidth: 200 }}><h2>{step.title}</h2><p className="dim">{step.detail}</p></div>
+            {!step.mine && !s.decisions.length && <SkipButton tour="skip" />}
             {step.cta && at !== step.tab && <Button kind="primary" onClick={() => swap('film', f.id, step.tab ?? '')}>{step.cta}</Button>}
           </div>
           {handOf(f) && <Handoff f={f} />}
@@ -139,6 +143,12 @@ function Overview({ f }: { f: Film }) {
         </Section>
       </div>
       <div className="stack s28">
+        {mine && !isOut(f) && ['concept', 'writing', 'packaging', 'preproduction', 'shooting', 'post'].includes(f.stage) && (
+          <Section title="When it could open"><div className="panel pad stack s8">
+            <p>From about {monthYear(s, earliestOpening(s, f))}, if nothing slips.</p>
+            <SeasonNote genre={f.genre} theme={f.theme} earliest={earliestOpening(s, f)} film />
+          </div></Section>
+        )}
         <Section title="Details">
           <div className="panel pad">
             <KV items={[

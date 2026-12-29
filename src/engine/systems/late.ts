@@ -4,6 +4,7 @@ import { rngFor, sum } from '../core';
 import { clamp } from '../rng';
 import type { DistributionOffer, Film, GameState } from '../types';
 import { openPool, splitAcrossCircuits } from './boxoffice';
+import { satisfaction } from './response';
 import { acceptDistribution, bidsFor, expectedProducerNet, guaranteeWeeks } from './distribution';
 import { autoMix, awarenessFrom, baseAwareness, combineAwareness, dealFor, effectiveSpend, interestFor, leadWeeks, makeCampaign } from './marketing';
 
@@ -11,21 +12,25 @@ import { autoMix, awarenessFrom, baseAwareness, combineAwareness, dealFor, effec
 export const unsold = (f: Film): number[] => REGIONS.map((_, r) => r).filter((r) => !dealFor(f, r) && !f.release?.selfReleased.includes(r) && !f.release?.bookings.some((b) => b.region === r));
 
 /**
- * A film that is plainly working where it plays draws buyers for the places it does not. At most two rounds, and only on evidence:
- * full theatres, or far more money than anyone expected, from people who liked it.
+ * A film that is plainly working where it plays draws buyers for the places it does not. At most three rounds, and only on evidence:
+ * full theatres, talk that is still growing, or far more money than anyone expected, from people who liked it. Which buyers come depends on what the
+ * film should do where they work.
  */
 export function lateBids(s: GameState, f: Film): DistributionOffer[] {
   const rel = f.release!;
   const age = s.week - rel.week;
-  if (age < 2 || age > 11 || rel.late >= 2 || f.reception!.audience < 6.7) return [];
+  const liked = satisfaction(f);
+  if (age < 2 || age > 14 || rel.late >= 3 || liked <= 0) return [];
   const regions = unsold(f);
   if (!regions.length || s.distributionOffers.some((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final'))) return [];
   const last = rel.weeks[rel.weeks.length - 1]!;
   const full = sum(last.tickets) / 7 / Math.max(1, sum(last.screens)) / BAL.exhibition.targetTickets;
   const beat = sum(f.gross) / Math.max(1e5, f.expected * 2.6);
-  if (sum(f.gross) < 1.5e6 || (full < 0.95 && beat < 1.5)) return [];
+  // Buyers abroad follow a small film too, once its rooms are full. What they need to see is demand, not a big number.
+  const proof = Math.max(full - 0.75, (beat - 1.1) * 0.5) + Math.max(0, Math.max(...rel.swell)) * 0.5;
+  if (sum(f.gross) < 4e5 || proof <= 0) return [];
   const rng = rngFor(s, 'offers');
-  if (!rng.chance(0.45)) return [];
+  if (!rng.chance(clamp(proof * 1.2 * (0.3 + liked), 0, 0.6))) return [];
   rel.late++;
   const bids = bidsFor(s, f, rng, { regions, proof: clamp(0.85 + Math.max(full - 0.9, (beat - 1) * 0.4) * 0.5, 0.85, 1.8) });
   for (const o of bids) o.expires = s.week + 3;

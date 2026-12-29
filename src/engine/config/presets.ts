@@ -17,3 +17,16 @@ export const FILM_PRESETS: Preset[] = [
   { id: 'superhero', label: 'Superhero origin', note: 'New powers, old problems. Expensive to do well.', pick: [{ genre: 'action', theme: 'superhero', structure: 'hero', tone: 'inspirational', scope: 'epic', rating: 'PG-13', format: 'live' }] },
   { id: 'space', label: 'Space adventure', note: 'A crew, a ship and a long way home. Expensive to do well.', pick: [{ genre: 'scifi', theme: 'space', structure: 'hero', tone: 'suspenseful', scope: 'epic', rating: 'PG-13' }, { genre: 'scifi', theme: 'space', structure: 'ensemble', tone: 'suspenseful', scope: 'epic', rating: 'PG-13' }] },
 ];
+
+/**
+ * Small, complete first films for a studio with little money and no name. Each is an ordinary film with ordinary odds: nothing is discounted,
+ * nobody is attached, and everything can be changed before it goes on the slate. `total` is a starting budget, not a price.
+ */
+export interface Starter { id: string; label: string; note: string; needs: string; total: number; pick: ConceptPrefs }
+export const FIRST_FILMS: Starter[] = [
+  { id: 'office', label: 'A comedy about one bad office', note: 'One place, a few funny people. It lives or dies by the script.', needs: 'Needs a sharp writer and actors who play well together', total: 2_400_000, pick: { genre: 'comedy', theme: 'workplace', structure: 'buddy', tone: 'feelgood', scope: 'contained', rating: 'PG-13' } },
+  { id: 'love', label: 'A love story, just the two of them', note: 'Two leads carry everything. Festivals and critics can help it travel.', needs: 'Needs two actors with chemistry', total: 2_000_000, pick: { genre: 'drama', theme: 'romance', structure: 'romance', tone: 'serious', scope: 'contained', rating: 'PG-13' } },
+  { id: 'question', label: 'A mystery with five suspects', note: 'A plot people talk about afterwards. A weak ending sinks it.', needs: 'Needs a careful writer and a steady director', total: 3_000_000, pick: { genre: 'thriller', theme: 'mystery', structure: 'mystery', tone: 'suspenseful', scope: 'contained', rating: 'PG-13' } },
+  { id: 'cabin', label: 'A frightening week in the woods', note: 'Loyal fans, tough critics, and a lot of rivals in October.', needs: 'Needs a director with a feel for dread', total: 2_000_000, pick: { genre: 'horror', theme: 'survival', structure: 'survival', tone: 'dark', scope: 'contained', rating: 'R' } },
+  { id: 'true', label: 'A true story, told by the people in it', note: 'The cheapest of these, and the smallest crowd. Good reviews matter most.', needs: 'Needs a patient director', total: 900_000, pick: { genre: 'documentary', theme: 'music', structure: 'portrait', tone: 'inspirational', scope: 'contained', rating: 'PG' } },
+];

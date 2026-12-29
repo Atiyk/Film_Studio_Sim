@@ -2,6 +2,7 @@ import { BAL } from '../config/balance';
 import { activeFilms, book, creditLimit, filmCost, filmProfit, libraryLeft, news, rngFor, sum } from '../core';
 import { clamp } from '../rng';
 import type { Film, GameState, Stance, Studio } from '../types';
+import { supplyGap, trackRecord } from './brand';
 
 /** What the public can see of a company's direction. Nothing here speaks of its money. */
 export const STANCE_LABEL: Record<Stance, string> = { expanding: 'Making more and bigger films', growing: 'Growing its slate', steady: 'Keeping to its usual slate', trimming: 'Making fewer films', rebuilding: 'Rebuilding on smaller, safer films' };
@@ -44,11 +45,18 @@ export function adaptRivals(s: GameState): void {
     const comfortable = Math.exp(ai.budgetMu) * ai.slate * (ai.stance === 'expanding' ? 2.4 : 1.9);
     if (st.cash > comfortable) book(s, st, -(st.cash - comfortable) * 0.7, 'Dividends', 'finance');
     refinance(s, st, limit);
-    if (rng.chance(0.07)) {
-      const g = rng.int(0, ai.genreBias.length - 1);
-      ai.genreBias[g] = Math.max(...ai.genreBias) * rng.range(0.5, 1);
+    // Now and then a company tries something new: more often when the old plan is failing, and usually where it has seen room. It reads the
+    // market through the same trade papers as everybody else, so two companies seldom pick the same thing.
+    if (rng.chance(0.06 + clamp(-ai.form, 0, 1) * 0.12)) {
+      const top = Math.max(...ai.genreBias);
+      const g = rng.weighted(ai.genreBias.map((_, i) => i), (i) => (ai.genreBias[i]! > top * 0.6 ? 0.05 : 1) * Math.exp(supplyGap(s, i) * 1.2 + (s.market.genre[i]! - 1) * 2 + rng.normal(0, 0.6)));
+      ai.genreBias[g] = top * rng.range(0.4, 0.9);
       ai.strategyShift = s.week;
     }
+    // What a kind of film did for the company lately counts for more than habit, in both directions. A specialist stays one.
+    ai.genreBias = ai.genreBias.map((x, i) => Math.max(0.01, x * Math.exp(trackRecord(s, st, i) * 0.12)));
+    // Money for selling films follows results: a company whose openings pay for themselves pushes a little harder.
+    ai.marketingLean = r3(clamp(ai.marketingLean * (1 + clamp(ai.form, -1, 1) * 0.015), 0.75, 1.3));
     // Success breeds more of the same.
     st.identity.genre.forEach((x, i) => (ai.genreBias[i] = Math.max(0.01, ai.genreBias[i]! * (0.9 + x * 0.3))));
     if (ai.stance !== was) announceStance(s, st, was);

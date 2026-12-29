@@ -163,6 +163,19 @@ export function Section({ title, action, children }: { title: string; action?: R
     </section>
   );
 }
+/** Choices most people can leave alone, one press away. What is inside is described while it is shut. */
+export function Fold({ title, note, children, start = false, tour }: { title: string; note?: ReactNode; children: ReactNode; start?: boolean; tour?: string }) {
+  const [open, setOpen] = useState(start);
+  return (
+    <section className="fold" data-tour={tour}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="grow"><span className="fold-title">{title}</span>{note && !open && <span className="small dim">{note}</span>}</span>
+        <Icon name={open ? 'up' : 'down'} size={20} />
+      </button>
+      {open && <div className="fold-in stack s20">{children}</div>}
+    </section>
+  );
+}
 export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="empty">

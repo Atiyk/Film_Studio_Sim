@@ -6,7 +6,7 @@ import { REGIONS } from '../../../engine/config/regions';
 import { player, spendable, sum } from '../../../engine/core';
 import { adviseDates, crowdWord, type DateAdvice, lookAt, VERDICT } from '../../../engine/insight/dates';
 import { campaignWord, channelValues } from '../../../engine/insight/marketing';
-import { isTentpole, passedOver, pitchOf, planRelease, rebooking, scoreWeek } from '../../../engine/systems/distribution';
+import { dealings, isTentpole, passedOver, pitchOf, planRelease, rebooking, scoreWeek } from '../../../engine/systems/distribution';
 import { angleFit, dealFor, leadWeeks, plannedAwareness } from '../../../engine/systems/marketing';
 import { DIGITAL_BUYERS } from '../../../engine/config/digital';
 import { premiereOffers } from '../../../engine/systems/digital';
@@ -148,7 +148,7 @@ function Offer({ f, o }: { f: Film; o: DistributionOffer }) {
         {owner && <Mark st={owner} size={30} />}
         <div className="grow"><h3 style={{ fontSize: 17 }}>{d.name}</h3><div className="small dim">{names(t.regions)}. Until {dateShort(s, o.expires)}</div></div>
       </div>
-      <p>{pitchOf(d, f)}</p>
+      <p>{pitchOf(d, f, dealings(s, d, f.studioId, f))}</p>
       <KV items={[['Guarantee, paid on signing', t.minimumGuarantee ? usd(t.minimumGuarantee) : 'None'], ['Their fee', pct(t.feePct, 1)], ['Marketing they commit', usd(t.marketing)], ['Marketing they recover first', t.recoupPct >= 1 ? 'All of it' : pct(t.recoupPct)], ['Screens they aim for', `${num(sum(t.reach))}, ${FORMATS[t.format].label.toLowerCase()}`], ['Release date', t.timing === 'distributor' ? 'They choose' : 'You choose'], ['They hold the rights', `${t.rightsYears} years`]]} />
       <p className="small dim">Theatres pay them. They keep the fee, recover that marketing, and pass on the rest{t.minimumGuarantee > 0 ? ', once it passes the guarantee' : ''}. Screens are a target until theatres book the film.</p>
       {o.note && <Note tone="good">{o.note}</Note>}
@@ -223,7 +223,9 @@ function SelfRelease({ f }: { f: Film }) {
     </>
   );
 }
-const TONE_OF = { recommended: 'good', favorable: 'good', mixed: '', difficult: 'warn' } as const;
+const TONE_OF = { recommended: 'good', favorable: 'good', mixed: 'warn', difficult: 'bad' } as const;
+/** The word, the mark and the color say the same thing, so none of them has to be seen to read the calendar. */
+const MARK_OF = { recommended: 'star', favorable: 'check', mixed: 'minus', difficult: 'alert' } as const;
 /** Weeks ahead for this film: who else is there, how busy theatres are, and what the marketing team makes of it. */
 function DatePicker({ f, onClose }: { f: Film; onClose: () => void }) {
   const { s, v } = useGame();
@@ -240,14 +242,14 @@ function DatePicker({ f, onClose }: { f: Film; onClose: () => void }) {
           const woy = weekOfYear(w.week);
           const now = f.release?.week === w.week;
           return (
-            <div key={w.week} className={cx(open === w.week && 'on item-open', w.verdict === 'recommended' && 'week-good')}>
+            <div key={w.week} className={cx('week', `week-${w.verdict}`, open === w.week && 'on item-open')}>
               <button type="button" className="item" aria-expanded={open === w.week} onClick={() => setOpen(open === w.week ? null : w.week)}>
                 <span style={{ width: 58 }} className="strong num">{dateShort(s, w.week).replace(/, .+$/, '')}</span>
                 <span className="grow">
                   <span className="row s6 wrap">{HOLIDAYS[woy] && <span className="strong">{HOLIDAYS[woy]}</span>}{now && <span className="tag accent">Current</span>}{w.event && <span className="tag warn">Tentpole</span>}</span>
                   <span className="small dim">{w.reasons[0]?.text}</span>
                 </span>
-                {w.verdict !== 'mixed' && <span className={cx('tag', TONE_OF[w.verdict])}>{w.verdict === 'recommended' && <Icon name="check" size={13} />}{VERDICT[w.verdict]}</span>}
+                <span className={cx('tag', TONE_OF[w.verdict])}><Icon name={MARK_OF[w.verdict]} size={13} />{VERDICT[w.verdict]}</span>
                 <Icon name={open === w.week ? 'up' : 'down'} size={16} />
               </button>
               {open === w.week && <WeekDetail f={f} advice={w} onPick={() => { if (now || act((g) => setReleaseDate(g, f.id, w.week), `Opening ${dateShort(s, w.week)}.`)) onClose(); }} />}

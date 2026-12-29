@@ -26,6 +26,7 @@ import { learnFrom, openPools, runBoxOffice } from './systems/boxoffice';
 import { announce, bidsFor, isTentpole, refreshOffer, reviewRuns } from './systems/distribution';
 import { genreIdx, memoWeek } from './systems/filmmath';
 import { stepWorldEvents } from './systems/events';
+import { noteFirsts, stepFeats } from './systems/feats';
 import { spendHunger, stepFranchises } from './systems/franchise';
 import { recordNews, stepResponse } from './systems/response';
 import { stepMoments } from './systems/moments';
@@ -46,7 +47,7 @@ import { currentForecast, noteForecast, track } from './systems/tracking';
 import { applyDecision, extensionAsk } from './systems/decisions';
 
 export interface Stop {
-  kind: 'production' | 'reviews' | 'talent' | 'offers' | 'release' | 'run' | 'awards' | 'money' | 'decision' | 'offer' | 'expiring' | 'over';
+  kind: 'milestone' | 'production' | 'reviews' | 'talent' | 'offers' | 'release' | 'run' | 'awards' | 'money' | 'decision' | 'offer' | 'expiring' | 'over';
   text: string;
   filmId?: number;
 }
@@ -164,6 +165,7 @@ function runWeek(s: GameState): TickReport {
     const rec = w === D.nominations ? nominate(s, show) : w === D.ceremony ? ceremony(s, show) : null;
     if (rec && me && rec.categories.some((c) => c.nominees.some((n) => s.films[n.filmId]!.studioId === me.id))) stop({ kind: 'awards', text: w === D.ceremony ? `The ${D.name} have been handed out.` : `You have ${D.name} nominations.` });
   }
+  for (const x of stepFeats(s)) stop({ kind: 'milestone', text: x.text, ...(x.filmId !== null ? { filmId: x.filmId } : {}) });
   for (const o of s.distributionOffers) if ((o.status === 'open' || o.status === 'final') && o.expires < s.week) o.status = 'withdrawn';
   for (const o of s.exhibitionOffers) refreshOffer(s, o);
   if (w % 13 === 0) fadeBrands(s);
@@ -207,6 +209,7 @@ function open(s: GameState, f: Film, stop: (x: Stop) => void): void {
   openPools(s, f);
   noteSupply(s, f);
   spendHunger(s, f);
+  noteFirsts(s, f);
   if (f.studioId === s.playerId) s.openings.push(f.id);
   f.stage = 'released';
   if (f.studioId !== s.playerId && isTentpole(s, f)) news(s, { kind: 'release', text: line(s, 'tentpole', f.id, { film: f.title, studio: s.studios[f.studioId]!.name, kind: GENRE_DEFS[f.genre].label.toLowerCase() }), filmId: f.id, studioId: f.studioId, weight: 2 });

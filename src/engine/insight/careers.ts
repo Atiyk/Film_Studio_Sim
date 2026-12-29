@@ -1,5 +1,6 @@
 import { outWeek, sum } from '../core';
 import { showName } from '../systems/awards';
+import { firstCredit } from '../systems/feats';
 import { partnersOf } from '../systems/partners';
 import type { Film, GameState, Talent } from '../types';
 
@@ -80,6 +81,8 @@ export function highlights(s: GameState, t: Talent): Highlight[] {
   if (best && best !== top && best.reception!.critics >= 60) out.push({ text: `Best reviewed: ${best.title}, ${best.reception!.critics}%`, film: best, other: null });
   const win = films.flatMap((f) => f.awards.filter((a) => a.talentId === t.id && a.won).map((a) => ({ f, a }))).at(-1);
   if (win) out.push({ text: `${showName(win.a.show)}: won ${win.a.category}`, film: win.f, other: null });
+  const start = firstCredit(s, t);
+  if (start) out.push({ text: start.replace(/\.$/, ''), film: s.films[s.found[t.id]!.filmId] ?? null, other: null });
   const mate = partnersOf(s, t.id).find((p) => s.talent[p.id]);
   if (mate) out.push({ text: `Regular team with ${s.talent[mate.id]!.name}, ${mate.films} films together`, film: null, other: mate.id });
   return out;

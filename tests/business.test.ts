@@ -189,9 +189,9 @@ describe('a franchise', () => {
     expect(worth(s).total - before).toBeLessThan(500_000);
   });
   it('tires sooner when the next film comes quickly or disappoints', () => {
-    const [soon, later] = [0.6, 4].map((gap) => fatigueFrom(gap, 7.4, 7.4, 'sequel', false)) as [number, number];
+    const [soon, later] = [0.6, 4].map((gap) => fatigueFrom(gap, 7.4, 7.4, 'sequel', 0)) as [number, number];
     expect(soon).toBeGreaterThan(later);
-    expect(fatigueFrom(3, 4.5, 7, 'sequel', false)).toBeGreaterThan(fatigueFrom(3, 8, 7, 'sequel', false));
+    expect(fatigueFrom(3, 4.5, 7, 'sequel', 0)).toBeGreaterThan(fatigueFrom(3, 8, 7, 'sequel', 0));
   });
   it('earns loyalty from being liked, not from being seen', () => {
     const loyalty = [8.2, 4.4].map((audience) => {

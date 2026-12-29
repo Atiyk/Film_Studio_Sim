@@ -5,7 +5,7 @@
 import { BAL } from './config/balance';
 import { CHANNEL_IDS } from './config/marketing';
 import { CHAINS_BY_REGION, REGIONS, type RegionVec } from './config/regions';
-import { ARCHETYPES, isDocStructure, type RelationType, STRUCTURES } from './config/story';
+import { ARCHETYPES, IMPORTANCE, isDocStructure, type RelationType, STRUCTURES } from './config/story';
 import { backendShare, activeFilms, bumpRel, creditLimit, book, newId, news, player, receive, relValue, rngFor, spend, spendable, sum, vec } from './core';
 import { type Concept, type ConceptPrefs, followLead, followShape, generateConcept, makeCharacter, newFaces, reshape, restory } from './gen/concept';
 import { linkNames, relink } from './gen/synopsis';
@@ -252,7 +252,7 @@ export function offer(s: GameState, filmId: number, talentId: number, characterI
   const f = mine(s, filmId);
   const t = s.talent[talentId]!;
   if (t.kind === 'writer' && !affordable(s, amount)) return broke(s, amount);
-  if (t.kind !== 'writer' && !shareFits(s, f, t)) return no(`All profit shares together can be at most ${MAX_BACKEND * 100}%. Offer a smaller one.`);
+  if (t.kind !== 'writer' && !shareFits(s, f, t, characterId === null ? null : f.characters.find((x) => x.id === characterId))) return no(`All profit shares together can be at most ${MAX_BACKEND * 100}%. Offer a smaller one.`);
   const room = t.kind !== 'writer' && f.stage === 'preproduction' ? exposure(f).room : Infinity;
   if (amount > room) return no(`Only ${usd(room)} is left in the approved budget. Raise the budget or offer less.`);
   const accepted = makeOffer(s, n, amount);
@@ -263,6 +263,47 @@ export function offer(s: GameState, filmId: number, talentId: number, characterI
     }
   }
   return ok({ accepted, negotiation: n });
+}
+/** People whose contract already covers a job on this film: who, for what, at what price, and what stands in the way. */
+export interface Promised {
+  t: Talent;
+  characterId: number | null;
+  part: string;
+  fee: number;
+  problem: string | null;
+}
+export function promisedTo(s: GameState, f: Film): Promised[] {
+  if (f.stage !== 'packaging' && f.stage !== 'preproduction') return [];
+  const out: Promised[] = [];
+  const fr = f.franchiseId === null ? undefined : s.franchises[f.franchiseId];
+  const add = (t: Talent, c: Character | null) => {
+    const fee = pactFee(s, t, f, c ? IMPORTANCE[c.importance].pay : 1, c);
+    if (fee === null) return;
+    const over = f.stage === 'preproduction' && nice(fee) > exposure(f).room;
+    const problem = blocked(s, f, t, c) ?? (negotiationOf(s, f.id, t.id)?.status === 'dead' ? 'These talks are over for this film.' : !shareFits(s, f, t, c) ? 'Too much of the profit is already promised.' : over ? 'There is not enough left in the approved budget.' : null);
+    out.push({ t, characterId: c?.id ?? null, part: c?.name ?? 'Director', fee: nice(fee), problem });
+  };
+  for (const a of Object.values(s.agreements)) {
+    // A deal for any film does not say which part. Only a series deal does.
+    if (a.studioId !== s.playerId || a.kind !== 'multi' || a.franchiseId === null || a.franchiseId !== f.franchiseId || a.used.includes(f.id)) continue;
+    const t = s.talent[a.talentId]!;
+    if (t.kind === 'director' && f.directorId === null) add(t, null);
+    if (t.kind !== 'actor') continue;
+    const part = a.role ?? fr?.characters.find((x) => x.actorId === t.id)?.id;
+    const c = f.characters.find((x) => x.actorId === null && x.originId !== null && x.originId === part);
+    if (c) add(t, c);
+  }
+  return out;
+}
+/** Calls in the people already under contract for this series, at the price agreed when they signed. */
+export function callPromised(s: GameState, filmId: number, talentId: number): Result {
+  const f = mine(s, filmId);
+  const p = promisedTo(s, f).find((x) => x.t.id === talentId);
+  if (!p) return no('No contract covers this.');
+  if (p.problem) return no(p.problem);
+  const r = offer(s, filmId, talentId, p.characterId, p.fee);
+  if (!r.ok) return r;
+  return r.value.accepted ? fine : no('Talks are open. See them to settle the price.');
 }
 /** A paid reading for one part. It says how they play it with the people already cast, a week from now. It commits nobody. */
 export function holdAudition(s: GameState, filmId: number, talentId: number, characterId: number): Result<number> {
@@ -1026,6 +1067,7 @@ export function pactTalks(s: GameState, talentId: number, kind: PactKind, films 
   if (Object.values(s.agreements).filter((a) => a.studioId === s.playerId).length >= 12) return no('Twelve agreements at once is the limit.');
   sweeten = clamp(sweeten, 1, 1.5);
   if (extras.franchiseId != null && s.franchises[extras.franchiseId]?.ownerId !== s.playerId) return no('You do not own this franchise.');
+  if (extras.role != null && !s.franchises[extras.franchiseId ?? -1]?.characters.some((c) => c.id === extras.role)) return no('That part is not in this series.');
   const i = pactInterest(s, t, player(s), kind, sweeten, extras);
   return ok({ terms: pactTerms(t, kind, films, sweeten, extras), willing: i.willing, reasons: i.reasons });
 }

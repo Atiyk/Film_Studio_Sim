@@ -35,7 +35,7 @@ export function History() {
         </div>
         <div className="stack s28">
           <Section title="Milestones">
-            <ol className="timeline">{list.map((m, i) => <li key={i}><span className="small dim num">{dateShort(s, m.week)}</span><span>{m.filmId !== undefined ? <a href={href('film', m.filmId)}>{m.text}</a> : m.text}</span></li>)}</ol>
+            <ol className="timeline">{list.map((m, i) => <li key={i}><span className="small dim num">{dateShort(s, m.week)}</span><span>{m.talentId !== undefined ? <a href={href('person', m.talentId)}>{m.text}</a> : m.filmId !== undefined ? <a href={href('film', m.filmId)}>{m.text}</a> : m.text}</span></li>)}</ol>
           </Section>
           <Section title="Awards">
             <div className="panel rows">

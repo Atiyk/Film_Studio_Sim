@@ -1,11 +1,15 @@
 /**
  * Rebuilds the shared starting world. Run it only together with a new WORLD_VERSION.
+ * `--keep` leaves every company, film, contract and date as they are, and only brings the people nobody knows and the shape of the file up to date.
  * `--compare 8` writes nothing. It plays the first year of eight run-ups on four seeds each and prints how far the shares land from the
  * described industry, in points, so a fair one can be named in RUN_UP.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { buildCanon, diverge } from '../src/engine/gen/canon';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { rngFor } from '../src/engine/core';
+import { buildCanon, diverge, HIDDEN } from '../src/engine/gen/canon';
+import { SCHEMA, WORLD_VERSION } from '../src/engine/gen/world';
 import { shareTable } from '../src/engine/systems/shares';
+import { hideTalent } from '../src/engine/systems/talent';
 import { advanceWeek } from '../src/engine/tick';
 import type { GameState } from '../src/engine/types';
 import { violations } from '../src/sim/invariants';
@@ -25,7 +29,13 @@ if (at > 0) {
   }
   process.exit(0);
 }
-const s = buildCanon();
+const s = process.argv.includes('--keep') ? keep() : buildCanon();
+function keep(): GameState {
+  const w = JSON.parse(readFileSync(new URL('../src/engine/data/world.json', import.meta.url), 'utf8')) as GameState;
+  hideTalent(w, rngFor(w, 'world'), HIDDEN);
+  for (const a of Object.values(w.agreements)) a.role ??= null;
+  return Object.assign(w, { schema: SCHEMA, worldVersion: WORLD_VERSION, feats: [], found: {} });
+}
 const bad = violations(s);
 if (bad.length) {
   console.error(bad.join('\n'));

@@ -1,5 +1,5 @@
 import * as cmd from '../src/engine/commands';
-import { player, rngFor, sum } from '../src/engine/core';
+import { filmProfit, player, rngFor, sum } from '../src/engine/core';
 import { advanceWeek, newGame } from '../src/engine/game';
 import type { ConceptPrefs } from '../src/engine/gen/concept';
 import { announce, autoBook } from '../src/engine/systems/distribution';
@@ -83,3 +83,14 @@ export function compare(a: (s: GameState) => Lab, b: (s: GameState) => Lab, seed
   });
 }
 export const total = (list: { a: Film; b: Film }[], side: 'a' | 'b', get: (f: Film) => number = gross) => sum(list.map((x) => get(x[side])));
+/** Plays very cheap films people love until one has made a profit. Any single small film can still miss, and the tests that use this are not about that. */
+export function success(s: GameState, title = 'The Loud One'): Film {
+  for (let i = 0; i < 6; i++) {
+    const f = lab(s, { prefs: { title, scope: 'contained' }, marketing: 4e5, week: s.week + 9, quality: 84, crowd: 86, critics: 92 });
+    f.costs.physical = 2e5;
+    f.costs.post = 1e5;
+    play(s, f);
+    if (filmProfit(f) > 0) return f;
+  }
+  throw new Error('Six loved films in a row lost money.');
+}

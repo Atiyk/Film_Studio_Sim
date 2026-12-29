@@ -51,8 +51,8 @@ npm run sim -- --bots --stage mini --runs 4     # the same from a richer start: 
 | [docs/SAVES.md](docs/SAVES.md) | The save format, and what changes for older games |
 | [docs/TESTING.md](docs/TESTING.md) | What is tested, and measured results |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | What is done, and known limitations |
-| [docs/SPRINT_4.md](docs/SPRINT_4.md) | The latest sprint, 0.4 to 0.5: brief to code, decisions, problems found |
-| [docs/SPRINT_3.md](docs/SPRINT_3.md), [docs/SPRINT_2.md](docs/SPRINT_2.md), [docs/SPRINT.md](docs/SPRINT.md) | The sprints before it |
+| [docs/SPRINT_5.md](docs/SPRINT_5.md) | The latest sprint, 0.5 to 0.6: brief to code, decisions, problems found |
+| [docs/SPRINT_4.md](docs/SPRINT_4.md), [docs/SPRINT_3.md](docs/SPRINT_3.md), [docs/SPRINT_2.md](docs/SPRINT_2.md), [docs/SPRINT.md](docs/SPRINT.md) | The sprints before it |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What to build next |
 | [CLAUDE.md](CLAUDE.md) | Working rules for anyone changing the code |
 

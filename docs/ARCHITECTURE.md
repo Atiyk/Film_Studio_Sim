@@ -41,10 +41,17 @@ src/sim          plays the engine with no interface: industry runs, bots, checks
 | Career phases and highlights | `insight/careers.ts` |
 | Ways to search for a cast | `ui/talentTools.ts` |
 | What a film could do on paper, and what the public then makes of it | `systems/marketing.ts` (`knownPull`), `systems/response.ts` |
-| Audiences that have been left waiting | `systems/room.ts` |
+| Audiences that have been left waiting, and audiences that have had enough | `systems/room.ts`, `sameness()` in `systems/filmmath.ts` |
+| What an audience score does to a run | `satisfaction()` and `devotion()` in `systems/response.ts` |
 | Cultural moments | `systems/moments.ts` |
 | Creative direction, test screenings, disagreements | `systems/direction.ts`, `systems/screening.ts`, `systems/clash.ts` |
 | What a series passes on: recognition, returning faces, appetite | `systems/series.ts`, `systems/franchise.ts` |
+| Contracts that carry an actor from one chapter to the next | `systems/agreements.ts`, `ui/components/PactSheet.tsx` |
+| Milestones | `systems/feats.ts` |
+| How soon a film can be ready, and which seasons it can reach | `insight/ready.ts` |
+| Released films to compare with | `insight/market.ts` |
+| Passing time until the next decision | `advance.ts`, `ui/components/Skip.tsx` |
+| A studio's record with each distributor | `dealings()` in `systems/distribution.ts` |
 | Bids for a film that is already playing | `systems/late.ts` |
 | Digital services, before and after theatres | `config/digital.ts`, `systems/digital.ts` |
 | What a studio is known for | `systems/brand.ts` |

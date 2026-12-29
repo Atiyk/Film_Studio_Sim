@@ -71,7 +71,7 @@ Mapped, that gives a reference mix of action 35, science fiction 15, horror 13, 
 - **Competition** happens in one place, the shared occasions. Films wanted by the same segments, or sharing a genre or theme, count more against each other. Nothing is penalised twice.
 - **Room.** A kind of film people have not been given lately has more people wanting it, and they are keener. It is judged on the main genre and theme against everything that opened in the last year or so and what is announced, weighted by how good and how widely seen it was. Small films gain most.
 - **Word of mouth** refills the pool from people who saw it. It is strongest for well-liked films few had heard of, which is where sleepers come from.
-- **Repeats.** A studio that releases the same kind of film again within a year or so loses some interest each time.
+- **Sameness.** People who have just had a film like this want the next one less. It counts how alike the films are (genre, theme, tone, size), who made them, how good they were and how long ago, so a specialist who varies the work keeps its followers and a studio that copies itself does not. One more is easily forgiven, a third and fourth are not. It levels off, because some people always want another.
 - **Awareness** follows a diminishing curve. **Interest** mostly comes from the film, its cast, its reviews, what it looks like against what the story needs, and whether the pitch fits. Genres sold on spectacle gain from money on screen. Others do not.
 - **A big film that is good becomes an event.** From about $30M on screen, craft counts for more: interest, word of mouth and how long a run holds all rise with it, and most of a bad roll of luck is forgiven. A big film with weak craft gets the same effect in reverse. Money sets the scale and only quality decides the direction. The rule is the same for rivals.
 ## What the public makes of it
@@ -83,6 +83,8 @@ Three things decide a gross, and the code keeps them apart.
 | Potential | What could be known on paper: concept, people, money on screen, audience left waiting, franchise, studio, campaign, date, distribution | `knownPull()`, `audienceCeiling()` |
 | Execution | How good the finished film is | `assembleCraft()` |
 | Response | What audiences do, which nobody controls | `systems/response.ts` |
+
+**One place turns a score into behavior.** `satisfaction()` maps the audience score to a number from -1 to 1. It is steepest between a fair film and a good one and flattens at both ends, so a tenth of a point never crosses a cliff and a 9.4 is not worth many times an 8.5. How long people stay interested, how much they talk, how circuits expect a film to hold and what late buyers will pay all read that one number, so a score is not counted twice.
 
 There is no roll on the final gross. Response has four parts, each with a cause:
 
@@ -153,13 +155,15 @@ Payments are cumulative against what the contract entitles you to, so a dollar c
 
 Setting up a level costs half of what it adds to the yearly cost. Shrinking takes effect at once and costs eight weeks of the pay saved. Canceling a change that has not opened returns part of the fee. Distribution at Advanced and above runs the studio's own releasing team. What each level does is in `config/departments.ts`.
 
-**Late territories.** A film that fills its rooms, or takes far more than anyone expected, draws bids for regions it has not opened in. There are at most two rounds, between the third and twelfth week. A sold right is never on the table twice.
+**Late territories.** A film that fills its rooms, or takes far more than anyone expected, draws bids for regions it has not opened in. The chance grows with how well it is doing and how much people like it. There are at most three rounds, between the second and fourteenth week, and the company that knows the region bids first. A sold right is never on the table twice.
+
+**Distributors remember.** Before bidding, a company reads its own contracts with the studio: how many films, of what kind, and what was left after it paid for the campaign. A good record makes it easier to get through the door, better at judging the next film and a little better on terms. Old results fade. Specialists also reach the audience of a small film more cheaply than a large company does. None of this multiplies a gross.
 
 **Digital services.** Four companies want different films and judge them differently. Before theatres, one can buy the film outright. After a run, one can buy a first window of two or three years. That price replaces part of what the library would have paid, so nothing is sold twice.
 
-**Franchises.** Returning people ask for their market price, a premium for how much the franchise needs them, and part of what the studio itself made last time, never more than 2.5 times their market price. A multi-picture deal fixes the price before the first hit.
+**Franchises.** Returning people ask for their market price, a premium for how much the franchise needs them, and part of what the studio itself made last time, never more than 2.5 times their market price. A multi-picture deal fixes the price before the first hit. It can name a series and the part, run for one to four films over three to six years, and is called in from the Cast page when the next chapter needs them.
 
-**Series.** A direct chapter inherits all of the name, a side story what its own lead has earned, a new start part of the memory. Each release spends appetite, which comes back by about half in a year and a half. Bringing loved characters back with the same faces helps, and recasting or leaving them out costs more than that. Attachment comes from how a part was played, not from how famous the actor is.
+**Series.** A direct chapter inherits all of the name, a side story what its own lead has earned, a new start part of the memory. Each release spends appetite, which comes back by about half in a year and a half. Bringing loved characters back with the same faces helps, and recasting or leaving them out costs more than that. Attachment comes from how a part was played, not from how famous the actor is. Recasting is judged by how much of the series that part carried, so a supporting role costs little and a loved lead a lot. A run of films people liked builds loyalty that makes the next opening surer. A series people had given up on is forgiven when a chapter is clearly better than the last.
 
 ## Rivals
 
@@ -169,7 +173,7 @@ Rivals pick projects from their taste, budget and reading of the market, develop
 
 `config/studios.ts` gives each company a plan, a budget range, a yearly slate and an expected share. The share is shown before anybody has opened a film. Nothing reads it to steer a result. Difficulty does not touch rivals at all.
 
-A company judges itself by its films and not by all its income, because income from an old library would hide a bad slate. Rivals also go back to their own hits: a popular franchise with rested fans is usually their next big film. A company that runs out of money is refinanced, on terms that hurt.
+A company judges itself by its films and not by all its income, because income from an old library would hide a bad slate. Rivals also go back to their own hits: a popular franchise with rested fans is usually their next big film. They let a tired one wait. They try kinds of film nobody is making when it suits their taste, lean toward what has worked for them, and spend more or less on campaigns as results come in. When one of the player's people breaks out, rivals notice and offer them work. A company that runs out of money is refinanced, on terms that hurt.
 
 **Growing and shrinking.** At each year end a company compares the return on three years of films with an ordinary one, and blends the answer with what it thought last year. Long success brings more and bigger films, up to 25% more and 35% bigger than it set out to be. Long failure brings fewer and cheaper ones, down to 60% of the slate and half the budget. Without a pull either way it settles back. Refinancing costs standing with audiences and talent, and each time buys less. The public sees the direction in words, never the money.
 

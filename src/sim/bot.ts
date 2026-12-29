@@ -9,6 +9,7 @@ import type { Scope, Tone } from '../engine/config/story';
 import { activeFilms, filmCost, filmProfit, player, rngFor, spendable, sum } from '../engine/core';
 import type { Concept } from '../engine/gen/concept';
 import { plannedSpend } from '../engine/insight/finance';
+import { readMarket } from '../engine/insight/intel';
 import { marketHeat } from '../engine/systems/boxoffice';
 import { dealFor } from '../engine/systems/marketing';
 import { bestFormat, expectedProducerNet, pickReleaseWeek, planRelease } from '../engine/systems/distribution';
@@ -52,6 +53,10 @@ export interface Policy {
   pacts?: boolean;
   /** Borrows against library income to make the next film sooner. */
   borrows?: boolean;
+  /** Changes its plan with what it learns: its own results, what its researchers say and how much money it has. */
+  adapts?: boolean;
+  /** Makes the same film again whatever happens. */
+  repeats?: boolean;
 }
 export const POLICIES: Policy[] = [
   { name: 'Low-budget horror', genres: ['horror', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'discovery', level: 1, least: 0.8, preset: 'balanced', bet: 0.3, slate: 3, self: false, investors: 0.2, objective: 'efficient', series: true, script: 62 },
@@ -64,6 +69,31 @@ export const POLICIES: Policy[] = [
   { name: 'Self-releaser', genres: ['comedy', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.25, slate: 3, self: true, investors: 0.35, objective: 'efficient', script: 64 },
 ];
 
+const EVERY: Genre[] = ['horror', 'comedy', 'drama', 'thriller', 'scifi', 'action', 'musical', 'documentary'];
+/** Players who learn. Kept apart from the fixed plans above, which stay as they are so that versions can be compared. */
+export const LEARNERS: Policy[] = [
+  { name: 'Learner, careful', genres: ['comedy', 'thriller', 'horror', 'drama'], scopes: ['contained'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.24, slate: 3, self: false, investors: 0.35, objective: 'efficient', script: 66, series: true, pacts: true, adapts: true },
+  { name: 'Learner, ambitious', genres: ['thriller', 'scifi', 'comedy', 'action'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1.15, least: 0.85, preset: 'balanced', bet: 0.38, slate: 3, self: true, investors: 0.5, objective: 'efficient', script: 68, series: true, pacts: true, borrows: true, adapts: true },
+  { name: 'Learner, craft first', genres: ['drama', 'thriller', 'documentary', 'comedy'], scopes: ['contained'], strategy: 'craft', level: 1.25, least: 0.9, preset: 'screen', bet: 0.3, slate: 2, self: false, investors: 0.4, objective: 'prestige', script: 70, writers: 1.5, pacts: true, adapts: true },
+  { name: 'Same film every time', genres: ['horror'], themes: ['survival'], tone: 'dark', scopes: ['contained'], strategy: 'thrift', level: 1, least: 0.8, preset: 'balanced', bet: 0.2, slate: 5, self: false, investors: 0.2, objective: 'efficient', script: 60, repeats: true },
+  { name: 'Same money, one genre', genres: ['horror'], scopes: ['contained'], strategy: 'thrift', level: 1, least: 0.8, preset: 'balanced', bet: 0.2, slate: 5, self: false, investors: 0.2, objective: 'efficient', script: 60 },
+  { name: 'Same money, five genres', genres: ['horror', 'comedy', 'drama', 'thriller', 'scifi'], scopes: ['contained'], strategy: 'thrift', level: 1, least: 0.8, preset: 'balanced', bet: 0.2, slate: 5, self: false, investors: 0.2, objective: 'efficient', script: 60 },
+];
+/** What a player who pays attention would plan for next, from things a player can see. */
+function learn(s: GameState, p: Policy): Policy {
+  const mine = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage === 'library' && !f.archival).slice(-12);
+  const cash = player(s).cash;
+  const like = (g: Genre) => {
+    const own = mine.filter((f) => f.genre === g);
+    const back = own.length ? sum(own.map((f) => Math.max(-1, Math.min(2, filmProfit(f) / Math.max(1, filmCost(f)))))) / (own.length + 1) : 0;
+    return (readMarket(s, g, null).tier ?? 3) * 0.5 + back + (p.genres.includes(g) ? 0.4 : 0);
+  };
+  const genres = EVERY.slice().sort((a, b) => like(b) - like(a)).slice(0, 4);
+  const scopes: Scope[] = cash > 150e6 ? ['contained', 'moderate', 'epic'] : cash > 14e6 ? ['contained', 'moderate'] : ['contained'];
+  // Losing money makes it smaller and more careful. A studio that can afford better people buys them.
+  const lately = sum(mine.slice(-4).map(filmProfit));
+  return { ...p, genres, scopes, bet: lately < 0 ? p.bet * 0.8 : p.bet, level: p.level + Math.min(0.35, cash / 200e6), writers: (p.writers ?? 1) + Math.min(1.5, cash / 40e6) };
+}
 /** Money that no film already under way has a claim on. */
 export function freeMoney(s: GameState): number {
   const live = activeFilms(s).filter((f) => f.studioId === s.playerId);
@@ -74,7 +104,8 @@ export function freeMoney(s: GameState): number {
 }
 
 /** Does everything a player with this plan would do this week. */
-export function act(s: GameState, p: Policy): void {
+export function act(s: GameState, plan: Policy): void {
+  const p = plan.adapts ? learn(s, plan) : plan;
   const me = player(s);
   for (const d of s.decisions.slice()) answer(s, d);
   for (const f of activeFilms(s)) if (f.studioId === me.id) work(s, f, p);
@@ -120,7 +151,7 @@ function manage(s: GameState, p: Policy, free: number): void {
     ['production', inProduction(s) >= capacity(s) - 1 || free > 40e6],
     ['development', true],
     ['distribution', out >= 3],
-    ['marketing', p.self || me.distributorId !== null],
+    ['marketing', p.self || !!p.adapts || me.distributorId !== null],
     ['international', p.self && me.distributorId !== null],
   ];
   for (const [d, when] of wants) {
@@ -150,11 +181,11 @@ function start(s: GameState, p: Policy, free: number): boolean {
   if (p.series && sequel(s, p, free)) return true;
   // Audiences tire of a studio that repeats itself, so whatever it has made least of lately comes first.
   const recent = [...player(s).recent, ...activeFilms(s).filter((f) => f.studioId === s.playerId)].slice(-5);
-  const fresh = (g: Genre) => 1 / (1 + recent.filter((x) => x.genre === g).length * 0.7);
+  const fresh = (g: Genre) => p.repeats ? 1 : 1 / (1 + recent.filter((x) => x.genre === g).length * 0.7);
   for (const scope of p.scopes.slice().reverse()) {
     // A documentary rarely earns back more than a small budget.
     const genre = rng.weighted(p.genres.filter((g) => g !== 'documentary' || scope === 'contained'), fresh);
-    const themes = p.themes?.filter((t) => recent[recent.length - 1]?.theme !== t);
+    const themes = p.repeats ? p.themes : p.themes?.filter((t) => recent[recent.length - 1]?.theme !== t);
     // Drafts are free, so it looks at a few and keeps the one the market wants most.
     let c: Concept | null = null;
     let best = -1;

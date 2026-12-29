@@ -9,7 +9,8 @@ import { missingRoles } from './production';
 /**
  * Competition for people. When talks with someone are left open, a rival that is really casting a film over the same
  * dates may want the same person. The rival pays its own money and keeps to its own budget. Each negotiation can
- * draw one such offer in its whole life, so prices never climb in a loop, and most draw none.
+ * draw one such offer in its whole life, so prices never climb in a loop, and most draw none. Somebody who has just been
+ * noticed draws one more often, and it still has to come from a film with an open part, the money and the dates.
  */
 const CHANCE = 0.42;
 /** Weeks someone will wait before choosing. */
@@ -93,7 +94,7 @@ export function stepCourtship(s: GameState): { filmId: number; text: string }[] 
       continue;
     }
     // One roll per negotiation, on one week of it.
-    if (s.week - n.week !== 1 + Math.floor(noise01(s.seedNum, t.id, mine.id, 71) * 4) || noise01(s.seedNum, t.id, mine.id, 72) >= CHANCE) continue;
+    if (s.week - n.week !== 1 + Math.floor(noise01(s.seedNum, t.id, mine.id, 71) * 4) || noise01(s.seedNum, t.id, mine.id, 72) >= CHANCE + (t.log.some((l) => (l.kind === 'breakout' || l.kind === 'acclaim') && s.week - l.week < 104) ? 0.2 : 0)) continue;
     const x = suitor(s, mine, t);
     if (!x) continue;
     n.rival = { studioId: x.film.studioId, filmId: x.film.id, characterId: x.role?.id ?? null, offer: x.fee, since: s.week, until: s.week + WAIT };

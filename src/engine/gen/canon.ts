@@ -7,6 +7,7 @@ import { refreshInterest, stepCampaign } from '../systems/marketing';
 import { stepProduction } from '../systems/production';
 import { stepProperties } from '../systems/properties';
 import { criticsScreening } from '../systems/reception';
+import { hideTalent } from '../systems/talent';
 import type { GameState } from '../types';
 import { emptyState, seedWorld } from './world';
 
@@ -18,6 +19,8 @@ export const CANON_SEED = 'above-the-line/world/1';
  * described. It is chosen once, offline. Nothing in play knows about it.
  */
 export const RUN_UP = 4;
+/** How many people nobody has heard of are very good at the job on the first day, out of about 560 actors, 105 directors and 125 writers. */
+export const HIDDEN = { actor: 24, director: 6, writer: 8 };
 
 /**
  * Builds the starting world that every standard game shares. Studios spend the weeks before Year 1
@@ -73,6 +76,7 @@ export function buildCanon(runUp: number = RUN_UP): GameState {
     t.bookings = t.bookings.filter((b) => s.films[b.filmId]);
   }
   for (const [k, n] of Object.entries(s.negotiations)) if (n.status !== 'open' || !s.films[n.filmId]) delete s.negotiations[k];
+  hideTalent(s, rngFor(s, 'world'), HIDDEN);
   s.news = [];
   s.ledger = [];
   s.decisions = [];

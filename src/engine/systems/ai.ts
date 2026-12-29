@@ -1,3 +1,4 @@
+import { noteFirsts } from './feats';
 import { line } from '../config/lines';
 import { BAL } from '../config/balance';
 import { GENRE_DEFS, GENRES, type Genre } from '../config/genres';
@@ -8,7 +9,7 @@ import { THEME_DEMAND } from '../config/demand';
 import { activeFilms, bumpRel, creditLimit, filmCost, news, receive, rngFor, spend, sum } from '../core';
 import { generateConcept } from '../gen/concept';
 import { clamp, type Rng } from '../rng';
-import type { Character, DistributionOffer, Film, GameState, ReleaseStyle, Studio } from '../types';
+import type { Character, DistributionOffer, Film, Franchise, GameState, ReleaseStyle, Studio } from '../types';
 import { weekOfYear } from '../config/calendar';
 import { autoHire, release, shootPeople, shootWindow, sign } from './casting';
 import { pickDirection } from './direction';
@@ -57,8 +58,10 @@ export function originate(s: GameState, st: Studio): Film | null {
   let f: Film;
   const mine = Object.values(s.franchises).filter((x) => x.ownerId === st.id && !x.films.some((id) => s.active.includes(id)) && !activeFilms(s).some((y) => y.franchiseId === x.id));
   const ripe = mine.filter((x) => s.week - x.lastRelease > 40 && (x.popularity > 30 || x.fatigue < 15));
+  // A well-run company lets a series rest until people want it again.
+  const ready = (x: Franchise) => clamp(0.4 + (x.hunger - 30) / 45, 0.3, 1.15) ** (ai.skill * 1.2);
   const series = ripe.length ? rng.weighted(ripe, (x) => Math.max(0.1, x.popularity - x.fatigue * 0.75) ** 1.5) : null;
-  const appetite = series ? clamp((series.popularity - series.fatigue * 0.7) / 105, 0.02, 0.85) * (ai.taste > 0.7 ? 0.35 : 1) : 0;
+  const appetite = series ? clamp(((series.popularity - series.fatigue * 0.7) / 105) * ready(series), 0.02, 0.85) * (ai.taste > 0.7 ? 0.35 : 1) : 0;
   // A chapter already on a roadmap comes first; otherwise the series has to earn its next film.
   const planned = ripe.map((x) => nextChapter(s, x)).find((x) => x !== undefined) ?? null;
   const pick = planned ? s.franchises[planned.franchiseId]! : series;
@@ -197,8 +200,8 @@ function packageAi(s: GameState, st: Studio, f: Film, rng: Rng): void {
 
 // ---------------------------------------------------------------- release
 
-/** Distribution, date and campaign for a finished film, decided by an AI studio or by the player's delegate. */
-export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated' | 'digital' | 'waiting' {
+/** Distribution, date and campaign for a finished film, decided by an AI studio or by the player's delegate. `theatres`: the owner has said it must open, so the best route is taken even if a digital sale looks better. */
+export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng, theatres = false): 'dated' | 'digital' | 'waiting' {
   if (s.decisions.some((d) => d.kind === 'digital' && d.filmId === f.id)) return 'waiting';
   const skill = st.ai?.skill ?? 0.84 + effect(s, st.id, 'distribution', 'delegate') * 0.66;
   const lean = st.ai?.marketingLean ?? 1;
@@ -212,7 +215,7 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated
   if (st.distributorId !== null) {
     f.releaseType = bestFormat(s, f, ALL, Math.min(limit, 40e6));
     const plan = planRelease(s, f, ALL, Math.min(limit, Math.max(3e5, Math.min(170e6, st.cash * 0.45 + creditLimit(s, st) * 0.3))), Math.exp(rng.normal(0, 0.22 * (1.3 - skill))) * lean * style.push);
-    if (plan.receipts < 0.5e6 || plan.receipts < plan.marketing * 1.05) return skipTheatres(s, f, plan.receipts < 0.5e6 ? 'unwanted' : 'paid');
+    if (!theatres && (plan.receipts < 0.5e6 || plan.receipts < plan.marketing * 1.05)) return skipTheatres(s, f, plan.receipts < 0.5e6 ? 'unwanted' : 'paid');
     spendPlan = Math.min(limit, plan.marketing * (st.isPlayer ? style.spend : 1));
     ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
     f.release!.selfReleased = ALL.slice();
@@ -232,7 +235,7 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated
     const flat = digitalValue(s, f);
     // Theatres are the only place a small film can become a big one. Makers who know they have something hold out for them.
     const faith = 0.9 - clamp((f.craft!.crowd - 62) / 12, 0, 1) * 0.45;
-    if (best && v > flat * faith) {
+    if (best && (theatres || v > flat * faith)) {
       acceptDistribution(s, best);
       spendPlan = best.terms.marketing;
       ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
@@ -240,7 +243,7 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated
       const most = Math.min(limit, Math.max(6e4, Math.min(st.cash * 0.2, 2.5e6 + f.budget.physical * 0.25)));
       f.releaseType = bestFormat(s, f, [0], most);
       const plan = planRelease(s, f, [0], most, 0.9);
-      if (plan.receipts - plan.marketing + expectedHome(f, plan.receipts / REGIONS[0]!.distributorShare, plan.receipts, null) > flat * faith && plan.receipts > 1e5) {
+      if (theatres || plan.receipts - plan.marketing + expectedHome(f, plan.receipts / REGIONS[0]!.distributorShare, plan.receipts, null) > flat * faith && plan.receipts > 1e5) {
         spendPlan = plan.marketing;
         ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
         f.release!.selfReleased = [0];
@@ -266,7 +269,7 @@ function skipTheatres(s: GameState, f: Film, why: 'paid' | 'unwanted', bids: Dis
     news(s, { kind: 'release', text: `Neither theatres nor digital services want ${f.title} as it is.`, filmId: f.id, studioId: f.studioId, weight: 2 });
     return 'waiting';
   }
-  ask(s, { kind: 'digital', film: f, title: `${f.title} may be worth more outside theatres`, body: `Your team found no theatrical release likely to beat a digital sale of ${money(v)}. A sale is final and the film will not open in theatres.`, options: [{ id: 'keep', label: 'I will arrange it', detail: 'Any offers stay open for you to compare.' }, { id: 'sell', label: `Sell for ${money(v)}`, detail: 'Paid today. No theatres, no box office.' }], fallback: 'keep', weeks: 3, data: why === 'unwanted' ? { unwanted: 1 } : {} });
+  ask(s, { kind: 'digital', film: f, title: `${f.title} may be worth more outside theatres`, body: `Your team found no theatrical release likely to beat a digital sale of ${money(v)}. A sale is final and the film will not open in theatres.`, options: [{ id: 'theatres', label: 'Open it in theatres anyway', detail: 'Your team takes the best route it can find. It may earn less than the sale, or lose money.' }, { id: 'keep', label: 'I will arrange it', detail: 'Any offers stay open for you to compare.' }, { id: 'sell', label: `Sell for ${money(v)}`, detail: 'Paid today. No theatres, no box office.' }], fallback: 'keep', weeks: 3, data: why === 'unwanted' ? { unwanted: 1 } : {} });
   return 'waiting';
 }
 function ensureDate(s: GameState, st: Studio, f: Film, rng: Rng, lead: number): void {
@@ -299,6 +302,7 @@ export function goDigital(s: GameState, f: Film, why: NonNullable<Film['digitalW
   const v = taken?.price ?? 0;
   if (taken) f.window = { buyer: taken.buyer, price: v, from: s.week, until: s.week + taken.years * 52 };
   if (f.studioId === s.playerId) s.openings.push(f.id);
+  noteFirsts(s, f);
   f.release = null;
   f.digitalOnly = true;
   f.digitalWhy = why;

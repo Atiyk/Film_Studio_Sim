@@ -21,7 +21,7 @@ const R = BAL.response as typeof BAL.response & { hard: Partial<Record<Film['gen
 /** How far a film's fate is open. An original idea can go further either way than the fifth chapter of something. */
 function openness(f: Film): number {
   const fresh = clamp((f.script.originality - 50) / 35, -0.6, 1);
-  return clamp(1 + fresh * 0.3 - (f.franchiseId !== null && f.mode !== 'reboot' ? 0.3 : 0) + (f.direction === 'artistic' || f.direction === 'filmmaker' ? 0.1 : f.direction === 'commercial' ? -0.1 : 0), 0.55, 1.4);
+  return clamp(1 + (f.scope === 'epic' ? 0.22 : 0) + fresh * 0.3 - (f.franchiseId !== null && f.mode !== 'reboot' ? 0.12 : 0) + (f.direction === 'artistic' || f.direction === 'filmmaker' ? 0.1 : f.direction === 'commercial' ? -0.1 : 0), 0.55, 1.5);
 }
 /** How well made and properly paid for a film is, from 0 to 1. This is what a studio controls, and what protects it. */
 export function solidity(f: Film): number {
@@ -31,7 +31,7 @@ export function solidity(f: Film): number {
 /** Whether the idea caught on while the film was being sold, in log-odds of interest. Good work takes the worst off a bad draw and nothing off a good one. */
 export function resonance(s: GameState, f: Film): number {
   const z = clamp(noiseN(s.seedNum, f.id, 41), -2.2, 3);
-  return z * R.idea * openness(f) * (z < 0 ? 1 - solidity(f) * R.shield : 1);
+  return z * R.idea * openness(f) * (z < 0 ? 1 - solidity(f) * R.shield : R.event[f.scope]);
 }
 /** Who turned up on the night against what tracking said. Tracking is surest about series and about films everybody has heard of. */
 export function turnout(s: GameState, f: Film, r: number): number {
@@ -39,8 +39,19 @@ export function turnout(s: GameState, f: Film, r: number): number {
   const sure = (f.franchiseId !== null ? 0.75 : 1) * (1.15 - f.awareness[r]! * 0.4);
   return Math.exp(z * R.night * sure * openness(f) * (z < 0 ? 1 - solidity(f) * R.shield : 1));
 }
-/** How well a film went down for its kind. Horror and documentary crowds mark hard, and still drag their friends along. */
-const warmth = (f: Film): number => (f.reception ? f.reception.audience + (R.hard[f.genre] ?? 0) : 0);
+/**
+ * How people feel on the way out, from -1 to 1. The one place an audience score turns into behaviour, so no score is counted twice. It is
+ * steepest between a fair film and a good one and levels off at both ends: a legend is loved more than a great film, but not ten times more.
+ * Horror and documentary crowds mark hard, and still drag their friends along.
+ */
+export const satisfaction = (f: Film): number => (f.reception ? Math.tanh((f.reception.audience + (R.hard[f.genre] ?? 0) - R.pleased.at) / R.pleased.width) : 0);
+/** Of the people who saw it, how many go out of their way to press it on others, 0 to 1. Grows smoothly from nothing. */
+export const devotion = (f: Film): number => {
+  const q = Math.max(0, satisfaction(f));
+  return q * q * (3 - 2 * q);
+};
+/** How well circuits expect a film to hold next week. They read the same people everybody else does. */
+export const holdOf = (f: Film, r: number): number => clamp(0.66 + satisfaction(f) * 0.16 + f.release!.swell[r]! * 0.1, 0.3, 1.05);
 /** Whether the film is what some audience has been waiting for, 0 to 1. People who are rarely served tell each other when they are. */
 const hungry = (s: GameState, f: Film): number => clamp(Math.max(...REGIONS.map((_, r) => (roomFor(s, f, r) - 1) / BAL.boxOffice.room.gain[f.scope])), 0, 1);
 /**
@@ -48,12 +59,11 @@ const hungry = (s: GameState, f: Film): number => clamp(Math.max(...REGIONS.map(
  * It sets how far word of mouth can go once it starts, and it is worth nothing unless people liked the film.
  */
 export function carry(s: GameState, f: Film): number {
-  const aud = warmth(f);
-  const loved = (aud - R.loved) / 1.1;
+  const loved = devotion(f);
   if (loved <= 0) return 0;
   const best = Math.max(0, ...f.characters.filter((c) => c.importance !== 'minor').map((c) => c.perf ?? 0));
-  const x = (loved - 1) * 0.85 + clamp((f.script.originality - 52) / 28, -0.8, 1.2) * 0.45 + clamp((best - 72) / 16, -1, 1) * 0.35 + hungry(s, f) * R.hungry + (f.franchiseId !== null ? -0.15 : R.find[f.scope]) + clamp(noiseN(s.seedNum, f.id, 51), -2.2, 2.6) * R.spread * R.scope[f.scope];
-  return clamp(R.carry * Math.exp(x), 0.02, R.most * R.scope[f.scope]);
+  const x = (loved - 1) * R.loved + clamp((f.script.originality - 52) / 28, -0.8, 1.2) * R.fresh + clamp((best - 72) / 16, -1, 1) * R.performance + hungry(s, f) * R.hungry + (f.franchiseId !== null ? -0.15 : R.find[f.scope]) + clamp(noiseN(s.seedNum, f.id, 51), -2.2, 2.6) * R.spread * R.scope[f.scope];
+  return clamp(R.carry * loved * Math.exp(x), 0, R.most * R.scope[f.scope]);
 }
 
 /**
@@ -64,12 +74,11 @@ export function carry(s: GameState, f: Film): number {
 export function stepResponse(s: GameState, running: Film[]): void {
   for (const f of running) {
     const rel = f.release!;
-    const aud = warmth(f);
     const last = rel.weeks[rel.weeks.length - 1]!;
     const before = rel.weeks[rel.weeks.length - 2];
     const top = carry(s, f);
-    const liked = clamp((aud - R.loved) / 1.1, 0, 2);
-    const sour = clamp((R.sourAt - aud) / 1.2, 0, 2);
+    const liked = devotion(f) * 1.4;
+    const sour = Math.max(0, -satisfaction(f) - R.sourAt) * 1.8;
     const loudest = Math.max(...rel.swell);
     for (let r = 0; r < REGIONS.length; r++) {
       const was = rel.swell[r]!;

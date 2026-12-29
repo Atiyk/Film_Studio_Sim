@@ -1,3 +1,4 @@
+import { openingReport } from '../../engine/insight/weekly';
 import { showName } from '../../engine/systems/awards';
 import { decide, haggleExhibition } from '../../engine/commands';
 import { player } from '../../engine/core';
@@ -6,6 +7,7 @@ import type { Stop } from '../../engine/tick';
 import { Button, Facts, Note, Sheet, Slider } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { Recap } from '../components/Recap';
+import { Feat } from '../components/Opening';
 import { Poster } from '../components/Poster';
 import { dateShort, num, pct, plural, usd, weeks } from '../format';
 import { FilmLink, nextStep, worldwide } from '../lib';
@@ -15,10 +17,15 @@ import { useState } from 'react';
 import { criticQuotes } from '../reviews';
 import { AwardsTable } from './Awards';
 
-const LOUD: Stop['kind'][] = ['decision', 'offers', 'talent', 'reviews', 'release', 'run', 'awards', 'over', 'money', 'expiring', 'production'];
+const LOUD: Stop['kind'][] = ['milestone', 'decision', 'offers', 'talent', 'reviews', 'release', 'run', 'awards', 'over', 'money', 'expiring', 'production'];
 /** An opening with results has its own screen. */
 const shown = (s: GameState, x: Stop) => x.kind === 'release' && x.filmId !== undefined && !!s.films[x.filmId]?.release?.weeks.length;
-export const worthReporting = (s: GameState, d: Digest) => d.stops.some((x) => LOUD.includes(x.kind) && !shown(s, x));
+/** Something the opening screen has already said about the same week. */
+const told = (s: GameState, x: Stop) => {
+  const f = x.kind === 'milestone' && x.filmId !== undefined ? s.films[x.filmId] : undefined;
+  return !!f && (openingReport(s, f)?.feats.includes(x.text) ?? false);
+};
+export const worthReporting = (s: GameState, d: Digest) => d.stops.some((x) => LOUD.includes(x.kind) && !shown(s, x) && !told(s, x));
 
 /** What just happened. Only appears when something did. */
 export function ReportSheet({ digest, onClose, onDecide }: { digest: Digest; onClose: () => void; onDecide: () => void }) {
@@ -29,16 +36,18 @@ export function ReportSheet({ digest, onClose, onDecide }: { digest: Digest; onC
   const night = s.awards[s.awards.length - 1];
   const reviews = has('reviews');
   const opened = has('release').filter((x) => !shown(s, x));
-  const rest = digest.stops.filter((x) => !['awards', 'reviews', 'release', 'decision'].includes(x.kind) && !(x.kind === 'offers' && reviews.some((r) => r.filmId === x.filmId)));
+  const feats = has('milestone').filter((x) => !told(s, x));
+  const rest = digest.stops.filter((x) => !['milestone', 'awards', 'reviews', 'release', 'decision'].includes(x.kind) && !(x.kind === 'offers' && reviews.some((r) => r.filmId === x.filmId)));
   const decisions = s.decisions.length;
   const films = (l: Stop[]) => [...new Set(l.map((x) => x.filmId))].filter((x): x is number => x !== undefined).map((id) => s.films[id]!);
-  const title = awards && night ? showName(night.show) : reviews.length ? 'The reviews are in' : has('run').length ? 'End of the run' : `Week of ${dateShort(s, digest.to)}`;
+  const title = awards && night ? showName(night.show) : reviews.length ? 'The reviews are in' : feats.length === 1 && rest.length === 0 ? 'A milestone' : has('run').length ? 'End of the run' : `Week of ${dateShort(s, digest.to)}`;
   return (
     <Sheet title={title} wide={awards} onClose={onClose} footer={<div className="actions">{decisions > 0 ? <Button kind="primary" onClick={onDecide}>See {decisions === 1 ? 'the decision' : `${decisions} decisions`}</Button> : <Button kind={reviews.length ? '' : 'primary'} onClick={onClose}>Continue</Button>}{decisions > 0 && <Button onClick={onClose}>Later</Button>}</div>}>
       <div className="stack s20">
         {awards && night && <AwardsTable rec={night} />}
         {films(reviews).map((f) => <Reviews key={f.id} f={f} onClose={onClose} />)}
         {opened.map((x) => <Note key={x.text} tone="warn">{x.text}</Note>)}
+        {feats.map((x) => <Feat key={x.text} text={x.text} />)}
         {rest.length > 0 && (
           <ul className="panel rows">
             {rest.map((x, i) => {

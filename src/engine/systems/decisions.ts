@@ -1,11 +1,11 @@
 import { REGIONS } from '../config/regions';
-import { book, bumpRel, chainId, creditLimit, news, newId, player, spend } from '../core';
+import { book, bumpRel, chainId, creditLimit, news, newId, player, spend, rngFor } from '../core';
 import { CHAINS_BY_REGION } from '../config/regions';
 import type { ExhibitionOffer, Film, GameState } from '../types';
 import { BAL } from '../config/balance';
 import { bookingLeverage, extendRun, screensOpen } from './distribution';
 import { endPact, pactTerms, signPact } from './agreements';
-import { goDigital } from './ai';
+import { autoRelease, goDigital } from './ai';
 import { absorb } from './budget';
 import { answerCampaign } from './buzz';
 import { answerTalent } from './events';
@@ -31,6 +31,7 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
       // The question may outlive its answer: rights sold in the meantime cannot be sold again.
       if (f!.stage !== 'finished' || f!.deals.length) return;
       if (choice === 'sell') goDigital(s, f!, d.data.unwanted ? 'unwanted' : 'paid');
+      else if (choice === 'theatres') autoRelease(s, s.studios[f!.studioId]!, f!, rngFor(s, 'ai'), true);
       else f!.delegate.release = false;
       return;
     case 'onset':

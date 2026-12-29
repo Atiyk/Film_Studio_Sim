@@ -152,7 +152,9 @@ describe('digital services', () => {
   });
   it('buy one window after a run, out of the library rather than on top of it', () => {
     const s = world('dig');
-    const f = play(s, lab(s, { quality: 84, critics: 90, marketing: 25e6, week: s.week + 6 }));
+    // Services buy films that did well in theatres. One loved film can fall short of that, so it plays them until one has.
+    let f = play(s, lab(s, { quality: 84, critics: 90, marketing: 25e6, week: s.week + 6 }));
+    for (let i = 0; i < 5 && gross(f) < BAL.ancillary.window.gross; i++) f = play(s, lab(s, { quality: 84, critics: 90, marketing: 25e6, week: s.week + 6 }));
     let offers = s.digitalOffers.filter((o) => o.filmId === f.id);
     if (!offers.length) { offerWindow(s, f); offers = s.digitalOffers.filter((o) => o.filmId === f.id); }
     expect(offers.length).toBeGreaterThan(0);

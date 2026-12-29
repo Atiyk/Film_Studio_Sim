@@ -9,8 +9,8 @@ import type { Angle, Campaign, Channel, Deal, Distributor, Film, GameState, Rele
 import { audienceCeiling, SEG_SHARE } from './boxoffice';
 import { effect } from './departments';
 import { inherits, seriesPull } from './series';
-import { resonance } from './response';
-import { roomFor } from './room';
+import { resonance, satisfaction } from './response';
+import { roomFor, sated } from './room';
 import { castFame, genreIdx, productionNeeds, segmentAppeal, spectacleOf, weekMemo } from './filmmath';
 
 // ---------------------------------------------------------------- positioning
@@ -198,13 +198,8 @@ export function eventPower(f: Film): number {
   const big = (1 - Math.exp(-((seen / E.half) ** E.curve))) * clamp(spent / need, 0, 1) ** E.fit;
   return big * clamp((f.craft.total - E.craft) / E.per, -0.6, 1);
 }
-/** How tired this studio's followers are of getting the same film again. Half fades in about seven months. */
-export function repeatDrag(s: GameState, f: Film): number {
-  let n = 0;
-  for (const x of s.studios[f.studioId]!.recent) if (x.genre === f.genre) n += Math.exp((x.week - s.week) / 44) * (x.theme === f.theme ? 1 : 0.4);
-  // A busy studio with many brands is not one voice.
-  return Math.min(2.5, Math.max(0, n - 0.6)) * BAL.marketing.repeat * (s.studios[f.studioId]!.distributorId === null ? 1 : 0.25);
-}
+/** What it costs a film that people have just had one like it, in log-odds of interest. One more is easily forgiven, a third and a fourth are not, and it levels off: some people always want another. */
+export const repeatDrag = (s: GameState, f: Film): number => BAL.marketing.echo.most * (1 - Math.exp(-((sated(s, f) * BAL.marketing.echo.per) ** BAL.marketing.echo.bend)));
 /** Share of aware people who want to see it. Deterministic for a given film and market state. */
 export function interestFor(s: GameState, f: Film, r: number, campaign: Campaign | null = f.campaign): number {
   return clamp(logistic(knownPull(s, f, r, campaign) + resonance(s, f) + noiseN(s.seedNum, f.id, 43, r) * (REGIONS[r]!.domestic ? BAL.marketing.local.home : BAL.marketing.local.abroad)), 0.02, 0.72);
@@ -294,10 +289,12 @@ export const dealFor = (f: Film, r: number): Deal | null => f.deals.find((d) => 
 export function partnerEdge(d: Distributor, f: Film, r: number): number {
   if (d.kind === 'major') return 0;
   let x = 0;
-  if (d.genreBias[genreIdx(f.genre)]! >= 0.5) x += 0.14;
-  if (d.prestigeTaste >= 0.5 && SERIOUS.includes(f.genre) && (f.reception?.critics ?? 0) >= 70) x += 0.14;
-  if (!d.regions.includes(0) && r !== 0) x += 0.12;
-  return Math.min(0.24, x);
+  // The same skill is worth more on a film too small for television. A specialist knows every one of the people who might come.
+  const small = f.scope === 'contained' ? 1.6 : 1;
+  x += clamp((d.genreBias[genreIdx(f.genre)]! - 0.2) / 0.4, 0, 1) * 0.16 * small;
+  if (SERIOUS.includes(f.genre)) x += clamp((d.prestigeTaste - 0.1) / 0.4, 0, 1) * clamp(((f.reception?.critics ?? 0) - 58) / 16, 0, 1) * 0.16 * small;
+  if (!d.regions.includes(0) && r !== 0) x += 0.14;
+  return Math.min(0.36, x);
 }
 /** Extra reach from people the studio has hired to run its own campaigns. */
 export const teamBonus = (s: GameState, studioId: number, r: number) => effect(s, studioId, 'marketing', 'reach') + (REGIONS[r]!.domestic ? 0 : effect(s, studioId, 'international', 'abroad'));
@@ -358,7 +355,7 @@ export function stepCampaign(s: GameState, f: Film): void {
     f.awareness[r] = 1 - (1 - was) * ((1 - after) / (1 - before));
     stepMomentum(s, f, r, f.awareness[r]! - was);
     // Once the film is out, everyone the campaign still reaches is a new possible viewer. By then they can ask a friend whether it is any good.
-    if (f.stage === 'released' && rel.pool[r]) reached(s, f, r, (f.awareness[r]! - was) * clamp(0.55 + (f.reception!.audience - 5.6) * 0.32, 0.3, 1.4) * (1 + Math.max(0, rel.swell[r]!) * BAL.response.sell));
+    if (f.stage === 'released' && rel.pool[r]) reached(s, f, r, (f.awareness[r]! - was) * (0.85 + satisfaction(f) * 0.5) * (1 + Math.max(0, rel.swell[r]!) * BAL.response.sell));
   }
   refreshInterest(s, f);
 }

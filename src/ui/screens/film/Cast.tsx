@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { dismiss } from '../../../engine/commands';
+import { callPromised, dismiss, promisedTo } from '../../../engine/commands';
 import { shootWindow, talentCommitments } from '../../../engine/systems/casting';
 import type { Film, Talent } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
@@ -71,6 +71,7 @@ export function CastTab({ f }: { f: Film }) {
   const director = f.directorId !== null ? s.talent[f.directorId]! : null;
   const [a, b] = shootWindow(f);
   const left = f.people.director + f.people.cast - talentCommitments(f);
+  const promised = promisedTo(s, f);
   const seat = (key: string | number, t: Talent | null, title: string, line: string, fee: number, onCast: () => void, id: number | null, minor = false) => (
     <div key={key} className="item">
       {t ? <Portrait s={s} t={t} size={44} /> : <span className="portrait" style={{ width: 44, height: 44, display: 'grid', placeItems: 'center', background: 'var(--sunken)', color: 'var(--ink-3)' }}><Icon name="talent" /></span>}
@@ -87,6 +88,17 @@ export function CastTab({ f }: { f: Film }) {
     <div className="two">
       <Section title="Director and cast" action={open ? <span className="small dim">Shooting {dateShort(s, a)} to {dateShort(s, b)}</span> : undefined}>
         {early && <div style={{ marginBottom: 12 }}><Note>Nobody signs on to a blank page. Casting opens when the script is finished.</Note></div>}
+        {promised.length > 0 && (
+          <div className="panel rows" style={{ marginBottom: 12 }}>
+            {promised.map((p) => (
+              <div key={p.t.id} className="item">
+                <Portrait s={s} t={p.t} size={44} />
+                <div className="grow"><div className="strong clip">{p.t.name}</div><div className="small dim">Signed for this series. {p.characterId === null ? 'Directs' : `Plays ${p.part}`} for {usd(p.fee)}, as agreed.</div>{p.problem && <div className="small warn">{p.problem}</div>}</div>
+                {!p.problem && <Button small kind="primary" onClick={() => act((g) => callPromised(g, f.id, p.t.id), `${p.t.name} is on board.`)}>Bring back</Button>}
+              </div>
+            ))}
+          </div>
+        )}
         <div className="panel rows">
           {seat('d', director, 'Director', director ? '' : 'Not hired', f.directorFee, () => setJob({ film: f, kind: 'director', role: null }), null)}
           {f.characters.map((c) => seat(c.id, c.actorId !== null ? s.talent[c.actorId]! : null, c.name, c.actorId === null && c.importance === 'minor' ? `${roleLine(c)}. Filled by a day player if left open` : roleLine(c), c.salary, () => setJob({ film: f, kind: 'actor', role: c }), c.id, c.importance === 'minor'))}

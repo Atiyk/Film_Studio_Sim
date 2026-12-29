@@ -29,6 +29,7 @@ test('A: a first romantic comedy, from a blank page to the analysis, saved and r
     await expect(g.main).toContainText('What audiences want');
     await g.button('Generate a concept').click();
     await page.getByLabel('Title', { exact: true }).fill('Second Hand Hearts');
+    await g.button(/^Characters and relationships/).click();
     await g.main.locator('button.item').first().click();
     await g.dialog.getByLabel('Name').fill('Wren Okafor');
     await g.dialog.getByRole('button', { name: 'Done' }).click();
