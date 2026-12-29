@@ -45,3 +45,7 @@ The aim was a game that is easier to start and deeper to stay with: small films 
 | The same | "Until I have to decide" ran past a finished script waiting for a greenlight | It stops there, once |
 | Reading screens | Valentine's Day was suggested to a film nobody had written | Advice starts from the earliest week the film could open |
 | Browser tests | Filters were shown above an empty list in week one | Hidden until there is something to filter |
+| Simulations | A few films made for under $3M passed $1 billion | A small story runs out of new people sooner than a spectacle does |
+| The same | Making one film over and over did better than a varied slate | The third and fourth copy cost much more. One is still easily forgiven |
+| The same | A studio of small horror films earned five times what comedy or drama did for the same money | Fewer people turn out for horror, and its marks are read less kindly |
+| Engine tests | Two tests relied on one film doing well | They play films until one has done what the test needs |

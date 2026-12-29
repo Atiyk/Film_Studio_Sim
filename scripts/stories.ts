@@ -2,7 +2,7 @@
  * Prints the runs of the films that did something unusual, week by week, picked by rule and not by eye:
  * `npx tsx scripts/stories.ts 5 [seed]`. Gross is worldwide, in millions.
  */
-import { filmCost, sum } from '../src/engine/core';
+import { filmCost, filmProfit, sum } from '../src/engine/core';
 import { advanceWeek, newGame } from '../src/engine/game';
 import type { Film } from '../src/engine/types';
 
@@ -17,7 +17,11 @@ const first = (f: Film) => sum(f.release!.weeks[0]!.gross);
 const peak = (f: Film) => f.release!.weeks.reduce((a, w, i, all) => (sum(w.gross) > sum(all[a]!.gross) ? i : a), 0);
 const top = (list: Film[], by: (f: Film) => number) => [...list].sort((a, b) => by(b) - by(a))[0];
 const M = (x: number) => (x / 1e6).toFixed(x < 1e7 ? 1 : 0);
+const middle = (list: Film[]) => [...list].sort((a, b) => filmProfit(a) - filmProfit(b))[Math.floor(list.length / 2)];
+const small = films.filter((f) => made(f) < 5e6);
 const picks: [string, Film | undefined][] = [
+  ['The middle one of the small films that made money', middle(small.filter((f) => filmProfit(f) > 0))],
+  ['The middle one of the small films that lost money', middle(small.filter((f) => filmProfit(f) <= 0))],
   ['Most for its cost, made for under $15M', top(films.filter((f) => made(f) < 15e6), (f) => gross(f) / made(f))],
   ['Most for its cost, $15M to $100M', top(films.filter((f) => made(f) >= 15e6 && made(f) < 100e6), (f) => gross(f) / made(f))],
   ['Biggest of all', top(films, gross)],
@@ -30,6 +34,7 @@ for (const [why, f] of picks) {
   const w = f.release!.weeks;
   console.log(`\n${why}: ${f.title} (${s.studios[f.studioId]!.name}, ${f.genre}, made for $${M(made(f))}M, ${f.reception!.critics}% critics, ${f.reception!.audience.toFixed(1)} audience)`);
   console.log(`  Worldwide $${M(gross(f))}M over ${w.length} weeks. Expected first week $${M(f.expected)}M, took $${M(first(f))}M.${f.moment ? ` ${f.moment.text}` : ''}`);
+  console.log(`  Production, people and rights $${M(filmCost(f))}M, advertising $${M(sum(f.deals.map((d) => d.marketingSpent)) || f.costs.marketing)}M. The studio ${filmProfit(f) >= 0 ? 'made' : 'lost'} $${M(Math.abs(filmProfit(f)))}M.`);
   console.log(`  By week: ${w.map((x) => M(sum(x.gross))).join(' ')}`);
   console.log(`  Screens: ${w.map((x) => sum(x.screens)).join(' ')}`);
 }
