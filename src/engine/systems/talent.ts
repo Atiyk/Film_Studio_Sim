@@ -1,3 +1,4 @@
+import { line } from '../config/lines';
 import { BAL } from '../config/balance';
 import { GENRES, NG } from '../config/genres';
 import { NR, REGIONS, type RegionVec } from '../config/regions';
@@ -163,7 +164,7 @@ export function careerEffects(s: GameState, film: Film): void {
     if (target > t.followers) t.followers = Math.round(t.followers + (target - t.followers) * 0.55);
     if (t.kind === 'actor' && before < 32 && t.fame - before > 14) {
       logTalent(s, t, `Broke out with ${film.title}.`);
-      news(s, { kind: 'breakout', text: `${t.name} is suddenly everywhere after ${film.title}. Offers are piling up.`, filmId: film.id, talentId: t.id, weight: 3 });
+      news(s, { kind: 'breakout', text: line(s, 'breakout', t.id, { name: t.name, film: film.title }), filmId: film.id, talentId: t.id, weight: 3 });
     }
   }
   // Shared success or failure between the people who made it.
@@ -211,7 +212,7 @@ export function yearlyTalent(s: GameState): void {
     if (!busy && rng.chance(chance)) {
       t.retired = s.week;
       logTalent(s, t, `Retired at ${age}.`);
-      if (t.fame > 45) news(s, { kind: 'career', text: `${t.name} is retiring after ${t.films.length || 'a handful of'} films.`, talentId: t.id, weight: 2 });
+      if (t.fame > 45) news(s, { kind: 'career', text: line(s, 'retires', t.id, { name: t.name, n: t.films.length > 1 ? t.films.length : 'a handful of' }), talentId: t.id, weight: 2 });
       continue;
     }
     // Comebacks.
@@ -219,7 +220,7 @@ export function yearlyTalent(s: GameState): void {
       t.form = 0.9;
       t.reputation = r1(Math.min(90, t.reputation + 8));
       logTalent(s, t, 'Returned from the wilderness with new energy.');
-      news(s, { kind: 'career', text: `Casting directors are talking about ${t.name} again. Could be a comeback.`, talentId: t.id, weight: 2 });
+      news(s, { kind: 'career', text: line(s, 'comeback', t.id, { name: t.name }), talentId: t.id, weight: 2 });
     }
     counts[t.kind]++;
   }

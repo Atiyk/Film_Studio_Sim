@@ -1,3 +1,4 @@
+import { delayReasons, line } from '../config/lines';
 import { BAL } from '../config/balance';
 import { GENRE_DEFS } from '../config/genres';
 import { ARCHETYPES, IMPORTANCE, TONE_DEFS } from '../config/story';
@@ -238,7 +239,7 @@ const EVENTS: EventDef[] = [
     run: (s, f, rng) => {
       const { t } = rng.pick(castOf(s, f));
       f.adjust.cast += rng.range(2, 5);
-      incident(s, f, `${t.name} found something extraordinary in the role.`, true);
+      incident(s, f, line(s, 'breakthrough', f.id, { name: t.name }), true);
     },
   },
   {
@@ -273,11 +274,11 @@ const EVENTS: EventDef[] = [
     weight: (s, f) => 1.5 + (f.directorId !== null ? (55 - s.talent[f.directorId]!.skills[3]) / 35 : 0) + (f.scope === 'epic' ? 0.6 : 0),
     run: (s, f, rng) => {
       const weeks = rng.weighted([1, 2, 3, 4], (w) => 5 - w);
-      const why = rng.pick(['Weather', 'A location falling through', 'A set rebuild', 'Technical failures', 'A permit dispute']);
+      const why = rng.pick(delayReasons(f.genre));
       extendShoot(s, f, weeks);
       const cut = absorb(s, f, (f.budget.physical / f.plan.shootWeeks) * weeks * 0.55 * (1 - effect(s, f.studioId, 'production', 'overrun')));
       incident(s, f, `${why} added ${weeks} week${weeks > 1 ? 's' : ''} to the shoot.${cut > 0 ? ' Scenes were cut to stay inside the approved budget.' : ''}`, false);
-      if (weeks >= 3 && f.budget.physical > 40e6) news(s, { kind: 'delay', text: `${f.title} is running ${weeks} weeks behind schedule.`, filmId: f.id, studioId: f.studioId, weight: 1 });
+      if (weeks >= 3 && f.budget.physical > 40e6) news(s, { kind: 'delay', text: line(s, 'late', f.id, { film: f.title, n: weeks }), filmId: f.id, studioId: f.studioId, weight: 1 });
     },
   },
   {
@@ -300,7 +301,7 @@ const EVENTS: EventDef[] = [
         });
       } else {
         const cut = absorb(s, f, cost);
-        incident(s, f, cut > 0 ? 'Scenes were simplified to stay inside the approved budget.' : 'Costs ran over on the main unit.', false);
+        incident(s, f, line(s, cut > 0 ? 'trimmed' : 'over', f.id, {}), false);
       }
     },
   },
@@ -335,7 +336,7 @@ const EVENTS: EventDef[] = [
       const [a, b] = rng.sample(cast, 2);
       bumpRel(s, a!.t.id, b!.t.id, 12);
       f.adjust.cast += 1.5;
-      incident(s, f, `${a!.t.name} and ${b!.t.name} clicked. Their scenes are being expanded.`, true);
+      incident(s, f, line(s, 'spark', f.id, { name: a!.t.name, other: b!.t.name }), true);
     },
   },
   {
@@ -344,7 +345,7 @@ const EVENTS: EventDef[] = [
     run: (s, f, rng) => {
       if (f.directorId === null) return;
       f.adjust.direction += rng.range(2, 5.5);
-      incident(s, f, `${s.talent[f.directorId]!.name} reworked a key sequence, and the footage is remarkable.`, true);
+      incident(s, f, line(s, 'vision', f.id, { name: s.talent[f.directorId]!.name }), true);
     },
   },
 ];

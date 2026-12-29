@@ -1,3 +1,4 @@
+import { line } from '../config/lines';
 import { BAL } from '../config/balance';
 import { GENRE_DEFS } from '../config/genres';
 import { ARCHETYPES, IMPORTANCE, RELATION_TYPES, TRAITS } from '../config/story';
@@ -73,8 +74,13 @@ export function chemistry(s: GameState, a: Talent, b: Talent): number {
   }
   return clamp(base + trait + relValue(s, a.id, b.id) / 170, -1, 1);
 }
-/** Chemistry the player is allowed to know: only pairs who have worked together. */
-export const knownChemistry = (s: GameState, a: Talent, b: Talent): number | null => (relOf(s, a.id, b.id)?.n ? chemistry(s, a, b) : null);
+/** Chemistry the player is allowed to know: pairs who have worked together, or who have read together for this film. */
+export const knownChemistry = (s: GameState, a: Talent, b: Talent, f: Film | null = null): number | null => (relOf(s, a.id, b.id)?.n || (f && (auditioned(s, f, a.id) || auditioned(s, f, b.id))) ? chemistry(s, a, b) : null);
+export const auditioned = (s: GameState, f: Film, talentId: number, characterId: number | null = null): boolean => f.auditions.some((x) => x.talentId === talentId && (characterId === null || x.characterId === characterId) && x.ready <= s.week);
+/** A reading with the director and whoever is already cast: a room, a camera, and their day rate. */
+export const auditionCost = (t: Talent): number => nice(clamp(marketRate(t) * 0.012, 5_000, 90_000));
+/** Past this level of fame people meet, they do not read. */
+export const AUDITION_FAME = 82;
 
 export function compatibility(s: GameState, director: Talent, actor: Talent): number {
   return clamp(noiseN(s.seedNum, director.id, actor.id, 9) * 0.35 + relValue(s, director.id, actor.id) / 90 + (director.skills[2] - 50) / 160, -1, 1);
@@ -310,7 +316,7 @@ export function sign(s: GameState, f: Film, t: Talent, c: Character | null, fee:
   t.lastSalary = Math.round(fee / (c ? IMPORTANCE[c.importance].pay : 1));
   bumpRel(s, t.id, f.studioId, 1.5);
   if (t.fame > 62 && fee > 6e6 && (!c || c.importance === 'lead')) {
-    news(s, { kind: 'deal', text: `${t.name} signs on to ${t.kind === 'director' ? 'direct' : 'star in'} ${f.title} for ${s.studios[f.studioId]!.name}.`, filmId: f.id, talentId: t.id, studioId: f.studioId, weight: 1 });
+    news(s, { kind: 'deal', text: line(s, 'signs', t.id, { name: t.name, job: t.kind === 'director' ? 'direct' : 'star in', film: f.title, studio: s.studios[f.studioId]!.name }), filmId: f.id, talentId: t.id, studioId: f.studioId, weight: 1 });
   }
 }
 /** Removes someone from a film and frees their calendar. */

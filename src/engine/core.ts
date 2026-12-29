@@ -26,7 +26,8 @@ export const regionalScore = (base: number, regional: RegionVec, r: number) => M
 export const isDomestic = (r: number) => REGIONS[r]!.domestic;
 
 export function news(s: GameState, item: Omit<NewsItem, 'id' | 'week'>): void {
-  s.news.push({ id: newId(s), week: s.week, ...item });
+  // A title that ends in a question or an exclamation already closes the sentence.
+  s.news.push({ id: newId(s), week: s.week, ...item, text: item.text.replace(/([?!])\.(?=\s|$)/g, '$1') });
 }
 
 // ---------------------------------------------------------------- relationships
@@ -86,7 +87,7 @@ export function book(s: GameState, studio: Studio, amount: number, label: string
 
 const COST_LABEL: Record<keyof CostSheet, [string, LedgerKind]> = {
   rights: ['Rights', 'rights'],
-  development: ['Script development', 'talent'],
+  development: ['Development', 'talent'],
   talent: ['Talent fees', 'talent'],
   physical: ['Physical production', 'production'],
   post: ['Post-production', 'production'],

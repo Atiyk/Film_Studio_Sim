@@ -1,3 +1,4 @@
+import { line } from '../config/lines';
 import { activeFilms, bumpRel, news, relValue, rngFor, sum } from '../core';
 import { clamp } from '../rng';
 import type { DecisionOption, Film, GameState, Talent } from '../types';
@@ -44,7 +45,7 @@ export function stepWorldEvents(s: GameState): void {
     t.fame = clamp(t.fame + rng.range(0.5, 3), 0, 99);
     logTalent(s, t, 'Went viral.');
     if (f && tie!.phase === 'after') starTrouble(f, 0.05);
-    if (t.fame > 35 || told) news(s, { kind: 'career', text: `A clip of ${t.name} is everywhere this week. Their following is up ${Math.round(gain * 100)}%.`, talentId: t.id, ...link, weight: told ? 2 : 1 });
+    if (t.fame > 35 || told) news(s, { kind: 'career', text: line(s, 'clip', t.id, { name: t.name, n: Math.round(gain * 100) }), talentId: t.id, ...link, weight: told ? 2 : 1 });
   } else if (kind === 'interview') {
     const good = rng.chance(0.4 + t.skills[1] / 250);
     t.reputation = clamp(t.reputation + (good ? 2 : -2.5), 1, 99);
@@ -174,7 +175,7 @@ export function careerNews(s: GameState, f: Film): void {
       d.reputation = clamp(d.reputation - 5, 2, 99);
       d.form = clamp(d.form - 0.3, -1, 1);
       logTalent(s, d, 'Three disappointments in a row.');
-      if (d.fame > 25) news(s, { kind: 'career', text: `Three films, three disappointments. ${d.name} needs a hit.`, talentId: d.id, filmId: f.id, weight: 2 });
+      if (d.fame > 25) news(s, { kind: 'career', text: line(s, 'slump', d.id, { name: d.name }), talentId: d.id, filmId: f.id, weight: 2 });
     }
   }
   if (f.franchiseId) {

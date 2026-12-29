@@ -114,7 +114,7 @@ export function postmortem(s: GameState, f: Film): Postmortem {
   const mult = gross / Math.max(1, reportedBudget(s, f));
   if (f.stage === 'library' || w.length > 4) {
     if (mult >= 4) reasons.push({ good: true, text: `It took ${mult.toFixed(1)} times what it cost to make.`, k: 0.7 });
-    else if (mult < 1.6) reasons.push({ good: false, text: `It cost too much for its audience. Gross was ${mult.toFixed(1)} times the production budget, and about 2.5 is needed.`, k: 0.75 });
+    else if (mult < 1.6) reasons.push({ good: false, text: 'It cost a lot to make for the size of audience it found.', k: 0.75 });
     if (f.studioId === s.playerId && f.costs.marketing > cost * 0.5 && filmProfit(f) < 0) reasons.push({ good: false, text: 'More than half of what you spent went on marketing and release.', k: 0.45 });
   }
   if (sum(f.gross.slice(1)) > gross * 0.7 && gross > 5e6) reasons.push({ good: true, text: 'Most of its audience was abroad.', k: 0.3 });

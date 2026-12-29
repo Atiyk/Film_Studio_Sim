@@ -1,8 +1,9 @@
+import { line } from './config/lines';
 import { carried } from './insight/accounts';
 import { knownFor } from './insight/studio';
 import { BAL } from './config/balance';
 import { weekOfYear } from './config/calendar';
-import { NG } from './config/genres';
+import { GENRE_DEFS, NG } from './config/genres';
 import { INDIE_SEEDS, STUDIO_SEEDS } from './config/studios';
 import { activeFilms, book, calendarYear, creditLimit, news, newId, rngFor, spendable, sum, vec, yearName } from './core';
 import { autoBeats } from './systems/beats';
@@ -14,11 +15,12 @@ import { makeStudio } from './gen/world';
 import { clamp } from './rng';
 import type { Film, GameState, Studio } from './types';
 import { autoRelease, castStep, hireWriter, prepareRelease, stepStudio } from './systems/ai';
+import { stepCourtship } from './systems/courtship';
 import { stepAgreements } from './systems/agreements';
 import { ceremony, nominate, SHOWS } from './systems/awards';
 import { campaignEvents } from './systems/buzz';
 import { openPools, runBoxOffice } from './systems/boxoffice';
-import { announce, bidsFor, refreshOffer, reviewRuns } from './systems/distribution';
+import { announce, bidsFor, isTentpole, refreshOffer, reviewRuns } from './systems/distribution';
 import { genreIdx, memoWeek } from './systems/filmmath';
 import { stepWorldEvents } from './systems/events';
 import { stepFranchises } from './systems/franchise';
@@ -39,7 +41,7 @@ import { currentForecast, noteForecast, track } from './systems/tracking';
 import { applyDecision, extensionAsk } from './systems/decisions';
 
 export interface Stop {
-  kind: 'production' | 'reviews' | 'offers' | 'release' | 'run' | 'awards' | 'money' | 'decision' | 'offer' | 'expiring' | 'over';
+  kind: 'production' | 'reviews' | 'talent' | 'offers' | 'release' | 'run' | 'awards' | 'money' | 'decision' | 'offer' | 'expiring' | 'over';
   text: string;
   filmId?: number;
 }
@@ -69,6 +71,7 @@ function runWeek(s: GameState): TickReport {
   const rng = rngFor(s, 'ai');
   for (const st of rng.shuffle(Object.values(s.studios).filter((x) => x.ai && x.closed === null))) stepStudio(s, st);
   if (me) delegateWork(s, me);
+  for (const x of stepCourtship(s)) stop({ kind: 'talent', text: x.text, filmId: x.filmId });
 
   stepWorldEvents(s);
   stepAgreements(s);
@@ -108,7 +111,7 @@ function runWeek(s: GameState): TickReport {
     }
     else if (s.week >= f.release.week - 3 && f.studioId !== s.playerId) {
       announce(s, f, s.week + f.weeksLeft + 14);
-      if (f.budget.physical > 40e6) news(s, { kind: 'delay', text: `${f.title} will not make its date and has been pushed back.`, filmId: f.id, studioId: f.studioId, weight: 2 });
+      if (f.budget.physical > 40e6) news(s, { kind: 'delay', text: line(s, 'pushed', f.id, { film: f.title, studio: s.studios[f.studioId]!.name }), filmId: f.id, studioId: f.studioId, weight: 2 });
     }
   }
 
@@ -183,6 +186,7 @@ function open(s: GameState, f: Film, stop: (x: Stop) => void): void {
   openPools(s, f);
   noteSupply(s, f);
   f.stage = 'released';
+  if (f.studioId !== s.playerId && isTentpole(s, f)) news(s, { kind: 'release', text: line(s, 'tentpole', f.id, { film: f.title, studio: s.studios[f.studioId]!.name, kind: GENRE_DEFS[f.genre].label.toLowerCase() }), filmId: f.id, studioId: f.studioId, weight: 2 });
   // A new chapter sends people back to the old ones, as long as they have heard of it.
   const fr = f.franchiseId === null ? undefined : s.franchises[f.franchiseId];
   if (fr) for (const id of fr.films) if (id !== f.id && s.films[id]?.stage === 'library') catalogueLift(s.films[id]!, 0.02 + (fr.hype / 100) * 0.08);
@@ -333,6 +337,7 @@ function openRivalArm(s: GameState, st: Studio): void {
 }
 /** Keeps saves from growing without bound while preserving every film's public record. */
 function prune(s: GameState): void {
+  for (const k in s.dateNotices) if (s.week - s.dateNotices[k]! > 26) delete s.dateNotices[k];
   for (const [k, r] of Object.entries(s.relations)) {
     const [a, b] = k.split('|').map(Number) as [number, number];
     const gone = (id: number) => id > 0 && s.talent[id] !== undefined && s.talent[id]!.retired !== null;

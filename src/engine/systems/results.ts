@@ -1,3 +1,4 @@
+import { line, type LineKey } from '../config/lines';
 import { BAL } from '../config/balance';
 import { NG } from '../config/genres';
 import { CHAINS_BY_REGION, NR, REGIONS } from '../config/regions';
@@ -21,11 +22,12 @@ export function openingNews(s: GameState, f: Film): void {
   const expected = f.expected;
   const ratio = expected > 0 ? sum(wk.gross) / expected : 1;
   const base = { filmId: f.id, studioId: st.id };
-  if (wk.rank === 1 && rel.openingWeekend > 90e6) news(s, { kind: 'record', text: `${f.title} opens to ${money(rel.openingWeekend)} in North America.`, ...base, weight: 3 });
-  else if (ratio > 1.7 && rel.openingWeekend > 3e6) news(s, { kind: 'hit', text: `Nobody saw it coming: ${f.title} opens far above expectations with ${money(rel.openingWeekend)}.`, ...base, weight: 3 });
-  else if (ratio < 0.5 && filmCost(f) + sum(f.deals.map((d) => d.marketingSpent)) > 60e6) news(s, { kind: 'flop', text: `${f.title} stumbles out of the gate with ${money(rel.openingWeekend)}.`, ...base, weight: 3 });
-  else if (perScreen > 14_000 && domestic(wk.screens) < 1200) news(s, { kind: 'hit', text: `${f.title} is selling out its ${domestic(wk.screens)} screens. Circuits are calling about an expansion.`, ...base, weight: 2 });
-  else if (st.isPlayer) news(s, { kind: 'release', text: `${f.title} opens with ${money(sum(wk.gross))} worldwide in its first week.`, ...base, weight: 1 });
+  const say = (key: LineKey) => line(s, key, f.id, { film: f.title, studio: st.name, money: money(rel.openingWeekend), n: domestic(wk.screens).toLocaleString('en-US') });
+  if (wk.rank === 1 && rel.openingWeekend > 90e6) news(s, { kind: 'record', text: say('opensBig'), ...base, weight: 3 });
+  else if (ratio > 1.7 && rel.openingWeekend > 3e6) news(s, { kind: 'hit', text: say('surprise'), ...base, weight: 3 });
+  else if (ratio < 0.5 && filmCost(f) + sum(f.deals.map((d) => d.marketingSpent)) > 60e6) news(s, { kind: 'flop', text: say('stumbles'), ...base, weight: 3 });
+  else if (perScreen > 14_000 && domestic(wk.screens) < 1200) news(s, { kind: 'hit', text: say('soldOut'), ...base, weight: 2 });
+  else if (st.isPlayer) news(s, { kind: 'release', text: line(s, 'firstWeek', f.id, { film: f.title, money: money(sum(wk.gross)) }), ...base, weight: 1 });
 }
 
 export function studioResult(s: GameState, f: Film): void {
@@ -164,11 +166,12 @@ export function closeRun(s: GameState, f: Film): void {
   toLibrary(s, f);
   const net = filmProfit(f) + f.library!.total;
   const base = { filmId: f.id, studioId: st.id };
-  if (net > 80e6 || (gross > all * 6 && gross > 15e6)) news(s, { kind: 'hit', text: `${f.title} ends its run at ${money(gross)} worldwide, a triumph for ${st.name}.`, ...base, weight: 2 });
-  else if (net < -45e6) news(s, { kind: 'flop', text: `${f.title} leaves theatres at ${money(gross)} worldwide. ${st.name} will be paying for it for a while.`, ...base, weight: 2 });
+  const end = { film: f.title, studio: st.name, money: money(gross) };
+  if (net > 80e6 || (gross > all * 6 && gross > 15e6)) news(s, { kind: 'hit', text: line(s, 'triumph', f.id, end), ...base, weight: 2 });
+  else if (net < -45e6) news(s, { kind: 'flop', text: line(s, 'disappoints', f.id, end), ...base, weight: 2 });
   if (domestic(f.gross) > 1e6 && international(f.gross) > domestic(f.gross) * 3 && gross > 20e6) {
     const r = f.gross.indexOf(Math.max(...f.gross));
-    news(s, { kind: 'hit', text: `${f.title} found its real audience in ${REGIONS[r]!.name}, which supplied ${Math.round((f.gross[r]! / gross) * 100)}% of its gross.`, ...base, weight: 1 });
+    news(s, { kind: 'hit', text: line(s, 'abroad', f.id, { film: f.title, region: REGIONS[r]!.name, n: Math.round((f.gross[r]! / gross) * 100) }), ...base, weight: 1 });
   }
   careerNews(s, f);
   // Rival studios turn their own successes into series.

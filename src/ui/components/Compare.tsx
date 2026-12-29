@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { toggleShortlist } from '../../engine/commands';
 import { GENRE_DEFS, GENRES, genreIndex } from '../../engine/config/genres';
 import { TRAITS } from '../../engine/config/story';
+import { careerPhase } from '../../engine/insight/careers';
 import { career } from '../../engine/insight/people';
+import { partnersOf } from '../../engine/systems/partners';
 import { compatibility } from '../../engine/systems/casting';
 import { dateShort, short, usd } from '../format';
 import { relationWord } from '../lib';
@@ -29,7 +31,10 @@ export function CompareSheet({ rows, job, onPick, onClose }: { rows: Row[]; job:
   const done = new Map(rows.map((r) => [r.t.id, career(s, r.t)]));
   const c = (r: Row) => done.get(r.t.id)!;
   const n = (get: (r: Row) => number): Pick<Line, 'show' | 'best'> => ({ show: (r) => Math.round(get(r)), best: get });
+  const crew = job ? [job.film.directorId, job.film.script.writerId, ...job.film.characters.map((x) => x.actorId)] : null;
+  const teams = new Map(rows.map((r) => [r.t.id, partnersOf(s, r.t.id).filter((p) => s.talent[p.id] && (!crew || crew.includes(p.id))).slice(0, 2).map((p) => s.talent[p.id]!.name)]));
   const lines: Line[] = [
+    { label: 'Career', show: (r) => careerPhase(s, r.t).label },
     ...(job ? [{ label: job.role ? 'Role fit' : 'Suits this film', ...n((r) => r.fit ?? 0) }] : []),
     { label: 'Commercial appeal', ...n((r) => r.t.fame) },
     { label: job ? 'Asking' : 'Usual fee', show: (r) => usd(r.ask), best: (r) => -r.ask },
@@ -42,6 +47,7 @@ export function CompareSheet({ rows, job, onPick, onClose }: { rows: Row[]; job:
     { label: 'Age', show: (r) => r.age },
     { label: 'With your studio', show: (r) => relationWord(r.rel), best: (r) => Math.round(r.rel / 10) },
     ...(director && kind === 'actor' ? [{ label: `With ${director.name}`, show: (r: Row) => { const x = compatibility(s, director, r.t); return x > 0.25 ? 'Good match' : x < -0.25 ? 'May clash' : 'No strong signs'; } }] : []),
+    ...([...teams.values()].some((x) => x.length) ? [{ label: crew ? 'Regular team here' : 'Regular team with', show: (r: Row) => teams.get(r.t.id)!.join(', ') || 'Nobody' }] : []),
     { label: 'Films released', show: (r) => c(r).films.length },
     { label: 'Best gross', show: (r) => (c(r).best ? usd(c(r).best!.gross.reduce((a, b) => a + b, 0)) : 'None'), best: (r) => (c(r).best ? c(r).best!.gross.reduce((a, b) => a + b, 0) : 0) },
     { label: 'Critics, on average', show: (r) => (c(r).critics === null ? 'None' : `${Math.round(c(r).critics!)}%`), best: (r) => c(r).critics ?? 0 },

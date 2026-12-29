@@ -1,3 +1,4 @@
+import { line } from '../config/lines';
 import { BAL } from '../config/balance';
 import { GENRE_DEFS, GENRES, type Genre } from '../config/genres';
 import { REGIONS } from '../config/regions';
@@ -67,7 +68,7 @@ export function originate(s: GameState, st: Studio): Film | null {
     if (planned) c.title = planned.title;
     f = createFilm(s, st.id, c);
     if (planned) linkChapter(planned, f);
-    if (series.popularity > 45) news(s, { kind: 'franchise', text: `${st.name} is developing ${f.title}.`, filmId: f.id, studioId: st.id, franchiseId: series.id, weight: 1 });
+    if (series.popularity > 45) news(s, { kind: 'franchise', text: line(s, 'sequel', f.id, { film: f.title, studio: st.name }), filmId: f.id, studioId: st.id, franchiseId: series.id, weight: 1 });
   } else {
     const g = chooseGenre(s, st, rng);
     const props = availableProperties(s).filter((p) => p.genre === g && p.ask < total * 0.12);
@@ -178,7 +179,7 @@ function packageAi(s: GameState, st: Studio, f: Film, rng: Rng): void {
     if (f.budget.physical > 30e6 || f.franchiseId) {
       const done = f.plan.start + f.plan.shootWeeks + f.plan.postWeeks;
       announce(s, f, pickReleaseWeek(s, f, done + 8, 22, st.ai!.skill, rng));
-      if (f.budget.physical > 90e6) news(s, { kind: 'release', text: `${st.name} plants a flag: ${f.title} is dated.`, filmId: f.id, studioId: st.id, weight: 1 });
+      if (f.budget.physical > 90e6) news(s, { kind: 'release', text: line(s, 'dated', f.id, { film: f.title, studio: st.name }), filmId: f.id, studioId: st.id, weight: 1 });
     }
   } else if (age > 85) cancelFilm(s, f);
 }

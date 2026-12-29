@@ -18,7 +18,7 @@ import { loanTerms, repay, takeLoan } from './systems/loans';
 import { lowerLevel, nextLevel, payFee, setLevel } from './systems/departments';
 import { ARM_LEVEL, DEPARTMENTS, LEVEL_NAMES } from './config/departments';
 import { initialsOf } from './gen/world';
-import { backendDiscount, interest, isFree, makeOffer, MAX_BACKEND, negotiationOf, nice, openNegotiation, release, shareFits, shootPeople, shootWindow, sign, talentCommitments } from './systems/casting';
+import { AUDITION_FAME, auditionCost, backendDiscount, interest, isFree, makeOffer, MAX_BACKEND, negotiationOf, nice, openNegotiation, release, shareFits, shootPeople, shootWindow, sign, talentCommitments } from './systems/casting';
 import { endPact, heldElsewhere, pactFee, pactInterest, type PactExtras, type PactKind, pactOf, pactTerms, type PactTerms, signPact } from './systems/agreements';
 import { addMoney } from './systems/buzz';
 import { allocate, applyBudget, approveMore, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, budgetTotal, exposure, type FullBudget, MIN_BUDGET, usualBudget } from './systems/budget';
@@ -256,6 +256,26 @@ export function offer(s: GameState, filmId: number, talentId: number, characterI
     }
   }
   return ok({ accepted, negotiation: n });
+}
+/** A paid reading for one part. It says how they play it with the people already cast, a week from now. It commits nobody. */
+export function holdAudition(s: GameState, filmId: number, talentId: number, characterId: number): Result<number> {
+  const f = mine(s, filmId);
+  const t = s.talent[talentId];
+  const c = f.characters.find((x) => x.id === characterId);
+  if (!t || t.kind !== 'actor' || !c) return no('Only actors read for a part.');
+  const err = blocked(s, f, t, c);
+  if (err) return no(err);
+  if (c.importance === 'minor') return no('Small parts are cast without a reading.');
+  if (f.auditions.some((x) => x.talentId === t.id && x.characterId === c.id)) return no(`${t.name} has already read for this part.`);
+  if (t.fame >= AUDITION_FAME) return no(`${t.name} does not audition. Their films speak for them.`);
+  if (negotiationOf(s, f.id, t.id)?.status === 'dead' || !interest(s, t, f, player(s), c).willing) return no(`${t.name} is not interested in this one.`);
+  if (f.auditions.filter((x) => x.ready > s.week).length >= 6) return no('Six readings a week is all the casting room can hold.');
+  const cost = auditionCost(t);
+  if (!affordable(s, cost)) return broke(s, cost);
+  if (f.stage === 'preproduction' && cost > exposure(f).room) return no(`Only ${usd(exposure(f).room)} is left in the approved budget.`);
+  spend(s, f, 'development', cost);
+  f.auditions.push({ characterId: c.id, talentId: t.id, ready: s.week + 1 });
+  return ok(cost);
 }
 /** Promises someone a share of the studio's profit on this film. It lowers what they ask for up front. Only while nothing is signed. */
 export function setBackend(s: GameState, filmId: number, talentId: number, pct: number): Result {

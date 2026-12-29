@@ -1,3 +1,4 @@
+import { line } from '../config/lines';
 import { CHANNELS, CHANNEL_IDS } from '../config/marketing';
 import { REGIONS } from '../config/regions';
 import { news, rngFor, spend, spendable, sum } from '../core';
@@ -55,7 +56,7 @@ export function campaignEvents(s: GameState, f: Film): void {
       { id: 'push', label: `Add ${money(push)} this week`, detail: 'Buys more awareness than the same money would next month.' },
       { id: 'ride', label: 'Let it run', detail: 'Enjoy the lift at no cost.' },
     ], 'ride', { push, k: 1 });
-    else if (!player && s.studios[f.studioId]!.ai && f.budget.physical > 40e6) news(s, { kind: 'hit', text: `The first trailer for ${f.title} is being shared everywhere.`, filmId: f.id, studioId: f.studioId, weight: 1 });
+    else if (!player && s.studios[f.studioId]!.ai && f.budget.physical > 40e6) news(s, { kind: 'hit', text: line(s, 'trailerLoved', f.id, { film: f.title }), filmId: f.id, studioId: f.studioId, weight: 1 });
   } else if (kind === 'trailer') {
     const hit = -rng.range(0.07, 0.17);
     addBuzz(f, hit);

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { careerPhase, highlights } from '../../engine/insight/careers';
 import { career } from '../../engine/insight/people';
 import { PACT_DEFS, pactOf } from '../../engine/systems/agreements';
 import { showName } from '../../engine/systems/awards';
@@ -41,6 +42,8 @@ export function Person({ t }: { t: Talent }) {
   const tie = tieOf(s, t);
   const [deal, setDeal] = useState(false);
   const team = new Set(partnersOf(s, t.id).map((p) => p.id));
+  const phase = careerPhase(s, t);
+  const best = highlights(s, t);
   const drift = t.skills.map((x, i) => x - t.prev[i]!);
   return (
     <>
@@ -50,6 +53,7 @@ export function Person({ t }: { t: Talent }) {
         <div className="stack s8 grow">
           <h1>{t.name}</h1>
           <p className="dim">{KIND_NAME[t.kind][0]}, {ageOf(s, t)}. {t.debut < 0 ? 'Working since before Year 1.' : `Working since ${yearAt(s, t.debut)}.`}{t.retired !== null && ` Retired in ${yearAt(s, t.retired)}.`}</p>
+          {t.retired === null && <p><span className="tag">{phase.label}</span> <span className="dim">{phase.why}</span></p>}
           <p>{t.traits.map((x) => TRAITS[x].label).join(', ')}</p>
         </div>
         <StarButton id={t.id} name={t.name} />
@@ -66,6 +70,7 @@ export function Person({ t }: { t: Talent }) {
               </div>
             </Section>
           )}
+          {best.length > 0 && <Section title="Highlights"><ul className="panel rows">{best.map((h) => <li key={h.text}><a className="item" style={{ minHeight: 44 }} href={h.film ? href('film', h.film.id) : href('person', h.other!)}><span className="grow">{h.text}</span><Icon name="right" size={16} /></a></li>)}</ul></Section>}
           <Section title="Films">
             <div className="panel">
               {films.length ? (

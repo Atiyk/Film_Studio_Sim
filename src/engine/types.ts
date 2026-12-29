@@ -720,8 +720,8 @@ export interface Negotiation {
   status: 'open' | 'signed' | 'dead';
   log: NegotiationEntry[];
   week: number;
-  /** Another studio's real project that wants the same person, and what it is offering. */
-  rival: { studioId: number; filmId: number; offer: number; start: number; seen: number } | null;
+  /** Another studio's real film that wants the same person over the same dates. They choose in the week of `until`. */
+  rival: { studioId: number; filmId: number; characterId: number | null; offer: number; since: number; until: number } | null;
 }
 
 export type NewsKind = 'hit' | 'flop' | 'breakout' | 'deal' | 'release' | 'delay' | 'trend' | 'trouble' | 'franchise' | 'award' | 'distress' | 'career' | 'record' | 'studio' | 'dates';

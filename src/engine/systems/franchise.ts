@@ -1,3 +1,4 @@
+import { line } from '../config/lines';
 import { BAL } from '../config/balance';
 import { STRUCTURES } from '../config/story';
 import { activeFilms, isPublic, news, newId, rngFor, sum } from '../core';
@@ -101,7 +102,7 @@ export function franchiseResult(s: GameState, f: Film): void {
   }
   fr.lastRelease = f.release!.week;
   if (f.mode === 'finale') fr.concluded = true;
-  if (fr.fatigue > 62) news(s, { kind: 'franchise', text: `Audiences are tiring of ${fr.name}. The latest chapter landed with a shrug.`, franchiseId: fr.id, filmId: f.id, weight: 2 });
+  if (fr.fatigue > 62) news(s, { kind: 'franchise', text: line(s, 'worn', fr.id, { name: fr.name }), franchiseId: fr.id, filmId: f.id, weight: 2 });
 }
 
 /**

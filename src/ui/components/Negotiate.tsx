@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { approach, offer, setBackend, setShootDate } from '../../engine/commands';
+import { approach, holdAudition, offer, setBackend, setShootDate } from '../../engine/commands';
 import { backendShare, player, relValue, spendable } from '../../engine/core';
 import { pactFee } from '../../engine/systems/agreements';
-import { backendPct, MAX_BACKEND, knownChemistry, compatibility, shootWindow, talentCommitments } from '../../engine/systems/casting';
+import { careerPhase } from '../../engine/insight/careers';
+import { AUDITION_FAME, auditionCost, backendPct, MAX_BACKEND, knownChemistry, compatibility, shootWindow, talentCommitments } from '../../engine/systems/casting';
 import { genreIndex, GENRE_DEFS } from '../../engine/config/genres';
 import { TRAITS } from '../../engine/config/story';
 import { partnersOf } from '../../engine/systems/partners';
@@ -11,7 +12,7 @@ import { dateShort, exact, pct, plural, usd, weeks } from '../format';
 import { relationWord } from '../lib';
 import { href } from '../router';
 import { act, useGame } from '../store';
-import { describeRow, type Job, SKILLS } from '../talentTools';
+import { describeRow, type Job, reading, SKILLS } from '../talentTools';
 import type { Talent } from '../../engine/types';
 import { StarButton } from './Compare';
 import { Icon } from './Icon';
@@ -31,7 +32,7 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
   const [a, b] = shootWindow(f);
   const director = f.directorId !== null ? s.talent[f.directorId]! : null;
   const costars = f.characters.filter((c) => c.actorId !== null && c.actorId !== t.id && c.importance !== 'minor').map((c) => s.talent[c.actorId!]!);
-  const known = costars.map((x) => ({ x, c: knownChemistry(s, t, x) })).filter((x) => x.c !== null);
+  const known = costars.map((x) => ({ x, c: knownChemistry(s, t, x, f) })).filter((x) => x.c !== null);
   const here = [f.directorId, f.script.writerId, ...f.characters.map((c) => c.actorId)];
   const team = partnersOf(s, t.id).filter((p) => here.includes(p.id)).map((p) => s.talent[p.id]).filter(Boolean);
   const send = () => {
@@ -41,6 +42,10 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
     if (x.value.accepted) onSigned();
   };
   const cash = spendable(s, player(s));
+  const phase = careerPhase(s, t);
+  const rival = n?.rival ?? null;
+  const test = role && t.kind === 'actor' ? f.auditions.find((x) => x.talentId === t.id && x.characterId === role.id) : undefined;
+  const result = role && test ? reading(s, f, t, role) : [];
   return (
     <Sheet title={role ? `${role.name}: ${t.name}` : t.name} onClose={onClose} footer={open ? (
       <div className="stack s8">
@@ -53,6 +58,7 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
           <Portrait s={s} t={t} size={72} />
           <div className="grow">
             <Facts items={[[t.kind === 'actor' ? 'Role fit' : 'Suits this film', row.fit ? Math.round(row.fit) : 'None'], ['Fame', Math.round(t.fame)], ['Age', row.age]]} />
+            <p className="small dim">{phase.label}. {phase.why}</p>
             <a className="link small" href={href('person', t.id)}>Full profile</a>
           </div>
           <StarButton id={t.id} name={t.name} />
@@ -61,6 +67,7 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
         {!r.ok && !row.free && t.kind !== 'writer' && row.freeFrom - s.week <= 156 && <div className="stack s4"><div><Button icon="calendar" onClick={() => act((g) => setShootDate(g, f.id, row.freeFrom), `Shooting now starts ${dateShort(s, row.freeFrom)}.`)}>Move the shoot to {dateShort(s, row.freeFrom)}</Button></div><span className="small dim">Works only if everyone already signed is free then too.</span></div>}
         {r.ok && n?.status === 'dead' && <Note tone="bad">Talks broke down. {t.name} will not discuss this film again.</Note>}
         {r.ok && !r.value.willing && n?.status !== 'dead' && <Note tone="warn">{t.name} is not interested in this one.</Note>}
+        {open && rival && s.films[rival.filmId] && <Note tone="warn">{s.studios[rival.studioId]!.name} wants {t.name} for <a href={href('film', rival.filmId)}>{s.films[rival.filmId]!.title}</a> over the same dates, at about {usd(rival.offer)}. They will choose {rival.until <= s.week ? 'this week' : `by ${dateShort(s, rival.until)}`}.</Note>}
         {open && (
           <div className="stack">
             <div className="row between base"><span className="dim">{n.attempts ? 'Now asking' : 'Asking'}</span><b style={{ font: '700 30px/1 var(--head)' }} className="num">{usd(n.ask)}</b></div>
@@ -77,6 +84,14 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
             <p className="small dim">{t.kind === 'writer' ? `Paid now. A draft takes about ${weeks(writingWeeks(f, t))}.` : `Holds them ${dateShort(s, a)} to ${dateShort(s, b)}. Paid during the shoot.`}</p>
           </div>
         )}
+        {role && open && role.importance !== 'minor' && t.fame < AUDITION_FAME && !test && (
+          <div className="row between top" style={{ gap: 14 }}>
+            <p className="small dim grow">A reading shows how they play {role.name}{costars.length ? ` opposite ${costars.length === 1 ? costars[0]!.name : 'the cast you have'}` : ''}. The result comes next week.</p>
+            <Button small onClick={() => act((g) => holdAudition(g, f.id, t.id, role.id), `${t.name} will read for ${role.name}.`)}>Audition, {usd(auditionCost(t))}</Button>
+          </div>
+        )}
+        {test && result.length === 0 && <Note>The reading for {role!.name} is booked. You will know next week.</Note>}
+        {result.length > 0 && <div className="stack s4"><h3>The reading</h3><ul className="stack s4">{result.map((x) => <li key={x.text} className="row s6"><span className={x.good === null ? 'dimmer' : x.good ? 'good' : 'bad'}><Icon name={x.good === null ? 'minus' : x.good ? 'check' : 'close'} size={16} /></span>{x.text}</li>)}</ul></div>}
         {r.ok && r.value.reasons.length > 0 && (
           <ul className="stack s4">{r.value.reasons.map((x) => <li key={x.text} className="row s6"><span className={x.good ? 'good' : 'bad'}><Icon name={x.good ? 'check' : 'close'} size={16} /></span>{x.text}</li>)}</ul>
         )}

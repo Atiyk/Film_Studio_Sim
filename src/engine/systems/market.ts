@@ -1,3 +1,4 @@
+import { line } from '../config/lines';
 import { BAL } from '../config/balance';
 import { comboDemand, GENRE_DEMAND, genreRegion, THEME_DEMAND } from '../config/demand';
 import { type Genre, GENRES, GENRE_DEFS, NG } from '../config/genres';
@@ -81,7 +82,7 @@ function reportTrends(s: GameState): void {
     m.told[g] = s.week;
     const label = GENRE_DEFS[GENRES[g]!].label;
     const tired = fatigueOf(s, g) > 0.06;
-    news(s, { kind: 'trend', text: move > 0 ? `${label} has been gaining ground for a year.` : tired ? `${label} is wearing thin after a crowded year.` : `Audiences are slowly drifting away from ${label.toLowerCase()}.`, weight: 2 });
+    news(s, { kind: 'trend', text: line(s, move > 0 ? 'up' : tired ? 'tired' : 'down', g, { kind: label.toLowerCase() }), weight: 2 });
   }
 }
 
