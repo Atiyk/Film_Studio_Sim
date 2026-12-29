@@ -24,7 +24,7 @@ export function honoursOf(s: GameState, who: { talentId: number } | { studioId: 
   }
   return list.reverse();
 }
-export interface AwardRecordLine { text: string; filmId?: number; talentId?: number }
+export interface AwardRecordLine { text: string; filmId?: number; talentId?: number; studioId?: number }
 /** Who holds what, across every ceremony held in this game. Empty until there has been more than one to compare. */
 export function awardRecords(s: GameState): AwardRecordLine[] {
   const held = s.awards.filter((r) => r.categories.some((c) => c.winner >= 0));
@@ -64,6 +64,6 @@ export function awardRecords(s: GameState): AwardRecordLine[] {
     if (s.talent[Number(id)]) out.push({ text: `${s.talent[Number(id)]!.name} has won ${name} at the ${showName(show as AwardShow)} ${r[1] === 2 ? 'twice' : `${r[1]} times`}.`, talentId: Number(id) });
   }
   const m = top(maker, 3);
-  if (m) out.push({ text: `Most wins by a studio: ${s.studios[m[0]]!.name}, ${m[1]}.` });
+  if (m) out.push({ text: `Most wins by a studio: ${s.studios[m[0]]!.name}, ${m[1]}.`, studioId: m[0] });
   return out;
 }

@@ -52,7 +52,7 @@ function chance(s: GameState, f: Film, age: number): Moment | null {
     topic: (['documentary', 'drama', 'thriller'].includes(f.genre) ? 1 : 0.2) * clamp((rec.critics - 62) / 25, 0, 1) * 0.7,
   };
   const total = sum(Object.values(w));
-  if (u(1) >= 0.0125 * total * (0.35 + liked) * (0.3 + crowd)) return null;
+  if (u(1) >= 0.0085 * total * (0.35 + liked) * (0.3 + crowd)) return null;
   let pick = u(2) * total;
   const kind = (Object.keys(w) as Moment['kind'][]).find((k) => (pick -= w[k]) <= 0) ?? 'craze';
   let region: number | null = null;
@@ -64,7 +64,7 @@ function chance(s: GameState, f: Film, age: number): Moment | null {
     region = from[Math.floor(u(3) * from.length)]!;
   }
   // Most are a good week. A few are the story of the year.
-  const strength = Math.round(clamp(0.028 * Math.exp(u(4) ** 2 * 2.1) * (kind === 'sleeper' ? 1.35 : 1), 0.02, 0.24) * (region === null ? 1 : 1.5) * 1000) / 1000;
+  const strength = Math.round(clamp(0.032 * Math.exp(u(4) ** 2 * 2.1) * (kind === 'sleeper' ? 1.35 : 1), 0.02, 0.26) * (region === null ? 1 : 1.5) * 1000) / 1000;
   const text = line(s, `moment_${kind}`, f.id, { film: f.title, name: best?.t.name ?? f.title, region: region === null ? '' : REGIONS[region]!.name, theme: THEME_DEFS[f.theme]!.label.toLowerCase() });
   return { kind, week: s.week, until: s.week + 2 + Math.floor(u(5) * 4), strength, region, text };
 }

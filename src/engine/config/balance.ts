@@ -217,9 +217,10 @@ export const BAL = {
     spreads: 2.2,
     /**
      * What it is worth to give people a kind of film they have been missing. `memory`: weeks in which two thirds of a film's effect on the
-     * appetite for its own kind wears off. `usual`: what each genre's audience is normally given. `gain`: the most a gap adds to a film's audience.
+     * appetite for its own kind wears off. `usual`: what each genre's audience is normally given. `gain`: the most a gap adds to a film's audience. `pull`: how
+     * much keener those people also are, as a share of the same gap.
      */
-    room: { memory: 34, usual: [2.2, 2.6, 2.6, 1.6, 2.2, 2.6, 0.9, 0.6], gain: { contained: 0.5, moderate: 0.4, epic: 0.14 } },
+    room: { memory: 34, usual: [2.2, 2.6, 2.6, 1.6, 2.2, 2.6, 0.9, 0.6], gain: { contained: 0.5, moderate: 0.4, epic: 0.14 }, pull: 0.9 },
     /** Share of a region's screens at which most willing viewers have a convenient showing. */
     accessK: 0.03,
     /** Direct and general substitution between films. */

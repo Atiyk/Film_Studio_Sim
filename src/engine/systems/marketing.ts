@@ -10,6 +10,7 @@ import { audienceCeiling, SEG_SHARE } from './boxoffice';
 import { effect } from './departments';
 import { inherits, seriesPull } from './series';
 import { resonance } from './response';
+import { roomFor } from './room';
 import { castFame, genreIdx, productionNeeds, segmentAppeal, spectacleOf, weekMemo } from './filmmath';
 
 // ---------------------------------------------------------------- positioning
@@ -241,6 +242,8 @@ export function knownPull(s: GameState, f: Film, r: number, campaign: Campaign |
   x += star * 1.15 + match * 0.35 + ((d?.fame ?? 0) / 100) * 0.3;
   x += Math.log(SCOPE_DEFS[f.scope].event) * 0.6;
   x += ((studio.regional[r]! * studio.recognition) / 1e4) * 0.18 + (studio.identity.genre[g] ?? 0) * 0.14 + (studio.identity.theme[f.theme] ?? 0) * 0.06 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.2;
+  // People who have been left waiting do not just exist. They turn up.
+  x += Math.log(roomFor(s, f, r)) * BAL.boxOffice.room.pull;
   x += productionPull(f) + eventPower(f) * BAL.marketing.event.pull - repeatDrag(s, f);
   if (f.releaseType !== 'wide') x += BAL.marketing.targeted.pull;
   if (fr) x += seriesPull(s, f, fr, r);

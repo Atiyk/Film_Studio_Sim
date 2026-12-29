@@ -57,7 +57,7 @@ export function Awards() {
         </Section>
       ) : <div className="panel"><Empty title="No ceremony has been held yet">Awards honor the year before, so the first come after a full year of releases.</Empty></div>}
       <div className="stack s28">
-      {records.length > 0 && <Section title="In the record book"><ul className="panel rows">{records.map((x) => <li key={x.text}><a className="item" style={{ minHeight: 44 }} href={x.filmId !== undefined ? href('film', x.filmId) : x.talentId !== undefined ? href('person', x.talentId) : href('library', 'awards')}>{x.text}</a></li>)}</ul></Section>}
+      {records.length > 0 && <Section title="In the record book"><ul className="panel rows">{records.map((x) => <li key={x.text}><a className="item" style={{ minHeight: 44 }} href={x.filmId !== undefined ? href('film', x.filmId) : x.talentId !== undefined ? href('person', x.talentId) : x.studioId === s.playerId ? href('studio') : href('rival', x.studioId!)}>{x.text}</a></li>)}</ul></Section>}
       <Section title="Awards season">
         <div className="panel rows">{dates.map((d) => <div key={d.show + d.what} className="item"><span className="grow"><span className="strong" style={{ display: 'block' }}>{SHOWS[d.show].name}</span><span className="small dim">{d.what === 'nominations' ? 'Nominations' : 'Ceremony'}</span></span><span className="num">{dateShort(s, d.week)}</span></div>)}</div>
         <p className="small dim" style={{ marginTop: 8 }}>The Meridians like films people saw. The Laurels like daring ones. When a film of yours is in the running you will be asked whether to campaign.</p>
