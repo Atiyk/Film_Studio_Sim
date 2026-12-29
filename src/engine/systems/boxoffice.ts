@@ -10,7 +10,7 @@ import { activeFilms, chainId, receive, relValue, rngFor, sum, vec } from '../co
 import { clamp } from '../rng';
 import type { Deal, Film, GameState, WeekResult } from '../types';
 import { genreIdx, overlap, seasonBoost, segmentAppeal } from './filmmath';
-import { dealFor, plannedAwareness } from './marketing';
+import { dealFor, plannedAwareness, eventPower } from './marketing';
 import { driftRatings } from './reception';
 
 /** Share of each region's moviegoers in each audience segment. */
@@ -294,11 +294,12 @@ export function runBoxOffice(s: GameState): Film[] {
       const pool = e.f.release!.pool[r]!;
       const aud = e.f.reception!.audience;
       const ceiling = audienceCeiling(s, e.f, r, e.seg);
-      const talk = B.wom * clamp((aud - 5.35) / 2, 0, 1.55) ** 1.25 * (1 + clamp(e.f.reception!.critics - 80, 0, 20) / 90) * (1 + B.discovery * (1 - e.f.awareness[r]!) ** 2);
+      const event = eventPower(e.f);
+      const talk = (1 + event * BAL.marketing.event.talk) * B.wom * clamp((aud - 5.35) / 2, 0, 1.55) ** 1.25 * (1 + clamp(e.f.reception!.critics - 80, 0, 20) / 90) * (1 + B.discovery * (1 - e.f.awareness[r]!) ** 2);
       const seenAll = (e.f.release!.weeks.reduce((a, w) => a + w.tickets[r]!, 0) + tickets[i]!) * 1.15;
       // People wait for a film that has not reached their town yet, as long as they keep hearing it is good.
       const waiting = e.f.releaseType === 'platform' && e.age < 10 ? (1 - screenAccess(screens[i]!, r)) * clamp((e.f.reception!.critics - 45) / 40, 0, 1) : 0;
-      const cool = clamp(0.62 + (aud - 6.4) * 0.07, 0.38, 0.92) * (1 - waiting) + 0.95 * waiting;
+      const cool = clamp(0.62 + (aud - 6.4) * 0.07 + event * BAL.marketing.event.hold, 0.38, 0.92) * (1 - waiting) + 0.95 * waiting;
       const tot = sum(bySeg[i]!) || 1;
       for (let g = 0; g < NS; g++) {
         const saw = (tickets[i]! * bySeg[i]![g]!) / tot;

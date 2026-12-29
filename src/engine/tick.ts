@@ -4,7 +4,7 @@ import { BAL } from './config/balance';
 import { weekOfYear } from './config/calendar';
 import { NG } from './config/genres';
 import { INDIE_SEEDS } from './config/studios';
-import { activeFilms, book, calendarYear, creditLimit, news, newId, rngFor, spendable, sum, vec, yearName } from './core';
+import { activeFilms, book, calendarYear, creditLimit, news, newId, rngFor, spendable, sum, vec, yearName, filmCost, filmProfit, libraryLeft } from './core';
 import { autoBeats } from './systems/beats';
 import { campaignFrom, planBrief } from './systems/brief';
 import { stepLoans } from './systems/loans';
@@ -312,20 +312,20 @@ function endYear(s: GameState): void {
     const limit = creditLimit(s, st);
     st.prestige = clamp(st.prestige * 0.985, 0, 100);
     st.commercial = clamp(st.commercial * 0.985, 0, 100);
-    // Two years together, so one hit or one flop does not change the plan.
-    const recent = st.yearly.slice(-2);
-    const margin = sum(recent.map((y) => y.revenue)) / Math.max(1, sum(recent.map((y) => y.costs)));
+    // What the last two years of releases made on what they cost. Income from the old library would hide a bad slate.
+    const recent = Object.values(s.films).filter((f) => f.studioId === st.id && f.release !== null && f.release.weeks.length > 0 && s.week - f.release.week <= 104 && f.stage === 'library');
+    const back = sum(recent.map((f) => filmProfit(f) + libraryLeft(f))) / Math.max(1, sum(recent.map(filmCost)));
     if (st.cash < -limit * 0.5 && ai.strategyShift < s.week - 40) {
       ai.slate = Math.max(2, ai.slate * 0.75);
       ai.budgetMu = Math.max(Math.log(0.8e6), ai.budgetMu - 0.28);
       ai.range = [ai.range[0] * 0.8, ai.range[1] * 0.8];
       ai.strategyShift = s.week;
       news(s, { kind: 'distress', text: `${st.name} is cutting its slate after a run of losses.`, studioId: st.id, weight: 3 });
-    } else if (recent.length === 2 && margin < 0.98 && rng.chance(0.6)) {
+    } else if (recent.length > 2 && back < BAL.ai.trimBelow && rng.chance(0.6)) {
       // A crowded market pays everyone less. Studios feel it and make fewer, cheaper films until it pays again.
       ai.slate = Math.max(2, ai.slate * 0.95);
       ai.budgetMu = Math.max(Math.log(0.8e6), ai.budgetMu - 0.05);
-    } else if (st.cash > limit * 2.5 && margin > 1.15 && rng.chance(0.5)) {
+    } else if (st.cash > limit * 2.5 && recent.length > 2 && back > BAL.ai.growAbove && rng.chance(0.5)) {
       ai.slate = Math.min(22, ai.slate * 1.03 + 0.08);
       ai.budgetMu = Math.min(Math.log(130e6), ai.budgetMu + 0.04);
       ai.range = [ai.range[0], Math.min(280e6, ai.range[1] * 1.05)];

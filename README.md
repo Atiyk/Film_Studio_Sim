@@ -1,6 +1,6 @@
 # Above the Line
 
-A single-player film studio management simulator. You start as a small independent with $5 million, develop scripts, cast and shoot films, negotiate with distributors and theatre circuits, and compete with 21 rival studios that develop, finance and release their own films in the same world. Everyone starts from the same industry in Year 1, Week 1. What happens after that is different every time.
+A single-player film studio management simulator. You start as a small independent with $5, $10 or $15 million, develop scripts, cast and shoot films, negotiate with distributors and theatre circuits, and compete with 21 rival studios that develop, finance and release their own films in the same world. Everyone starts from the same industry in Year 1, Week 1. What happens after that is different every time.
 
 It runs in the browser on phones and desktops, needs no account or server, and plays offline after the first visit to a built copy.
 
@@ -33,6 +33,7 @@ npm test                                        # engine tests, several minutes
 npm run build && npm run e2e -- --trace off     # plays the built game in Chromium, phone and desktop
 npm run sim -- --years 10 --seeds alpha,bravo   # industry with no player and no interface
 npm run sim -- --bots --years 6 --seeds alpha   # eight automated player strategies
+npm run sim -- --bots --stage mini --runs 4     # the same from a richer start: established, mini or major
 ```
 
 ## Documentation
@@ -41,9 +42,13 @@ npm run sim -- --bots --years 6 --seeds alpha   # eight automated player strateg
 | --- | --- |
 | [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) | What the player does and why each choice matters |
 | [docs/SIMULATION.md](docs/SIMULATION.md) | How the model works and how it was balanced |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the code is laid out and the rules it keeps |
+| [docs/BALANCE.md](docs/BALANCE.md) | Eight strategies and the industry, before and after, with what still falls short |
+| [docs/SAVES.md](docs/SAVES.md) | The save format, and what changes for older games |
 | [docs/TESTING.md](docs/TESTING.md) | What is tested, and measured results |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | What is done, and known limitations |
-| [docs/SPRINT.md](docs/SPRINT.md) | The production sprint: brief to code, decisions, problems found |
+| [docs/SPRINT_2.md](docs/SPRINT_2.md) | The latest sprint, 0.2 to 0.3: brief to code, decisions, problems found |
+| [docs/SPRINT.md](docs/SPRINT.md) | The sprint before it, 0.1 to 0.2 |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What to build next |
 | [CLAUDE.md](CLAUDE.md) | Working rules for anyone changing the code |
 

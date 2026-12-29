@@ -57,7 +57,7 @@ export function originate(s: GameState, st: Studio): Film | null {
   // A chapter already on a roadmap comes first; otherwise the series has to earn its next film.
   const planned = ripe.map((x) => nextChapter(s, x)).find((x) => x !== undefined) ?? null;
   const pick = planned ? s.franchises[planned.franchiseId]! : series;
-  if (pick && total > 2e6 && (planned || rng.chance(appetite * (0.5 + ai.series)))) {
+  if (pick && total > 2e6 && (planned || rng.chance(appetite * (0.75 + ai.series)))) {
     const series = pick;
     const options = modesFor(s, series);
     const mode = planned && options.includes(planned.mode) ? planned.mode : rng.weighted(options, (m) => ({ sequel: series.concluded ? 0.2 : 6, prequel: 0.8, spinoff: 1.4, crossover: series.popularity > 65 ? 0.8 : 0, reboot: series.fatigue > 55 || s.week - series.lastRelease > 52 * 6 ? 4 : 0.05, finale: series.fatigue > 45 ? 1.6 : 0.1, standalone: 0.4 })[m]);

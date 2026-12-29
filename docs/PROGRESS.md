@@ -1,6 +1,6 @@
 # Progress
 
-Version 0.2.0. The full loop is playable, from concept to library, with no placeholder screens. [SPRINT.md](SPRINT.md) maps the last production brief to the code.
+Version 0.3.0. The full loop is playable, from concept to library, with no placeholder screens. [SPRINT_2.md](SPRINT_2.md) maps the last production brief to the code.
 
 ## Done
 
@@ -9,11 +9,13 @@ Version 0.2.0. The full loop is playable, from concept to library, with no place
 - **Development:** original and generated concepts, characters with roles and relationships, reader reports, revisions, scripts and rights to buy.
 - **People:** separate skill, fame and charisma, search and shortlist, three-offer talks, three kinds of long-term agreement, careers that rise and fade, chemistry from working together.
 - **Production:** budgets approved to the dollar, delivery dates, overruns that are paid from the reserve or cut from the film, injuries, disputes, one recut.
-- **Release:** distributors with real capacity, a film market for finished films, self-release by region, exact screen contracts, campaigns by channel and message, tracking and dated forecasts.
-- **Results:** reviews with reasons, daily box office, a postmortem that ranks what helped and hurt.
-- **Long game:** series and roadmaps, series rights bought and sold, two awards shows, studio reputation, own distribution arm.
-- **Money:** ledger, year ahead, film-by-film books, credit, investors.
-- **Industry:** news from real events, charts, records, calendar, deals, a page for every studio, person, film and series.
+- **Release:** wide, limited and platform openings, distributors with real capacity, a film market for finished films, self-release by region, exact screen contracts, campaigns by channel and message, six campaign moments, briefs for a team, tracking and dated forecasts.
+- **Results:** three ratings sites, reviews with reasons, daily box office, a postmortem that ranks what helped and hurt.
+- **Long game:** series and roadmaps, series rights bought and sold, two awards shows, creative partnerships, studio reputation, own distribution arm.
+- **Money:** income statement and cash flow by year or quarter, the trail of money for each film, three-way forecast, bank loans, investors, profit shares, and what the studio is worth. No running costs until someone is hired.
+- **Studio:** identity earned from released films, business ties, optional staff, history, and a logo that can be changed.
+- **Industry:** news from real events, charts, calendar, market opportunities, estimated rival finances and a yearbook every year.
+- **Library:** every film with filters, rankings, franchises and awards, and a page for every studio, person, film and franchise.
 - **Saves:** autosave, several slots, export and import, checksum, a previous copy of each slot, migrations that keep the original.
 - **Interface:** phone and desktop layouts, light and dark themes, keyboard and screen reader names on controls, offline play.
 

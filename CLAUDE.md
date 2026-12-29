@@ -9,7 +9,7 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - One test file: `npx vitest run tests/market.test.ts`
 - `npm run e2e -- --trace off` tests `dist/`, so build first
 - `npm run world` rebuilds `src/engine/data/world.json`, the world every new game starts from
-- `npm run sim -- --years 10 --seeds a,b` and `npm run sim -- --bots --years 6 --seeds a`
+- `npm run sim -- --years 10 --seeds a,b` and `npm run sim -- --bots --years 6 --seeds a` (`--difficulty hard`, `--stage established|mini|major`)
 
 ## Layout
 
@@ -30,6 +30,8 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - Commands return `Result<T>` with a plain-language reason on failure. The UI calls them through `act()` and never edits state itself.
 - Reading a screen must not change state or draw random numbers. A test enforces this.
 - Rivals and delegated staff use the same functions, prices and limits as the player.
+- Difficulty is money only: starting cash, credit, interest and investor terms. No other formula may read it.
+- Unknown is not zero. Screens show a new studio's reputation as unknown until there is a record, and formulas use neutral values.
 - Theatrical money moves only in `settle()` in `systems/boxoffice.ts`. All cash goes through the ledger helpers in `core.ts`.
 - State changes in place, so `useMemo` in the UI must depend on the store version `v`.
 - State must survive JSON: no `undefined`, `NaN`, `-0`, `Date`, `Map` or class instances.
@@ -40,7 +42,7 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 
 Changes to names, studios or `gen/` do nothing for players until `npm run world` is run. Once a world has shipped, raise `WORLD_VERSION` before rebuilding it.
 
-Any changed constant reshuffles every seeded world. A single seed proves nothing. Slow drift only shows after ten years or more, so include a 20-year run and read its craft line. Compare old and new code on the same seeds with `--bots` and with the industry run, then update the tables in `docs/SIMULATION.md` and `docs/TESTING.md`. Test fixtures should set up the situation they need rather than rely on what a seed happens to produce.
+Any changed constant reshuffles every seeded world. A single seed proves nothing. Slow drift only shows after ten years or more, so include a 20-year run and read its craft line. Compare old and new code on the same seeds with `--bots` and with the industry run, then update the tables in `docs/BALANCE.md` and `docs/TESTING.md`. Test fixtures should set up the situation they need rather than rely on what a seed happens to produce.
 
 ## Copy
 

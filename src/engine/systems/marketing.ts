@@ -144,6 +144,16 @@ export function productionPull(f: Film): number {
   const seen = Math.max(1e5, Math.min(spent, full * 1.5));
   return clamp(Math.log10(seen / P.even), -1, P.top) * P.spectacle * spectacleOf(f) - cheap;
 }
+/**
+ * How far a film has become an event, from about -0.6 to 1. Money buys the scale and only quality makes it count: a big
+ * film that disappoints loses as surely as a big film that delivers is rewarded. Small films are untouched.
+ */
+export function eventPower(f: Film): number {
+  if (!f.craft) return 0;
+  const E = BAL.marketing.event;
+  const big = clamp(Math.log10(Math.max(1, Math.min(f.budget.physical + f.budget.post, (productionNeeds(f).physical + productionNeeds(f).post) * 1.3)) / E.from) / E.span, 0, 1);
+  return big * clamp((f.craft.total - E.craft) / E.per, -0.6, 1);
+}
 /** How tired this studio's followers are of getting the same film again. Half fades in about seven months. */
 export function repeatDrag(s: GameState, f: Film): number {
   let n = 0;
@@ -154,7 +164,9 @@ export function repeatDrag(s: GameState, f: Film): number {
 /** Share of aware people who want to see it. Deterministic for a given film and market state. */
 export function interestFor(s: GameState, f: Film, r: number, campaign: Campaign | null = f.campaign): number {
   // A concept either catches or it does not; nobody can say why in advance. Bad luck has a floor, so a good film with real money behind it is hurt and not erased.
-  return clamp(logistic(knownPull(s, f, r, campaign) + clamp(noiseN(s.seedNum, f.id, 41), -1.3, 3) * 0.66 + noiseN(s.seedNum, f.id, 43, r) * 0.2), 0.02, 0.72);
+  const roll = clamp(noiseN(s.seedNum, f.id, 41), -1.3, 3);
+  const luck = roll < 0 ? roll * (1 - Math.max(0, eventPower(f)) * BAL.marketing.event.luck) : roll;
+  return clamp(logistic(knownPull(s, f, r, campaign) + luck * 0.66 + noiseN(s.seedNum, f.id, 43, r) * 0.2), 0.02, 0.72);
 }
 /** Everything about a film's pull that could be known in advance, before luck. */
 export function knownPull(s: GameState, f: Film, r: number, campaign: Campaign | null = f.campaign): number {
@@ -170,7 +182,7 @@ export function knownPull(s: GameState, f: Film, r: number, campaign: Campaign |
   x += star * 1.15 + match * 0.35 + ((d?.fame ?? 0) / 100) * 0.3;
   x += Math.log(SCOPE_DEFS[f.scope].event) * 0.6;
   x += ((studio.regional[r]! * studio.recognition) / 1e4) * 0.18 + (studio.identity.genre[g] ?? 0) * 0.14 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.2;
-  x += productionPull(f) - repeatDrag(s, f);
+  x += productionPull(f) + eventPower(f) * BAL.marketing.event.pull - repeatDrag(s, f);
   if (f.releaseType !== 'wide') x += BAL.marketing.targeted.pull;
   if (fr) x += ((((fr.popularity / 100) * fr.regional[r]!) / 100) * 1.35 + (fr.loyalty / 100) * 0.3 + (fr.hype / 100) * 0.35 - (fr.fatigue / 100) * 1.05) * (f.mode === 'spinoff' || f.mode === 'standalone' ? 0.7 : 1);
   if (f.reception) x += (f.reception.critics - 52) * 0.0062 * (['drama', 'documentary', 'thriller'].includes(f.genre) ? 1.5 : 0.9);

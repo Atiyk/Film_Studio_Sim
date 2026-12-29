@@ -124,6 +124,12 @@ export const BAL = {
      * needs. `spectacle` is what money on screen is worth per tenfold above `even`, for genres sold on it.
      */
     production: { short: 0.8, even: 14e6, spectacle: 0.42, top: 1.05 },
+    /**
+     * A big film that is also good becomes an event. `from` is the money on screen where that starts and `span` the tenfolds
+     * until it counts in full; `craft` is the quality that neither helps nor hurts and `per` the points to full effect.
+     * `pull` moves interest in log-odds, `talk` word of mouth, `hold` how many still mean to go next week, `luck` how much of a bad roll is forgiven.
+     */
+    event: { from: 30e6, span: 0.6, craft: 62, per: 14, pull: 0.26, talk: 0.4, hold: 0.05, luck: 0.6 },
     /** Limited and platform campaigns speak to fewer people for much less money. */
     targeted: { cost: 0.13, cap: 0.4, pull: 0.22 },
     /** Log-odds lost for each recent similar release by the same studio. */
@@ -214,5 +220,6 @@ export const BAL = {
     hypeDecay: 0.97,
   },
 
-  ai: { minCashWeeks: 20, projectOverlap: 1.9 },
+  /** `trimBelow` and `growAbove`: return on two years of films at which a rival makes fewer and cheaper ones, or more. */
+  ai: { minCashWeeks: 20, projectOverlap: 1.9, trimBelow: 0.2, growAbove: 0.45 },
 } as const;
