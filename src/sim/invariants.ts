@@ -1,5 +1,7 @@
 /** Rules the simulation must never break, whatever the player or the seed does. Returns a description of each breach. */
-import { CHAINS } from '../engine/config/regions';
+import { BAL } from '../engine/config/balance';
+import { CHAINS, REGIONS } from '../engine/config/regions';
+import { screensOf } from '../engine/systems/screens';
 import { filmCost, sum } from '../engine/core';
 import { exposure } from '../engine/systems/budget';
 import { TOKENS } from '../engine/gen/synopsis';
@@ -54,7 +56,8 @@ export function checkInvariants(s: GameState): string[] {
     }
     if (f.stage === 'library' && !f.archival) say(filmCost(f) > 0, `${f.title} cost nothing`);
   }
-  CHAINS.forEach((c, i) => say(used[i]! <= c.screens, `${c.name} is running ${used[i]} of ${c.screens} screens`));
+  CHAINS.forEach((c, i) => say(used[i]! <= screensOf(s, i), `${c.name} is running ${used[i]} of ${screensOf(s, i)} screens`));
+  s.market.screens.forEach((n, r) => say(n >= REGIONS[r]!.screens && n <= Math.round(REGIONS[r]!.screens * BAL.capacity.ceiling), `${REGIONS[r]!.name} has ${n} screens`));
   const pacts = Object.values(s.agreements);
   for (const a of pacts) say(s.talent[a.talentId]?.pact === a.id, `agreement ${a.id} is not held by its person`);
   for (const t of Object.values(s.talent)) say(t.pact === null || s.agreements[t.pact] !== undefined, `${t.name} points at an agreement that has ended`);

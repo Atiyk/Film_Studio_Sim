@@ -16,7 +16,7 @@ import { bidAsOffer, closeListing, showToPlayer } from './filmMarket';
 import { franchiseConcept, modesFor } from './franchise';
 import { linkChapter, nextChapter } from './roadmap';
 import { noteRatings } from './reception';
-import { staffSkill } from './staff';
+import { effect } from './departments';
 import { acceptDistribution, announce, autoBook, bestFormat, bidsFor, expectedProducerNet, pickReleaseWeek, planRelease, scoreWeek } from './distribution';
 import { dealFor, jointCampaign, leadWeeks, refreshInterest } from './marketing';
 import { availableProperties, developProperty } from './properties';
@@ -187,7 +187,7 @@ function packageAi(s: GameState, st: Studio, f: Film, rng: Rng): void {
 
 /** Distribution, date and campaign for a finished film, decided by an AI studio or by the player's delegate. */
 export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated' | 'digital' | 'waiting' {
-  const skill = st.ai?.skill ?? 0.84 + staffSkill(s, st.id, 'distribution') * 0.16;
+  const skill = st.ai?.skill ?? 0.84 + effect(s, st.id, 'distribution', 'delegate') * 0.66;
   const lean = st.ai?.marketingLean ?? 1;
   refreshInterest(s, f);
   // Producers without a distributor of their own show the film around before they decide.
@@ -197,7 +197,7 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated
   if (st.distributorId !== null) {
     f.releaseType = bestFormat(s, f, ALL, 40e6);
     const plan = planRelease(s, f, ALL, Math.max(3e5, Math.min(170e6, st.cash * 0.45 + creditLimit(s, st) * 0.3)), Math.exp(rng.normal(0, 0.22 * (1.3 - skill))) * lean * style.push);
-    if (plan.receipts < 0.5e6 || plan.receipts < plan.marketing * 1.05) return goDigital(s, f);
+    if (plan.receipts < 0.5e6 || plan.receipts < plan.marketing * 1.05) return goDigital(s, f, plan.receipts < 0.5e6 ? 'unwanted' : 'paid');
     spendPlan = plan.marketing * (st.isPlayer ? style.spend : 1);
     ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
     f.release!.selfReleased = ALL.slice();
@@ -227,7 +227,7 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated
         spendPlan = plan.marketing;
         ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
         f.release!.selfReleased = [0];
-      } else return goDigital(s, f);
+      } else return goDigital(s, f, bids.length || plan.receipts > plan.marketing ? 'paid' : 'unwanted');
     }
   }
   if (st.ai) closeListing(s, f);
@@ -260,11 +260,12 @@ function tilt(f: Film, abroad: number): void {
   const t = sum(w) || 1;
   c.regions = w.map((x) => x / t) as typeof c.regions;
 }
-export function goDigital(s: GameState, f: Film): 'digital' {
+export function goDigital(s: GameState, f: Film, why: NonNullable<Film['digitalWhy']> = 'chosen'): 'digital' {
   closeListing(s, f);
   const v = digitalValue(s, f);
   f.release = null;
   f.digitalOnly = true;
+  f.digitalWhy = why;
   f.reception!.audience = Math.round(clamp(6.35 + (f.craft!.crowd - 65) / 8.4, 1.2, 9.4) * 10) / 10;
   f.reception!.fans = Math.round(clamp(3.05 + (f.craft!.total - 63) / 12, 0.6, 4.8) * 10) / 10;
   f.reception!.votes = 400 + Math.round(v / 900);

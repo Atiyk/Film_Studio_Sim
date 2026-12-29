@@ -9,9 +9,10 @@ import { THEME_DEFS, themeIndex } from '../config/themes';
 import { activeFilms, chainId, receive, relValue, rngFor, sum, vec } from '../core';
 import { clamp } from '../rng';
 import type { Deal, Film, GameState, WeekResult } from '../types';
-import { genreIdx, overlap, seasonBoost, segmentAppeal } from './filmmath';
+import { castFame, genreIdx, overlap, seasonBoost, segmentAppeal } from './filmmath';
 import { dealFor, plannedAwareness, eventPower } from './marketing';
 import { driftRatings } from './reception';
+import { screensIn, screensOf } from './screens';
 
 /** Share of each region's moviegoers in each audience segment. */
 export const SEG_SHARE = [0.18, 0.13, 0.16, 0.13, 0.1, 0.16, 0.07, 0.07];
@@ -63,7 +64,9 @@ export function forecast(s: GameState, f: Film, week: number, opts: { awareness?
     const pool = sum(audienceCeiling(s, f, r, seg)) * aware * want;
     const season = seasonDemand(week, r) * seasonBoost(f, week);
     // What the pool would sell with every seat in reach, trimmed for the competition a film usually meets.
-    const full = pool * Math.min(0.72, BAL.boxOffice.hazard * rush * season) * BAL.boxOffice.forecastTrim;
+    const wants = pool * Math.min(0.72, BAL.boxOffice.hazard * rush * season) * BAL.boxOffice.forecastTrim;
+    // A film big enough to fill the week also runs into its own limits: people only go to the movies so often.
+    const full = wants / (1 + (wants * BAL.boxOffice.forecastSelf) / (REGIONS[r]!.weeklyOccasions * season));
     // Without a booking, assume about as many screens as those tickets would fill.
     const ideal = Math.min(REGIONS[r]!.screens * BAL.exhibition.maxShare, full / 7 / BAL.exhibition.targetTickets);
     const start = Math.min(opts.screens ? opts.screens[r]! : ideal, formatCap(f, r));
@@ -101,7 +104,7 @@ export function circuitRoom(s: GameState, chain: number, week: number, weeks: nu
     for (const f of booked) if (f.id !== ignore) t += commitment(f, chain, w);
     if (t > worst) worst = t;
   }
-  return Math.max(0, CHAINS[chain]!.screens - worst);
+  return Math.max(0, screensOf(s, chain) - worst);
 }
 const bookedFilms = (s: GameState, r: number): Film[] => activeFilms(s).filter((f) => f.release?.bookings.some((b) => b.region === r && !b.closed));
 /** How a circuit feels about a film beyond the numbers. */
@@ -116,8 +119,8 @@ export function splitAcrossCircuits(s: GameState, f: Film, r: number, screens: n
   const out: number[] = [];
   const booked = bookedFilms(s, r);
   const kept = f.stage === 'released' ? 0 : BAL.exhibition.holdover;
-  const cap = chains.map((c) => Math.min(Math.max(0, circuitRoom(s, c, week, weeks, f.id, booked) - Math.ceil(CHAINS[c]!.screens * kept)), Math.floor(CHAINS[c]!.screens * BAL.exhibition.maxShare)));
-  const w = chains.map((c) => CHAINS[c]!.screens * circuitTaste(s, f, c) ** 2);
+  const cap = chains.map((c) => Math.min(Math.max(0, circuitRoom(s, c, week, weeks, f.id, booked) - Math.ceil(screensOf(s, c) * kept)), Math.floor(screensOf(s, c) * BAL.exhibition.maxShare)));
+  const w = chains.map((c) => screensOf(s, c) * circuitTaste(s, f, c) ** 2);
   let left = Math.min(Math.round(screens), sum(cap));
   const got = chains.map(() => 0);
   for (let pass = 0; pass < 4 && left > 0.5; pass++) {
@@ -153,7 +156,9 @@ export function splitAcrossCircuits(s: GameState, f: Film, r: number, screens: n
 export function allocateScreens(s: GameState, running: Film[]): void {
   const E = BAL.exhibition;
   for (let c = 0; c < NC; c++) {
-    const { region, screens: inventory } = CHAINS[c]!;
+    const { region } = CHAINS[c]!;
+    const inventory = screensOf(s, c);
+    const all = screensIn(s, region);
     const cap = Math.floor(inventory * E.maxShare);
     const want: number[] = [];
     const owed: number[] = [];
@@ -175,11 +180,12 @@ export function allocateScreens(s: GameState, running: Film[]): void {
         // Circuits schedule next week from this week's tickets and a cautious view of the hold.
         const trend = clamp(0.62 + ((f.reception?.audience ?? 6) - 6) * 0.09, 0.4, 0.95);
         const daily = ((last?.tickets[region] ?? 0) / 7) * trend + (rel.unserved / 7) * (region === 0 ? 0.5 : 0);
-        const share = lastScreens > 0 ? (rel.chainScreens[c]! + 0.15 * (inventory / REGIONS[region]!.screens) * lastScreens) / (lastScreens * 1.15) : inventory / REGIONS[region]!.screens;
+        const share = lastScreens > 0 ? (rel.chainScreens[c]! + 0.15 * (inventory / all) * lastScreens) / (lastScreens * 1.15) : inventory / all;
         const perScreen = lastScreens > 0 ? (last!.tickets[region]! / 7 / lastScreens) * trend : 0;
         // Growth is limited by how fast prints and bookings can move.
         const hot = perScreen > E.targetTickets * 1.15;
-        const growth = f.releaseType === 'platform' && s.week - rel.week < 10 ? (hot ? 5 : 1.6) : f.releaseType === 'limited' ? (hot ? 1.5 : 1.05) : hot ? 2.6 : 1.12;
+        const plan = f.releaseType === 'platform' && s.week - rel.week >= 10 ? 'wide' : f.releaseType;
+        const growth = (hot ? (f.reception!.audience >= E.growth.lovedFrom ? E.growth.loved : E.growth.full) : E.growth.base)[plan];
         const ideal = Math.min((daily / E.targetTickets) * share * circuitTaste(s, f, c), Math.max(12, rel.chainScreens[c]! * growth));
         extra = Math.max(0, Math.min(cap, ideal) - base);
       }
@@ -235,7 +241,7 @@ export function runBoxOffice(s: GameState): Film[] {
     const raw: number[][] = list.map((e, i) => {
       if (!screens[i]) return new Array<number>(NS).fill(0);
       const g = GENRE_DEFS[e.f.genre];
-      const h = Math.min(0.78, B.hazard * (e.age === 0 ? g.rush * (e.f.franchiseId ? 1.1 : 1) : 1) * season * seasonBoost(e.f, s.week));
+      const h = Math.min(0.78, B.hazard * (e.age === 0 ? g.rush * (e.f.franchiseId ? 1.1 : 1) * (1 + (castFame(e.f, s.talent, r) / 100) * BAL.marketing.star.rush) : 1) * season * seasonBoost(e.f, s.week));
       const luck = Math.exp(rng.normal(0, B.noise * (e.age === 0 ? 1.35 : 0.6)));
       const access = screenAccess(screens[i]!, r);
       return e.f.release!.pool[r]!.map((p) => p * h * luck * access);
@@ -295,11 +301,12 @@ export function runBoxOffice(s: GameState): Film[] {
       const aud = e.f.reception!.audience;
       const ceiling = audienceCeiling(s, e.f, r, e.seg);
       const event = eventPower(e.f);
-      const talk = (1 + event * BAL.marketing.event.talk) * B.wom * clamp((aud - 5.35) / 2, 0, 1.55) ** 1.25 * (1 + clamp(e.f.reception!.critics - 80, 0, 20) / 90) * (1 + B.discovery * (1 - e.f.awareness[r]!) ** 2);
+      const loved = clamp((aud - B.loved.from) / B.loved.per, 0, 1);
+      const talk = (1 + event * BAL.marketing.event.talk) * (1 + loved * B.loved.talk) * B.wom * clamp((aud - 5.35) / 2, 0, 1.55) ** 1.25 * (1 + clamp(e.f.reception!.critics - 80, 0, 20) / 90) * (1 + B.discovery * (1 - e.f.awareness[r]!) ** 2);
       const seenAll = (e.f.release!.weeks.reduce((a, w) => a + w.tickets[r]!, 0) + tickets[i]!) * 1.15;
       // People wait for a film that has not reached their town yet, as long as they keep hearing it is good.
       const waiting = e.f.releaseType === 'platform' && e.age < 10 ? (1 - screenAccess(screens[i]!, r)) * clamp((e.f.reception!.critics - 45) / 40, 0, 1) : 0;
-      const cool = clamp(0.62 + (aud - 6.4) * 0.07 + event * BAL.marketing.event.hold, 0.38, 0.92) * (1 - waiting) + 0.95 * waiting;
+      const cool = clamp(0.62 + (aud - 6.4) * 0.07 + loved * B.loved.keep + event * BAL.marketing.event.hold, 0.38, 0.92) * (1 - waiting) + 0.95 * waiting;
       const tot = sum(bySeg[i]!) || 1;
       for (let g = 0; g < NS; g++) {
         const saw = (tickets[i]! * bySeg[i]![g]!) / tot;

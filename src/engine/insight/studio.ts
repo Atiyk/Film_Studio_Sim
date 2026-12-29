@@ -1,3 +1,4 @@
+import { screensOf } from '../systems/screens';
 import { GENRES } from '../config/genres';
 import { CHAINS } from '../config/regions';
 import { chainId, isOut, relOf, sum } from '../core';
@@ -46,7 +47,7 @@ export function businessTies(s: GameState): Tie[] {
   }
   CHAINS.forEach((c, i) => {
     const r = relOf(s, chainId(i), me);
-    out.push({ key: chainId(i), name: c.name, kind: 'circuit', studioId: null, tie: r !== undefined && Math.abs(r.v) >= 1 ? r : null, note: `${c.screens.toLocaleString('en-US')} screens${c.specialty >= 0.5 ? ', likes smaller films' : ''}` });
+    out.push({ key: chainId(i), name: c.name, kind: 'circuit', studioId: null, tie: r !== undefined && Math.abs(r.v) >= 1 ? r : null, note: `${screensOf(s, i).toLocaleString('en-US')} screens${c.specialty >= 0.5 ? ', likes smaller films' : ''}` });
   });
   return out.sort((a, b) => Number(b.tie !== null) - Number(a.tie !== null) || (b.tie?.v ?? 0) - (a.tie?.v ?? 0));
 }

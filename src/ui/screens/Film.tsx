@@ -21,7 +21,8 @@ import { act, useGame } from '../store';
 import { BudgetTab } from './film/Budget';
 import { CastTab } from './film/Cast';
 import { ReleaseTab } from './film/Release';
-import { AnalysisTab, MoneyTab, RunTab } from './film/Results';
+import { MoneyTab } from './film/Pnl';
+import { AnalysisTab, RunTab } from './film/Results';
 import { RatingsTab } from './film/Ratings';
 import { roleLine, ScriptTab } from './film/Script';
 import { Quotes } from './Report';
@@ -43,7 +44,7 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
         ...(f.reception ? [{ id: 'ratings', label: 'Ratings' }] : []),
         ...(f.release?.weeks.length ? [{ id: 'results', label: 'Box office' }] : []),
         ...(f.craft && f.reception ? [{ id: 'analysis', label: 'Analysis' }] : []),
-        ...(out || f.receipts > 0 ? [{ id: 'money', label: 'Money' }] : []),
+        ...(filmCost(f) > 0 ? [{ id: 'money', label: 'Profit and loss' }] : []),
       ];
   const at = tabs.some((t) => t.id === tab) ? tab : 'overview';
   return (
@@ -139,7 +140,7 @@ function Overview({ f }: { f: Film }) {
           <div className="panel pad">
             <KV items={[
               ['Origin', SOURCE[f.source]], fr && ['Franchise', <a key="s" className="link" href={href('series', fr.id)}>{fr.name}</a>], fr && f.mode && ['Place in the franchise', MODE_LABEL[f.mode]], ['Tone', TONE_DEFS[f.tone].label], f.format === 'animation' && ['Format', 'Animation'], sold.length > 0 && ['Distributor', sold.join(', ')], f.release && f.release.selfReleased.length > 0 && ['Released by', s.studios[f.studioId]!.name],
-              !early && ['Production budget', mine ? usd(filmCost(f) - f.costs.marketing) : `About ${usd(reportedBudget(s, f))}`], mine && (f.campaign?.spent ?? 0) > 0 && ['Marketing', usd(f.campaign!.spent)], item !== undefined && ['On the roadmap', STATUS_LABEL[statusOf(s, item)]], isOut(f) && ['Worldwide gross', f.digitalOnly ? 'Digital release' : usd(worldwide(f))], isOut(f) && f.tickets > 0 && ['Tickets', num(f.tickets)],
+              !early && ['Production budget', mine ? usd(filmCost(f) - f.costs.marketing) : `About ${usd(reportedBudget(s, f))}, by trade estimate`], mine && (f.campaign?.spent ?? 0) > 0 && ['Marketing', usd(f.campaign!.spent)], item !== undefined && ['On the roadmap', STATUS_LABEL[statusOf(s, item)]], isOut(f) && ['Worldwide gross', f.digitalOnly ? 'Digital release' : usd(worldwide(f))], isOut(f) && f.tickets > 0 && ['Tickets', num(f.tickets)],
             ]} />
           </div>
         </Section>

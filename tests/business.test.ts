@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { advanceTo } from '../src/engine/advance';
 import * as cmd from '../src/engine/commands';
-import { ROLE_IDS } from '../src/engine/config/staff';
+import { ROLE_IDS } from '../src/engine/config/departments';
 import { backendShare, bumpRel, filmCost, outWeek, player, receive, relOf, sum } from '../src/engine/core';
 import { newGame } from '../src/engine/game';
 import { carried, periods, statement, waterfall } from '../src/engine/insight/accounts';
@@ -19,7 +19,7 @@ import { fatigueFrom, foundFranchise } from '../src/engine/systems/franchise';
 import { debt } from '../src/engine/systems/loans';
 import { transfer } from '../src/engine/systems/rights';
 import { isPartnership, partnersOf } from '../src/engine/systems/partners';
-import { candidates, weeklyPayroll, yearlyPayroll } from '../src/engine/systems/staff';
+import { candidates, weeklyPayroll, yearlyPayroll } from '../src/engine/systems/departments';
 import { worth } from '../src/engine/insight/finance';
 import type { Deal, Film, GameState } from '../src/engine/types';
 import { checkInvariants } from '../src/sim/invariants';

@@ -259,7 +259,7 @@ export function openNegotiation(s: GameState, f: Film, t: Talent, c: Character |
     return existing;
   }
   const { ask, floor } = openingAsk(s, t, f, s.studios[f.studioId]!, c);
-  return (s.negotiations[key] = { key, filmId: f.id, talentId: t.id, characterId: c?.id ?? null, ask, floor, attempts: 0, status: 'open', log: [], week: s.week });
+  return (s.negotiations[key] = { key, filmId: f.id, talentId: t.id, characterId: c?.id ?? null, ask, floor, attempts: 0, status: 'open', log: [], week: s.week, rival: null });
 }
 
 export function makeOffer(s: GameState, n: Negotiation, offer: number, stream: 'negotiation' | 'ai' = 'negotiation'): boolean {

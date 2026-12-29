@@ -6,10 +6,10 @@ import { type Concept, generateConcept, newPremise } from '../gen/concept';
 import { personName } from '../gen/names';
 import { movieTitle } from '../gen/titles';
 import { clamp, type Rng } from '../rng';
-import type { Film, GameState, Property, PropertyOffer } from '../types';
+import type { Film, GameState, Property, PropertyOffer, Studio } from '../types';
 import { nice } from './casting';
 import { createFilm } from './film';
-import { staffSkill } from './staff';
+import { effect } from './departments';
 
 const KINDS: Property['kind'][] = ['screenplay', 'pitch', 'book', 'graphic', 'remake', 'turnaround'];
 export const KIND_LABEL: Record<Property['kind'], string> = { screenplay: 'Finished screenplay', pitch: 'Original pitch', book: 'Book adaptation', graphic: 'Graphic novel', remake: 'Remake rights', turnaround: 'Abandoned project', franchise: 'Franchise rights' };
@@ -85,24 +85,29 @@ export function stepProperties(s: GameState, target: number): void {
   s.propertyOffers = s.propertyOffers.filter((o) => s.properties[o.propertyId] && (o.expires >= s.week || o.status === 'accepted') && o.status !== 'accepted');
   if (availableProperties(s).length < target && rng.chance(0.5)) makeProperty(s, rng);
   const me = s.studios[s.playerId];
-  const scout = staffSkill(s, s.playerId, 'development');
-  if (!me || !rng.chance(clamp((0.1 + me.prestige / 420 + me.commercial / 520) * (1 + scout * 0.7), 0, 0.5))) return;
-  if (s.propertyOffers.filter((o) => o.status === 'open').length >= 6) return;
+  if (!me) return;
+  const inbox = s.propertyOffers.filter((o) => o.status === 'open').length;
+  // Two steady sources: what reaches the studio because of its name, and what its own Development people go out and find.
+  if (inbox < 6 && rng.chance(clamp(0.1 + me.prestige / 420 + me.commercial / 520, 0, 0.42))) incoming(s, rng, me, 0);
+  const scouted = effect(s, me.id, 'development', 'scripts') * (0.8 + (me.prestige + me.commercial) / 400);
+  if (scouted > 0 && inbox < 10 && rng.chance(Math.min(0.75, scouted / 52))) incoming(s, rng, me, effect(s, me.id, 'development', 'taste'));
+}
+/** One submission. Standing attracts better material, and a studio's identity attracts the matching kind. */
+function incoming(s: GameState, rng: Rng, me: Studio, taste: number): void {
   const weight = me.identity.genre;
   const pool = availableProperties(s).filter((p) => p.ask < Math.max(250_000, me.cash * 0.6));
   if (rng.chance(0.55) || !pool.length) {
-    // Standing attracts better material; identity attracts the matching kind.
     const g = rng.weighted(GENRE_LIST, (_, i) => 0.25 + weight[i]! * 2).id;
     pool.length = 0;
-    pool.push(makeProperty(s, rng, { genre: g, quality: 52 + me.prestige * 0.17 + scout * 4 }));
+    pool.push(makeProperty(s, rng, { genre: g, quality: 52 + me.prestige * 0.17 + taste }));
   }
   offerProperty(s, rng, rng.weighted(pool, (p) => 0.3 + weight[GENRES.indexOf(p.genre)]!));
 }
 export function offerProperty(s: GameState, rng: Rng, p: Property): PropertyOffer {
   const me = player(s);
   // A good reader on staff gets closer to the truth than the agent's cover letter does.
-  const reads = staffSkill(s, s.playerId, 'development');
-  if (reads > 0) p.reader = Math.round(p.reader + (p.quality - p.reader) * reads * 0.7);
+  const reads = effect(s, s.playerId, 'development', 'reading');
+  if (reads > 0) p.reader = Math.round(p.reader + (p.quality - p.reader) * reads);
   const ask = nice(p.ask * rng.range(0.95, 1.25));
   const o: PropertyOffer = { id: newId(s), propertyId: p.id, from: rng.pick(SENDER[p.kind]).replace('{n}', personName(rng, rng.chance(0.5) ? 'f' : 'm', {})), ask, floor: ask * rng.range(0.68, 0.92) * (1 - clamp(me.prestige, 0, 60) / 900), countered: false, status: 'open', expires: s.week + rng.int(5, 9), note: '' };
   s.propertyOffers.push(o);

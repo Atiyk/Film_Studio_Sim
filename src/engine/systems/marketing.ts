@@ -6,8 +6,8 @@ import { SCOPE_DEFS, TONE_DEFS } from '../config/story';
 import { relValue, spend, sum, vec } from '../core';
 import { clamp, logistic, noiseN } from '../rng';
 import type { Angle, Campaign, Channel, Deal, Film, GameState, ReleaseType } from '../types';
-import { audienceCeiling } from './boxoffice';
-import { staffSkill } from './staff';
+import { audienceCeiling, SEG_SHARE } from './boxoffice';
+import { effect } from './departments';
 import { castFame, genreIdx, productionNeeds, segmentAppeal, spectacleOf, weekMemo } from './filmmath';
 
 // ---------------------------------------------------------------- positioning
@@ -90,7 +90,24 @@ export function effectiveSpend(s: GameState, f: Film, mix: Partial<Record<Channe
     const depth = CHANNELS[ch].depth;
     total += depth * Math.log1p(d / depth) * channelEffect(s, f, ch);
   }
-  return total;
+  return total * aim(s, f, mix);
+}
+/** How much of the moviegoing public a film is for, 0..1. A family adventure is for nearly everyone; a chamber horror is not. */
+export function breadthOf(f: Film): number {
+  const seg = segmentAppeal(f);
+  const top = Math.max(...seg);
+  return sum(seg.map((x, i) => SEG_SHARE[i]! * Math.min(1, x / top)));
+}
+/**
+ * What precise targeting is worth. Buying the attention of the few people a film is for costs less than buying everyone's,
+ * but only through channels those people use. It lowers the price of being known, and never makes a film better liked.
+ */
+export function aim(s: GameState, f: Film, mix: Partial<Record<Channel, number>>): number {
+  const all = CHANNEL_IDS.map((c) => channelEffect(s, f, c));
+  const top = Math.max(...all);
+  const w = sum(CHANNEL_IDS.map((c) => mix[c] ?? 0)) || 1;
+  const hit = sum(CHANNEL_IDS.map((c, i) => ((mix[c] ?? 0) / w) * all[i]!)) / top;
+  return 1 + BAL.marketing.aim.gain * clamp((0.85 - breadthOf(f)) / 0.45, 0, 1) * clamp((hit - 0.55) / 0.35, 0, 1);
 }
 export function autoMix(s: GameState, f: Film, budget: number): Partial<Record<Channel, number>> {
   const out: Partial<Record<Channel, number>> = {};
@@ -145,13 +162,18 @@ export function productionPull(f: Film): number {
   return clamp(Math.log10(seen / P.even), -1, P.top) * P.spectacle * spectacleOf(f) - cheap;
 }
 /**
- * How far a film has become an event, from about -0.6 to 1. Money buys the scale and only quality makes it count: a big
- * film that disappoints loses as surely as a big film that delivers is rewarded. Small films are untouched.
+ * How far a film feels like an occasion, from about -0.6 to 1. Money on the screen buys the scale, with less for each further
+ * million, and only quality makes it count: a big film that disappoints loses as surely as one that delivers is rewarded.
  */
 export function eventPower(f: Film): number {
   if (!f.craft) return 0;
   const E = BAL.marketing.event;
-  const big = clamp(Math.log10(Math.max(1, Math.min(f.budget.physical + f.budget.post, (productionNeeds(f).physical + productionNeeds(f).post) * 1.3)) / E.from) / E.span, 0, 1);
+  const n = productionNeeds(f);
+  const need = n.physical + n.post;
+  const spent = f.budget.physical + f.budget.post;
+  // Money past what the story can use is not on the screen.
+  const seen = Math.max(1, Math.min(spent, need * 1.3));
+  const big = (1 - Math.exp(-((seen / E.half) ** E.curve))) * clamp(spent / need, 0, 1) ** E.fit;
   return big * clamp((f.craft.total - E.craft) / E.per, -0.6, 1);
 }
 /** How tired this studio's followers are of getting the same film again. Half fades in about seven months. */
@@ -166,12 +188,17 @@ export function interestFor(s: GameState, f: Film, r: number, campaign: Campaign
   // A concept either catches or it does not; nobody can say why in advance. Bad luck has a floor, so a good film with real money behind it is hurt and not erased.
   const roll = clamp(noiseN(s.seedNum, f.id, 41), -1.3, 3);
   const luck = roll < 0 ? roll * (1 - Math.max(0, eventPower(f)) * BAL.marketing.event.luck) : roll;
-  return clamp(logistic(knownPull(s, f, r, campaign) + luck * 0.66 + noiseN(s.seedNum, f.id, 43, r) * 0.2), 0.02, 0.72);
+  return clamp(logistic(knownPull(s, f, r, campaign) + luck * 0.66 + noiseN(s.seedNum, f.id, 43, r) * (REGIONS[r]!.domestic ? BAL.marketing.local.home : BAL.marketing.local.abroad)), 0.02, 0.72);
+}
+/** Two people equally famous do not sell a film equally. The watchable one does it better. */
+function charm(s: GameState, f: Film): number {
+  const lead = f.characters.filter((c) => c.importance === 'lead' && c.actorId !== null).map((c) => s.talent[c.actorId!]!).sort((a, b) => b.fame - a.fame)[0];
+  return lead ? 1 + (clamp(lead.skills[1] - 55, -30, 35) / 100) * BAL.marketing.star.charm * 2 : 1;
 }
 /** Everything about a film's pull that could be known in advance, before luck. */
 export function knownPull(s: GameState, f: Film, r: number, campaign: Campaign | null = f.campaign): number {
   const g = genreIdx(f.genre);
-  const star = castFame(f, s.talent, r) / 100;
+  const star = (castFame(f, s.talent, r) / 100) * charm(s, f);
   const fr = f.franchiseId ? s.franchises[f.franchiseId]! : null;
   const studio = s.studios[f.studioId]!;
   const d = f.directorId !== null ? s.talent[f.directorId]! : null;
@@ -226,7 +253,7 @@ export const leadWeeks = (budget: number) => Math.round(clamp(3 + Math.log10(Mat
 export const dealFor = (f: Film, r: number): Deal | null => f.deals.find((d) => d.regions.includes(r)) ?? null;
 
 /** Extra reach from people the studio has hired to run its own campaigns. */
-export const teamBonus = (s: GameState, studioId: number, r: number) => staffSkill(s, studioId, 'marketing') * 0.12 + (REGIONS[r]!.domestic ? 0 : staffSkill(s, studioId, 'international') * 0.2);
+export const teamBonus = (s: GameState, studioId: number, r: number) => effect(s, studioId, 'marketing', 'reach') + (REGIONS[r]!.domestic ? 0 : effect(s, studioId, 'international', 'abroad'));
 /** How good the first trailer can be: what the film looks like and how people react to it. */
 export const trailerPull = (f: Film): number => clamp(((f.craft?.crowd ?? 58) - 48) / 100 + ((f.craft?.production ?? 60) - 55) / 220, -0.06, 0.32);
 /** Adds newly aware people to the audience of a film that is already playing. */

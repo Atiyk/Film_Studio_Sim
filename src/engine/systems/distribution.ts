@@ -1,13 +1,15 @@
 import { BAL } from '../config/balance';
+import { fridayLabel } from '../config/calendar';
+import { GENRE_DEFS } from '../config/genres';
 import { CHAINS_BY_REGION, NR, REGIONS } from '../config/regions';
-import { activeFilms, bumpRel, chainId, newId, productionCost, relValue, rngFor, sum, vec } from '../core';
+import { activeFilms, bumpRel, chainId, isPublic, newId, news, productionCost, relValue, rngFor, sum, vec } from '../core';
 import { clamp, noise01, noiseN, type Rng } from '../rng';
 import type { Deal, DealTerms, DistributionOffer, Distributor, ExhibitionOffer, Film, GameState, Release, ReleaseType } from '../types';
 import { forecast, formatCap, marketHeat, payProducer, seasonDemand, splitAcrossCircuits } from './boxoffice';
 import { genreIdx, overlap, roundMoney, seasonBoost, segmentAppeal } from './filmmath';
 import { awarenessFrom, baseAwareness, combineAwareness, dealFor, effectiveSpend, autoMix, interestFor, leadWeeks, makeCampaign, SERIOUS } from './marketing';
 
-import { staffSkill } from './staff';
+import { effect } from './departments';
 
 const ALL = REGIONS.map((_, i) => i);
 
@@ -78,7 +80,8 @@ export function bidsFor(s: GameState, f: Film, rng: Rng): DistributionOffer[] {
   const out: DistributionOffer[] = [];
   const rec = f.reception!;
   const studio = s.studios[f.studioId]!;
-  const deal = staffSkill(s, studio.id, 'distribution') * 0.022;
+  const deal = effect(s, studio.id, 'distribution', 'fee');
+  const access = effect(s, studio.id, 'distribution', 'access');
   const open = ALL.filter((r) => !dealFor(f, r));
   // Buyers agree on how to release a film unless one company has already settled it.
   const own = f.releaseType;
@@ -103,12 +106,12 @@ export function bidsFor(s: GameState, f: Film, rng: Rng): DistributionOffer[] {
     const plan = planRelease(s, f, regions, most, read * taste * 0.92);
     f.releaseType = own;
     const need = d.kind === 'major' ? 22e6 / (1 + d.acquire * 0.4) : d.kind === 'specialty' ? 1.3e6 : d.kind === 'boutique' ? 0.12e6 : 0.05e6;
-    if (plan.receipts < need * (1 - rel / 260)) continue;
+    if (plan.receipts < need * (1 - rel / 260) * (1 - access)) continue;
     if (d.kind === 'boutique' && plan.receipts > 40e6) continue;
     if (d.acquire < 1) continue;
     const margin = plan.receipts / Math.max(1, plan.marketing);
     if (margin < 1.05) continue;
-    const appetite = clamp(0.25 + Math.log(plan.receipts / need) * 0.3 + rel / 200 + (taste - 1) * 0.6, 0, 0.95);
+    const appetite = clamp(0.25 + Math.log(plan.receipts / need) * 0.3 + rel / 200 + (taste - 1) * 0.6 + access * 0.35, 0, 0.95);
     if (!rng.chance(appetite)) continue;
     const risk = clamp(1.7 - margin * 0.35, 0, 1) * 0.07;
     const limitFee = clamp(d.fee + risk - rel / 900 - studio.commercial / 1600 - clamp(margin - 3, 0, 4) * 0.008 - deal, 0.1, 0.4);
@@ -225,6 +228,26 @@ export interface WeekScore {
   fit: number;
   rivals: { film: Film; overlap: number }[];
 }
+/** Money on screen that anyone can see, plus a name people already know. A large budget alone does not make an event. */
+export function isTentpole(s: GameState, f: Film): boolean {
+  if (f.digitalOnly) return false;
+  const cost = f.budget.physical + f.budget.post;
+  if (cost < 75e6) return false;
+  const known = f.franchiseId !== null && s.franchises[f.franchiseId]!.awareness >= 45;
+  const star = f.characters.some((c) => c.importance === 'lead' && c.actorId !== null && s.talent[c.actorId]!.fame >= 78);
+  return cost >= 150e6 || ((known || star) && f.scope === 'epic');
+}
+/** How hard a film presses on others: by its scale before it opens, and by what it is really selling once it has. */
+function presence(g: Film, week: number): { near: number; size: number } | null {
+  const gap = week - g.release!.week;
+  const played = g.stage === 'released' ? g.release!.weeks[g.release!.weeks.length - 1] : undefined;
+  if (played) {
+    const left = played.gross[0] * 0.62 ** Math.max(0, week - played.week);
+    return left < 1.5e6 ? null : { near: 0.62 / Math.max(1, Math.min(4, gap)), size: clamp(Math.log10(left / 1e6) / 1.7, 0.05, 1.3) };
+  }
+  if (gap < -2 || gap > 4) return null;
+  return { near: gap === 0 ? 1 : gap < 0 ? 0.35 / -gap : 0.62 / gap, size: clamp(Math.log10(Math.max(1, g.budget.physical) / 2e6) / 1.9 + (g.franchiseId ? 0.2 : 0), 0.05, 1.2) };
+}
 /** Rates a release week: how many people go to the movies, how well the film suits the season, who else is there. */
 export function scoreWeek(s: GameState, f: Film, week: number): WeekScore {
   const seg = segmentAppeal(f);
@@ -234,15 +257,16 @@ export function scoreWeek(s: GameState, f: Film, week: number): WeekScore {
   for (const g of activeFilms(s)) {
     if (g.id === f.id || !g.release) continue;
     const gap = week - g.release.week;
-    if (gap < -2 || gap > 4) continue;
+    const there = presence(g, week);
+    if (!there) continue;
     const o = overlap(me, { seg: segmentAppeal(g), genre: g.genre, genre2: g.genre2, theme: g.theme, theme2: g.theme2 });
-    const near = gap === 0 ? 1 : gap < 0 ? 0.35 / -gap : 0.62 / gap;
-    const size = clamp(Math.log10(Math.max(1, g.budget.physical) / 2e6) / 1.9 + (g.franchiseId ? 0.2 : 0), 0.05, 1.2);
-    // Even an unrelated film takes some of the week's attention and lobby space.
-    pressure += (0.24 + o * 0.95) * near * size + (gap === 0 ? 0.06 : 0);
+    // Even an unrelated film takes some of the week's attention and lobby space, and an event takes more of it from anything its own size.
+    const event = Math.abs(gap) <= 1 && f.scope !== 'contained' && isTentpole(s, g) ? 0.16 : 0;
+    pressure += (0.24 + o * 0.95 + event) * there.near * there.size + (gap === 0 ? 0.06 : 0);
     if (gap === 0 || (o > 0.4 && Math.abs(gap) <= 2)) rivals.push({ film: g, overlap: o });
   }
-  const season = seasonDemand(week, 0);
+  // Home weighs most. The rest of the world keeps its own holidays.
+  const season = seasonDemand(week, 0) * 0.72 + sum(ABROAD.map((r) => seasonDemand(week, r) * REGIONS[r]!.population)) * (0.28 / sum(ABROAD.map((r) => REGIONS[r]!.population)));
   const fit = seasonBoost(f, week);
   return { week, season, fit, rivals, score: (season * fit) / (1 + pressure * 0.62) };
 }
@@ -262,7 +286,40 @@ export function pickReleaseWeek(s: GameState, f: Film, from: number, span: numbe
   return best;
 }
 
+const ABROAD = [1, 2, 3, 4, 5];
+/** Weeks either side of an opening in which another film can really hurt it. */
+export const DATE_WINDOW = 2;
+/** A film that matters to another's opening: it wants the same people, or it is an event. */
+export function clashes(s: GameState, mine: Film, g: Film): 'same' | 'event' | null {
+  const tag = (f: Film) => ({ seg: segmentAppeal(f), genre: f.genre, genre2: f.genre2, theme: f.theme, theme2: f.theme2 });
+  if (g.budget.physical < mine.budget.physical * 0.12) return null;
+  if (isTentpole(s, g)) return 'event';
+  return overlap(tag(mine), tag(g)) >= 0.62 ? 'same' : null;
+}
+/** Tells the player when a rival's date moves into or out of the weeks around one of their own openings. */
+function noteDate(s: GameState, g: Film, was: number | null, now: number): void {
+  if (!s.studios[s.playerId] || g.studioId === s.playerId || !isPublic(g) || was === now) return;
+  for (const f of activeFilms(s)) {
+    if (f.studioId !== s.playerId || !f.release || f.stage === 'released') continue;
+    const at = f.release.week;
+    const before = was !== null && Math.abs(was - at) <= DATE_WINDOW;
+    const after = Math.abs(now - at) <= DATE_WINDOW;
+    if (!before && !after) continue;
+    const how = clashes(s, f, g);
+    const key = `${f.id}:${g.id}`;
+    if (!how || s.week - (s.dateNotices[key] ?? -99) < 3) continue;
+    s.dateNotices[key] = s.week;
+    const who = s.studios[g.studioId]!.name;
+    const kind = `${how === 'event' ? 'tentpole ' : ''}${GENRE_DEFS[g.genre].label.toLowerCase()} film`;
+    const near = now === at ? 'the same week as' : now < at ? `${at - now === 1 ? 'a week' : 'two weeks'} before` : `${now - at === 1 ? 'a week' : 'two weeks'} after`;
+    const text = after
+      ? `${who} ${was === null ? 'has set' : 'moved'} ${g.title}, a ${how === 'event' ? kind : `competing ${kind}`}, ${was === null ? 'for' : 'to'} ${fridayLabel(now)}, ${near} ${f.title}.`
+      : `${who} moved ${g.title}, a competing ${kind}, away from ${f.title}. It now opens ${fridayLabel(now)}.`;
+    news(s, { kind: 'dates', text, filmId: g.id, studioId: g.studioId, concernsId: f.id, weight: 1 });
+  }
+}
 export function announce(s: GameState, f: Film, week: number): Release {
+  noteDate(s, f, f.release?.week ?? null, week);
   if (f.release) {
     f.release.week = week;
     // Only a date the trade has been told about counts as moved.
@@ -284,7 +341,7 @@ export function bookingLeverage(s: GameState, f: Film, r: number, d: Distributor
   const st = s.studios[f.studioId]!;
   const chains = CHAINS_BY_REGION[r]!;
   const rel = sum(chains.map((c) => relValue(s, st.id, chainId(c)))) / chains.length;
-  return clamp((d ? d.leverage * 0.62 : st.commercial / 170 + st.recognition / 500) + rel / 330 + (f.franchiseId ? (s.franchises[f.franchiseId]!.popularity / 100) * 0.15 : 0) + clamp(((f.reception?.critics ?? 50) - 60) / 250, 0, 0.15) + marketHeat(s, f) * 0.05 + staffSkill(s, st.id, 'distribution') * 0.08, 0, 1);
+  return clamp((d ? d.leverage * 0.62 : st.commercial / 170 + st.recognition / 500) + rel / 330 + (f.franchiseId ? (s.franchises[f.franchiseId]!.popularity / 100) * 0.15 : 0) + clamp(((f.reception?.critics ?? 50) - 60) / 250, 0, 0.15) + marketHeat(s, f) * 0.05 + effect(s, st.id, 'distribution', 'booking'), 0, 1);
 }
 
 /** Most screens the circuits of a region could still commit to this film. The same sum used when a booking is made. */

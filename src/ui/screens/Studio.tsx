@@ -1,25 +1,27 @@
 import { useState } from 'react';
 import { debtRoom } from '../../engine/commands';
 import { player, sum } from '../../engine/core';
+import { periods, statement } from '../../engine/insight/accounts';
 import { outlook as project, trouble } from '../../engine/insight/finance';
 import { milestones, regard } from '../../engine/insight/studio';
 import { nextDates, SHOWS } from '../../engine/systems/awards';
-import { weeklyPayroll } from '../../engine/systems/staff';
+import { weeklyPayroll, yearlyPayroll } from '../../engine/systems/departments';
 import type { Film } from '../../engine/types';
 import { Icon } from '../components/Icon';
 import { NewsList } from '../components/NewsList';
 import { Poster } from '../components/Poster';
-import { Facts, LinkButton, Meter, Note, Section, SubTabs } from '../components/ui';
-import { dateShort, plural, signed, usd, yearAt, yearOf } from '../format';
-import { FilmItem, Mark, myCatalogue, myFilms, nextStep, outlook, worldwide } from '../lib';
+import { cx, Facts, LinkButton, Meter, Note, Section, SubTabs } from '../components/ui';
+import { dateShort, plural, signed, usd } from '../format';
+import { FilmItem, Mark, myCatalogue, myFilms, nextStep, outlook, profitTone, worldwide } from '../lib';
 import { href, swap } from '../router';
 import { useApp, useGame } from '../store';
+import { Cash, owedTotal } from './studio/Cash';
 import { History } from './studio/History';
 import { Identity } from './studio/Identity';
 import { Relationships } from './studio/Relationships';
 import { Team } from './studio/Team';
 
-const TABS = [{ id: 'overview', label: 'Overview' }, { id: 'identity', label: 'Identity' }, { id: 'relationships', label: 'Relationships' }, { id: 'team', label: 'Team' }, { id: 'history', label: 'History' }];
+const TABS = [{ id: 'overview', label: 'Overview' }, { id: 'cash', label: 'Cash' }, { id: 'team', label: 'Departments' }, { id: 'identity', label: 'Identity' }, { id: 'relationships', label: 'Relationships' }, { id: 'history', label: 'History' }];
 export function StudioScreen({ tab }: { tab: string }) {
   const { s } = useGame();
   const st = player(s);
@@ -29,11 +31,12 @@ export function StudioScreen({ tab }: { tab: string }) {
       <header className="pagehead">
         <Mark st={st} size={44} />
         <h1 className="grow clip">{st.name}</h1>
-        <a className="iconbtn hide-s" href={href('help')} aria-label="How the business works"><Icon name="help" /></a>
-        <a className="iconbtn hide-s" href={href('settings')} aria-label="Settings and saves"><Icon name="settings" /></a>
+        <a className="iconbtn" href={href('help')} aria-label="How the business works"><Icon name="help" /></a>
+        <a className="iconbtn" href={href('settings')} aria-label="Settings and saves"><Icon name="settings" /></a>
       </header>
       <SubTabs label="Studio" value={at} tabs={TABS} onChange={(t) => swap('studio', t)} />
       {at === 'overview' && <Overview />}
+      {at === 'cash' && <Cash />}
       {at === 'identity' && <Identity />}
       {at === 'relationships' && <Relationships />}
       {at === 'team' && <Team />}
@@ -56,20 +59,28 @@ function Overview() {
   const room = debtRoom(s);
   const h = films.length || burn || s.loans.length ? project(s) : null;
   const risk = h ? trouble(s, h) : null;
-  const year = st.yearly.find((y) => y.year === yearOf(s, s.week));
-  const opened = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.release?.weeks.length && yearOf(s, f.release.week) === yearOf(s, s.week));
+  const year = periods(s, 'year')[0];
+  const result = year?.now ? statement(year)?.profit : undefined;
+  const due = h ? h.production + h.marketing + h.retainers : 0;
+  const owed = owedTotal(s.loans, st.cash);
+  // Only what applies. A studio with no debt or departments is not shown empty boxes for them.
+  const facts: [string, React.ReactNode][] = [
+    ...(result !== undefined && Math.abs(result) >= 1000 ? [[result >= 0 ? 'Profit this year' : 'Loss this year', <span key="r" className={profitTone(result)}>{signed(Math.round(result))}</span>] as [string, React.ReactNode]] : []),
+    ...(due > 0 ? [['Committed, next 12 months', usd(due)] as [string, React.ReactNode]] : []),
+    ...(burn > 0 ? [['Departments, a year', usd(yearlyPayroll(s))] as [string, React.ReactNode]] : []),
+    ...(owed > 0 ? [['Debt', usd(owed)] as [string, React.ReactNode]] : []),
+  ];
   const latest = milestones(s).slice(0, 3);
   const heads = s.news.filter((n) => n.weight >= 3 && n.studioId !== s.playerId && s.week - n.week < 26).slice(-4).reverse();
   return (
     <div className="stack s28">
-      <Facts items={[
-        ['Cash', <span key="c" className={st.cash < 0 ? 'bad' : undefined}>{usd(st.cash)}</span>],
-        ['In production', films.filter((f) => ['preproduction', 'shooting', 'post'].includes(f.stage)).length],
-        [`Released, ${yearAt(s, s.week)}`, opened.length],
-        ['Worldwide gross', usd(sum(opened.map(worldwide)))],
-        ['Income less spending', <span key="n" className={(year?.revenue ?? 0) >= (year?.costs ?? 0) ? undefined : 'bad'}>{signed((year?.revenue ?? 0) - (year?.costs ?? 0))}</span>],
-      ]} />
-      {st.cash < -room.limit ? <Note tone="bad">Past the credit limit. The studio closes if this lasts ten weeks. <a className="link" href={href('finances', 'financing')}>See financing</a></Note> : st.cash < 0 ? <Note tone="warn">Living on credit at {(room.interest * 5200).toFixed(0)}% a year. <a className="link" href={href('finances', 'financing')}>See financing</a></Note> : risk && h ? <Note tone={risk === 'limit' ? 'bad' : 'warn'}>{risk === 'limit' ? 'On current plans you run out of credit' : 'On current plans you go into credit'} around {dateShort(s, h.low.week)}. <a className="link" href={href('finances', 'forecast')}>See the forecast</a></Note> : null}
+      <a className="cashline" href={href('studio', 'cash')}>
+        <span className="dim">Cash</span>
+        <span className={cx('num big', st.cash < 0 && 'bad')}>{usd(st.cash)}</span>
+        <Icon name="right" size={18} />
+      </a>
+      {facts.length > 0 && <Facts items={facts} />}
+      {st.cash < -room.limit ? <Note tone="bad">Past the credit limit. The studio closes if this lasts ten weeks. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : st.cash < 0 ? <Note tone="warn">Living on credit at {(room.interest * 5200).toFixed(0)}% a year. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : risk && h ? <Note tone={risk === 'limit' ? 'bad' : 'warn'}>{risk === 'limit' ? 'On current plans you run out of credit' : 'On current plans you go into credit'} around {dateShort(s, h.low.week)}. <a className="link" href={href('studio', 'cash')}>See commitments</a></Note> : null}
       <div className="two">
         <div className="stack s28">
           {!out.some((f) => f.release?.weeks.length || f.digitalOnly) && <FirstFilm films={films} offers={offers.length} />}

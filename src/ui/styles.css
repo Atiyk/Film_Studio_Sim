@@ -407,3 +407,23 @@ a.panel:hover { border-color: var(--line-strong); }
 .trail th { text-align: left; padding-left: 12px; } .trail td { text-align: right; white-space: nowrap; }
 .trail tr.sum th, .trail tr.sum td { font-weight: 700; color: var(--ink); } .trail tr.sum th { padding-left: 0; } .trail tr:last-child th, .trail tr:last-child td { border-bottom: 0; }
 .trail tr.sum td.good { color: var(--good); } .trail tr.sum td.bad { color: var(--bad); }
+
+/* Studio cash, film profit and loss, departments */
+.cashline { display: flex; align-items: baseline; gap: 10px; padding: 14px 16px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); text-decoration: none; }
+.cashline .big { font: 700 34px/1 var(--head); font-variant-numeric: tabular-nums; margin-right: auto; }
+.cashline .icon { align-self: center; color: var(--ink-3); }
+.pnl-net { display: flex; align-items: baseline; justify-content: space-between; padding: 14px 16px; }
+.pnl-net .num { font: 700 27px/1 var(--head); font-variant-numeric: tabular-nums; }
+.pnl-group { border-top: 1px solid var(--line); }
+.pnl-group > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 16px; text-align: left; font-weight: 600; background: none; border: 0; color: inherit; }
+.pnl-group > button:disabled { cursor: default; padding-right: 42px; }
+.pnl-group.memo > button { font-weight: 400; color: var(--ink-2); }
+.pnl-group dl { padding: 0 42px 10px 28px; }
+.pnl-group dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 14px; color: var(--ink-2); }
+.pnl-group dd { margin: 0; }
+.depts { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; align-items: start; }
+.pips { display: flex; gap: 4px; }
+.pips i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.pips i.on { background: var(--accent); }
+.pips i.next { background: repeating-linear-gradient(135deg, var(--accent) 0 4px, var(--line) 4px 8px); }
+.week-good { box-shadow: inset 4px 0 0 var(--good); background: color-mix(in srgb, var(--good-soft) 45%, transparent); }

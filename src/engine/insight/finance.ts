@@ -3,7 +3,7 @@ import { activeFilms, creditLimit, filmCost, filmProfit, libraryLeft, player, su
 import { projectValue } from '../commands';
 import { debt } from '../systems/loans';
 import { seriesValue } from '../systems/rights';
-import { weeklyPayroll } from '../systems/staff';
+import { weeklyPayroll } from '../systems/departments';
 import { entitlement, forecast } from '../systems/boxoffice';
 import { exposure } from '../systems/budget';
 import { talentCommitments } from '../systems/casting';

@@ -10,7 +10,7 @@ import { absorb, approveMore, exposure } from './budget';
 import { adequacy, complexity, complexityEffect, crowding, genreIdx, genreProf, planDurations, productionNeeds, teamCapacity } from './filmmath';
 import { developFromFilm } from './talent';
 import { partnerSpirit } from './partners';
-import { strain } from './staff';
+import { effect, strain } from './departments';
 
 // ---------------------------------------------------------------- decisions
 
@@ -275,7 +275,7 @@ const EVENTS: EventDef[] = [
       const weeks = rng.weighted([1, 2, 3, 4], (w) => 5 - w);
       const why = rng.pick(['Weather', 'A location falling through', 'A set rebuild', 'Technical failures', 'A permit dispute']);
       extendShoot(s, f, weeks);
-      const cut = absorb(s, f, (f.budget.physical / f.plan.shootWeeks) * weeks * 0.55);
+      const cut = absorb(s, f, (f.budget.physical / f.plan.shootWeeks) * weeks * 0.55 * (1 - effect(s, f.studioId, 'production', 'overrun')));
       incident(s, f, `${why} added ${weeks} week${weeks > 1 ? 's' : ''} to the shoot.${cut > 0 ? ' Scenes were cut to stay inside the approved budget.' : ''}`, false);
       if (weeks >= 3 && f.budget.physical > 40e6) news(s, { kind: 'delay', text: `${f.title} is running ${weeks} weeks behind schedule.`, filmId: f.id, studioId: f.studioId, weight: 1 });
     },
@@ -284,7 +284,7 @@ const EVENTS: EventDef[] = [
     id: 'overrun',
     weight: () => 1.1,
     run: (s, f, rng) => {
-      const cost = Math.round((f.budget.physical * rng.range(0.05, 0.16)) / 1000) * 1000;
+      const cost = Math.round((f.budget.physical * rng.range(0.05, 0.16) * (1 - effect(s, f.studioId, 'production', 'overrun'))) / 1000) * 1000;
       if (s.studios[f.studioId]!.isPlayer && !f.delegate.production && !s.settings.autoEvents) {
         ask(s, {
           kind: 'overrun',
@@ -445,7 +445,12 @@ export function stepProduction(s: GameState, f: Film): string | null {
     const left = Math.max(0, f.budget.physical - f.costs.physical);
     spend(s, f, 'physical', left / Math.max(1, f.weeksLeft));
     spend(s, f, 'talent', Math.max(0, f.castPromise - f.costs.talent) / Math.max(1, f.weeksLeft));
-    if (f.weeksLeft > 1 && rng.chance(BAL.production.eventChance * (f.scope === 'epic' ? 1.25 : 1) * (1 + strain(s, f.studioId) * 0.35)) && castOf(s, f).length) rng.weighted(EVENTS, (e) => e.weight(s, f)).run(s, f, rng);
+    if (f.weeksLeft > 1 && rng.chance(BAL.production.eventChance * (f.scope === 'epic' ? 1.25 : 1) * (1 + strain(s, f.studioId) * 0.35)) && castOf(s, f).length) {
+      const e = rng.weighted(EVENTS, (x) => x.weight(s, f));
+      // A Production department heads off some delays before anyone hears of them.
+      const avoid = e.id === 'delay' ? effect(s, f.studioId, 'production', 'delay') : 0;
+      if (!avoid || !rng.chance(avoid)) e.run(s, f, rng);
+    }
     if (--f.weeksLeft > 0) return started;
     f.stage = 'post';
     f.weeksLeft = f.plan.postWeeks;

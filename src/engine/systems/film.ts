@@ -65,6 +65,7 @@ export function createFilm(s: GameState, studioId: number, c: Concept): Film {
     beats: {},
     library: null,
     digitalOnly: false,
+    digitalWhy: null,
     franchiseId: c.franchiseId ?? null,
     mode: c.mode ?? null,
     baseTitle: c.baseTitle ?? null,
@@ -81,6 +82,7 @@ export function createFilm(s: GameState, studioId: number, c: Concept): Film {
     authorized: null,
     forecasts: [],
     tracking: [],
+    auditions: [],
   };
   s.films[id] = film;
   s.active.push(id);

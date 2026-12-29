@@ -17,7 +17,7 @@ import { interestFor, productionPull } from '../src/engine/systems/marketing';
 import { usualBudget, suggestedTotal } from '../src/engine/systems/budget';
 import { rngFor } from '../src/engine/core';
 import { takeLoan } from '../src/engine/systems/loans';
-import { candidates } from '../src/engine/systems/staff';
+import { candidates } from '../src/engine/systems/departments';
 import { parseMoney } from '../src/ui/components/ui';
 import { byFame, copy, lab, must, play, run, world } from './helpers';
 

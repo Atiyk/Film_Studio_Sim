@@ -140,6 +140,48 @@ const STEPS: Record<number, (s: Raw) => void> = {
       q.open = cash;
     }
   },
+  // 4 -> 5: departments instead of single hires, rivals that adapt instead of closing, screens that can grow, market research,
+  // auditions, competing offers and release-date notices. No cash moves and nobody already closed comes back.
+  4: (s) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const each = (x: unknown) => Object.values((x ?? {}) as Record<string, Any>);
+    const me = (s.studios as Record<string, Any>)[s.playerId as number];
+    // A person becomes a small team at the pay already agreed. The usual cost of the level starts only when the player changes it.
+    const team: Record<string, string> = { coordinator: 'production', casting: 'casting', development: 'development', marketing: 'marketing', distribution: 'distribution', international: 'international' };
+    const departments = Object.fromEntries(Object.values(team).map((d) => [d, { level: 0, plan: null, pay: null as number | null }]));
+    for (const x of (s.staff ?? []) as Any[]) {
+      const d = team[x.role];
+      if (d) departments[d] = { level: x.skill >= 75 ? 2 : 1, plan: null, pay: Math.round(x.salary) };
+    }
+    if (me?.distributorId != null) {
+      // The arm used to cost a flat 6.5M a year on top of anyone hired to run it.
+      departments.distribution = { level: 3, plan: null, pay: 6_500_000 + (departments.distribution!.pay ?? 0) };
+    }
+    delete s.staff;
+    s.departments ??= departments;
+    s.research ??= null;
+    s.dateNotices ??= {};
+    const settings = s.settings as Any;
+    settings.delegate ??= { writing: false, casting: false, production: false, marketing: false, release: false };
+    // The guide is for a first film. A studio that has already released one does not need it opened again.
+    settings.guide ??= { on: !each(s.films).some((f) => me && f.studioId === me.id && (f.stage === 'released' || f.stage === 'library')), filmId: null };
+    const screens = [50_000, 25_000, 45_000, 15_000, 10_000, 5_000];
+    const m = s.market as Any;
+    m.screens ??= screens;
+    m.building ??= [];
+    for (const st of each(s.studios)) {
+      if (!st.ai) continue;
+      st.ai.form ??= 0;
+      st.ai.stance ??= 'steady';
+      st.ai.rescues ??= 0;
+      st.ai.base ??= { slate: st.ai.slate, budgetMu: st.ai.budgetMu, range: [...st.ai.range] };
+    }
+    for (const f of each(s.films)) {
+      f.digitalWhy ??= f.digitalOnly ? 'chosen' : null;
+      f.auditions ??= [];
+    }
+    for (const n of each(s.negotiations)) n.rival ??= null;
+  },
 };
 
 export class SaveError extends Error {}

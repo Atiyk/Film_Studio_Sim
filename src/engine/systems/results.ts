@@ -184,7 +184,7 @@ export function closeRun(s: GameState, f: Film): void {
  */
 export function digitalValue(s: GameState, f: Film): number {
   const c = f.craft!;
-  const base = { contained: 0.8e6, moderate: 4e6, epic: 13e6 }[f.scope];
+  const base = BAL.digital[f.scope];
   const need = productionNeeds(f);
   const look = clamp((f.budget.physical + f.budget.post) / (need.physical + need.post), 0.02, 1) ** 0.8;
   const names = 0.85 + (castFame(f, s.talent) / 100) * 0.6;

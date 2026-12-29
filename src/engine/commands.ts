@@ -15,7 +15,8 @@ import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistrib
 import { beatState, runBeat } from './systems/beats';
 import { planBrief } from './systems/brief';
 import { loanTerms, repay, takeLoan } from './systems/loans';
-import { candidates, staffIn } from './systems/staff';
+import { lowerLevel, nextLevel, payFee, setLevel } from './systems/departments';
+import { ARM_LEVEL, DEPARTMENTS, LEVEL_NAMES } from './config/departments';
 import { initialsOf } from './gen/world';
 import { backendDiscount, interest, isFree, makeOffer, MAX_BACKEND, negotiationOf, nice, openNegotiation, release, shareFits, shootPeople, shootWindow, sign, talentCommitments } from './systems/casting';
 import { endPact, heldElsewhere, pactFee, pactInterest, type PactExtras, type PactKind, pactOf, pactTerms, type PactTerms, signPact } from './systems/agreements';
@@ -33,7 +34,7 @@ import { angleMismatch, autoMix, dealFor, leadWeeks, jointCampaign, refreshInter
 import { beginPreproduction, missingRoles, moveShoot, recalcPlan, revisionCost, startRevision, startWriting, writingWeeks } from './systems/production';
 import { developProperty, OPTION_WEEKS, optionPrice } from './systems/properties';
 import { digitalValue } from './systems/results';
-import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Film, FilmDelegation, Franchise, FranchiseMode, GameState, Loan, Negotiation, Objective, ReleaseStyle, ReleaseType, RoadmapItem, Settings, Staff, StaffRole, Talent } from './types';
+import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Film, FilmDelegation, Franchise, FranchiseMode, GameState, Loan, Negotiation, Objective, ReleaseStyle, ReleaseType, RoadmapItem, Settings, DepartmentId, Talent } from './types';
 
 export type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
@@ -995,36 +996,48 @@ function declineQuietly(s: GameState, offerId: number): void {
   s.decisions = s.decisions.filter((d) => d.data.offerId !== offerId);
 }
 
-export const ARM_COST = 18e6;
-/** A standing sales and booking team: no booking fees, better terms, for a real weekly cost. */
-export function openArm(s: GameState): Result {
-  const st = player(s);
-  if (st.distributorId !== null) return no('You already have a distribution arm.');
-  if (st.commercial < 30) return no('Circuits need to see a few successful releases before they will work with you directly.');
-  if (st.cash < ARM_COST) return no(`Opening an arm costs ${usd(ARM_COST)} in cash.`);
-  book(s, st, -ARM_COST, 'Opened a distribution arm', 'other');
-  const id = newId(s);
-  s.distributors[id] = { id, name: `${st.name} Distribution`, kind: 'specialty', studioId: st.id, leverage: 0.5, regions: [0, 1, 2, 3, 4, 5], genreBias: Array.from({ length: 8 }, () => 0), prestigeTaste: 0, fee: 0.22, maxMarketing: 0, cash: 0, acquire: 0, pickups: [] };
-  st.distributorId = id;
+/** Films that would lose their releasing team if Distribution shrank below the level that runs one. */
+const relying = (s: GameState): Film | undefined => activeFilms(s).find((f) => f.studioId === s.playerId && (f.stage === 'scheduled' || f.stage === 'released') && (f.release?.selfReleased.length ?? 0) > 0);
+
+/** Pays to raise a department one level. The old level keeps working, at the old cost, until the new one opens. */
+export function expandDepartment(s: GameState, d: DepartmentId): Result {
+  const x = s.departments[d];
+  if (x.plan) return no('This department is already growing.');
+  const next = nextLevel(s, d);
+  if (!next) return no('It is already at the highest level.');
+  if (d === 'distribution' && next.to === ARM_LEVEL && player(s).commercial < 30) return no('Circuits need to see a few successful releases before they will work with you directly.');
+  // Setting up is a choice, so it is paid from cash in hand and never from credit.
+  if (player(s).cash < next.fee + next.yearly / 4) return no(`You need ${usd(next.fee + next.yearly / 4)} in cash: the setup and a first quarter of pay.`);
+  payFee(s, d, next.fee, `setting up ${LEVEL_NAMES[next.to]}`);
+  x.plan = { to: next.to, since: s.week, ready: s.week + next.weeks, paid: next.fee };
   return fine;
 }
-
-/** Puts one of this quarter's candidates on the payroll. */
-export function hireStaff(s: GameState, role: StaffRole, name: string): Result<Staff> {
-  if (staffIn(s, role)) return no('That job is filled.');
-  const c = candidates(s, role).find((x) => x.name === name);
-  if (!c) return no('They have taken another job.');
-  if (!affordable(s, c.salary / 4)) return broke(s, c.salary / 4);
-  const x: Staff = { id: newId(s), ...c, hired: s.week };
-  s.staff.push(x);
-  return ok(x);
+/** Stops an expansion. Half of what was paid comes back at first, less every week, and nothing once it is halfway there. */
+export const cancelRefund = (s: GameState, d: DepartmentId): number => {
+  const p = s.departments[d].plan;
+  return p ? Math.round(p.paid * 0.5 * Math.max(0, 1 - (2 * (s.week - p.since)) / Math.max(1, p.ready - p.since))) : 0;
+};
+export function cancelExpansion(s: GameState, d: DepartmentId): Result {
+  const x = s.departments[d];
+  if (!x.plan) return no('Nothing is being set up.');
+  const back = cancelRefund(s, d);
+  if (back > 0) book(s, player(s), back, `${DEPARTMENTS[d].label} department, setup cancelled`, 'payroll');
+  x.plan = null;
+  return fine;
 }
-export const severance = (x: Staff) => Math.round((x.salary / 52) * 8);
-export function dismissStaff(s: GameState, id: number): Result {
-  const x = s.staff.find((y) => y.id === id);
-  if (!x) return no('They no longer work here.');
-  book(s, player(s), -severance(x), `Severance for ${x.name}`, 'payroll');
-  s.staff = s.staff.filter((y) => y !== x);
+/** Takes a department down one level today. People who leave are owed notice. */
+export function shrinkDepartment(s: GameState, d: DepartmentId): Result {
+  if (s.departments[d].plan) return no('Cancel the expansion first.');
+  const next = lowerLevel(s, d);
+  if (!next) return no('There is no department to shrink.');
+  if (d === 'distribution' && next.to < ARM_LEVEL && player(s).distributorId !== null) {
+    const f = relying(s);
+    if (f) return no(`${f.title} depends on this team for its release.`);
+    if (s.filmMarket.some((m) => m.bid)) return no('You have an open bid on another film. Wait for the answer first.');
+    if (Object.values(s.films).some((f2) => (f2.stage === 'scheduled' || f2.stage === 'released') && f2.deals.some((x) => x.distributorId === player(s).distributorId))) return no('This team is still releasing a film for another producer.');
+  }
+  payFee(s, d, next.fee, 'notice pay');
+  setLevel(s, d, next.to);
   return fine;
 }
 export function borrow(s: GameState, amount: number): Result<Loan> {

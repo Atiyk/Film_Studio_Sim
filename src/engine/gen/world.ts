@@ -5,14 +5,15 @@ import { NG } from '../config/genres';
 import { bumpRel, chainId, newId, rngFor, vec } from '../core';
 import { clamp, hashString, makeStreams, type Rng } from '../rng';
 import type { Difficulty, GameState, Studio } from '../types';
+import { newDepartments } from '../systems/departments';
 import { newMarket } from '../systems/market';
 import { makeProperty } from '../systems/properties';
 import { makeTalent } from '../systems/talent';
 import { studioName } from './names';
 
-export const SCHEMA = 4;
+export const SCHEMA = 5;
 /** Raise this whenever the shared starting world changes, then run `npm run world`. */
-export const WORLD_VERSION = 2;
+export const WORLD_VERSION = 3;
 
 export interface NewGameOptions {
   seed: string;
@@ -63,13 +64,15 @@ export function emptyState(o: Pick<NewGameOptions, 'seed' | 'difficulty'>): Game
     roadmap: [],
     listings: [],
     filmMarket: [],
-    staff: [],
+    departments: newDepartments(),
+    research: null,
+    dateNotices: {},
     loans: [],
     books: [],
     yearbooks: [],
     shortlist: [],
     worldVersion: WORLD_VERSION,
-    settings: { autoEvents: false, autosave: true },
+    settings: { autoEvents: false, autosave: true, delegate: { writing: false, casting: false, production: false, marketing: false, release: false }, guide: { on: true, filmId: null } },
     gameOver: null,
     usedTitles: {},
     usedNames: {},
@@ -135,6 +138,10 @@ export function makeStudio(s: GameState, rng: Rng, seed: StudioSeed, newcomer = 
       marketingLean: seed.marketing,
       strategyShift: s.week,
       nextProject: s.week,
+      form: 0,
+      stance: 'steady',
+      base: { slate: seed.slate, budgetMu: Math.log(seed.budget), range: [...seed.range] },
+      rescues: 0,
     },
     distressWeeks: 0,
     recent: [],

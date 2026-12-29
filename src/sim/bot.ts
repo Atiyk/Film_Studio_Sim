@@ -16,9 +16,9 @@ import { digitalValue, expectedHome } from '../engine/systems/results';
 import { missingRoles } from '../engine/systems/production';
 import { roleFit } from '../engine/systems/casting';
 import { type BudgetPreset, exposure, fullBudget, suggestedTotal, usualBudget } from '../engine/systems/budget';
-import { candidates, capacity, inProduction, staffIn, weeklyPayroll } from '../engine/systems/staff';
+import { capacity, inProduction, nextLevel, weeklyPayroll } from '../engine/systems/departments';
 import { debt, loanTerms } from '../engine/systems/loans';
-import type { CastStrategy, Decision, Film, GameState, Objective, StaffRole, TalentKind } from '../engine/types';
+import type { CastStrategy, Decision, Film, GameState, Objective, DepartmentId, TalentKind } from '../engine/types';
 
 export interface Policy {
   name: string;
@@ -99,19 +99,20 @@ function answer(s: GameState, d: Decision): void {
 /** The office: hires people once there is work for them, and handles debt. */
 function manage(s: GameState, p: Policy, free: number): void {
   const me = player(s);
-  const want: [StaffRole, boolean][] = [
-    ['coordinator', inProduction(s) >= capacity(s) - 1 && free > 12e6],
-    ['marketing', p.self && free > 15e6],
-    ['distribution', free > 25e6],
-    ['development', free > 40e6],
-    ['international', p.self && free > 60e6],
+  // Teams have to be paid from money the slate does not need, and only a studio that releases its own films gets much from sales teams.
+  const top = Math.max(0, free);
+  const wants: [DepartmentId, boolean][] = [
+    ['production', inProduction(s) >= capacity(s) - 1 || free > 40e6],
+    ['development', true],
+    ['distribution', true],
+    ['marketing', p.self || me.distributorId !== null],
+    ['international', p.self && me.distributorId !== null],
   ];
-  for (const [role, when] of want) {
-    if (!when || staffIn(s, role)) continue;
-    const c = candidates(s, role)[1]!;
-    cmd.hireStaff(s, role, c.name);
+  for (const [d, when] of wants) {
+    const next = nextLevel(s, d);
+    if (when && next && !s.departments[d].plan && next.yearly * 7 + next.fee < top) cmd.expandDepartment(s, d);
   }
-  if (p.self && me.distributorId === null && free > 90e6 && me.commercial >= 30) cmd.openArm(s);
+  if (free < 0) for (const [d] of wants) if (s.departments[d].level > 0 && weeklyPayroll(s) * 104 > me.cash) cmd.shrinkDepartment(s, d);
   if (free > debt(s) * 2) for (const l of s.loans.slice()) cmd.payOff(s, l.id, l.balance);
   // Borrows only with proof that its films make money, and never more than half of what the bank offers.
   const done = Object.values(s.films).filter((f) => f.studioId === me.id && f.stage === 'library').slice(-4);
