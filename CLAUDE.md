@@ -8,7 +8,8 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - `npm run typecheck`, `npm run lint`, `npm test`
 - One test file: `npx vitest run tests/market.test.ts`
 - `npm run e2e -- --trace off` tests `dist/`, so build first
-- `npm run world` rebuilds `src/engine/data/world.json`, the world every new game starts from
+- `npm run world` rebuilds `src/engine/data/world.json`, the world every new game starts from. `npm run world -- --compare 6` compares starts first
+- `npx tsx scripts/research.ts` measures how often market research is right at each Marketing level
 - `npm run sim -- --years 10 --seeds a,b` and `npm run sim -- --bots --years 6 --seeds a` (`--difficulty hard`, `--stage established|mini|major`)
 
 ## Layout
@@ -31,6 +32,8 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - Reading a screen must not change state or draw random numbers. A test enforces this.
 - Rivals and delegated staff use the same functions, prices and limits as the player.
 - Difficulty is money only: starting cash, credit, interest and investor terms. No other formula may read it.
+- Market screens speak in words. No cost, gross, return, chance or hidden score may appear on one, and the words come from `classify()` in `insight/intel.ts`.
+- Physical facilities are out of scope: no stages, buildings, construction or rent.
 - Unknown is not zero. Screens show a new studio's reputation as unknown until there is a record, and formulas use neutral values.
 - Theatrical money moves only in `settle()` in `systems/boxoffice.ts`. All cash goes through the ledger helpers in `core.ts`.
 - State changes in place, so `useMemo` in the UI must depend on the store version `v`.

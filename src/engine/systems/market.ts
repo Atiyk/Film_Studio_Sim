@@ -1,7 +1,8 @@
+import { line } from '../config/lines';
 import { BAL } from '../config/balance';
 import { comboDemand, GENRE_DEMAND, genreRegion, THEME_DEMAND } from '../config/demand';
 import { type Genre, GENRES, GENRE_DEFS, NG } from '../config/genres';
-import { NR } from '../config/regions';
+import { NR, REGIONS, type RegionVec } from '../config/regions';
 import { THEME_DEFS, THEME_IDS, themeIndex } from '../config/themes';
 import { news, rngFor, sum } from '../core';
 import { clamp } from '../rng';
@@ -19,6 +20,7 @@ export function newMarket(): Market {
     themeTarget: THEME_IDS.map(() => 1),
     themeDrift: THEME_IDS.map(() => 0),
     genreLoad: GENRES.map((_, g) => usualLoad(g)),
+    hindsight: 1,
     themeLoad: THEME_IDS.map(() => 0.5),
     comboLoad: {},
     comboHeat: {},
@@ -27,6 +29,8 @@ export function newMarket(): Market {
     told: GENRES.map(() => -999),
     standard: { craft: 63, crowd: 64 },
     totalHistory: [],
+    screens: REGIONS.map((x) => x.screens) as RegionVec,
+    building: [],
   };
 }
 
@@ -79,7 +83,7 @@ function reportTrends(s: GameState): void {
     m.told[g] = s.week;
     const label = GENRE_DEFS[GENRES[g]!].label;
     const tired = fatigueOf(s, g) > 0.06;
-    news(s, { kind: 'trend', text: move > 0 ? `${label} has been gaining ground for a year. Interest is up about ${Math.round((move / then.genre[g]!) * 100)}%.` : tired ? `${label} is wearing thin after a crowded year. Interest is down about ${Math.round((-move / then.genre[g]!) * 100)}%.` : `Audiences are slowly drifting away from ${label.toLowerCase()}. Interest is down about ${Math.round((-move / then.genre[g]!) * 100)}% on last year.`, weight: 2 });
+    news(s, { kind: 'trend', text: line(s, move > 0 ? 'up' : tired ? 'tired' : 'down', g, { kind: label.toLowerCase() }), weight: 2 });
   }
 }
 

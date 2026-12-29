@@ -3,6 +3,7 @@ import { REGIONS } from '../../engine/config/regions';
 import { outWeek, regionalScore, relValue } from '../../engine/core';
 import type { Studio } from '../../engine/types';
 import { studioRecord } from '../../engine/insight/people';
+import { STANCE_LABEL } from '../../engine/systems/rivals';
 import { releasedBy, shareTable } from '../../engine/systems/shares';
 import { Back } from '../components/Back';
 import { Bars, Columns } from '../components/charts';
@@ -41,7 +42,7 @@ export function Rival({ st }: { st: Studio }) {
         </div>
         <div className="stack s28">
           <Section title="Reputation"><div className="panel pad stack"><Meter label="Prestige" value={st.prestige} /><Meter label="Commercial" value={st.commercial} /><Meter label="Treatment of talent" value={st.talentStanding} /></div></Section>
-          {st.ai && <Section title="How they work"><div className="panel pad stack s8"><p>{st.ai.plan}</p><p className="small dim">Usually {st.ai.releases[0]} to {st.ai.releases[1]} films a year at {usd(st.ai.range[0])} to {usd(st.ai.range[1])}.</p></div></Section>}
+          {st.ai && <Section title="How they work"><div className="panel pad stack s8"><p>{st.ai.plan}</p><p className="small dim">Usually {st.ai.releases[0]} to {st.ai.releases[1]} films a year. The trade puts most of its budgets between {usd(st.ai.base.range[0])} and {usd(st.ai.base.range[1])}.</p>{st.ai.stance !== 'steady' && <p className="small"><span className="dim">Lately:</span> {STANCE_LABEL[st.ai.stance].toLowerCase()}.</p>}</div></Section>}
           <KnownFor id={st.id} />
           <Section title="Recognition by region"><div className="panel pad"><Bars max={100} show={(x) => String(Math.round(x))} items={REGIONS.map((r, i) => ({ key: r.id, label: r.name, value: regionalScore(st.recognition, st.regional, i) }))} /></div></Section>
           {series.length > 0 && <Section title="Franchises"><div className="panel rows">{series.map((x) => <a key={x.id} className="item" href={href('series', x.id)}><span className="grow strong">{x.name}</span><span className="small dim">{x.films.length} film{x.films.length === 1 ? '' : 's'}</span></a>)}</div></Section>}

@@ -11,23 +11,25 @@ import { Button, Check, Confirm, KV, Note, Section, Select, Sheet } from '../../
 import { dateShort, plural, usd } from '../../format';
 import { href } from '../../router';
 import { act, toast, useGame } from '../../store';
-import { type Job, KIND_NAME, shortlist } from '../../talentTools';
+import { type Job, ensemble, KIND_NAME, type Lens, lensesFor, through } from '../../talentTools';
 import { roleLine } from './Script';
 
 /** Shortlist first, everyone second. Picking a person opens the talks. */
 export function Hire({ job, onClose }: { job: Job; onClose: () => void }) {
   const { s, v } = useGame();
   const [who, setWho] = useState<Talent | null>(null);
-  const best = useMemo(() => shortlist(s, job), [s, v, job.film.id, job.role?.id, job.kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [lens, setLens] = useState<Lens>('all');
+  const best = useMemo(() => through(s, job, lens), [s, v, lens, job.film.id, job.role?.id, job.kind]); // eslint-disable-line react-hooks/exhaustive-deps
   const title = job.role ? `Cast ${job.role.name}` : `Hire a ${KIND_NAME[job.kind][0].toLowerCase()}`;
   return (
     <>
       <Sheet title={title} wide onClose={onClose}>
         <div className="stack s20">
           {job.role && <p className="dim">{roleLine(job.role)}.</p>}
-          {best.length > 0 && (
-            <div className="stack s8">
-              <h3>Recommended</h3>
+          <div className="stack s8">
+            <h3>Recommended</h3>
+            <div className="chips" role="group" aria-label="Look for">{lensesFor(job).map((l) => <button key={l.id} type="button" className="chip" aria-pressed={lens === l.id} onClick={() => setLens(l.id)}>{l.label}</button>)}</div>
+            {best.length > 0 && (
               <div className="panel rows">
                 {best.map(({ row, why }) => (
                   <button key={row.t.id} type="button" className="item" onClick={() => setWho(row.t)}>
@@ -37,9 +39,9 @@ export function Hire({ job, onClose }: { job: Job; onClose: () => void }) {
                   </button>
                 ))}
               </div>
-            </div>
-          )}
-          {best.length === 0 && <Note tone="warn">Nobody suitable is free, willing and affordable right now. Move the shoot, change the role, or look through everyone below.</Note>}
+            )}
+            {best.length === 0 && <Note tone="warn">{lens === 'all' ? 'Nobody suitable is free, willing and affordable right now. Move the shoot, change the role, or look through everyone below.' : 'Nobody fits that and is free and willing right now.'}</Note>}
+          </div>
           <div className="stack s8">
             <h3>Everyone</h3>
             <TalentBrowser kind={job.kind} job={job} onPick={(r) => setWho(r.t)} />
@@ -93,6 +95,7 @@ export function CastTab({ f }: { f: Film }) {
             </div>
           </Section>
         )}
+        <Ensemble f={f} />
         <Section title="Fees" action={open && f.stage === 'packaging' ? <a className="link small" href={href('film', f.id, 'budget')}>Change the budget</a> : undefined}>
           <div className="panel pad stack">
             <KV items={[['Director', `${usd(f.directorFee)} of ${usd(f.people.director)}`], ['Cast', `${usd(talentCommitments(f) - f.directorFee)} of ${usd(f.people.cast)}`], ['Left for people', <span key="l" className={left < 0 ? 'bad' : ''}>{usd(left)}</span>, 'total']]} />
@@ -104,5 +107,21 @@ export function CastTab({ f }: { f: Film }) {
       {job && <Hire job={job} onClose={() => setJob(null)} />}
       {drop && <Confirm title={`Let ${drop.t.name} go?`} yes="Let them go" danger onClose={() => setDrop(null)} onYes={() => act((g) => dismiss(g, f.id, drop.id), `${drop.t.name} has left the film.`)}><p>You pay {usd(drop.fee * 0.1)}, a tenth of the fee. They will not come back to this film and will remember it.</p></Confirm>}
     </div>
+  );
+}
+
+/** The cast as a group. Only shows pairings somebody has actually seen. */
+function Ensemble({ f }: { f: Film }) {
+  const { s } = useGame();
+  if (!f.characters.some((c) => c.actorId !== null)) return null;
+  const { pairs, notes } = ensemble(s, f);
+  const who = (id: number | null, name: string) => (id === null ? name : s.talent[id]!.name);
+  return (
+    <Section title="The ensemble">
+      <div className="panel pad stack">
+        {notes.map((x) => <p key={x}>{x}</p>)}
+        {pairs.length > 0 && <ul className="stack s8">{pairs.map((p) => <li key={`${p.a.id}-${p.b.id}`} className="row between top"><span><span style={{ display: 'block' }}>{who(p.a.actorId, p.a.name)} and {who(p.b.actorId, p.b.name)}</span><span className="small dim">{p.label}</span></span><span className={`small nowrap ${p.tone}`}>{p.word}</span></li>)}</ul>}
+      </div>
+    </Section>
   );
 }

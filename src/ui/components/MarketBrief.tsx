@@ -1,34 +1,55 @@
 import type { Genre } from '../../engine/config/genres';
-import { NA } from '../../engine/config/regions';
-import { type Direction, intel, type Intel } from '../../engine/insight/market';
-import type { GameState } from '../../engine/types';
-import { inWeeks, pct, usd } from '../format';
+import { REGIONS } from '../../engine/config/regions';
+import { assessment, type Read, readMarket, TONE, type Tone, WORD } from '../../engine/insight/intel';
+import { nextSeason } from '../../engine/insight/market';
+import { dateShort, inWeeks } from '../format';
+import { href } from '../router';
 import { useGame } from '../store';
-import { cx, KV } from './ui';
+import { cx } from './ui';
 
-export const DIRECTION: Record<Direction, { label: string; tone: '' | 'good' | 'bad' }> = { rising: { label: 'Rising', tone: 'good' }, 'edging up': { label: 'Gradually rising', tone: 'good' }, steady: { label: 'Steady', tone: '' }, 'edging down': { label: 'Gradually falling', tone: 'bad' }, falling: { label: 'Falling', tone: 'bad' } };
-export const Trend = ({ d }: { d: Direction }) => <span className={cx(DIRECTION[d].tone)}>{DIRECTION[d].label}</span>;
-/** Demand as a word, for places too small to explain an index. */
-export function demandTag(index: number): { label: string; tone: '' | 'good' | 'warn' | 'bad' } {
-  return index >= 118 ? { label: 'In demand', tone: 'good' } : index >= 105 ? { label: 'Healthy demand', tone: 'good' } : index >= 88 ? { label: 'Average demand', tone: '' } : index >= 68 ? { label: 'Soft demand', tone: 'warn' } : { label: 'Little demand', tone: 'bad' };
+const CLASS: Record<Tone, string> = { good: 'good', mid: 'mid', bad: 'bad', none: 'none' };
+/** A market reading: always a word, with a color to match. Never a figure. */
+export function Reading<K extends keyof typeof WORD>({ of, value }: { of: K; value: keyof (typeof WORD)[K] | null }) {
+  if (value === null) return <span className="read none">Unknown</span>;
+  return <span className={cx('read', CLASS[(TONE[of] as Record<string, Tone>)[value as string]!])}>{(WORD[of] as Record<string, string>)[value as string]}</span>;
 }
-export const DemandTag = ({ index }: { index: number }) => <span className={cx('tag', demandTag(index).tone)}>{demandTag(index).label}</span>;
-export const seasonLine = (x: Intel) => (x.season ? `${x.season.name}, +${pct(x.season.boost)}, ${x.season.weeks === 0 ? 'on now' : inWeeks(x.season.weeks)}` : 'No special season');
-
+/** Says how far to trust it, and offers the way to a better one. */
+export function Source({ r }: { r: Pick<Read, 'confidence' | 'week' | 'stale'> }) {
+  const { s } = useGame();
+  return (
+    <p className="small dim">
+      {r.confidence === 'Exact' ? 'Exact, as of today.' : `${s.departments.marketing.level ? 'Marketing department' : 'Trade papers'}, ${r.confidence.toLowerCase()} confidence, ${dateShort(s, r.week)}.${r.stale ? ' This may be out of date.' : ''}`}{' '}
+      {s.departments.marketing.level < 3 && <a className="link" href={href('studio', 'team')}>Better research</a>}
+    </p>
+  );
+}
+export function MarketFacts({ r }: { r: Read }) {
+  const { s } = useGame();
+  const season = nextSeason(r.genre, r.theme, s.week);
+  const known = r.regions.some((x) => x !== null);
+  return (
+    <div className="stack s12">
+      <p>{assessment(s, r)}</p>
+      <dl className="reads">
+        <div><dt>Opportunity</dt><dd><Reading of="outlook" value={r.outlook} /></dd></div>
+        <div><dt>Demand</dt><dd><Reading of="demand" value={r.demand} /></dd></div>
+        <div><dt>Trend</dt><dd><Reading of="trend" value={r.trend} /></dd></div>
+        <div><dt>Competition</dt><dd><Reading of="competition" value={r.competition} /></dd></div>
+      </dl>
+      {season && <p className="small dim">{season.name} suits this kind of film, {season.weeks === 0 ? 'and it is on now' : `starting ${inWeeks(season.weeks)}`}.</p>}
+      {known && <p className="small dim">{where(r)}</p>}
+      <Source r={r} />
+    </div>
+  );
+}
+const list = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0]!);
+function where(r: Read): string {
+  const at = (x: string) => REGIONS.filter((_, i) => r.regions[i] === x).map((g) => g.name);
+  const [up, down] = [at('stronger'), at('weaker')];
+  return [up.length ? `Stronger in ${list(up)}.` : '', down.length ? `Weaker in ${list(down)}.` : ''].filter(Boolean).join(' ') || 'About as popular in every region.';
+}
 /** What the market looks like for one kind of film. */
 export function MarketBrief({ genre, theme }: { genre: Genre; theme: string }) {
   const { s } = useGame();
-  return <MarketFacts s={s} x={intel(s, genre, theme, 2)} />;
+  return <MarketFacts r={readMarket(s, genre, theme)} />;
 }
-export const MarketFacts = ({ s, x }: { s: GameState; x: Intel }) => (
-  <KV items={[
-    ['Demand index', <span key="d" className="strong">{Math.round(x.index)}</span>],
-    ['North America', Math.round(x.regions[NA]!)],
-    ['Underlying trend', <Trend key="t" d={x.direction} />],
-    ['In theatres now', x.playing.length],
-    ['Announced or in production', x.upcoming.length],
-    ['Best season', seasonLine(x)],
-    x.gross !== null && x.budget !== null && ['Typical result, two years', `${usd(x.gross)} on ${usd(x.budget)}`],
-    s.market.history.length < 2 && null,
-  ]} />
-);

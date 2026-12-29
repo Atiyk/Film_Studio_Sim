@@ -5,7 +5,7 @@ import { synopsisText } from '../../engine/gen/synopsis';
 import { SCOPE_DEFS, TONE_DEFS } from '../../engine/config/story';
 import { fridayLabel } from '../../engine/config/calendar';
 import { REGIONS } from '../../engine/config/regions';
-import { capacity, inProduction } from '../../engine/systems/staff';
+import { capacity, inProduction } from '../../engine/systems/departments';
 import type { Film, GameState, Property, PropertyOffer, RoadmapItem } from '../../engine/types';
 import { Icon } from '../components/Icon';
 import { Poster } from '../components/Poster';

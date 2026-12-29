@@ -9,19 +9,21 @@ import { canFound, MODE_LABEL } from '../../engine/systems/franchise';
 import { itemOf, STATUS_LABEL, statusOf } from '../../engine/systems/roadmap';
 import type { Film } from '../../engine/types';
 import { Back } from '../components/Back';
+import { Guide } from '../components/Guide';
 import { Icon } from '../components/Icon';
 import { Portrait } from '../components/Portrait';
 import { Poster } from '../components/Poster';
 import { Button, Confirm, KV, LinkButton, Note, Section, SubTabs } from '../components/ui';
 import { date, dateShort, num, STAGE_LABEL, usd, yearText } from '../format';
-import { genreName, isDoc, isMine, isOut, isPublic, nextStep, StageBar, StudioLink, TalentLink, themeName, worldwide } from '../lib';
+import { genreName, isDoc, isMine, isOut, isPublic, nextStep, reviewsOf, StageBar, StudioLink, TalentLink, themeName, worldwide } from '../lib';
 import { criticQuotes, reasonLabel } from '../reviews';
 import { go, href, swap } from '../router';
 import { act, useGame } from '../store';
 import { BudgetTab } from './film/Budget';
 import { CastTab } from './film/Cast';
 import { ReleaseTab } from './film/Release';
-import { AnalysisTab, MoneyTab, RunTab } from './film/Results';
+import { MoneyTab } from './film/Pnl';
+import { AnalysisTab, RunTab } from './film/Results';
 import { RatingsTab } from './film/Ratings';
 import { roleLine, ScriptTab } from './film/Script';
 import { Quotes } from './Report';
@@ -35,7 +37,7 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
   const step = mine && !out && f.stage !== 'abandoned' ? nextStep(s, f) : null;
   if (!mine && !isPublic(f)) return <><Back to="industry" title="In development" /><p className="dim">{s.studios[f.studioId]!.name} has not announced this film.</p></>;
   const tabs = !mine
-    ? [{ id: 'overview', label: 'Overview' }, ...(f.reception ? [{ id: 'ratings', label: 'Ratings' }] : []), ...(f.release?.weeks.length ? [{ id: 'results', label: 'Box office' }] : [])]
+    ? [{ id: 'overview', label: 'Overview' }, ...(reviewsOf(s, f) ? [{ id: 'ratings', label: 'Ratings' }] : []), ...(f.release?.weeks.length ? [{ id: 'results', label: 'Box office' }] : [])]
     : [
         { id: 'overview', label: 'Overview' },
         ...(out || f.stage === 'abandoned' ? [] : [{ id: 'script', label: 'Script' }, { id: 'cast', label: 'Cast' }, { id: 'budget', label: ['concept', 'writing', 'packaging'].includes(f.stage) ? 'Budget and dates' : 'Production' }]),
@@ -43,7 +45,7 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
         ...(f.reception ? [{ id: 'ratings', label: 'Ratings' }] : []),
         ...(f.release?.weeks.length ? [{ id: 'results', label: 'Box office' }] : []),
         ...(f.craft && f.reception ? [{ id: 'analysis', label: 'Analysis' }] : []),
-        ...(out || f.receipts > 0 ? [{ id: 'money', label: 'Money' }] : []),
+        ...(filmCost(f) > 0 ? [{ id: 'money', label: 'Profit and loss' }] : []),
       ];
   const at = tabs.some((t) => t.id === tab) ? tab : 'overview';
   return (
@@ -71,6 +73,7 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
           </div>
         </div>
       )}
+      {mine && <Guide compact film={f} />}
       <SubTabs label="Film" value={at} tabs={tabs} onChange={(t) => swap('film', f.id, t)} />
       {at === 'overview' && <Overview f={f} />}
       {at === 'script' && <ScriptTab f={f} />}
@@ -104,7 +107,7 @@ function FilmMenu({ f }: { f: Film }) {
 function Overview({ f }: { f: Film }) {
   const { s } = useGame();
   const mine = isMine(s, f);
-  const rec = f.reception;
+  const rec = reviewsOf(s, f);
   const writer = f.script.writerId !== null ? s.talent[f.script.writerId] : null;
   const director = f.directorId !== null ? s.talent[f.directorId] : null;
   const cast = f.characters.filter((c) => c.actorId !== null);
@@ -139,7 +142,7 @@ function Overview({ f }: { f: Film }) {
           <div className="panel pad">
             <KV items={[
               ['Origin', SOURCE[f.source]], fr && ['Franchise', <a key="s" className="link" href={href('series', fr.id)}>{fr.name}</a>], fr && f.mode && ['Place in the franchise', MODE_LABEL[f.mode]], ['Tone', TONE_DEFS[f.tone].label], f.format === 'animation' && ['Format', 'Animation'], sold.length > 0 && ['Distributor', sold.join(', ')], f.release && f.release.selfReleased.length > 0 && ['Released by', s.studios[f.studioId]!.name],
-              !early && ['Production budget', mine ? usd(filmCost(f) - f.costs.marketing) : `About ${usd(reportedBudget(s, f))}`], mine && (f.campaign?.spent ?? 0) > 0 && ['Marketing', usd(f.campaign!.spent)], item !== undefined && ['On the roadmap', STATUS_LABEL[statusOf(s, item)]], isOut(f) && ['Worldwide gross', f.digitalOnly ? 'Digital release' : usd(worldwide(f))], isOut(f) && f.tickets > 0 && ['Tickets', num(f.tickets)],
+              !early && ['Production budget', mine ? usd(filmCost(f) - f.costs.marketing) : `About ${usd(reportedBudget(s, f))}, by trade estimate`], mine && (f.campaign?.spent ?? 0) > 0 && ['Marketing', usd(f.campaign!.spent)], item !== undefined && ['On the roadmap', STATUS_LABEL[statusOf(s, item)]], isOut(f) && ['Worldwide gross', f.digitalOnly ? 'Digital release' : usd(worldwide(f))], isOut(f) && f.tickets > 0 && ['Tickets', num(f.tickets)],
             ]} />
           </div>
         </Section>

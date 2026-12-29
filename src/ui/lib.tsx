@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useGame } from './store';
 import { activeFilms, filmCost, filmProfit, isOut, isPublic, player, sum } from '../engine/core';
 import { DOC_ARCHETYPES } from '../engine/config/story';
 import { GENRE_DEFS } from '../engine/config/genres';
@@ -51,8 +52,11 @@ export function TalentItem({ s, t, sub, right }: { s: GameState; t: Talent; sub:
     </a>
   );
 }
+/** Reviews another studio has not published yet stay out of sight. Your own film's reviews reach you first. */
+export const reviewsOf = (s: GameState, f: Film): Film['reception'] => (isOut(f) || f.digitalOnly || f.studioId === s.playerId ? f.reception : null);
 export function CriticScore({ f }: { f: Film }) {
-  const c = f.reception?.critics;
+  const { s } = useGame();
+  const c = reviewsOf(s, f)?.critics;
   return c === undefined ? <span className="dimmer">None yet</span> : <span className="num">{c}%</span>;
 }
 export const profitTone = (x: number) => (x >= 0 ? 'good' : 'bad');

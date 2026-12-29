@@ -1,34 +1,38 @@
+import { line } from './config/lines';
 import { carried } from './insight/accounts';
 import { knownFor } from './insight/studio';
 import { BAL } from './config/balance';
 import { weekOfYear } from './config/calendar';
-import { NG } from './config/genres';
-import { INDIE_SEEDS } from './config/studios';
-import { activeFilms, book, calendarYear, creditLimit, news, newId, rngFor, spendable, sum, vec, yearName, filmCost, filmProfit, libraryLeft } from './core';
+import { GENRE_DEFS, NG } from './config/genres';
+import { INDIE_SEEDS, STUDIO_SEEDS } from './config/studios';
+import { activeFilms, book, calendarYear, creditLimit, news, newId, rngFor, spendable, sum, vec, yearName } from './core';
 import { autoBeats } from './systems/beats';
 import { campaignFrom, planBrief } from './systems/brief';
 import { stepLoans } from './systems/loans';
-import { staffSkill, weeklyPayroll } from './systems/staff';
+import { effect, stepDepartments, weeklyPayroll } from './systems/departments';
 import { writeYearbook } from './systems/yearbook';
 import { makeStudio } from './gen/world';
 import { clamp } from './rng';
 import type { Film, GameState, Studio } from './types';
 import { autoRelease, castStep, hireWriter, prepareRelease, stepStudio } from './systems/ai';
+import { stepCourtship } from './systems/courtship';
 import { stepAgreements } from './systems/agreements';
 import { ceremony, nominate, SHOWS } from './systems/awards';
 import { campaignEvents } from './systems/buzz';
-import { openPools, runBoxOffice } from './systems/boxoffice';
-import { announce, bidsFor, refreshOffer, reviewRuns } from './systems/distribution';
+import { learnFrom, openPools, runBoxOffice } from './systems/boxoffice';
+import { announce, bidsFor, isTentpole, refreshOffer, reviewRuns } from './systems/distribution';
 import { genreIdx, memoWeek } from './systems/filmmath';
 import { stepWorldEvents } from './systems/events';
 import { stepFranchises } from './systems/franchise';
+import { stepResearch } from './systems/research';
 import { noteSupply, stepMarket } from './systems/market';
 import { refreshInterest, stepCampaign } from './systems/marketing';
 import { ask, missingRoles, revisionCost, startRevision, stepProduction } from './systems/production';
 import { stepProperties } from './systems/properties';
 import { audienceVerdict, criticsScreening } from './systems/reception';
 import { catalogueLift, closeRun, libraryValue, openingNews, stepLibrary } from './systems/results';
-import { REGIONS } from './config/regions';
+import { reviewCapacity, screensIn } from './systems/screens';
+import { adaptRivals } from './systems/rivals';
 import { stepRights } from './systems/rights';
 import { stepRoadmaps } from './systems/roadmap';
 import { releasedBy } from './systems/shares';
@@ -37,7 +41,7 @@ import { currentForecast, noteForecast, track } from './systems/tracking';
 import { applyDecision, extensionAsk } from './systems/decisions';
 
 export interface Stop {
-  kind: 'production' | 'reviews' | 'offers' | 'release' | 'run' | 'awards' | 'money' | 'decision' | 'offer' | 'expiring' | 'over';
+  kind: 'production' | 'reviews' | 'talent' | 'offers' | 'release' | 'run' | 'awards' | 'money' | 'decision' | 'offer' | 'expiring' | 'over';
   text: string;
   filmId?: number;
 }
@@ -67,6 +71,7 @@ function runWeek(s: GameState): TickReport {
   const rng = rngFor(s, 'ai');
   for (const st of rng.shuffle(Object.values(s.studios).filter((x) => x.ai && x.closed === null))) stepStudio(s, st);
   if (me) delegateWork(s, me);
+  for (const x of stepCourtship(s)) stop({ kind: 'talent', text: x.text, filmId: x.filmId });
 
   stepWorldEvents(s);
   stepAgreements(s);
@@ -106,7 +111,7 @@ function runWeek(s: GameState): TickReport {
     }
     else if (s.week >= f.release.week - 3 && f.studioId !== s.playerId) {
       announce(s, f, s.week + f.weeksLeft + 14);
-      if (f.budget.physical > 40e6) news(s, { kind: 'delay', text: `${f.title} will not make its date and has been pushed back.`, filmId: f.id, studioId: f.studioId, weight: 2 });
+      if (f.budget.physical > 40e6) news(s, { kind: 'delay', text: line(s, 'pushed', f.id, { film: f.title, studio: s.studios[f.studioId]!.name }), filmId: f.id, studioId: f.studioId, weight: 2 });
     }
   }
 
@@ -115,6 +120,7 @@ function runWeek(s: GameState): TickReport {
   for (const f of running) {
     if (f.release!.weeks.length === 1) {
       openingNews(s, f);
+      learnFrom(s, f);
       if (f.studioId === s.playerId) stop({ kind: 'release', text: `${f.title} has opened.`, filmId: f.id });
     }
   }
@@ -132,6 +138,7 @@ function runWeek(s: GameState): TickReport {
   stepRoadmaps(s);
   stepRights(s);
   s.filmMarket = s.filmMarket.filter((m) => s.films[m.filmId]?.stage === 'finished');
+  stepDepartments(s);
   overheads(s, stop);
   for (const show of ['meridian', 'laurel'] as const) {
     const D = SHOWS[show];
@@ -146,6 +153,7 @@ function runWeek(s: GameState): TickReport {
   if (s.news.length > 900) s.news = s.news.filter((n, i) => i > s.news.length - 500 || n.weight >= 3 || n.studioId === s.playerId);
 
   s.week++;
+  stepResearch(s);
   for (const d of s.decisions) if (!known.has(d.id)) stop({ kind: 'decision', text: d.title, ...(d.filmId !== null ? { filmId: d.filmId } : {}) });
   for (const o of s.propertyOffers) if (o.id > knownOffers) stop({ kind: 'offer', text: `New material: ${s.properties[o.propertyId]!.title}.` });
   if (me && had >= 0 && me.cash < 0) stop({ kind: 'money', text: 'The studio has run out of cash and is living on credit.' });
@@ -179,6 +187,7 @@ function open(s: GameState, f: Film, stop: (x: Stop) => void): void {
   openPools(s, f);
   noteSupply(s, f);
   f.stage = 'released';
+  if (f.studioId !== s.playerId && isTentpole(s, f)) news(s, { kind: 'release', text: line(s, 'tentpole', f.id, { film: f.title, studio: s.studios[f.studioId]!.name, kind: GENRE_DEFS[f.genre].label.toLowerCase() }), filmId: f.id, studioId: f.studioId, weight: 2 });
   // A new chapter sends people back to the old ones, as long as they have heard of it.
   const fr = f.franchiseId === null ? undefined : s.franchises[f.franchiseId];
   if (fr) for (const id of fr.films) if (id !== f.id && s.films[id]?.stage === 'library') catalogueLift(s.films[id]!, 0.02 + (fr.hype / 100) * 0.08);
@@ -189,8 +198,8 @@ function delegateWork(s: GameState, me: Studio): void {
   const rng = rngFor(s, 'ai');
   for (const f of activeFilms(s)) {
     if (f.studioId !== me.id) continue;
-    if (f.delegate.casting && (f.stage === 'packaging' || f.stage === 'preproduction') && f.purse > 0 && (missingRoles(f).length || f.directorId === null)) castStep(s, f, f.purse, 0.8 + staffSkill(s, me.id, 'casting') * 0.24);
-    if (f.delegate.writing && f.stage === 'concept') hireWriter(s, f, Math.max(12_000, f.people.development), 0.8 + staffSkill(s, me.id, 'development') * 0.24);
+    if (f.delegate.casting && (f.stage === 'packaging' || f.stage === 'preproduction') && f.purse > 0 && (missingRoles(f).length || f.directorId === null)) castStep(s, f, f.purse, 0.8 + effect(s, me.id, 'casting', 'delegate'));
+    if (f.delegate.writing && f.stage === 'concept') hireWriter(s, f, Math.max(12_000, f.people.development), 0.8 + effect(s, me.id, 'development', 'delegate'));
     if (f.delegate.writing && f.stage === 'packaging' && f.script.quality < 56 && f.script.drafts < 3 && f.directorId === null && f.characters.every((c) => c.actorId === null) && f.script.writerId !== null && s.talent[f.script.writerId]!.retired === null && f.costs.development + revisionCost(f) <= f.people.development * 1.02) startRevision(s, f);
     if (f.delegate.marketing && !f.delegate.release) delegateCampaign(s, f);
     if (f.delegate.release && f.stage === 'finished' && f.screened !== null) autoRelease(s, me, f, rng);
@@ -218,7 +227,7 @@ function recordWeek(s: GameState, running: Film[]): void {
     tickets += sum(res.tickets);
     screens += res.screens[0]!;
   }
-  s.market.totalHistory.push({ week: s.week, gross, tickets, util: Math.round((screens / REGIONS[0]!.screens) * 1000) / 1000 });
+  s.market.totalHistory.push({ week: s.week, gross, tickets, util: Math.round((screens / screensIn(s, 0)) * 1000) / 1000 });
   if (s.market.totalHistory.length > 52 * 12) s.market.totalHistory.shift();
   const year = calendarYear(s);
   let y = s.years[s.years.length - 1];
@@ -305,54 +314,12 @@ function endYear(s: GameState): void {
   const mine = me?.yearly.find((y) => y.year === calendarYear(s));
   if (me && mine) mine.standing = { prestige: Math.round(me.prestige), commercial: Math.round(me.commercial), recognition: Math.round(me.recognition), known: knownFor(me) };
   yearlyTalent(s);
+  adaptRivals(s);
+  reviewCapacity(s);
   const rng = rngFor(s, 'ai');
-  for (const st of Object.values(s.studios)) {
-    if (!st.ai || st.closed !== null) continue;
-    const ai = st.ai;
-    const limit = creditLimit(s, st);
-    st.prestige = clamp(st.prestige * 0.985, 0, 100);
-    st.commercial = clamp(st.commercial * 0.985, 0, 100);
-    // What the last two years of releases made on what they cost. Income from the old library would hide a bad slate.
-    const recent = Object.values(s.films).filter((f) => f.studioId === st.id && f.release !== null && f.release.weeks.length > 0 && s.week - f.release.week <= 104 && f.stage === 'library');
-    const back = sum(recent.map((f) => filmProfit(f) + libraryLeft(f))) / Math.max(1, sum(recent.map(filmCost)));
-    if (st.cash < -limit * 0.5 && ai.strategyShift < s.week - 40) {
-      ai.slate = Math.max(2, ai.slate * 0.75);
-      ai.budgetMu = Math.max(Math.log(0.8e6), ai.budgetMu - 0.28);
-      ai.range = [ai.range[0] * 0.8, ai.range[1] * 0.8];
-      ai.strategyShift = s.week;
-      news(s, { kind: 'distress', text: `${st.name} is cutting its slate after a run of losses.`, studioId: st.id, weight: 3 });
-    } else if (recent.length > 2 && back < BAL.ai.trimBelow && rng.chance(0.6)) {
-      // A crowded market pays everyone less. Studios feel it and make fewer, cheaper films until it pays again.
-      ai.slate = Math.max(2, ai.slate * 0.95);
-      ai.budgetMu = Math.max(Math.log(0.8e6), ai.budgetMu - 0.05);
-    } else if (st.cash > limit * 2.5 && recent.length > 2 && back > BAL.ai.growAbove && rng.chance(0.5)) {
-      ai.slate = Math.min(22, ai.slate * 1.03 + 0.08);
-      ai.budgetMu = Math.min(Math.log(130e6), ai.budgetMu + 0.04);
-      ai.range = [ai.range[0], Math.min(280e6, ai.range[1] * 1.05)];
-    }
-    // Cash beyond what the slate can use goes back to owners.
-    const comfortable = Math.exp(ai.budgetMu) * ai.slate * 1.9;
-    if (st.cash > comfortable) book(s, st, -(st.cash - comfortable) * 0.7, 'Dividends', 'finance');
-    if (st.distributorId === null && st.cash > 240e6 && st.commercial > 58 && rng.chance(0.3)) openRivalArm(s, st);
-    if (rng.chance(0.07)) {
-      const g = rng.int(0, ai.genreBias.length - 1);
-      ai.genreBias[g] = Math.max(...ai.genreBias) * rng.range(0.5, 1);
-      ai.strategyShift = s.week;
-    }
-    // Success breeds more of the same.
-    st.identity.genre.forEach((x, i) => (ai.genreBias[i] = Math.max(0.01, ai.genreBias[i]! * (0.9 + x * 0.3))));
-    // A producer with nothing in the works and no money to start anything finds new backers or shuts.
-    const idle = st.cash < Math.exp(ai.budgetMu) * 0.6 && !activeFilms(s).some((f) => f.studioId === st.id && f.stage !== 'released');
-    if ((st.distressWeeks > 60 && st.cash < -limit * 1.4) || (idle && rng.chance(0.35))) closeStudio(s, st);
-    else if (idle || (st.cash < -limit && rng.chance(0.5))) {
-      book(s, st, Math.max(0, -st.cash) + Math.exp(ai.budgetMu) * 4, 'New investors', 'finance');
-      st.distressWeeks = 0;
-      ai.genreBias = ai.genreBias.map((x) => Math.max(0.05, x * rng.range(0.5, 1.7)));
-      news(s, { kind: 'studio', text: `${st.name} has new owners and a new plan.`, studioId: st.id, weight: 2 });
-    }
-  }
-  const alive = Object.values(s.studios).filter((x) => x.closed === null && x.ai).length;
-  if (alive < 17 || (alive < 25 && rng.chance(0.3))) {
+  for (const st of Object.values(s.studios)) if (st.ai && st.closed === null && st.distributorId === null && st.cash > 240e6 && st.commercial > 58 && rng.chance(0.3)) openRivalArm(s, st);
+  // Companies no longer disappear, so new ones only fill places left by closures in games begun before that rule.
+  if (Object.values(s.studios).filter((x) => x.closed === null && x.ai).length < STUDIO_SEEDS.length && rng.chance(0.6)) {
     const st = makeStudio(s, rng, rng.pick(INDIE_SEEDS), true);
     news(s, { kind: 'studio', text: `${st.name}, a new ${st.tag.toLowerCase()}, has opened its doors.`, studioId: st.id, weight: 2 });
   }
@@ -369,29 +336,9 @@ function openRivalArm(s: GameState, st: Studio): void {
   st.ai!.strategyShift = s.week;
   news(s, { kind: 'studio', text: `${st.name} will now release its own films, and is looking for others.`, studioId: st.id, weight: 3 });
 }
-export function closeStudio(s: GameState, st: Studio): void {
-  st.closed = s.week;
-  const heirs = Object.values(s.studios).filter((x) => x.closed === null && x.ai && x.cash > 50e6);
-  const rng = rngFor(s, 'ai');
-  for (const fr of Object.values(s.franchises)) if (fr.ownerId === st.id && heirs.length) fr.ownerId = rng.weighted(heirs, (h) => h.cash).id;
-  // Whatever it had put up for sale is no longer its to sell.
-  s.listings = s.listings.filter((l) => l.sellerId !== st.id);
-  for (const f of activeFilms(s)) {
-    if (f.studioId !== st.id) continue;
-    if (f.stage === 'released' || f.stage === 'scheduled') continue;
-    for (const c of f.characters) if (c.actorId !== null) s.talent[c.actorId]!.bookings = s.talent[c.actorId]!.bookings.filter((b) => b.filmId !== f.id);
-    if (f.directorId !== null) s.talent[f.directorId]!.bookings = s.talent[f.directorId]!.bookings.filter((b) => b.filmId !== f.id);
-    if (f.script.writerId !== null) s.talent[f.script.writerId]!.bookings = s.talent[f.script.writerId]!.bookings.filter((b) => b.filmId !== f.id);
-    f.stage = 'abandoned';
-    f.release = null;
-  }
-  s.active = s.active.filter((id) => s.films[id]!.stage !== 'abandoned');
-  if (st.distributorId !== null) s.distributors[st.distributorId]!.studioId = null;
-  news(s, { kind: 'distress', text: `${st.name} has closed. Its franchises have been sold to rivals.`, studioId: st.id, weight: 4 });
-}
-
 /** Keeps saves from growing without bound while preserving every film's public record. */
 function prune(s: GameState): void {
+  for (const k in s.dateNotices) if (s.week - s.dateNotices[k]! > 26) delete s.dateNotices[k];
   for (const [k, r] of Object.entries(s.relations)) {
     const [a, b] = k.split('|').map(Number) as [number, number];
     const gone = (id: number) => id > 0 && s.talent[id] !== undefined && s.talent[id]!.retired !== null;

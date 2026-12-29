@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { careerPhase } from '../../engine/insight/careers';
 import { relOf } from '../../engine/core';
 import { partnersOf } from '../../engine/systems/partners';
 import { cancelAgreement } from '../../engine/commands';
 import { PACT_DEFS, pactPenalty } from '../../engine/systems/agreements';
-import type { Agreement, TalentKind } from '../../engine/types';
+import type { Agreement, GameState, TalentKind } from '../../engine/types';
 import { Icon } from '../components/Icon';
 import { Portrait } from '../components/Portrait';
 import { TalentBrowser } from '../components/TalentBrowser';
@@ -46,7 +47,7 @@ function Shortlist() {
   if (!rows.length) return <div className="panel"><Empty title="Nobody on your shortlist" action={<Button onClick={() => swap('talent', 'all')}>Browse everyone</Button>}>Press the star on anyone's page to keep an eye on them. News about them is easier to find, and you can filter casting to your shortlist.</Empty></div>;
   return (
     <div className="panel"><Table label="Shortlist" rows={rows} sort="n" id={(r) => r.t.id} go={(r) => href('person', r.t.id)} columns={[
-      { id: 'n', label: 'Name', left: true, main: true, up: true, key: (r) => r.t.name, show: (r) => <span className="row"><Portrait s={s} t={r.t} size={36} /><span><TalentLink t={r.t} /><span className="small dim" style={{ display: 'block' }}>{KIND_NAME[r.t.kind][0]}, {r.t.retired !== null ? 'retired' : r.age}</span></span></span> },
+      { id: 'n', label: 'Name', left: true, main: true, up: true, key: (r) => r.t.name, show: (r) => <span className="row"><Portrait s={s} t={r.t} size={36} /><span><TalentLink t={r.t} /><span className="small dim" style={{ display: 'block' }}>{KIND_NAME[r.t.kind][0]}, {r.t.retired !== null ? 'retired' : `${r.age}, ${careerPhase(s, r.t).label.toLowerCase()}`}</span>{wanted(s, r.t.id)}</span></span> },
       { id: 's', label: 'Main skill', key: (r) => r.t.skills[0], show: (r) => <>{Math.round(r.t.skills[0])}<span className="small dim hide-s"> {SKILLS[r.t.kind][0].toLowerCase()}</span></> },
       { id: 'f', label: 'Fame', key: (r) => r.t.fame, show: (r) => Math.round(r.t.fame) },
       { id: 'c', label: 'This year', hide: true, key: (r) => r.t.fame - r.t.prev[4], show: (r) => { const d = Math.round(r.t.fame - r.t.prev[4]); return <span className={d > 0 ? 'good' : d < 0 ? 'bad' : 'dim'}>{d > 0 ? '+' : ''}{d}</span>; } },
@@ -54,6 +55,11 @@ function Shortlist() {
       { id: 'w', label: 'Free', up: true, key: (r) => r.freeFrom, show: (r) => (r.free ? 'Now' : dateShort(s, r.freeFrom)) },
     ]} /></div>
   );
+}
+/** Another studio circling someone the player is already talking to. */
+function wanted(s: GameState, id: number) {
+  const n = Object.values(s.negotiations).find((x) => x.talentId === id && x.rival && s.films[x.filmId]?.studioId === s.playerId);
+  return n ? <span className="small warn" style={{ display: 'block' }}>{s.studios[n.rival!.studioId]!.name} wants them too. Choosing by {dateShort(s, n.rival!.until)}</span> : null;
 }
 /** Who the studio has history with, and which people have become a team of their own. */
 function Relations() {

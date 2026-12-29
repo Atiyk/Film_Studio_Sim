@@ -12,7 +12,6 @@ import { DecisionsSheet, ReportSheet, worthReporting } from './screens/Report';
 import { advance, dismissToast, useApp, useGame } from './store';
 import { Start } from './screens/Start';
 import { StudioScreen } from './screens/Studio';
-import { Finances } from './screens/Finances';
 import { SettingsScreen } from './screens/Settings';
 import { Projects } from './screens/Projects';
 import { Create } from './screens/Create';
@@ -30,10 +29,7 @@ const TABS = [
   { id: 'talent', label: 'Talent', icon: 'talent', also: ['person'] },
   { id: 'industry', label: 'Industry', icon: 'industry', also: ['rival'] },
   { id: 'library', label: 'Library', icon: 'library', also: ['series'] },
-  { id: 'finances', label: 'Finances', icon: 'money', also: [] as string[] },
 ];
-/** What fits along the bottom of a phone. The rest is one tap further, under More. */
-const PHONE = ['studio', 'projects', 'talent', 'industry'];
 
 export function App() {
   const a = useApp();
@@ -65,7 +61,6 @@ function Game() {
   const st = player(s);
   const f = page === 'film' ? s.films[Number(arg)] : undefined;
   const tab = page === 'film' ? (f?.studioId === s.playerId && f.stage !== 'library' ? 'projects' : 'library') : (TABS.find((t) => t.id === page || t.also.includes(page))?.id ?? 'studio');
-  const [more, setMore] = useState(false);
   const [inbox, setInbox] = useState(false);
   const fresh = unread(s, career);
   const nav = (tabs: typeof TABS, size: number) =>
@@ -97,28 +92,18 @@ function Game() {
       <div className="dock">
         <div className="timebar">
           <div className="grow"><When cash /><Needs onOpen={() => setAsk(true)} /></div>
+          <button type="button" className="iconbtn" aria-label="Search" onClick={() => setFind(true)}><Icon name="search" /></button>
           <button type="button" className="iconbtn" aria-label={fresh ? `Notices, ${fresh} new` : 'Notices'} onClick={() => setInbox(true)}><Icon name="bell" />{fresh > 0 && <span className="dot" />}</button>
           <Advance onAsk={() => setAsk(true)} />
         </div>
         <nav className="tabs5" aria-label="Main">
-          {nav(TABS.filter((t) => PHONE.includes(t.id)), 22)}
-          <button type="button" aria-haspopup="dialog" aria-current={PHONE.includes(tab) ? undefined : 'page'} onClick={() => setMore(true)}><Icon name="more" size={22} />More</button>
+          {nav(TABS, 22)}
         </nav>
       </div>
       {showReport && <ReportSheet digest={digest} onClose={() => setSeen(digest)} onDecide={() => { setSeen(digest); setAsk(true); }} />}
       {ask && !showReport && <DecisionsSheet onClose={() => setAsk(false)} />}
       {find && !showReport && <SearchSheet onClose={() => setFind(false)} />}
       {inbox && !showReport && <Inbox onClose={() => setInbox(false)} />}
-      {more && (
-        <Sheet title="More" onClose={() => setMore(false)}>
-          <div className="panel rows">
-            {[...TABS.filter((t) => !PHONE.includes(t.id)).map((t) => ({ ...t, note: t.id === 'library' ? 'Films, franchises, rankings and awards' : `${usd(st.cash)} in the bank` })), { id: 'settings', label: 'Settings and saves', icon: 'settings', note: 'Save, export, theme' }, { id: 'help', label: 'How the business works', icon: 'help', note: 'A short guide' }].map((t) => (
-              <a key={t.id} className="item" href={href(t.id)} onClick={() => setMore(false)}><Icon name={t.icon} /><span className="grow"><span className="strong" style={{ display: 'block' }}>{t.label}</span><span className="small dim">{t.note}</span></span><Icon name="right" size={18} /></a>
-            ))}
-            <button type="button" className="item" onClick={() => { setMore(false); setFind(true); }}><Icon name="search" /><span className="grow strong">Search</span></button>
-          </div>
-        </Sheet>
-      )}
     </div>
   );
 }
@@ -147,9 +132,9 @@ function Screen({ page, arg, sub }: { page: string; arg: string; sub: string }) 
     case 'person': return s.talent[Number(arg)] ? <Person t={s.talent[Number(arg)]!} /> : <Lost />;
     case 'industry': return <Industry tab={arg} sub={sub} />;
     case 'rival': return s.studios[Number(arg)] ? <Rival st={s.studios[Number(arg)]!} /> : <Lost />;
-    case 'library': return <Library tab={arg} sub={sub} />;
+    case 'library': return arg === 'rankings' ? <Industry tab="rankings" sub={sub} /> : <Library tab={arg} />;
     case 'series': return s.franchises[Number(arg)] ? <FranchiseScreen fr={s.franchises[Number(arg)]!} /> : <Lost />;
-    case 'finances': return <Finances tab={arg} />;
+    case 'finances': return <StudioScreen tab="cash" />;
     case 'settings': return <SettingsScreen />;
     case 'help': return <Help />;
     default: return <StudioScreen tab={arg} />;
@@ -162,7 +147,8 @@ const Lost = () => (
 function When({ cash }: { cash?: boolean }) {
   const { s } = useGame();
   const c = player(s).cash;
-  return <div className="when"><div className="strong clip">{date(s, s.week)}{cash && <span className={cx('num', c < 0 ? 'bad' : 'dim')}>, {usd(c)}</span>}</div><div className="small dimmer hide-s">Week {weekNo(s.week)} of 52</div></div>;
+  if (cash) return <div className="when"><div className={cx('strong num', c < 0 && 'bad')}>{usd(c)}</div><div className="small dim clip">{date(s, s.week)}</div></div>;
+  return <div className="when"><div className="strong clip">{date(s, s.week)}</div><div className="small dimmer hide-s">Week {weekNo(s.week)} of 52</div></div>;
 }
 function Needs({ onOpen }: { onOpen: () => void }) {
   const { s } = useGame();

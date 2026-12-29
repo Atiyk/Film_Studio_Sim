@@ -1,43 +1,60 @@
 import type { Genre } from '../config/genres';
+import { type Idea, type Place, STORIES } from '../config/stories';
+import type { Archetype } from '../config/story';
 import type { Rng } from '../rng';
 import type { Character } from '../types';
 
-const WHO: Record<string, string[]> = {
-  romance: ['a florist who has given up on weddings', 'a letter writer for hire'], friendship: ['a bus driver with one true friend', 'the last member of a childhood gang'],
-  family: ['the eldest of five feuding siblings', 'a mechanic raising a teenager alone'], comingofage: ['a sixteen-year-old counting the days until escape', 'a kid with a paper route and a secret'],
-  marriage: ['a newlywed with second thoughts', 'a couples counselor whose own marriage is failing'], workplace: ['an overlooked office temp', 'a night-shift manager'],
-  school: ['a substitute teacher in over their head', 'the least popular student in the senior class'], sports: ['a washed-up relay runner', 'a coach on a nine-game losing streak'],
-  music: ['a session guitarist nobody can name', 'a singer who lost the high notes'], dance: ['a ballroom teacher with a bad knee', 'a self-taught dancer from a mill town'],
-  medical: ['an exhausted emergency surgeon', 'a rural doctor'], legal: ['a public defender', 'a juror who recognizes the accused'], political: ['an idealistic speechwriter', 'a mayor with an old debt'],
-  crime: ['a small-time forger', 'a getaway driver trying to quit'], mob: ['a bookkeeper for the wrong family', 'the reluctant heir to a crime dynasty'],
-  heist: ['a retired safecracker', 'a con artist with one honest friend'], mystery: ['an insurance investigator', 'a librarian who finds a coded diary'],
-  detective: ['a detective on the edge of retirement', 'a private investigator with a failing memory'], espionage: ['a translator recruited as a spy', 'a disavowed field agent'],
-  revenge: ['a carpenter with a buried past', 'a survivor who has waited eleven years'], superhero: ['a paramedic who wakes up with impossible strength', 'a masked guardian the city no longer trusts'],
-  space: ['the pilot of a failing deep-space hauler', 'a radio engineer on a distant moon'], dystopia: ['a records clerk in a city that erases people', 'a smuggler of banned books'],
-  timetravel: ['a watchmaker stuck in the same Tuesday', 'a physicist who meets an older self'], supernatural: ['a skeptical ghost hunter', 'a widow who hears the house breathing'],
-  fantasy: ['an apprentice witch with no talent for magic', 'the last keeper of a sleeping dragon'], medieval: ['a disgraced knight', 'a stonemason caught in a siege'],
-  western: ['a sheriff without a badge', 'a drifter with a wanted poster'], historical: ['a court painter', 'a printer in an occupied city'], mythology: ['a mortal cheated by the gods', 'a ferryman on the river of the dead'],
-  war: ['a field medic', 'a radio operator behind the lines'], rebellion: ['a factory worker turned courier', 'a guard who switches sides'], survival: ['a climber separated from the team', 'a parent stranded far from help'],
-  adventure: ['a mapmaker with a stolen map', 'a museum guard who dreams of ruins'], exploration: ['a diver chasing a rumor', 'a cartographer past the edge of the known'], animals: ['a stray who refuses to be rescued', 'a wildlife vet'],
-  disaster: ['a seismologist no one believed', 'a ferry captain'], holiday: ['a host with too few chairs', 'an estranged cousin'], christmas: ['a toy repairer', 'a traveler stuck in the wrong town'],
-  summer: ['a lifeguard who cannot swim', 'a pair of road-tripping cousins'], redemption: ['a parolee with one job offer', 'a disgraced priest'], ambition: ['a gifted understudy', 'a founder who will not lose'],
+/** Which idea and place a story was built from. Titles and premises that share a seed belong together. */
+export interface Seed { idea: number; place: number }
+export const rollSeed = (rng: Rng, theme: string, not?: Seed | null): Seed => {
+  const kit = STORIES[theme]!;
+  const free = kit.ideas.map((_, i) => i).filter((i) => i !== not?.idea);
+  return { idea: rng.pick(free), place: rng.int(0, kit.places.length - 1) };
 };
-const GOAL: Record<Genre, string[]> = {
-  drama: ['must choose between the truth and the people it would hurt', 'has one season to repair what a lifetime broke', 'is asked to forgive something unforgivable'],
-  comedy: ['tells one small lie that will not stop growing', 'has four days to fix a spectacular mistake', 'agrees to the worst idea anyone has ever had'],
-  action: ['has until sunrise to stop an attack no one else sees coming', 'takes on an army with a borrowed car and a grudge', 'is the only one left standing between the city and ruin'],
-  scifi: ['receives a message that should not exist', 'uncovers the reason the experiment was abandoned', 'must decide who gets to have a future'],
-  thriller: ['realizes the killer has been listening all along', 'is running out of people to trust', 'finds a photograph that puts everyone in danger'],
-  horror: ['learns why the previous owners never unpacked', 'answers a voice that knows too much', 'discovers that leaving is not permitted'],
-  musical: ['puts on the show that could save everything', 'finds a voice, and then a rival with a better one', 'bets it all on a single opening night'],
-  documentary: ['is followed for one extraordinary year', 'opens an archive that was meant to stay shut', 'tells the story the official record left out'],
+export const ideaOf = (theme: string, seed: Seed): { idea: Idea; place: Place } => {
+  const kit = STORIES[theme]!;
+  return { idea: kit.ideas[seed.idea % kit.ideas.length]!, place: kit.places[seed.place % kit.places.length]! };
 };
-const TWIST: Record<string, string[]> = {
-  hero: ['Guided by {b}, the road leads straight to {c}.', 'Only {c} knows how the journey ends.'], buddy: ['The one thing worse than doing it alone is doing it with {b}.', 'It would be easier without {b}. It would also be hopeless.'],
-  romance: ['Then {b} walks in.', '{b} was not part of the plan.'], triangle: ['{b} complicates things. {c} makes them impossible.'], underdog: ['Nobody but {b} thinks it can be done.'],
-  ensemble: ['With {b} and {c} along, nothing stays simple.', 'It takes a whole team, and the team can barely stand each other.'], coming: ['By the end of the summer, {b} will know a different person.'],
-  mystery: ['Everyone has an explanation. {c} has the best one.', 'The clues point to {c}, and that is the problem.'], survival: ['With {b} depending on every decision, mistakes are fatal.'], revenge: ['{b} has forgotten the past. The past has not forgotten {b}.'],
-  risefall: ['{b} is there for the climb. The fall is another matter.'], reconciliation: ['{b} has not called in nine years. Tonight the phone rings.'], portrait: ['The camera catches what the headlines missed.'], investigation: ['Each interview contradicts the last.'],
+
+/** What the genre does with the idea. `{At}` is the place, with its preposition. */
+const STAKES: Record<Genre, string[]> = {
+  drama: ['{At}, everybody remembers it differently.', 'Doing the right thing will cost somebody a home.', 'It has been coming for years, and it arrives in a week.', '{At}, silence has always been the polite answer.', 'Some of what gets said cannot be taken back.'],
+  comedy: ['It goes about as well as you would think.', '{At}, word gets around by lunch.', 'The plan has four steps. Three of them are apologizing.', 'What starts as a small favor ends up on the local news.', '{At}, nobody can keep a straight face or a secret.'],
+  action: ['There are nine hours left, and fewer friends every hour.', '{At}, the way in is easy. The way out is on fire.', 'Everyone with a gun is looking for the same door.', 'The backup is not coming, so there is no reason to be careful.', '{At}, the shooting starts before the talking does.'],
+  scifi: ['The answer is older than the question.', '{At}, the instruments agree on only one thing.', 'Somebody built this to be found.', 'Every fix makes the future a little less familiar.', '{At}, being human turns out to be a matter of opinion.'],
+  thriller: ['Somebody has been one step ahead the whole time.', '{At}, every phone is somebody else\'s ear.', 'The closer it gets to the truth, the shorter the list of people to trust.', 'There is a deadline, and someone else set it.', '{At}, a good alibi is easier to find than a friend.'],
+  horror: ['{At}, the lights are left on for a reason.', 'Whatever is doing this has been patient for a very long time.', 'It only comes closer when somebody says its name.', '{At}, people leave early or not at all.', 'By the third night, nobody is counting the doors.'],
+  musical: ['There is a song in it, if anyone dares to start.', '{At}, the whole street keeps time.', 'It all comes down to one number and a borrowed piano.', 'Some things can only be said in the second verse.', '{At}, even the arguments have a chorus.'],
+  documentary: ['The film was shot over one extraordinary year.', '{At}, the cameras stay long after the news crews leave.', 'It draws on hundreds of hours of footage never shown before.', 'No two people tell it the same way.', '{At}, the record and the memory do not match.'],
+};
+/** Lines about the other people in the story. Each names a part, and is used only when somebody plays it. */
+const PEOPLE: string[] = [
+  '{mentor} has done this before, and did not enjoy it.', '{mentor} knows a way, but not a safe one.', '{mentor} offers help on one condition.', 'The advice comes from {mentor}. The consequences do not.',
+  '{antagonist} has a very good reason to stop it.', 'It suits {antagonist} that nothing ever changes.', '{antagonist} got there first.', 'The one person who could end it is {antagonist}, who is enjoying it too much.',
+  '{love} was not part of the plan.', 'Then there is {love}, who asks better questions than anyone.', '{love} would help, if someone thought to be honest about it.',
+  '{coprotagonist} insists on coming along.', 'The only volunteer is {coprotagonist}, which is not encouraging.', '{coprotagonist} wants the same thing for the opposite reason.',
+  '{rival} wants it just as badly.', '{rival} is better at this and says so.', 'It would be simpler if {rival} were a worse person.',
+  '{family} has not forgiven the last time.', '{family} knows more than anyone has thought to ask.', 'It would mean calling {family} for the first time in nine years.',
+  '{bestfriend} thinks it is a terrible idea and is already packing.', '{bestfriend} is the only one told the whole truth.',
+  '{confidant} has been keeping something back.', '{confidant} believes every word, which makes one person.',
+  '{wildcard} says it will all be fine. {wildcard} is not a reliable source.', 'Nobody can say whose side {wildcard} is on.',
+  '{authority} wants it handled quietly, or not at all.', '{foil} would have done it all differently, and mentions it often.',
+  '{comic} is helping, unfortunately.', '{sidekick} has a van, a plan and no license.',
+  '{subject} agreed to one interview. It lasted eleven months.', '{interviewee} tells it best, and has never told it before.', '{expert} thinks the official version has a hole in it.', '{interviewee} still keeps the evidence in a biscuit tin.',
+];
+const PAIRS: Partial<Record<string, string[]>> = {
+  triangle: ['{love} makes it complicated. {rival} makes it impossible.', '{rival} and {love} were nearly happy before this.', 'Both {love} and {rival} think they are the reason.'],
+  ensemble: ['{comic} brings snacks, {wildcard} brings a crowbar, and nobody brings a plan.', 'It takes the whole crew, and {wildcard} is barely speaking to {comic}.'],
+  mystery: ['Everyone who could explain it, {confidant} included, has left town.', '{antagonist} has an answer for everything. {wildcard} has the wrong question, and it is the right one.', '{confidant} suspects {antagonist}. {authority} suspects them both.'],
+  risefall: ['By the time {rival} sends flowers, it is already over.', '{love} is there for the climb. {rival} is waiting for the fall.', '{mentor} warned that it would go this way, and so did {family}.'],
+  hero: ['{love} says to run. {mentor} says to run faster, the other way.', '{antagonist} made one offer, and will not make another.', '{mentor} knows the road. {antagonist} owns the end of it.', '{sidekick} is all the army there is, and {antagonist} has a real one.'],
+  revenge: ['{antagonist} has forgotten all about it. {confidant} wishes everyone would.', '{confidant} says to let it go. {antagonist} makes that hard.', 'There was a time when {antagonist} was almost family.'],
+  underdog: ['Only {mentor} thinks it can be done, and {rival} is already celebrating.', '{family} has seen this end badly before, and buys a ticket anyway.', '{rival} has the money, the crowd and a head start.'],
+  romance: ['{bestfriend} saw it coming. {foil} is hoping it goes away.', '{love} is leaving on Sunday, or possibly not.', '{bestfriend} has rules about this. {love} breaks the first four.'],
+  buddy: ['{coprotagonist} has a better idea. {antagonist} has a much better lawyer.', 'They would be fine if {coprotagonist} ever stopped talking.', '{authority} gave them one instruction between the two of them.'],
+  coming: ['{bestfriend} is leaving at the end of August, and {family} has not noticed.', '{family} still leaves the porch light on.', '{love} knows somewhere they can see the whole town from.'],
+  reconciliation: ['{family} kept every letter, unopened.', '{confidant} says to call first. Nobody ever has.'],
+  survival: ['{family} cannot go much farther, and {wildcard} has stopped helping.', 'There is enough left for two, and {wildcard} can count.', '{family} is the reason to keep going, and the reason to go slowly.'],
 };
 
 /**
@@ -73,11 +90,40 @@ export function relink(text: string, before: readonly Character[], after: readon
   });
 }
 
-export function synopsis(rng: Rng, genre: Genre, theme: string, structure: string, people: readonly Pick<Character, 'id'>[]): string {
-  const cast = people.map((c) => mention(c.id));
-  const who = rng.pick(WHO[theme]!);
-  const [a = 'Someone', b = 'a stranger', c = b] = cast;
-  const goal = rng.pick(GOAL[genre]);
-  const twist = rng.pick(TWIST[structure] ?? TWIST.hero!).replaceAll('{b}', b).replaceAll('{c}', c);
-  return `${a}, ${who}, ${goal}. ${twist}`;
+type Part = Pick<Character, 'id' | 'archetype' | 'importance'>;
+/** The person the story is about. */
+export const leadOf = <T extends Part>(people: readonly T[]): T | undefined => people.find((c) => ['protagonist', 'antihero', 'subject'].includes(c.archetype)) ?? people.find((c) => c.importance === 'lead') ?? people[0];
+
+/** One premise: the idea, somebody else in the story, and what the genre makes of it. All from the same seed as the title. */
+export function synopsis(rng: Rng, c: { genre: Genre; theme: string; structure: string; characters: readonly Part[]; seed: Seed; mode?: string | null }): string {
+  const { idea, place } = ideaOf(c.theme, c.seed);
+  const lead = leadOf(c.characters);
+  const A = lead ? mention(lead.id) : 'someone';
+  const at = `${place.prep} ${place.name}`;
+  const fill = (line: string): string | null => {
+    let ok = true;
+    const out = line.replace(/\{([a-z]+)\}/g, (_, role: string) => {
+      const who = c.characters.find((x) => x.archetype === (role as Archetype) && x.id !== lead?.id);
+      if (!who) ok = false;
+      return who ? mention(who.id) : '';
+    });
+    return ok ? out : null;
+  };
+  const filled = (list: readonly string[]) => list.map(fill).filter((x): x is string => x !== null);
+  const pairs = filled(PAIRS[c.structure] ?? []);
+  const singles = filled(PEOPLE);
+  const people = pairs.length && rng.chance(0.35) ? rng.pick(pairs) : singles.length ? rng.pick(singles) : '';
+  const { who, event, want } = idea;
+  const Event = event.charAt(0).toUpperCase() + event.slice(1);
+  let open: string;
+  if (c.genre === 'documentary') {
+    open = c.structure === 'portrait'
+      ? rng.pick([`${A} is ${who}. The cameras are there when ${event}.`, `${Event}, and ${A}, ${who}, has to ${want}.`, `A year with ${A}, ${who}, that changes when ${event}.`])
+      : rng.pick([`It begins when ${event}. ${A} follows ${who} trying to ${want}.`, `${A} goes ${place.prep === 'on' || place.prep === 'in' || place.prep === 'at' ? 'to find' : 'looking for'} ${who}, just as ${event}.`]);
+  } else {
+    const again = c.mode === 'sequel' || c.mode === 'finale' ? `${A} thought it was over. Then ${event}, and somebody has to ${want}.` : null;
+    open = again ?? rng.pick([`When ${event}, ${A}, ${who}, has to ${want}.`, `${A} is ${who}. Then ${event}, and there is nothing for it but to ${want}.`, `${A} is ${who}. Now ${event}, and somebody has to ${want}.`, ...(/\b(them|their|they|the clerk|the pilot)\b/.test(event) ? [] : [`${Event}. It falls to ${A}, ${who}, to ${want}.`])]);
+  }
+  const stakes = rng.pick(STAKES[c.genre]).replace('{At}', at.charAt(0).toUpperCase() + at.slice(1));
+  return [open, ...(rng.chance(0.5) ? [people, stakes] : [stakes, people])].filter(Boolean).join(' ');
 }

@@ -357,6 +357,8 @@ export interface Film {
   title: string;
   /** Mentions characters by id. Show it with synopsisText(). */
   synopsis: string;
+  /** The idea the title and premise came from, and what the player wrote or chose. Null for other studios and older films. */
+  idea: { idea: number; place: number; own: string[] } | null;
   studioId: number;
   stage: Stage;
   created: number;
@@ -418,6 +420,8 @@ export interface Film {
   beats: Partial<Record<Beat, number>>;
   library: { start: number; total: number; paid: number; /** The home rights were sold, so nothing more comes from them. */ sold?: true } | null;
   digitalOnly: boolean;
+  /** Why it skipped theatres: a home sale paid better, nobody would take it on, or its studio chose to. */
+  digitalWhy: 'paid' | 'unwanted' | 'chosen' | null;
   franchiseId: number | null;
   mode: FranchiseMode | null;
   baseTitle: string | null;
@@ -442,6 +446,16 @@ export interface Film {
   authorized: number | null;
   forecasts: Forecast[];
   tracking: Tracking[];
+  /** Auditions held or booked for this film. */
+  auditions: Audition[];
+}
+/** A paid screen test. It says how someone plays one part today and nothing about their future. */
+export interface Audition {
+  characterId: number;
+  talentId: number;
+  /** The week the result is in. */
+  ready: number;
+  cost: number;
 }
 export interface PeopleBudget {
   development: number;
@@ -481,7 +495,16 @@ export interface AiProfile {
   marketingLean: number;
   strategyShift: number;
   nextProject: number;
+  /** Several years of results in one number, from about -1 to 1. Slow on purpose: one film never decides it. */
+  form: number;
+  stance: Stance;
+  /** What the company set out to be. A studio in trouble works its way back to this, not to nothing. */
+  base: { slate: number; budgetMu: number; range: [number, number] };
+  /** Times its owners have had to put money in. */
+  rescues: number;
 }
+/** How a rival is using its resources this year. */
+export type Stance = 'expanding' | 'growing' | 'steady' | 'trimming' | 'rebuilding';
 
 export interface Studio {
   id: number;
@@ -698,9 +721,11 @@ export interface Negotiation {
   status: 'open' | 'signed' | 'dead';
   log: NegotiationEntry[];
   week: number;
+  /** Another studio's real film that wants the same person over the same dates. They choose in the week of `until`. */
+  rival: { studioId: number; filmId: number; characterId: number | null; offer: number; since: number; until: number } | null;
 }
 
-export type NewsKind = 'hit' | 'flop' | 'breakout' | 'deal' | 'release' | 'delay' | 'trend' | 'trouble' | 'franchise' | 'award' | 'distress' | 'career' | 'record' | 'studio';
+export type NewsKind = 'hit' | 'flop' | 'breakout' | 'deal' | 'release' | 'delay' | 'trend' | 'trouble' | 'franchise' | 'award' | 'distress' | 'career' | 'record' | 'studio' | 'dates';
 export interface NewsItem {
   id: number;
   week: number;
@@ -710,11 +735,14 @@ export interface NewsItem {
   talentId?: number;
   studioId?: number;
   franchiseId?: number;
+  /** A film of the player's that this news matters to. */
+  concernsId?: number;
   weight: number;
 }
 
 export type DecisionKind =
   | 'conflict'
+  | 'digital'
   | 'onset'
   | 'overrun'
   | 'testscreening'
@@ -776,6 +804,12 @@ export interface Market {
   /** Slow averages of recent films. Critics and audiences grade partly against what they are used to. */
   standard: { craft: number; crowd: number };
   totalHistory: { week: number; gross: RegionVec; tickets: number; util: number }[];
+  /** Screens in each region today. Circuits build slowly when seats are full for years. */
+  screens: RegionVec;
+  /** Every change in screens since the game began, newest last. */
+  building: { week: number; region: number; from: number; to: number }[];
+  /** What recent openings have taught everyone who forecasts. Below 1 means films have been opening under expectations. */
+  hindsight: number;
 }
 
 export type AwardShow = 'meridian' | 'laurel' | 'lanterns';
@@ -815,16 +849,33 @@ export interface Loan {
   payment: number;
   start: number;
 }
-export type StaffRole = 'coordinator' | 'casting' | 'development' | 'marketing' | 'distribution' | 'international';
-export interface Staff {
-  id: number;
-  role: StaffRole;
-  name: string;
-  /** Yearly pay. */
-  salary: number;
-  /** 0-100. */
-  skill: number;
-  hired: number;
+export type DepartmentId = 'production' | 'marketing' | 'development' | 'distribution' | 'international' | 'casting';
+export interface Department {
+  level: number;
+  /** A change already paid for, and the week it takes effect. */
+  plan: { to: number; since: number; ready: number; paid: number } | null;
+  /** Yearly cost when it differs from the usual one for its level. Only teams from older saves have this. */
+  pay: number | null;
+}
+export type Departments = Record<DepartmentId, Department>;
+/**
+ * The last survey of the market the studio paid for with its Marketing department, or read in the trade papers without one.
+ * It keeps what was measured, errors included, so looking again never changes the answer.
+ */
+export interface Research {
+  week: number;
+  level: number;
+  genre: number[];
+  genreTrend: number[];
+  genreSupply: number[];
+  theme: number[];
+  themeTrend: number[];
+  themeSupply: number[];
+  /** [region][genre], around 1. */
+  taste: number[][];
+  /** How particular pairings are doing, for teams good enough to look that closely. */
+  heat: Record<string, number>;
+  load: Record<string, number>;
 }
 /** A finished year, written up from what really happened. */
 export interface Yearbook {
@@ -866,6 +917,10 @@ export interface YearStats {
 export interface Settings {
   autoEvents: boolean;
   autosave: boolean;
+  /** What the studio's people handle on every new film unless the film says otherwise. */
+  delegate: FilmDelegation;
+  /** The first-film guide: whether it is showing, and the film it is following. */
+  guide: { on: boolean; filmId: number | null };
 }
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -904,8 +959,12 @@ export interface GameState {
   roadmap: RoadmapItem[];
   listings: Listing[];
   filmMarket: MarketFilm[];
-  /** People on the player's payroll. */
-  staff: Staff[];
+  /** The studio's own teams, each at a level from 0 to 5. */
+  departments: Departments;
+  /** Last reading of the market, or null when nobody has looked yet. */
+  research: Research | null;
+  /** When the player was last told about a pair of release dates, so a film that keeps moving is not reported every week. */
+  dateNotices: Record<string, number>;
   loans: Loan[];
   books: QuarterBook[];
   yearbooks: Yearbook[];

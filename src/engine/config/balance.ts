@@ -125,13 +125,23 @@ export const BAL = {
      */
     production: { short: 0.8, even: 14e6, spectacle: 0.42, top: 1.05 },
     /**
-     * A big film that is also good becomes an event. `from` is the money on screen where that starts and `span` the tenfolds
-     * until it counts in full; `craft` is the quality that neither helps nor hurts and `per` the points to full effect.
+     * Money people can see, spent well, makes a film feel like an occasion. The first millions count for the most and the gain levels
+     * off: `half` is the money on screen that earns 63% of it, `fit` how hard a film is marked down for spending less than its story
+     * needs. `craft` is the quality that neither helps nor hurts and `per` the points to full effect.
      * `pull` moves interest in log-odds, `talk` word of mouth, `hold` how many still mean to go next week, `luck` how much of a bad roll is forgiven.
      */
-    event: { from: 30e6, span: 0.6, craft: 62, per: 14, pull: 0.26, talk: 0.4, hold: 0.05, luck: 0.6 },
+    event: { half: 55e6, curve: 0.8, fit: 1.2, craft: 62, per: 14, pull: 0.34, talk: 0.4, hold: 0.05, luck: 0.6 },
+    /**
+     * A film with a clear audience can be sold to that audience without paying to reach everyone. `gain` is the most a perfectly aimed
+     * campaign for a narrow film saves, and falls to nothing for a film that wants everybody.
+     */
+    aim: { gain: 0.6 },
+    /** What people know a star for beyond being known. `charm` moves the pull of a name by how watchable the person is. `rush` brings opening weekend forward. */
+    star: { charm: 0.35, rush: 0.12 },
+    /** Spread of how a film happens to land in each region, at home and abroad. Some catch on somewhere nobody planned for. */
+    local: { home: 0.2, abroad: 0.34 },
     /** Limited and platform campaigns speak to fewer people for much less money. */
-    targeted: { cost: 0.13, cap: 0.4, pull: 0.22 },
+    targeted: { cost: 0.1, cap: 0.4, pull: 0.22 },
     /** Log-odds lost for each recent similar release by the same studio. */
     repeat: 0.14,
     awarenessCap: 0.96,
@@ -153,12 +163,21 @@ export const BAL = {
     maxTicketsPerDay: 250,
     /** No single film may hold more than this share of a circuit. */
     maxShare: 0.42,
+    /** How far a playing film may spread into screens nobody else wants. */
+    spread: 2.2,
     /** Share of its screens a circuit never promises to films that have yet to open, so films already playing can stay. */
     holdover: 0.05,
     guaranteeFloor: 0.55,
     /** A circuit wants to clear this many tickets per screen per day before giving a film more room. */
     targetTickets: 105,
+    /** The same for an opening, booked before anyone knows. Circuits order a little generously, because a queue sent home does not come back. */
+    openingTickets: 86,
     dropTickets: 17,
+    /**
+     * Most a film's screens may multiply in a week. `base`: by release plan, ordinary weeks. `full`: when its seats are full. `loved`: when
+     * they are full, audiences rate it highly and the seats sold last week prove it. Circuits still need free screens to do it.
+     */
+    growth: { base: { wide: 1.12, limited: 1.1, platform: 1.6 }, full: { wide: 2.6, limited: 1.7, platform: 5 }, loved: { wide: 3, limited: 3, platform: 5 }, lovedFrom: 7 },
     shareBounds: { domestic: [0.42, 0.58], international: [0.33, 0.48] },
     minScreens: 6,
   },
@@ -170,19 +189,28 @@ export const BAL = {
     hazard: 0.54,
     /** How quickly word of mouth turns viewers into new potential viewers. */
     wom: 0.34,
-    /** Extra pull of word of mouth for films few people had heard of. */
-    discovery: 0.9,
+    /** Extra pull of word of mouth for films few people had heard of. Their audience is still out there to be told. */
+    discovery: 1.5,
+    /** Audience score where a film starts being pressed on friends, points until that counts in full, and what it adds to talk and to how long interest keeps. */
+    loved: { from: 6.9, per: 1.4, talk: 0.5, keep: 0.07 },
     /** Share of a region's screens at which most willing viewers have a convenient showing. */
     accessK: 0.03,
     /** Direct and general substitution between films. */
     crossBase: 0.42,
     crossOverlap: 1.6,
     spill: 0.3,
-    forecastTrim: 0.4,
+    /** What everyone who has to guess an opening allows for the competition an ordinary week brings, and for a very big film's own size. */
+    forecastTrim: 0.35,
+    forecastSelf: 0.9,
+    /** How much one opening teaches everyone who forecasts, and how far those lessons can go. */
+    learn: { rate: 0.012, min: 0.55, max: 1.25 },
     noise: 0.13,
     dayNoise: 0.05,
     minRunGross: 8_000,
   },
+
+  /** What a digital service pays for a film that skips theatres, by scale, before its look, names and reviews count. */
+  digital: { contained: 1.35e6, moderate: 4e6, epic: 13e6 },
 
   ancillary: {
     /**
@@ -220,6 +248,16 @@ export const BAL = {
     hypeDecay: 0.97,
   },
 
-  /** `trimBelow` and `growAbove`: return on two years of films at which a rival makes fewer and cheaper ones, or more. */
-  ai: { minCashWeeks: 20, projectOverlap: 1.9, trimBelow: 0.2, growAbove: 0.45 },
+  /**
+   * How theatre circuits build. `every`: years between reviews of a region. `comfortable`: tickets a screen sells a day, averaged over a whole
+   * year, that circuits are content with. `pace` and `most`: how much of the excess is built, and the most in one step. `ceiling`: of the first count.
+   */
+  capacity: { first: 3, every: 4, comfortable: [38, 38, 38, 38, 38, 38], pace: 0.25, most: 0.045, ceiling: 1.3 },
+
+  /**
+   * How rivals answer their own results. `par`: return on three years of films that counts as ordinary, and `spread` the distance from it
+   * to a clear success or failure. `memory`: how much of last year's judgement carries over. `floor`: the smallest slate and budget a
+   * company in trouble falls back to, as shares of what it set out to be. `roof`: the same for one on a long run.
+   */
+  ai: { projectOverlap: 1.9, par: 0.4, spread: 0.45, memory: 0.65, floor: { slate: 0.6, budget: 0.5 }, roof: { slate: 1.25, budget: 1.35 }, support: 3 },
 } as const;

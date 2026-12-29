@@ -5,8 +5,8 @@ import { newId } from '../core';
 import { clamp, type Rng } from '../rng';
 import type { CharRelation, Character, FranchiseMode, GameState, Gender, Source } from '../types';
 import { characterName, surnameOf } from './names';
-import { relink, synopsis } from './synopsis';
-import { movieTitle } from './titles';
+import { leadOf, relink, rollSeed, type Seed, synopsis } from './synopsis';
+import { movieTitle, retitle } from './titles';
 
 export interface Concept {
   title: string;
@@ -29,8 +29,17 @@ export interface Concept {
   baseTitle?: string | null;
   /** Region whose industry and language the film comes from. */
   origin?: number;
+  /** The idea and place that the title and premise share. Null when a person wrote them. */
+  idea: Seed | null;
+  /** What the player chose or wrote. Generating again never touches these. */
+  own: string[];
 }
-export type ConceptPrefs = Partial<Omit<Concept, 'characters' | 'relations'>>;
+export type ConceptPrefs = Partial<Omit<Concept, 'characters' | 'relations'>> & {
+  /** People already in the story. They keep their parts, and the premise is written about them. */
+  cast?: Pick<Concept, 'characters' | 'relations'>;
+  /** Lets the generator mix in a second genre or theme. Off unless nobody asked for anything in particular. */
+  blend?: boolean;
+};
 
 const TONE_BY_GENRE: Record<Genre, number[]> = {
   // feelgood, serious, dark, satirical, suspenseful, inspirational
@@ -142,6 +151,27 @@ export function pickStructure(rng: Rng, genre: Genre, theme: string): string {
   );
 }
 
+type Told = Pick<Concept, 'title' | 'synopsis' | 'genre' | 'theme' | 'structure' | 'characters' | 'idea' | 'own'> & { mode?: FranchiseMode | null };
+type Story = Pick<Concept, 'title' | 'synopsis' | 'idea'>;
+const mine = (c: Pick<Concept, 'own'>, key: string) => c.own.includes(key);
+/** A different idea for the same people. Whatever the player wrote stays; a generated title changes with its premise. */
+export function restory(rng: Rng, c: Told, used: Record<string, 1>, force = false): Story {
+  const idea = rollSeed(rng, c.theme, c.idea);
+  const keep = mine(c, 'title') || !!c.mode;
+  const title = keep ? c.title : movieTitle(rng, { genre: c.genre, theme: c.theme, seed: idea, lead: leadOf(c.characters)?.name }, used);
+  const told = !force && mine(c, 'synopsis');
+  return { idea: told && keep ? null : idea, title, synopsis: told ? c.synopsis : synopsis(rng, { ...c, seed: idea }) };
+}
+/** Keeps generated words in step after the genre, theme or structure changes. Written ones are left alone. */
+export function followShape(rng: Rng, before: Told, c: Told, used: Record<string, 1>): Story {
+  if (!c.idea || (mine(c, 'title') && mine(c, 'synopsis'))) return { title: c.title, synopsis: c.synopsis, idea: c.idea };
+  if (before.genre !== c.genre || before.theme !== c.theme) return restory(rng, before.theme === c.theme ? c : { ...c, idea: null }, used);
+  if (before.structure === c.structure || mine(c, 'synopsis')) return { title: c.title, synopsis: c.synopsis, idea: c.idea };
+  return { title: c.title, synopsis: synopsis(rng, { ...c, seed: c.idea }), idea: c.idea };
+}
+/** A generated title that carries the lead's name follows the lead. */
+export const followLead = (c: Pick<Concept, 'title' | 'own' | 'idea'>, before: readonly Character[], after: readonly Character[]): string => (!c.idea || mine(c, 'title') ? c.title : retitle(c.title, leadOf(before)?.name, leadOf(after)?.name));
+
 /** Swaps the story shape while keeping everyone who still fits, and keeps the premise pointing at real people. */
 export function reshape<T extends Pick<Concept, 'theme' | 'synopsis' | 'characters' | 'relations' | 'structure'>>(state: GameState, rng: Rng, c: T, structure: string): Pick<T, 'structure' | 'characters' | 'relations' | 'synopsis'> {
   const next = castFromStructure(state, rng, structure, c.theme, c.characters);
@@ -152,15 +182,12 @@ export function newFaces<T extends Pick<Concept, 'theme' | 'synopsis' | 'charact
   const next = castFromStructure(state, rng, c.structure, c.theme, c.characters.filter((x) => x.originId !== null || x.actorId !== null));
   return { structure: c.structure, ...next, synopsis: relink(c.synopsis, c.characters, next.characters) };
 }
-/** A new premise for the same film and the same people. */
-export const newPremise = (rng: Rng, c: Pick<Concept, 'genre' | 'theme' | 'structure' | 'characters'>): string => synopsis(rng, c.genre, c.theme, c.structure, c.characters);
-
 export function generateConcept(state: GameState, rng: Rng, prefs: ConceptPrefs = {}): Concept {
   const genre = prefs.genre ?? rng.pick(GENRES);
-  const genre2 = prefs.genre2 !== undefined ? prefs.genre2 : SECOND[genre].length && rng.chance(0.4) ? rng.pick(SECOND[genre]) : null;
+  const genre2 = prefs.genre2 !== undefined ? prefs.genre2 : prefs.blend && SECOND[genre].length && rng.chance(0.4) ? rng.pick(SECOND[genre]) : null;
   const pool = GENRE_THEMES[genre]!;
   const theme = prefs.theme ?? rng.pick(pool);
-  let theme2 = prefs.theme2 !== undefined ? prefs.theme2 : rng.chance(0.55) ? rng.pick(pool) : null;
+  let theme2 = prefs.theme2 !== undefined ? prefs.theme2 : prefs.blend && rng.chance(0.55) ? rng.pick(pool) : null;
   if (theme2 === theme) theme2 = null;
   const tone = prefs.tone ?? rng.weighted(TONES, (_, i) => TONE_BY_GENRE[genre][i]!);
   const scope = prefs.scope ?? rng.weighted(['contained', 'moderate', 'epic'] as const, (_, i) => [4, 4, genre === 'action' || genre === 'scifi' ? 3 : 0.8][i]!);
@@ -169,14 +196,15 @@ export function generateConcept(state: GameState, rng: Rng, prefs: ConceptPrefs 
   const structure = prefs.structure ?? pickStructure(rng, genre, theme);
   const runtime = prefs.runtime ?? Math.round(clamp(rng.normal(format === 'animation' ? 95 : genre === 'horror' || genre === 'comedy' ? 98 : genre === 'documentary' ? 92 : 112, 9) + (scope === 'epic' ? 18 : 0), 75, 190));
   const rating = prefs.rating ?? rollRating(rng, genre, theme, tone, format);
-  const { characters, relations } = castFromStructure(state, rng, structure, theme);
-  if (tone === 'dark' || genre === 'horror' || theme === 'war') {
+  const { characters, relations } = prefs.cast ?? castFromStructure(state, rng, structure, theme);
+  const idea = prefs.title !== undefined && prefs.synopsis !== undefined ? null : (prefs.idea ?? rollSeed(rng, theme));
+  if (!prefs.cast && (tone === 'dark' || genre === 'horror' || theme === 'war')) {
     const doomed = characters.slice(1).filter((c) => c.importance !== 'lead' || ARCHETYPES[c.archetype].tension === 1);
     if (doomed.length && rng.chance(0.6)) rng.pick(doomed).fate = 'dies';
   }
   return {
-    title: prefs.title ?? movieTitle(rng, genre, theme, state.usedTitles),
-    synopsis: prefs.synopsis ?? synopsis(rng, genre, theme, structure, characters),
+    title: prefs.title ?? movieTitle(rng, { genre, theme, seed: idea!, lead: leadOf(characters)?.name }, state.usedTitles),
+    synopsis: prefs.synopsis ?? synopsis(rng, { genre, theme, structure, characters, seed: idea!, mode: prefs.mode ?? null }),
     genre,
     genre2,
     theme,
@@ -193,6 +221,8 @@ export function generateConcept(state: GameState, rng: Rng, prefs: ConceptPrefs 
     franchiseId: prefs.franchiseId ?? null,
     mode: prefs.mode ?? null,
     baseTitle: prefs.baseTitle ?? null,
+    idea,
+    own: prefs.own ?? [],
     ...(prefs.origin !== undefined ? { origin: prefs.origin } : {}),
   };
 }

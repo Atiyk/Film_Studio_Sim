@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { tradeBooks } from '../../engine/insight/market';
+import { careerPhase, highlights } from '../../engine/insight/careers';
 import { career } from '../../engine/insight/people';
 import { PACT_DEFS, pactOf } from '../../engine/systems/agreements';
 import { showName } from '../../engine/systems/awards';
@@ -18,8 +18,8 @@ import { Bars } from '../components/charts';
 import { Icon } from '../components/Icon';
 import { Portrait } from '../components/Portrait';
 import { Button, Empty, Facts, KV, Meter, Note, Section, Table } from '../components/ui';
-import { date, dateShort, short, signed, usd, yearAt, yearText } from '../format';
-import { FilmLink, isOut, isPublic, profitTone, relationWord, TalentItem, waitingFilms, worldwide } from '../lib';
+import { date, dateShort, short, usd, yearAt, yearText } from '../format';
+import { FilmLink, isOut, isPublic, relationWord, reviewsOf, TalentItem, waitingFilms, worldwide } from '../lib';
 import { href } from '../router';
 import { useGame } from '../store';
 import { KIND_NAME, SKILLS } from '../talentTools';
@@ -42,6 +42,8 @@ export function Person({ t }: { t: Talent }) {
   const tie = tieOf(s, t);
   const [deal, setDeal] = useState(false);
   const team = new Set(partnersOf(s, t.id).map((p) => p.id));
+  const phase = careerPhase(s, t);
+  const best = highlights(s, t);
   const drift = t.skills.map((x, i) => x - t.prev[i]!);
   return (
     <>
@@ -51,6 +53,7 @@ export function Person({ t }: { t: Talent }) {
         <div className="stack s8 grow">
           <h1>{t.name}</h1>
           <p className="dim">{KIND_NAME[t.kind][0]}, {ageOf(s, t)}. {t.debut < 0 ? 'Working since before Year 1.' : `Working since ${yearAt(s, t.debut)}.`}{t.retired !== null && ` Retired in ${yearAt(s, t.retired)}.`}</p>
+          {t.retired === null && <p><span className="tag">{phase.label}</span> <span className="dim">{phase.why}</span></p>}
           <p>{t.traits.map((x) => TRAITS[x].label).join(', ')}</p>
         </div>
         <StarButton id={t.id} name={t.name} />
@@ -67,16 +70,16 @@ export function Person({ t }: { t: Talent }) {
               </div>
             </Section>
           )}
+          {best.length > 0 && <Section title="Highlights"><ul className="panel rows">{best.map((h) => <li key={h.text}><a className="item" style={{ minHeight: 44 }} href={h.film ? href('film', h.film.id) : href('person', h.other!)}><span className="grow">{h.text}</span><Icon name="right" size={16} /></a></li>)}</ul></Section>}
           <Section title="Films">
             <div className="panel">
               {films.length ? (
                 <Table label="Filmography" rows={films} step={20} go={(f) => href('film', f.id)} id={(f) => f.id} columns={[
                   { id: 'y', label: 'Year', left: true, key: (f) => f.release?.week ?? 1e9, show: (f) => (isOut(f) ? yearAt(s, outWeek(f)) : 'Coming') },
                   { id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{roleIn(f)}</div></> },
-                  { id: 'c', label: 'Critics', key: (f) => f.reception?.critics ?? -1, show: (f) => (f.reception ? `${f.reception.critics}%` : '') },
+                  { id: 'c', label: 'Critics', key: (f) => reviewsOf(s, f)?.critics ?? -1, show: (f) => (reviewsOf(s, f) ? `${reviewsOf(s, f)!.critics}%` : '') },
                   ...(t.kind === 'actor' ? [{ id: 'p', label: 'Performance', hide: true, key: (f: Film) => perfOf(f) ?? -1, show: (f: Film) => (isOut(f) && perfOf(f) ? Math.round(perfOf(f)!) : '') }] : []),
                   { id: 'g', label: 'Worldwide', key: worldwide, show: (f) => (worldwide(f) ? usd(worldwide(f)) : '') },
-                  { id: 'm', label: 'Est. result', hide: true, key: (f) => (f.stage === 'library' ? tradeBooks(s, f).net : -1e12), show: (f) => (f.stage === 'library' && worldwide(f) ? <span className={profitTone(tradeBooks(s, f).net)}>{signed(tradeBooks(s, f).net)}</span> : '') },
                 ]} />
               ) : <Empty title="No credits yet">Everyone starts somewhere.</Empty>}
             </div>

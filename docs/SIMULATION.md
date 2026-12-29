@@ -6,7 +6,7 @@ The model is in `src/engine`. Every constant named here is in `src/engine/config
 
 `GameState` is one JSON object. Two things change it: a command from `commands.ts`, and `advanceWeek` in `tick.ts`. Nine named random streams (`world`, `talent`, `negotiation`, `production`, `reception`, `market`, `ai`, `offers`, `names`) are stored in the state. The same seed and the same actions give the same game, including across a save and reload.
 
-A new game loads one authored starting world from `src/engine/data/world.json`: the same 21 studios, 686 people and 230 films in progress for everyone, in Year 1, Week 1, with no earlier releases. The game's seed decides what happens from there. `npm run world` rebuilds the file from `gen/canon.ts`.
+A new game loads one authored starting world from `src/engine/data/world.json`: the same 21 studios, their people and the films they have in progress for everyone, in Year 1, Week 1, with no earlier releases. The game's seed decides what happens from there. `npm run world` rebuilds the file from `gen/canon.ts`, and `npm run world -- --compare 6` first shows how close the opening year lands to the described market shares for different starts.
 
 Screens read the world through `src/engine/insight`. Those functions never change the state or draw a random number.
 
@@ -73,7 +73,11 @@ Mapped, that gives a reference mix of action 35, science fiction 15, horror 13, 
 
 ## Screens
 
-Seventeen circuits share 50,000 domestic and 100,000 international screens. The number in an accepted offer is reserved exactly and is what the film opens on. Circuits never promise their last 5% to films that have yet to open, so a film people like can stay when a crowded week arrives. After opening week, contracted minimums come first. What is left goes to films by last week's sales per screen, taste and relationship, with a 42% cap on one film's share of a circuit. Growth and shrinkage are limited week to week.
+Seventeen circuits share 50,000 domestic and 100,000 international screens. The number in an accepted offer is reserved exactly and is what the film opens on. Circuits never promise their last 5% to films that have yet to open, so a film people like can stay when a crowded week arrives. Bookings are a little generous, because a queue sent home does not come back. After opening week, contracted minimums come first. What is left goes to films by last week's sales per screen, taste and relationship, with a 42% cap on one film's share of a circuit. Growth and shrinkage are limited week to week. A film whose seats are full can grow much faster, and faster still if audiences rate it highly. Screens nobody asked for go to films that are playing, up to 2.2 times what each strictly needs, which is a convenience for audiences and not extra demand.
+
+**New screens.** Every four years each region compares tickets sold per screen with what circuits are content with. If it was fuller, it builds a quarter of the difference, at most 4.5% at a time and 30% in all. News says so.
+
+**Forecasts learn.** Rivals, distributors, circuits and the player's team all use one forecast. Each opening moves it slightly toward what really happened, inside fixed limits. It allows for the competition an ordinary week brings.
 
 ### Three ways to open
 
@@ -107,7 +111,19 @@ Payments are cumulative against what the contract entitles you to, so a dollar c
 
 **Profit shares.** People take a lower fee for up to 10% of the studio's profit on the film, 30% in all. It is paid only once the film has covered its costs.
 
-**Payroll.** There is no overhead. Six optional jobs and a distribution arm cost a salary each week from the day they start.
+**Departments.** There is no overhead. Six optional departments cost money each week from the day they open.
+
+| Yearly cost, $M | Basic | Established | Advanced | Elite | World-class |
+| --- | --- | --- | --- | --- | --- |
+| Production | 0.5 | 1.5 | 4.5 | 13.5 | 40.5 |
+| Marketing | 0.5 | 1.5 | 4.5 | 13.5 | 40.5 |
+| Development | 0.3 | 0.9 | 2.7 | 8.1 | 24.3 |
+| Distribution | 1 | 3 | 9 | 27 | 81 |
+| International | 0.4 | 1.2 | 3.6 | 10.8 | 32.4 |
+| Casting | 0.15 | 0.45 | 1.35 | 4 | 12 |
+| Weeks to set up | 4 | 8 | 16 | 26 | 40 |
+
+Setting up a level costs half of what it adds to the yearly cost. Shrinking takes effect at once and costs eight weeks of the pay saved. Canceling a change that has not opened returns part of the fee. Distribution at Advanced and above runs the studio's own releasing team. What each level does is in `config/departments.ts`.
 
 **Franchises.** Returning people ask for their market price, a premium for how much the franchise needs them, and part of what the studio itself made last time, never more than 2.5 times their market price. A multi-picture deal fixes the price before the first hit.
 
@@ -117,7 +133,9 @@ Rivals pick projects from their taste, budget and reading of the market, develop
 
 `config/studios.ts` gives each company a plan, a budget range, a yearly slate and an expected share. The share is shown before anybody has opened a film. Nothing reads it to steer a result. Difficulty does not touch rivals at all.
 
-A studio looks at what its last two years of films made on what they cost. Under 20%, it makes fewer and cheaper ones. Over 45%, it makes more. It counts only those films, because income from an old library would hide a bad slate. Rivals also go back to their own hits: a popular franchise with rested fans is usually their next big film. A small company that runs out of money finds new investors, or closes.
+A company judges itself by its films and not by all its income, because income from an old library would hide a bad slate. Rivals also go back to their own hits: a popular franchise with rested fans is usually their next big film. A company that runs out of money is refinanced, on terms that hurt.
+
+**Growing and shrinking.** At each year end a company compares the return on three years of films with an ordinary one, and blends the answer with what it thought last year. Long success brings more and bigger films, up to 25% more and 35% bigger than it set out to be. Long failure brings fewer and cheaper ones, down to 60% of the slate and half the budget. Without a pull either way it settles back. Refinancing costs standing with audiences and talent, and each time buys less. The public sees the direction in words, never the money.
 
 ## Balancing decisions
 
@@ -134,9 +152,12 @@ A studio looks at what its last two years of films made on what they cost. Under
 | Spending more on screen barely helped, so large films only carried risk | Interest falls when a film looks cheaper than its story needs. Spectacle genres gain from money above that |
 | Returning casts took all of a hit franchise's gain | Pay follows the studio's profit and has a ceiling |
 | Unrelated films took each other's audiences | General competition lowered, competition between similar films raised |
-| Later decades lost money as small companies died | Small companies refinance or close |
+| Later decades lost money as small companies died | Small companies refinance or close. Since 0.4 they refinance and shrink, and none closes |
 | Studios with full bank accounts kept growing until every screen was taken and most films lost money | They judge themselves by recent films, not by all income |
 | A strong film above $120M lost money about a third of the time in later decades | Good big films become events. Franchises carry more of the top of the market |
+| Circuits held empty screens while films people liked could not get a room | Idle screens go to films that are playing. Openings stay exactly as contracted |
+| Forecasts expected too much of crowded weeks, for everyone | Every opening teaches the forecast a little |
+| A strong mid-sized film had no way to grow once people found it | Growth follows full seats and audience scores, and word of mouth keeps a loved film's interest longer |
 | Raising digital licences as well made digital the best choice for strong films | Reverted; digital remains a floor |
 
 Measured results are in [BALANCE.md](BALANCE.md) and [TESTING.md](TESTING.md).

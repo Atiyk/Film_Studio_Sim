@@ -1,26 +1,46 @@
 import { WINDOWS, weekOfYear } from '../config/calendar';
+import { RESEARCH } from '../config/departments';
+import { GENRE_DEFS } from '../config/genres';
 import { REGIONS } from '../config/regions';
 import { activeFilms, sum } from '../core';
+import { clamp, noiseN } from '../rng';
 import { seasonDemand } from '../systems/boxoffice';
-import { scoreWeek, screensOpen, type WeekScore } from '../systems/distribution';
+import { levelOf } from '../systems/departments';
+import { clashes, isTentpole, scoreWeek, screensOpen, type WeekScore } from '../systems/distribution';
 import { overlap, segmentAppeal } from '../systems/filmmath';
-import { currentForecast } from '../systems/tracking';
+import { leadWeeks } from '../systems/marketing';
+import { screensIn } from '../systems/screens';
 import type { Film, GameState } from '../types';
+import { research } from './intel';
 
 export interface DateLook extends WeekScore {
-  /** Season that suits this film, if any, and how much it helps. */
+  /** Season that suits this film, if any. */
   suits: string | null;
-  /** Films already playing that should still matter that week, with their expected weekly gross at home. */
+  /** Films already playing that should still matter that week. */
   holdovers: { film: Film; gross: number; overlap: number }[];
   /** North American screens no contract has claimed yet. */
   screens: number;
-  /** First-week worldwide range. Wider the further ahead it is. */
-  opening: [number, number];
+}
+export type Verdict = 'recommended' | 'favorable' | 'mixed' | 'difficult';
+export const VERDICT = { recommended: 'Recommended', favorable: 'Favorable', mixed: 'Mixed', difficult: 'Difficult' } as const;
+export interface DateAdvice {
+  week: number;
+  verdict: Verdict;
+  /** Why, most important first. Every line is a fact anyone could check on the calendar. */
+  reasons: { text: string; good: boolean }[];
+  rivals: WeekScore['rivals'];
+  season: number;
+  fit: number;
+  event: Film | null;
 }
 const tag = (f: Film) => ({ seg: segmentAppeal(f), genre: f.genre, genre2: f.genre2, theme: f.theme, theme2: f.theme2 });
-/** Everything known today about opening a film in a given week. */
+const suitsWhen = (f: Film, week: number): string | null => {
+  const woy = weekOfYear(week);
+  const gain = (x: (typeof WINDOWS)[number]) => (x.boosts[f.genre] ?? 0) + (x.boosts[f.theme] ?? 0);
+  return WINDOWS.filter((x) => woy >= x.from && woy <= x.to && gain(x) > 0).sort((a, b) => gain(b) - gain(a))[0]?.name ?? null;
+};
+/** Everything public about opening a film in a given week. Nothing here says what the film would take. */
 export function lookAt(s: GameState, f: Film, week: number): DateLook {
-  const w = scoreWeek(s, f, week);
   const me = tag(f);
   const gap = week - s.week;
   const holdovers = activeFilms(s)
@@ -28,16 +48,52 @@ export function lookAt(s: GameState, f: Film, week: number): DateLook {
     .map((g) => ({ film: g, gross: g.release!.weeks[g.release!.weeks.length - 1]!.gross[0] * 0.6 ** (gap + 1), overlap: overlap(me, tag(g)) }))
     .filter((x) => x.gross > 1.5e6)
     .sort((a, b) => b.gross * (0.3 + b.overlap) - a.gross * (0.3 + a.overlap));
-  const pull = sum(holdovers.map((x) => Math.min(0.12, x.gross / 2.5e8) * (0.4 + x.overlap)));
-  const woy = weekOfYear(week);
-  const suits = WINDOWS.filter((x) => woy >= x.from && woy <= x.to && (x.boosts[f.genre] ?? 0) + (x.boosts[f.theme] ?? 0) > 0).sort((a, b) => (b.boosts[f.genre] ?? 0) + (b.boosts[f.theme] ?? 0) - (a.boosts[f.genre] ?? 0) - (a.boosts[f.theme] ?? 0))[0]?.name ?? null;
-  const base = currentForecast(s, f, f.campaign ? 'plan' : 'early', week);
-  // The estimate already allows for ordinary competition. This week's is measured against that.
-  const crowd = w.score / Math.max(0.01, w.season * w.fit);
-  const mid = base.opening * Math.max(0.55, Math.min(1.12, crowd / 0.62)) * (1 - Math.min(0.2, pull));
-  const spread = Math.min(1.4, base.spread + gap * 0.008);
-  return { ...w, suits, holdovers, screens: screensOpen(s, f, 0, week, 2), opening: [mid / (1 + spread), mid * (1 + spread)] };
+  return { ...scoreWeek(s, f, week), suits: suitsWhen(f, week), holdovers, screens: screensOpen(s, f, 0, week, 2) };
+}
+/**
+ * Rates every week from the first possible one for this particular film: its audience and season, films after the same people,
+ * events, what is still playing, free screens and time to sell it. A weaker Marketing team misjudges some weeks; what is
+ * on the calendar is never misreported. A good week is an easier week, not a promise.
+ */
+export function adviseDates(s: GameState, f: Film, from: number, span: number): DateAdvice[] {
+  const d = research(s);
+  const level = Math.min(d.level, levelOf(s, s.playerId, 'marketing'));
+  const error = RESEARCH.error[level]!;
+  const ready = s.week + (['finished', 'scheduled'].includes(f.stage) ? 0 : Math.max(0, f.weeksLeft + (f.stage === 'post' ? 0 : f.plan.postWeeks) + (f.stage === 'shooting' || f.stage === 'post' ? 0 : f.plan.shootWeeks)));
+  const lead = leadWeeks(f.campaign?.budget ?? Math.max(200_000, (f.budget.physical + f.budget.post) * 0.45));
+  const looks = Array.from({ length: Math.max(span, 40) }, (_, i) => {
+    const week = from + i;
+    const x = scoreWeek(s, f, week);
+    const near = activeFilms(s).filter((g) => g.id !== f.id && g.release && g.stage !== 'released' && Math.abs(g.release.week - week) <= 1);
+    const event = near.find((g) => Math.abs(g.release!.week - week) <= 0 && isTentpole(s, g)) ?? null;
+    const same = near.filter((g) => clashes(s, f, g) === 'same');
+    const free = week - s.week < 12 ? screensOpen(s, f, 0, week, 2) / screensIn(s, 0) : 1;
+    const rush = clamp((Math.max(ready, s.week) + Math.min(lead, 10) - week) / 10, 0, 1);
+    let v = x.score * (1 - rush * 0.35) * (free < 0.12 ? 0.8 : 1);
+    if (error > 0) v *= Math.exp(noiseN(s.seedNum, f.id, week, d.week + 5000) * error * 0.9);
+    return { week, x, event, same, free, rush, v };
+  });
+  const sorted = looks.map((l) => l.v).sort((a, b) => a - b);
+  const mid = sorted[sorted.length >> 1]!;
+  const top = sorted[Math.floor(sorted.length * 0.86)]!;
+  return looks.slice(0, span).map((l): DateAdvice => {
+    const { x, event, same, free, rush } = l;
+    const suits = suitsWhen(f, l.week);
+    const reasons: DateAdvice['reasons'] = [];
+    const blocked = same.some((g) => g.release!.week === l.week) || (event !== null && f.scope !== 'contained');
+    if (event) reasons.push({ text: `${s.studios[event.studioId]!.name} has a tentpole ${GENRE_DEFS[event.genre].label.toLowerCase()} film that week.`, good: false });
+    if (same.length) reasons.push({ text: same.length === 1 ? `${same[0]!.title} wants the same audience.` : `${same.length} films nearby want the same audience.`, good: false });
+    if (suits) reasons.push({ text: `${suits} suits this film.`, good: true });
+    if (x.season > 1.1) reasons.push({ text: 'More people go to theatres that week.', good: true });
+    else if (x.season < 0.92) reasons.push({ text: 'A quiet week for theatres.', good: false });
+    if (!same.length && !event) reasons.push({ text: 'Nothing close to it is dated nearby.', good: true });
+    if (free < 0.12) reasons.push({ text: 'Few screens are free.', good: false });
+    if (l.week < ready) reasons.unshift({ text: 'The film may not be ready.', good: false });
+    else if (rush > 0.3) reasons.push({ text: 'Little time to advertise.', good: false });
+    const verdict: Verdict = l.week < ready ? 'difficult' : l.v >= top && l.v > mid * 1.08 && !blocked && rush < 0.5 ? 'recommended' : l.v > mid * 1.05 && !(event && same.length) ? 'favorable' : l.v < mid * 0.82 ? 'difficult' : 'mixed';
+    return { week: l.week, verdict, reasons, rivals: x.rivals, season: x.season, fit: x.fit, event };
+  });
 }
 /** How much two films want the same people, in words. */
 export const crowdWord = (o: number) => (o > 0.75 ? 'much the same crowd' : o > 0.5 ? 'some shared crowd' : 'mostly a different crowd');
-export const attendance = (week: number) => REGIONS.map((_, r) => seasonDemand(week, r));
+export const attendance = (week: number) => sum(REGIONS.map((r, i) => seasonDemand(week, i) * r.population)) / sum(REGIONS.map((r) => r.population));

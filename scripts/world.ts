@@ -1,8 +1,30 @@
-/** Rebuilds the shared starting world. Run it only together with a new WORLD_VERSION. */
+/**
+ * Rebuilds the shared starting world. Run it only together with a new WORLD_VERSION.
+ * `--compare 8` writes nothing. It plays the first year of eight run-ups on four seeds each and prints how far the shares land from the
+ * described industry, in points, so a fair one can be named in RUN_UP.
+ */
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { buildCanon } from '../src/engine/gen/canon';
+import { buildCanon, diverge } from '../src/engine/gen/canon';
+import { shareTable } from '../src/engine/systems/shares';
+import { advanceWeek } from '../src/engine/tick';
+import type { GameState } from '../src/engine/types';
 import { violations } from '../src/sim/invariants';
 
+const at = process.argv.indexOf('--compare');
+if (at > 0) {
+  for (let k = 0; k < Number(process.argv[at + 1] ?? 8); k++) {
+    const start = JSON.stringify(buildCanon(k));
+    const got = new Map<string, { share: number; expected: number }>();
+    for (const seed of ['p', 'q', 'r', 't']) {
+      const g = JSON.parse(start) as GameState;
+      diverge(g, seed);
+      for (let w = 0; w < 53; w++) advanceWeek(g);
+      for (const r of shareTable(g, [g.years[0]!.year])) if (r.expected) got.set(r.name, { share: (got.get(r.name)?.share ?? 0) + r.share * 25, expected: r.expected * 100 });
+    }
+    console.log(`run-up ${k}: ${Math.hypot(...[...got.values()].map((x) => x.share - x.expected)).toFixed(1)} points away`);
+  }
+  process.exit(0);
+}
 const s = buildCanon();
 const bad = violations(s);
 if (bad.length) {

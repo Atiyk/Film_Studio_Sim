@@ -3,6 +3,7 @@ import { diverge } from './gen/canon';
 import { Rng, seedState } from './rng';
 import { foundPlayerStudio, type NewGameOptions } from './gen/world';
 import { availableProperties, offerProperty } from './systems/properties';
+import { stepResearch } from './systems/research';
 import { advanceWeek } from './tick';
 import type { GameState } from './types';
 
@@ -24,6 +25,7 @@ export function newGame(o: NewGameOptions): GameState {
   const cheap = availableProperties(s).sort((a, b) => a.ask - b.ask || a.id - b.id);
   const desk = new Rng(seedState(`${s.worldVersion}/desk`));
   for (const p of [cheap[0], cheap[2], cheap[5]]) if (p) offerProperty(s, desk, p);
+  stepResearch(s);
   return s;
 }
 export { advanceWeek };

@@ -13,7 +13,7 @@ export type Goal =
   | { kind: 'opening'; filmId: number }
   | { kind: 'date'; week: number };
 
-const WAITING: Stop['kind'][] = ['decision', 'offers', 'expiring', 'over', 'money'];
+const WAITING: Stop['kind'][] = ['decision', 'offers', 'talent', 'expiring', 'over', 'money'];
 const LONGEST = 104;
 
 /**

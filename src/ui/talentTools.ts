@@ -1,7 +1,11 @@
 import { genreIndex, type Genre } from '../engine/config/genres';
 import { ageOf, player, relValue } from '../engine/core';
 import { spendable } from '../engine/core';
-import { earliestFree, interest, isFree, isOriginalActor, marketRate, negotiationOf, openingAsk, roleFit, shootWindow } from '../engine/systems/casting';
+import { RELATION_TYPES } from '../engine/config/story';
+import { careerPhase } from '../engine/insight/careers';
+import { career } from '../engine/insight/people';
+import { isPartnership } from '../engine/systems/partners';
+import { auditioned, chemistry, compatibility, earliestFree, interest, isFree, isOriginalActor, knownChemistry, marketRate, negotiationOf, openingAsk, roleFit, shootWindow } from '../engine/systems/casting';
 import { genreProf } from '../engine/systems/filmmath';
 import { writerAbility, writingWeeks } from '../engine/systems/production';
 import type { Character, Film, GameState, Talent, TalentKind } from '../engine/types';
@@ -71,7 +75,100 @@ export function shortlist(s: GameState, job: Job): { row: Row; why: string }[] {
   add([...near].sort((a, b) => b.fit! - a.fit!)[0], 'Strongest in the job');
   if (job.kind !== 'writer') add([...near].filter((r) => r.fit! > (rows[0]?.fit ?? 0) - 14).sort((a, b) => b.t.fame - a.t.fame)[0], 'Biggest name who would do it');
   add([...near].filter((r) => r.fit! > (rows[0]?.fit ?? 0) - 8).sort((a, b) => a.ask - b.ask)[0], 'Cheapest good option');
-  return out.slice(0, 3);
+  // A casting department looks further: people on the rise, people who already work well with this team, then the next best.
+  const max = 3 + s.departments.casting.level;
+  if (max > 3) {
+    const rising = near.find((r) => ['emerging', 'breakout'].includes(careerPhase(s, r.t).phase));
+    const team = [job.film.directorId, ...job.film.characters.map((c) => c.actorId)].filter((id): id is number => id !== null).map((id) => s.talent[id]!);
+    add(rising, 'On the way up');
+    add(near.find((r) => team.some((o) => (knownChemistry(s, r.t, o) ?? 0) > 0.25)), 'Works well with people you have signed');
+    for (const r of near) if (out.length < max) add(r, 'Also well suited');
+  }
+  return out.slice(0, max);
+}
+
+/** Ways of looking for someone. Each answers a different question about the same people. */
+export type Lens = 'all' | 'affordable' | 'stars' | 'critics' | 'emerging' | 'free' | 'director';
+export const LENSES: { id: Lens; label: string }[] = [{ id: 'all', label: 'Best fit' }, { id: 'affordable', label: 'Affordable' }, { id: 'stars', label: 'Star power' }, { id: 'critics', label: 'Critical appeal' }, { id: 'emerging', label: 'New faces' }, { id: 'free', label: 'Available' }, { id: 'director', label: "Director's picks" }];
+export const lensesFor = (job: Job) => LENSES.filter((l) => (l.id !== 'director' || (job.kind === 'actor' && job.film.directorId !== null)) && (l.id !== 'stars' || job.kind !== 'writer'));
+const acclaim = (s: GameState, t: Talent) => {
+  const c = career(s, t);
+  return { c, score: t.reputation * 0.6 + (c.critics ?? 50) * 0.4 + c.wins * 6 + c.nominations * 2 };
+};
+/** What a director looks for: people they trust, people who suit how they work, then ability. They ignore the price. */
+export const directorView = (s: GameState, f: Film, r: Row): number => {
+  const d = s.talent[f.directorId!]!;
+  return r.fit! + compatibility(s, d, r.t) * 16 + (isPartnership(s, d.id, r.t.id) ? 10 : 0);
+};
+export function through(s: GameState, job: Job, lens: Lens, max = 6 + s.departments.casting.level): { row: Row; why: string }[] {
+  if (lens === 'all') return shortlist(s, job);
+  const rows = rowsFor(s, job.kind, job).filter((r) => r.fit! > 0 && !r.dead);
+  const can = rows.filter((r) => r.free && r.willing);
+  const bar = Math.max(0, ...can.map((r) => r.fit!));
+  const good = can.filter((r) => r.fit! >= bar - 18);
+  const top = <T,>(list: T[], score: (x: T) => number) => [...list].sort((a, b) => score(b) - score(a)).slice(0, max);
+  if (lens === 'affordable') {
+    const f = job.film;
+    const plan = job.kind === 'writer' ? f.people.development : job.kind === 'director' ? f.people.director : f.people.cast * (job.role!.importance === 'lead' ? 0.5 : 0.2);
+    return top(good.filter((r) => r.ask <= plan), (r) => r.fit! - Math.log1p(r.ask / Math.max(1, plan)) * 14).map((row) => ({ row, why: 'Inside the plan for this job' }));
+  }
+  if (lens === 'stars') return top(good, (r) => r.t.fame).map((row) => ({ row, why: `Fame ${Math.round(row.t.fame)}, ${careerPhase(s, row.t).label.toLowerCase()}` }));
+  if (lens === 'critics') return top(good.filter((r) => { const { c } = acclaim(s, r.t); return c.wins > 0 || c.nominations > 0 || r.t.reputation >= 60 || (c.films.length > 1 && c.critics! >= 64); }), (r) => acclaim(s, r.t).score + r.fit! * 0.3).map((row) => {
+    const { c } = acclaim(s, row.t);
+    return { row, why: c.wins ? `${c.wins} award${c.wins === 1 ? '' : 's'} won` : c.nominations ? `${c.nominations} award nomination${c.nominations === 1 ? '' : 's'}` : c.critics !== null && c.critics >= 64 ? `Films average ${Math.round(c.critics)}% with critics` : `Reputation ${Math.round(row.t.reputation)}` };
+  });
+  if (lens === 'emerging') return top(good.map((row) => ({ row, p: careerPhase(s, row.t) })).filter((x) => x.p.phase === 'emerging' || x.p.phase === 'breakout'), (x) => x.row.fit!).map(({ row, p }) => ({ row, why: p.phase === 'breakout' ? p.why : `${p.label}, ${row.age}` }));
+  if (lens === 'free') return top(rows.filter((r) => r.free), (r) => r.fit!).map((row) => ({ row, why: row.willing ? 'Free for the shoot and will talk' : 'Free for the shoot, not keen yet' }));
+  if (job.film.directorId === null) return [];
+  const d = s.talent[job.film.directorId]!;
+  return top(good, (r) => directorView(s, job.film, r)).map((row) => ({ row, why: isPartnership(s, d.id, row.t.id) ? `A regular team with ${d.name}` : compatibility(s, d, row.t) > 0.25 ? `Suits how ${d.name} works` : `${d.name} rates them for this part` }));
+}
+
+/** What a reading showed. Plain words, about this part and today's cast only. */
+export function reading(s: GameState, f: Film, t: Talent, role: Character): { good: boolean | null; text: string }[] {
+  if (!auditioned(s, f, t.id, role.id)) return [];
+  const fit = roleFit(s, t, role, f);
+  const out: { good: boolean | null; text: string }[] = [{ good: fit >= 66 ? true : fit < 50 ? false : null, text: fit >= 78 ? `Made ${role.name} their own` : fit >= 66 ? `Convincing as ${role.name}` : fit >= 50 ? `A fair ${role.name}, nothing more` : `Never quite found ${role.name}` }];
+  for (const c of f.characters) {
+    if (c.actorId === null || c.actorId === t.id || c.importance === 'minor') continue;
+    const o = s.talent[c.actorId]!;
+    const x = chemistry(s, t, o);
+    out.push({ good: x > 0.25 ? true : x < -0.2 ? false : null, text: x > 0.25 ? `Lit up with ${o.name}` : x < -0.2 ? `Flat with ${o.name}` : `Fine with ${o.name}` });
+  }
+  return out;
+}
+
+export interface Pairing {
+  a: Character;
+  b: Character;
+  label: string;
+  /** Null when either part is open, or nobody has seen the two together. */
+  word: string;
+  tone: 'good' | 'bad' | 'dim';
+}
+/** The cast as a group: who carries it, which pairings matter, and what is known about them. */
+export function ensemble(s: GameState, f: Film): { names: Talent[]; pairs: Pairing[]; notes: string[] } {
+  const cast = f.characters.filter((c) => c.actorId !== null).map((c) => ({ c, t: s.talent[c.actorId!]! }));
+  const pairs = [...f.relations].filter((r) => { const x = [r.a, r.b].map((id) => f.characters.find((c) => c.id === id)); return x[0] && x[1] && x[0].importance !== 'minor' && x[1].importance !== 'minor'; }).map((r): Pairing => {
+    const a = f.characters.find((c) => c.id === r.a)!;
+    const b = f.characters.find((c) => c.id === r.b)!;
+    const label = RELATION_TYPES[r.type].label;
+    if (a.actorId === null || b.actorId === null) return { a, b, label, word: 'Not cast yet', tone: 'dim' };
+    const x = knownChemistry(s, s.talent[a.actorId]!, s.talent[b.actorId]!, f);
+    return { a, b, label, word: x === null ? 'Never worked together' : x > 0.25 ? 'Real chemistry' : x < -0.2 ? 'Little spark' : 'Professional', tone: x === null ? 'dim' : x > 0.25 ? 'good' : x < -0.2 ? 'bad' : 'dim' };
+  });
+  const notes: string[] = [];
+  const main = cast.filter((x) => x.c.importance !== 'minor');
+  const names = main.filter((x) => x.t.fame >= 45).sort((x, y) => y.t.fame - x.t.fame).map((x) => x.t);
+  const leads = main.filter((x) => x.c.importance === 'lead');
+  if (leads.length && !names.length) notes.push('No familiar names yet. The story and the reviews will have to sell it.');
+  if (names.length === 1) notes.push(`${names[0]!.name} is the name on the poster.`);
+  if (names.length > 1) notes.push(`${names.slice(0, 3).map((t) => t.name).join(names.length === 2 ? ' and ' : ', ')} carry the poster.`);
+  const weak = main.filter((x) => roleFit(s, x.t, x.c, f) < 48);
+  if (weak.length) notes.push(`${weak.map((x) => x.t.name).join(' and ')} ${weak.length === 1 ? 'is' : 'are'} playing against type.`);
+  const team = main.flatMap((x, i) => main.slice(i + 1).filter((y) => isPartnership(s, x.t.id, y.t.id)).map((y) => `${x.t.name} and ${y.t.name}`));
+  if (team.length) notes.push(`${team.slice(0, 2).join(', and ')} ${team.length === 1 ? 'are a regular team' : 'are regular teams'}.`);
+  return { names, pairs, notes };
 }
 
 export interface Filters {

@@ -1,25 +1,25 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { adviseAngle, askCircuits, bookingFee, boostCampaign, confirmRelease, haggleDistribution, recut, recutCost, refuseDistribution, refuseExhibition, releaseProblems, rescheduleCost, sellDigital, setCampaign, setDelegation, setReleaseDate, setSelfRelease, shelve, suggestedMix, takeDistribution, takeExhibition, uncovered, unshelve } from '../../../engine/commands';
 import { HOLIDAYS, weekOfYear } from '../../../engine/config/calendar';
 import { ANGLE_IDS, ANGLES, CHANNEL_IDS, CHANNELS } from '../../../engine/config/marketing';
 import { REGIONS } from '../../../engine/config/regions';
 import { player, spendable, sum } from '../../../engine/core';
-import { crowdWord, lookAt } from '../../../engine/insight/dates';
+import { adviseDates, crowdWord, type DateAdvice, lookAt, VERDICT } from '../../../engine/insight/dates';
 import { channelValues } from '../../../engine/insight/marketing';
 import { STYLES } from '../../../engine/systems/ai';
 import { forecast } from '../../../engine/systems/boxoffice';
-import { expectedProducerNet, passedOver, planRelease, rebooking, scoreWeek } from '../../../engine/systems/distribution';
+import { expectedProducerNet, isTentpole, passedOver, planRelease, rebooking, scoreWeek } from '../../../engine/systems/distribution';
 import { angleFit, dealFor, leadWeeks, plannedAwareness } from '../../../engine/systems/marketing';
 import { digitalValue, expectedHome } from '../../../engine/systems/results';
 import type { Angle, Channel, DistributionOffer, Film, ReleaseStyle } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
-import { Button, Check, Confirm, Empty, KV, MoneyInput, neat, Note, Section, Select, Sheet, Slider, Table } from '../../components/ui';
+import { Button, Check, Confirm, cx, Empty, KV, MoneyInput, neat, Note, Section, Select, Sheet, Slider, Table } from '../../components/ui';
 import { dateShort, exact, num, pct, plural, usd, weeks } from '../../format';
 import { FilmLink, genreName, Mark } from '../../lib';
 import { act, useGame } from '../../store';
 import { Counter } from '../Report';
 import { Brief, Format, FORMATS, Moments } from './Campaign';
-import { CampaignLog, Forecasts, range, TrackingCharts } from './Forecasts';
+import { CampaignLog, Forecasts, TrackingCharts } from './Forecasts';
 
 const live = (o: { status: string }) => o.status === 'open' || o.status === 'final';
 const names = (rs: number[]) => (rs.length === 6 ? 'Worldwide' : rs.length === 5 && !rs.includes(0) ? 'International' : rs.map((r) => REGIONS[r]!.name).join(', '));
@@ -50,7 +50,7 @@ function Planning({ f }: { f: Film }) {
     <div className="stack s28">
       <div className="stack s8">
         <Check label="Let my team arrange the release" note="They take the strongest deal or book it themselves, set the date and run the campaign." checked={f.delegate.release} onChange={(release) => act((g) => setDelegation(g, f.id, { release }))} />
-        {f.delegate.release && <div style={{ maxWidth: 420 }}><Select label="What they aim for" value={f.releaseStyle} onChange={(style: ReleaseStyle) => act((g) => setDelegation(g, f.id, {}, { style }))} options={(Object.keys(STYLES) as ReleaseStyle[]).map((k) => ({ id: k, label: STYLES[k].label }))} hint={STYLES[f.releaseStyle].note} /></div>}
+        {f.delegate.release && <div style={{ maxWidth: 420 }}><Select label="What they aim for" value={f.releaseStyle} onChange={(style: ReleaseStyle) => act((g) => setDelegation(g, f.id, {}, { style }))} options={(Object.keys(STYLES) as ReleaseStyle[]).map((k) => ({ id: k, label: STYLES[k].label }))} hint={STYLES[f.releaseStyle].note} /><MoneyInput label="Most to spend on advertising" value={f.brief.budget ?? 0} min={0} max={200e6} onChange={(x) => act((g) => setDelegation(g, f.id, {}, { brief: { ...f.brief, budget: x > 0 ? x : null } }))} hint={f.brief.budget === null ? 'At $0 they decide.' : 'They never spend more than this.'} /><p className="small dim">They ask before selling a film to digital.</p></div>}
       </div>
       {f.deals.length > 0 && <Deals f={f} />}
       {own.length > 0 && (
@@ -200,43 +200,46 @@ function SelfRelease({ f }: { f: Film }) {
     </>
   );
 }
-/** Weeks ahead, with the crowd, the season and everyone else who wants it. Opening a week shows all that is known about it. */
+const TONE_OF = { recommended: 'good', favorable: 'good', mixed: '', difficult: 'warn' } as const;
+/** Weeks ahead for this film: who else is there, how busy theatres are, and what the marketing team makes of it. */
 function DatePicker({ f, onClose }: { f: Film; onClose: () => void }) {
-  const { s } = useGame();
+  const { s, v } = useGame();
   const [n, setN] = useState(26);
   const [open, setOpen] = useState<number | null>(f.release && f.release.week >= s.week + 3 ? f.release.week : null);
-  const list = Array.from({ length: Math.max(n, (open ?? 0) - s.week - 2) }, (_, i) => scoreWeek(s, f, s.week + 3 + i));
-  const best = [...list].sort((a, b) => b.score - a.score)[2]!.score;
+  const span = Math.max(n, (open ?? 0) - s.week - 2);
+  const list = useMemo(() => adviseDates(s, f, s.week + 3, span), [s, f, span, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const level = s.departments.marketing.level;
   return (
     <Sheet title="Pick a release date" wide onClose={onClose}>
+      <p className="small dim">For {f.title}. {level === 0 ? 'Without a Marketing department this is a rough reading of the calendar.' : level < 5 ? 'The calendar is exact. How well a week suits the film is your marketing team’s judgement.' : 'Your marketing team knows exactly how today’s calendar suits the film.'} An easier week is not a promise.</p>
       <div className="panel rows">
         {list.map((w) => {
           const woy = weekOfYear(w.week);
           const now = f.release?.week === w.week;
           return (
-            <div key={w.week} className={open === w.week ? 'on item-open' : undefined}>
+            <div key={w.week} className={cx(open === w.week && 'on item-open', w.verdict === 'recommended' && 'week-good')}>
               <button type="button" className="item" aria-expanded={open === w.week} onClick={() => setOpen(open === w.week ? null : w.week)}>
                 <span style={{ width: 58 }} className="strong num">{dateShort(s, w.week).replace(/, .+$/, '')}</span>
                 <span className="grow">
-                  <span className="row s6 wrap">{HOLIDAYS[woy] && <span className="strong">{HOLIDAYS[woy]}</span>}<span className="dim small">{w.season > 1.12 ? 'Big crowds' : w.season > 0.95 ? 'Average crowds' : 'Quiet week'}</span>{w.fit > 1.02 && <span className="small good">suits this film</span>}{now && <span className="tag accent">Current</span>}</span>
-                  <span className="small dim">{w.rivals.length ? `Against ${[...w.rivals].sort((a, b) => b.overlap - a.overlap).slice(0, 2).map((r) => r.film.title).join(' and ')}${w.rivals.length > 2 ? ` and ${w.rivals.length - 2} more` : ''}` : 'No direct rivals yet'}</span>
+                  <span className="row s6 wrap">{HOLIDAYS[woy] && <span className="strong">{HOLIDAYS[woy]}</span>}{now && <span className="tag accent">Current</span>}{w.event && <span className="tag warn">Tentpole</span>}</span>
+                  <span className="small dim">{w.reasons[0]?.text}</span>
                 </span>
-                {w.score >= best && <span className="tag good">Strong</span>}
-                {w.score < best * 0.68 && <span className="tag warn">Tough</span>}
+                {w.verdict !== 'mixed' && <span className={cx('tag', TONE_OF[w.verdict])}>{w.verdict === 'recommended' && <Icon name="check" size={13} />}{VERDICT[w.verdict]}</span>}
                 <Icon name={open === w.week ? 'up' : 'down'} size={16} />
               </button>
-              {open === w.week && <WeekDetail f={f} week={w.week} onPick={() => { if (now || act((g) => setReleaseDate(g, f.id, w.week), `Opening ${dateShort(s, w.week)}.`)) onClose(); }} />}
+              {open === w.week && <WeekDetail f={f} advice={w} onPick={() => { if (now || act((g) => setReleaseDate(g, f.id, w.week), `Opening ${dateShort(s, w.week)}.`)) onClose(); }} />}
             </div>
           );
         })}
       </div>
       <div className="center" style={{ padding: 10 }}>{n < 100 && <Button kind="quiet" onClick={() => setN(n + 26)}>Later dates</Button>}</div>
-      <p className="small dim">Rivals announce dates as they finish films, so distant weeks look emptier than they will be. This film: {genreName(f).toLowerCase()}.</p>
+      <p className="small dim">Rivals announce dates as they finish films, so distant weeks look emptier than they will be.</p>
     </Sheet>
   );
 }
-function WeekDetail({ f, week, onPick }: { f: Film; week: number; onPick: () => void }) {
+function WeekDetail({ f, advice, onPick }: { f: Film; advice: DateAdvice; onPick: () => void }) {
   const { s } = useGame();
+  const week = advice.week;
   const x = lookAt(s, f, week);
   const now = f.release?.week === week;
   const cost = now ? 0 : rescheduleCost(s, f);
@@ -244,14 +247,14 @@ function WeekDetail({ f, week, onPick }: { f: Film; week: number; onPick: () => 
   const lost = moved.filter((b) => b.open < b.had);
   return (
     <div className="pad stack s12" style={{ paddingTop: 2 }}>
+      <ul className="stack s4">{advice.reasons.map((r) => <li key={r.text} className="row s6"><span className={r.good ? 'good' : 'warn'}><Icon name={r.good ? 'check' : 'alert'} size={16} /></span>{r.text}</li>)}</ul>
       <KV items={[
-        ['Theatre attendance', `${x.season >= 1 ? '+' : ''}${pct(x.season - 1)} against an average week`],
-        ['Season', x.suits ? `${x.suits}, +${pct(x.fit - 1)} for this film` : 'No special season for this film'],
+        ['Theatre attendance', x.season > 1.12 ? 'Busy' : x.season < 0.92 ? 'Quiet' : 'Average'],
+        ['Season', x.suits ? `${x.suits} suits this film` : 'No special season for this film'],
         ['North American screens still free', num(x.screens)],
-        ['First week, worldwide', range(x.opening)],
       ]} />
-      {x.rivals.length > 0 && <div className="stack s4"><h3>Opening around then</h3>{[...x.rivals].sort((a, b) => b.overlap - a.overlap).slice(0, 5).map((r) => <div key={r.film.id} className="row between base"><span className="grow">{r.film.title} <span className="small dim">{genreName(r.film).toLowerCase()}, {hype(s.films[r.film.id]!)}</span></span><span className="small dim">{dateShort(s, r.film.release!.week)}, {crowdWord(r.overlap)}</span></div>)}</div>}
-      {x.holdovers.length > 0 && <div className="stack s4"><h3>Still playing strongly</h3>{x.holdovers.slice(0, 3).map((h) => <div key={h.film.id} className="row between base"><span>{h.film.title}</span><span className="small dim">about {usd(h.gross)} that week, {crowdWord(h.overlap)}</span></div>)}</div>}
+      {x.rivals.length > 0 && <div className="stack s4"><h3>Opening around then</h3>{[...x.rivals].filter((r) => r.film.stage !== 'released').sort((a, b) => b.overlap - a.overlap).slice(0, 5).map((r) => <div key={r.film.id} className="row between base"><span className="grow">{r.film.title} <span className="small dim">{genreName(r.film).toLowerCase()}{isTentpole(s, r.film) && ', tentpole'}, {hype(s.films[r.film.id]!)}</span></span><span className="small dim">{dateShort(s, r.film.release!.week)}, {crowdWord(r.overlap)}</span></div>)}</div>}
+      {x.holdovers.length > 0 && <div className="stack s4"><h3>Still playing strongly</h3>{x.holdovers.slice(0, 3).map((h) => <div key={h.film.id} className="row between base"><span>{h.film.title}</span><span className="small dim">{crowdWord(h.overlap)}</span></div>)}</div>}
       {cost > 0 && <Note tone="warn">Moving costs {usd(cost)} and annoys your partners.</Note>}
       {moved.length > 0 && <Note tone={lost.length ? 'warn' : 'good'}>{lost.length ? `Theatres cannot move every booking. ${lost.map((b) => `${REGIONS[b.region]!.name} drops from ${num(b.had)} to ${num(b.open)} screens`).join(', ')}.` : 'Every theatre booking moves with you in full.'}</Note>}
       <div><Button kind="primary" onClick={onPick}>{now ? 'Keep this date' : `Open ${dateShort(s, week)}`}</Button></div>

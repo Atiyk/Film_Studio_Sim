@@ -16,9 +16,9 @@ import { digitalValue, expectedHome } from '../engine/systems/results';
 import { missingRoles } from '../engine/systems/production';
 import { roleFit } from '../engine/systems/casting';
 import { type BudgetPreset, exposure, fullBudget, suggestedTotal, usualBudget } from '../engine/systems/budget';
-import { candidates, capacity, inProduction, staffIn, weeklyPayroll } from '../engine/systems/staff';
+import { capacity, inProduction, nextLevel, weeklyPayroll } from '../engine/systems/departments';
 import { debt, loanTerms } from '../engine/systems/loans';
-import type { CastStrategy, Decision, Film, GameState, Objective, StaffRole, TalentKind } from '../engine/types';
+import type { CastStrategy, Decision, Film, GameState, Objective, DepartmentId, TalentKind } from '../engine/types';
 
 export interface Policy {
   name: string;
@@ -80,7 +80,10 @@ export function act(s: GameState, p: Policy): void {
   const free = freeMoney(s);
   if (s.week % 4 === 0) manage(s, p, free);
   const slate = Math.min(capacity(s) + 1, p.slate + Math.floor(Math.max(0, me.cash) / 80e6));
-  if (mine.length < slate && free > 400_000) start(s, p, free);
+  if (mine.length < slate && free > 400_000 && !start(s, p, free) && !mine.length) {
+    // Down to the last few million and with nothing in work, the only way back is one small film that takes a bigger part of the money.
+    start(s, { ...p, scopes: ['contained'], bet: Math.max(0.6, p.bet), least: 0.6, preset: 'balanced', series: false }, free);
+  }
 }
 /** Reads each decision the way a careful producer would: spend a little to protect a lot. */
 function answer(s: GameState, d: Decision): void {
@@ -99,19 +102,22 @@ function answer(s: GameState, d: Decision): void {
 /** The office: hires people once there is work for them, and handles debt. */
 function manage(s: GameState, p: Policy, free: number): void {
   const me = player(s);
-  const want: [StaffRole, boolean][] = [
-    ['coordinator', inProduction(s) >= capacity(s) - 1 && free > 12e6],
-    ['marketing', p.self && free > 15e6],
-    ['distribution', free > 25e6],
-    ['development', free > 40e6],
-    ['international', p.self && free > 60e6],
+  // Teams have to be paid from money the slate does not need, and only a studio that releases its own films gets much from sales teams.
+  const top = Math.max(0, free);
+  const out = Object.values(s.films).filter((f) => f.studioId === me.id && f.stage === 'library').length;
+  const wants: [DepartmentId, boolean][] = [
+    ['production', inProduction(s) >= capacity(s) - 1 || free > 40e6],
+    ['development', true],
+    ['distribution', out >= 3],
+    ['marketing', p.self || me.distributorId !== null],
+    ['international', p.self && me.distributorId !== null],
   ];
-  for (const [role, when] of want) {
-    if (!when || staffIn(s, role)) continue;
-    const c = candidates(s, role)[1]!;
-    cmd.hireStaff(s, role, c.name);
+  for (const [d, when] of wants) {
+    const next = nextLevel(s, d);
+    if (when && next && !s.departments[d].plan && next.yearly * 8 + next.fee < top) cmd.expandDepartment(s, d);
   }
-  if (p.self && me.distributorId === null && free > 90e6 && me.commercial >= 30) cmd.openArm(s);
+  const idle = !activeFilms(s).some((f) => f.studioId === me.id && f.stage !== 'released');
+  if (free < 0 || idle) for (const [d] of wants) if (s.departments[d].level > 0 && weeklyPayroll(s) * 104 > me.cash) cmd.shrinkDepartment(s, d);
   if (free > debt(s) * 2) for (const l of s.loans.slice()) cmd.payOff(s, l.id, l.balance);
   // Borrows only with proof that its films make money, and never more than half of what the bank offers.
   const done = Object.values(s.films).filter((f) => f.studioId === me.id && f.stage === 'library').slice(-4);
@@ -128,9 +134,9 @@ function affordableTotal(s: GameState, p: Policy, want: number, free: number): n
   if (reach < want * p.least) return null;
   return Math.round(Math.min(want, reach));
 }
-function start(s: GameState, p: Policy, free: number): void {
+function start(s: GameState, p: Policy, free: number): boolean {
   const rng = rngFor(s, 'ai');
-  if (p.series && sequel(s, p, free)) return;
+  if (p.series && sequel(s, p, free)) return true;
   // Audiences tire of a studio that repeats itself, so whatever it has made least of lately comes first.
   const recent = [...player(s).recent, ...activeFilms(s).filter((f) => f.studioId === s.playerId)].slice(-5);
   const fresh = (g: Genre) => 1 / (1 + recent.filter((x) => x.genre === g).length * 0.7);
@@ -155,8 +161,9 @@ function start(s: GameState, p: Policy, free: number): void {
     if (rich) total = Math.round(total + extra);
     const f = cmd.createProject(s, c!, total, rich ? 'names' : scope === 'contained' && p.preset === 'names' ? 'balanced' : p.preset);
     if (f.ok) setup(s, f.value, p);
-    return;
+    return f.ok;
   }
+  return false;
 }
 function sequel(s: GameState, p: Policy, free: number): boolean {
   for (const f of Object.values(s.films)) if (f.studioId === s.playerId && f.stage === 'library' && !f.franchiseId && (f.reception?.audience ?? 0) > 6.8 && sum(f.gross) > 15e6 && filmProfit(f) > 0) cmd.startFranchise(s, f.id);
