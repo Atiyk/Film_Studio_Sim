@@ -80,7 +80,7 @@ export function Person({ t }: { t: Talent }) {
                   { id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{roleIn(f)}</div></> },
                   { id: 'c', label: 'Critics', key: (f) => reviewsOf(s, f)?.critics ?? -1, show: (f) => (reviewsOf(s, f) ? `${reviewsOf(s, f)!.critics}%` : '') },
                   ...(t.kind === 'actor' ? [{ id: 'p', label: 'Performance', hide: true, key: (f: Film) => perfOf(f) ?? -1, show: (f: Film) => (isOut(f) && perfOf(f) ? Math.round(perfOf(f)!) : '') }] : []),
-                  { id: 'g', label: 'Worldwide', key: worldwide, show: (f) => (worldwide(f) ? usd(worldwide(f)) : '') },
+                  { id: 'g', label: 'Worldwide', key: worldwide, show: (f) => (worldwide(f) ? usd(worldwide(f)) : isOut(f) ? 'Digital' : '') },
                 ]} />
               ) : <Empty title="No credits yet">Everyone starts somewhere.</Empty>}
             </div>

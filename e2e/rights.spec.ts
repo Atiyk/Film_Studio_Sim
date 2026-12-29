@@ -21,7 +21,7 @@ test('buying a finished script and the rights to a book', async ({ page }) => {
   await g.dialog.getByRole('button', { name: /^Buy for/ }).click();
   // The script is written, so the film is ready to cast.
   await expect(page.getByRole('heading', { level: 1 })).toContainText(script.title);
-  await expect(g.main).toContainText('step 3 of 10');
+  await expect(g.main).toContainText('Casting');
   await g.open('projects/incoming');
   await g.main.getByRole('button').filter({ hasText: book.title }).first().click();
   await g.dialog.getByRole('button', { name: /^Option for/ }).click();

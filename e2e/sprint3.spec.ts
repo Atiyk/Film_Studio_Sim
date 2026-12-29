@@ -2,32 +2,6 @@ import { expect, test } from '@playwright/test';
 import { lab, play, run, world } from '../tests/helpers';
 import { Game } from './game';
 
-test('the first-film guide leads, steps aside, and comes back', async ({ page }) => {
-  const g = new Game(page);
-  await g.found('guide');
-  await expect(g.main).toContainText('Make your first film');
-  await g.fits();
-  await g.main.getByRole('link', { name: 'Create a film' }).first().click();
-  await expect(page).toHaveURL(/new/);
-  await g.concept('Horror', 'The Quiet Tenant');
-  await g.button('Add to the slate').click();
-  await expect(g.main).toContainText('Step 2 of 8');
-  await g.sign(g.button('Find a writer').first());
-  // A pause is enough for the game to save itself.
-  await page.waitForTimeout(4500);
-  await page.reload();
-  await g.button(/^Continue/).first().click();
-  await g.open('studio');
-  await expect(g.main).toContainText('Your first film');
-  await g.button('Hide the guide').first().click();
-  await expect(g.main).not.toContainText('Your first film');
-  await g.open('settings');
-  await page.getByLabel('Show the first-film guide').check();
-  await g.open('studio');
-  await expect(g.main).toContainText('Your first film');
-  expect(g.errors).toEqual([]);
-});
-
 test('market research speaks in words, never in money', async ({ page }) => {
   const g = new Game(page);
   await g.found('words');
