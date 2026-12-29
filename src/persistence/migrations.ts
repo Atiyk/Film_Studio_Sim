@@ -184,6 +184,41 @@ const STEPS: Record<number, (s: Raw) => void> = {
     }
     for (const n of each(s.negotiations)) n.rival ??= null;
   },
+  // 5 -> 6: creative direction, test screenings, campaign momentum, appetite for a series, continuities and digital windows.
+  5: (s) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const each = (x: unknown) => Object.values((x ?? {}) as Record<string, Any>);
+    const zero = () => [0, 0, 0, 0, 0, 0];
+    const settings = (s.settings ??= {}) as Any;
+    // Nobody is sent back to school. The tutorial can be started from Help and Settings.
+    settings.tour ??= { state: 'off', filmId: null, seen: [] };
+    delete settings.guide;
+    // The survey now keeps only what the market list shows. A fresh one is made the same week, with the same mistakes every time.
+    s.research = null;
+    s.digitalOffers ??= [];
+    s.openings ??= [];
+    for (const st of each(s.studios)) st.brand ??= null;
+    for (const fr of each(s.franchises)) {
+      const rest = Math.max(0, (s.week as number) - fr.lastRelease);
+      // Appetite as it would stand after the last release and the time since.
+      fr.hunger ??= Math.round((88 - 50 * Math.exp(-rest / 110)) * 10) / 10;
+      fr.generation ??= 0;
+      for (const c of fr.characters) c.generation ??= 0;
+    }
+    for (const f of each(s.films)) {
+      f.direction ??= 'balanced';
+      f.test ??= null;
+      f.clash ??= false;
+      f.moment ??= null;
+      f.generation ??= 0;
+      f.window ??= null;
+      if (f.campaign) f.campaign.momentum ??= zero();
+      if (f.release) {
+        f.release.late ??= 0;
+        f.release.joined ??= {};
+      }
+    }
+  },
 };
 
 export class SaveError extends Error {}

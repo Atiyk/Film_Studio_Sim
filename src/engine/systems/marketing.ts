@@ -1,13 +1,14 @@
 import { BAL } from '../config/balance';
 import { GENRE_DEFS, NS } from '../config/genres';
-import { ANGLE_IDS, CHANNELS, CHANNEL_IDS } from '../config/marketing';
+import { ANGLE_IDS, ANGLE_SEG, CHANNELS, CHANNEL_IDS } from '../config/marketing';
 import { NR, REGIONS, type RegionVec } from '../config/regions';
 import { SCOPE_DEFS, TONE_DEFS } from '../config/story';
 import { relValue, spend, sum, vec } from '../core';
 import { clamp, logistic, noiseN } from '../rng';
-import type { Angle, Campaign, Channel, Deal, Film, GameState, ReleaseType } from '../types';
+import type { Angle, Campaign, Channel, Deal, Distributor, Film, GameState, ReleaseType } from '../types';
 import { audienceCeiling, SEG_SHARE } from './boxoffice';
 import { effect } from './departments';
+import { inherits, seriesPull } from './series';
 import { castFame, genreIdx, productionNeeds, segmentAppeal, spectacleOf, weekMemo } from './filmmath';
 
 // ---------------------------------------------------------------- positioning
@@ -32,6 +33,25 @@ export function angleFit(s: GameState, f: Film, a: Angle): number {
 const LURE: Record<Angle, number> = { humor: 0.3, action: 0.34, romance: 0.2, emotion: 0.16, suspense: 0.24, star: 0.3, spectacle: 0.36, acclaim: 0.14, franchise: 0.3 };
 export const anglePull = (s: GameState, f: Film, a: Angle) => LURE[a] * 0.9 + angleFit(s, f, a) * 0.42 - 0.3;
 export const angleMismatch = (s: GameState, f: Film, a: Angle) => (a === 'star' || a === 'franchise' || a === 'acclaim' ? 0 : clamp(0.62 - angleFit(s, f, a), 0, 0.62) / 0.62);
+/**
+ * Whether the finished film keeps the promise its campaign made, about -1 to 0.7. Judged on the thing that was promised: laughs on the
+ * playing, spectacle on what is on the screen, a star on the star. Audiences answer it on opening night, and nobody is told before.
+ */
+export function promiseKept(f: Film, a: Angle): number {
+  const c = f.craft;
+  if (!c) return 0;
+  const leads = f.characters.filter((x) => x.importance === 'lead' && x.perf !== undefined);
+  const lead = leads.length ? Math.max(...leads.map((x) => x.perf!)) : c.cast;
+  const value = { humor: c.crowd * 0.6 + c.cast * 0.4, action: c.production * 0.5 + c.direction * 0.3 + c.crowd * 0.2, romance: c.cast * 0.7 + c.script * 0.3, emotion: c.script * 0.5 + c.cast * 0.5, suspense: c.direction * 0.6 + c.script * 0.4, star: lead, spectacle: c.production * 0.7 + c.post * 0.3, acclaim: c.total, franchise: c.crowd }[a];
+  return clamp((value - 62) / 22, -1, 0.7);
+}
+/** Who a pitch speaks to. The same film sold two ways fills the same number of seats with different people. */
+export function pitchTilt(seg: number[], a: Angle): number[] {
+  const t = ANGLE_SEG[a];
+  const w = seg.map((x, i) => SEG_SHARE[i]! * Math.min(1, x));
+  const mean = sum(w.map((x, i) => x * t[i]!)) / (sum(w) || 1);
+  return t.map((x) => x / mean);
+}
 export function bestAngle(s: GameState, f: Film): Angle {
   let best: Angle = 'emotion';
   let v = -9;
@@ -136,7 +156,7 @@ export function baseAwareness(s: GameState, f: Film, r: number): number {
   // Reviews are news in themselves for the kind of film people choose by its reviews.
   const press = f.reception ? 0.026 * clamp((f.reception.critics - 60) / 32, 0, 1) * (SERIOUS.includes(f.genre) ? 1 : 0.4) : 0;
   const social = 0.035 * (1 - Math.exp(-followers / 22e6));
-  return clamp(0.006 + star ** 2.2 * 0.13 + ((d?.fame ?? 0) / 100) ** 2 * 0.05 + (fr ? (((fr.awareness / 100) ** 1.6 * 0.38 + (fr.hype / 100) * 0.08) * fr.regional[r]!) / 100 : 0) + (studio.recognition / 100) * (0.025 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.02) + press + social, 0, 0.7);
+  return clamp(0.006 + star ** 2.2 * 0.13 + ((d?.fame ?? 0) / 100) ** 2 * 0.05 + (fr ? ((((fr.awareness / 100) ** 1.6 * 0.38 * inherits(f, fr) + (fr.hype / 100) * 0.08) * fr.regional[r]!) / 100) : 0) + (studio.recognition / 100) * (0.025 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.02) + press + social, 0, 0.7);
 }
 /** `type`: small releases speak only to the people most likely to come, so the same money goes further and stops sooner. */
 export function awarenessFrom(reach: number, r: number, type: ReleaseType = 'wide'): number {
@@ -195,6 +215,20 @@ function charm(s: GameState, f: Film): number {
   const lead = f.characters.filter((c) => c.importance === 'lead' && c.actorId !== null).map((c) => s.talent[c.actorId!]!).sort((a, b) => b.fame - a.fame)[0];
   return lead ? 1 + (clamp(lead.skills[1] - 55, -30, 35) / 100) * BAL.marketing.star.charm * 2 : 1;
 }
+/** How much a film is being talked about in a region. Before a campaign has run, everyone plans on an ordinary one. */
+const heatOf = (s: GameState, f: Film, c: Campaign, r: number) => (c === f.campaign && f.stage !== 'finished' && s.week >= c.startWeek ? c.momentum[r]! : BAL.marketing.momentum.usual);
+/**
+ * Moves the talk around a film toward what this week gave people to talk about. `fresh`: share of the region that heard of it this week.
+ * An honest pitch travels further than a false one, the same pitch wears out after a couple of months, and silence loses most of it in weeks.
+ */
+function stepMomentum(s: GameState, f: Film, r: number, fresh: number): void {
+  const c = f.campaign!;
+  const M = BAL.marketing.momentum;
+  const worn = 0.9 ** Math.max(0, s.week - c.startWeek - M.fresh);
+  const goal = (1 - Math.exp(-fresh / M.news)) * (0.35 + angleFit(s, f, c.angle) * 0.65) * (1 - c.mismatch * 0.4) * worn;
+  c.momentum[r] = Math.round(clamp(c.momentum[r]! + (goal - c.momentum[r]!) * (goal > c.momentum[r]! ? M.rise : M.fall), 0, 1) * 1000) / 1000;
+}
+
 /** Everything about a film's pull that could be known in advance, before luck. */
 export function knownPull(s: GameState, f: Film, r: number, campaign: Campaign | null = f.campaign): number {
   const g = genreIdx(f.genre);
@@ -208,13 +242,13 @@ export function knownPull(s: GameState, f: Film, r: number, campaign: Campaign |
   let x = BAL.boxOffice.interest;
   x += star * 1.15 + match * 0.35 + ((d?.fame ?? 0) / 100) * 0.3;
   x += Math.log(SCOPE_DEFS[f.scope].event) * 0.6;
-  x += ((studio.regional[r]! * studio.recognition) / 1e4) * 0.18 + (studio.identity.genre[g] ?? 0) * 0.14 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.2;
+  x += ((studio.regional[r]! * studio.recognition) / 1e4) * 0.18 + (studio.identity.genre[g] ?? 0) * 0.14 + (studio.identity.theme[f.theme] ?? 0) * 0.06 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.2;
   x += productionPull(f) + eventPower(f) * BAL.marketing.event.pull - repeatDrag(s, f);
   if (f.releaseType !== 'wide') x += BAL.marketing.targeted.pull;
-  if (fr) x += ((((fr.popularity / 100) * fr.regional[r]!) / 100) * 1.35 + (fr.loyalty / 100) * 0.3 + (fr.hype / 100) * 0.35 - (fr.fatigue / 100) * 1.05) * (f.mode === 'spinoff' || f.mode === 'standalone' ? 0.7 : 1);
+  if (fr) x += seriesPull(s, f, fr, r);
   if (f.reception) x += (f.reception.critics - 52) * 0.0062 * (['drama', 'documentary', 'thriller'].includes(f.genre) ? 1.5 : 0.9);
   if (f.source === 'book' || f.source === 'graphic' || f.source === 'remake') x += 0.12;
-  if (campaign) x += anglePull(s, f, campaign.angle) + clamp(sum(CHANNEL_IDS.map((c) => (campaign.mix[c] ?? 0) * CHANNELS[c].persuasion * Math.min(1.3, channelEffect(s, f, c)))) / 100, 0, 1) * 0.35 + campaign.buzz[r]!;
+  if (campaign) x += anglePull(s, f, campaign.angle) + clamp(sum(CHANNEL_IDS.map((c) => (campaign.mix[c] ?? 0) * CHANNELS[c].persuasion * Math.min(1.3, channelEffect(s, f, c)))) / 100, 0, 1) * 0.35 + campaign.buzz[r]! + (heatOf(s, f, campaign, r) - BAL.marketing.momentum.usual) * BAL.marketing.momentum.pull;
   if (f.beats.trailer !== undefined) x += trailerPull(f) * 0.45;
   return x;
 }
@@ -226,7 +260,7 @@ export function makeCampaign(s: GameState, f: Film, budget: number, regions: num
   const g = genreIdx(f.genre);
   const w = REGIONS.map((x, r) => (regions.includes(r) ? x.population * x.ticketPrice * x.distributorShare * s.market.taste[r]![g]! * (x.domestic ? 1 : GENRE_DEFS[f.genre].travel) * 0.5 : 0));
   const t = sum(w) || 1;
-  return { angle, budget, spent: 0, mix: autoMix(s, f, budget), regions: w.map((x) => x / t) as RegionVec, startWeek: s.week + Math.max(0, weeksOut - leadWeeks(budget)), holdback: f.releaseType === 'platform' ? 0.4 : 0.12, mismatch: angleMismatch(s, f, angle), reach: vec(), buzz: vec(), log: [] };
+  return { angle, budget, spent: 0, mix: autoMix(s, f, budget), regions: w.map((x) => x / t) as RegionVec, startWeek: s.week + Math.max(0, weeksOut - leadWeeks(budget)), holdback: f.releaseType === 'platform' ? 0.4 : 0.12, mismatch: angleMismatch(s, f, angle), reach: vec(), buzz: vec(), momentum: vec(), log: [] };
 }
 /**
  * One campaign for a film whose territories belong to different companies. Each partner brings what it promised
@@ -252,6 +286,18 @@ export const leadWeeks = (budget: number) => Math.round(clamp(3 + Math.log10(Mat
 
 export const dealFor = (f: Film, r: number): Deal | null => f.deals.find((d) => d.regions.includes(r)) ?? null;
 
+/**
+ * What a specialist gets out of a marketing dollar that a bigger company does not: its own audience, the critics' circuit, or its own
+ * part of the world. Only for the films it exists for.
+ */
+export function partnerEdge(d: Distributor, f: Film, r: number): number {
+  if (d.kind === 'major') return 0;
+  let x = 0;
+  if (d.genreBias[genreIdx(f.genre)]! >= 0.5) x += 0.14;
+  if (d.prestigeTaste >= 0.5 && SERIOUS.includes(f.genre) && (f.reception?.critics ?? 0) >= 70) x += 0.14;
+  if (!d.regions.includes(0) && r !== 0) x += 0.12;
+  return Math.min(0.24, x);
+}
 /** Extra reach from people the studio has hired to run its own campaigns. */
 export const teamBonus = (s: GameState, studioId: number, r: number) => effect(s, studioId, 'marketing', 'reach') + (REGIONS[r]!.domestic ? 0 : effect(s, studioId, 'international', 'abroad'));
 /** How good the first trailer can be: what the film looks like and how people react to it. */
@@ -288,23 +334,30 @@ export function stepCampaign(s: GameState, f: Film): void {
     if (age < open && !stalled) due = (c.budget * c.holdback) / open;
   }
   due = Math.min(due, c.budget - c.spent);
-  if (due <= 0) return refreshInterest(s, f);
+  if (due <= 0) {
+    for (let r = 0; r < NR; r++) stepMomentum(s, f, r, 0);
+    return refreshInterest(s, f);
+  }
   c.spent += due;
   for (let r = 0; r < NR; r++) {
     const d = due * c.regions[r]!;
-    if (d <= 0) continue;
+    if (d <= 0) {
+      stepMomentum(s, f, r, 0);
+      continue;
+    }
     const deal = dealFor(f, r);
     if (deal) {
       deal.marketingSpent += d;
       s.distributors[deal.distributorId]!.cash -= d;
     } else spend(s, f, 'marketing', d);
     const before = awarenessFrom(c.reach[r]!, r, f.releaseType);
-    c.reach[r]! += effectiveSpend(s, f, c.mix, d / REGIONS[r]!.mediaCost) * REGIONS[r]!.mediaCost * (deal ? 1 : 1 + teamBonus(s, f.studioId, r));
+    c.reach[r]! += effectiveSpend(s, f, c.mix, d / REGIONS[r]!.mediaCost) * REGIONS[r]!.mediaCost * (deal ? 1 + partnerEdge(s.distributors[deal.distributorId]!, f, r) : 1 + teamBonus(s, f.studioId, r));
     const after = awarenessFrom(c.reach[r]!, r, f.releaseType);
     const was = Math.max(f.awareness[r]!, baseAwareness(s, f, r));
     f.awareness[r] = 1 - (1 - was) * ((1 - after) / (1 - before));
-    // Once the film is out, everyone the campaign still reaches is a new possible viewer.
-    if (f.stage === 'released' && rel.pool[r]) reached(s, f, r, f.awareness[r]! - was);
+    stepMomentum(s, f, r, f.awareness[r]! - was);
+    // Once the film is out, everyone the campaign still reaches is a new possible viewer. By then they can ask a friend whether it is any good.
+    if (f.stage === 'released' && rel.pool[r]) reached(s, f, r, (f.awareness[r]! - was) * clamp(0.55 + (f.reception!.audience - 5.6) * 0.32, 0.3, 1.4));
   }
   refreshInterest(s, f);
 }

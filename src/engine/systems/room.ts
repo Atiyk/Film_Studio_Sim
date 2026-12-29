@@ -1,0 +1,67 @@
+import { BAL } from '../config/balance';
+import { activeFilms, sum } from '../core';
+import { clamp } from '../rng';
+import type { Film, GameState } from '../types';
+import { genreIdx, overlap, segmentAppeal, weekMemo } from './filmmath';
+
+interface Seen {
+  id: number;
+  tag: Parameters<typeof overlap>[0];
+  weight: number;
+  regions: boolean[];
+}
+/** What audiences have lately been given, and will be given soon: how good it was, how many saw it, how long ago, and where it played. */
+function served(s: GameState): Seen[] {
+  if (weekMemo.on && weekMemo.served) return weekMemo.served as Seen[];
+  const R = BAL.boxOffice.room;
+  const out: Seen[] = [];
+  const add = (f: Film, weight: number) => {
+    if (weight < 0.02) return;
+    out.push({ id: f.id, tag: { seg: segmentAppeal(f), genre: f.genre, genre2: f.genre2, theme: f.theme, theme2: f.theme2 }, weight, regions: f.gross.map((_, r) => f.release!.bookings.some((b) => b.region === r)) });
+  };
+  for (const y of recentFilms(s, R.memory * 3)) {
+    const age = s.week - y.release!.week;
+    // A film nobody liked, or nobody saw, leaves people wanting. It does not count as having been given.
+    add(y, clamp(((y.reception?.audience ?? 5) - 5) / 2.2, 0.08, 1.2) * clamp(Math.log10(Math.max(1, sum(y.gross)) / 1.5e6) / 2.2, 0, 1.15) * Math.exp(-age / R.memory));
+  }
+  for (const f of activeFilms(s)) if (f.stage === 'scheduled' && f.release && f.release.week - s.week <= 10) add(f, clamp(Math.log10(Math.max(1, f.budget.physical) / 1e6) / 2.4, 0.05, 1) * 0.35);
+  if (weekMemo.on) weekMemo.served = out;
+  return out;
+}
+function recentFilms(s: GameState, weeks: number): Film[] {
+  const out: Film[] = [];
+  for (const id in s.films) {
+    const f = s.films[id]!;
+    if (f.release && f.release.weeks.length > 0 && s.week - f.release.week < weeks) out.push(f);
+  }
+  return out;
+}
+/**
+ * The advantage of filling a gap: 1 when people have plenty like this already, more when they have been left wanting. Judged on the
+ * film's main genre and theme and on the people it appeals to, against everything they were offered, so a borrowed second theme earns
+ * nothing and one audience is counted once. Small films gain most. An event for everybody is not serving a niche.
+ */
+export function roomFor(s: GameState, f: Film, r: number, seg = segmentAppeal(f)): number {
+  const R = BAL.boxOffice.room;
+  const key = `${f.id}|${r}`;
+  const kept = weekMemo.on ? weekMemo.room.get(key) : undefined;
+  if (kept !== undefined) return kept;
+  const me = { seg, genre: f.genre, genre2: null, theme: f.theme, theme2: null };
+  let supply = 0;
+  for (const g of served(s)) {
+    if (g.id === f.id || !g.regions[r] || !kin(me, g.tag)) continue;
+    const o = clamp((overlap(me, g.tag) - 0.45) / 0.5, 0, 1);
+    if (o > 0) supply += o * o * g.weight;
+  }
+  const usual = R.usual[genreIdx(f.genre)]!;
+  const v = 1 + R.gain[f.scope] * clamp(1 - supply / usual, 0, 1) ** 1.3;
+  if (weekMemo.on) weekMemo.room.set(key, v);
+  return v;
+}
+/** Films that share neither a genre nor a theme are never close enough to count. */
+const kin = (a: Seen['tag'], b: Seen['tag']) => a.genre === b.genre || a.genre === b.genre2 || a.theme === b.theme || a.theme === b.theme2;
+/** The raw supply figure, for calibration only. */
+export function supplyOf(s: GameState, f: Film, r: number): number {
+  const me = { seg: segmentAppeal(f), genre: f.genre, genre2: null, theme: f.theme, theme2: null };
+  return sum(served(s).filter((g) => g.id !== f.id && g.regions[r]).map((g) => clamp((overlap(me, g.tag) - 0.45) / 0.5, 0, 1) ** 2 * g.weight));
+}

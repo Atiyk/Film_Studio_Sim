@@ -107,7 +107,7 @@ export function createProject(s: GameState, c: Concept, total?: number, preset: 
   if (c.characters[0]) f.art = c.characters[0].id;
   applyBudget(f, allocate(total ?? usualBudget(s, f), f, preset));
   recalcPlan(s, f);
-  if (s.settings.guide.on && s.settings.guide.filmId === null) s.settings.guide.filmId = f.id;
+  if (s.settings.tour.state === 'on' && s.settings.tour.filmId === null) s.settings.tour.filmId = f.id;
   return ok(f);
 }
 export type ProjectPatch = Partial<Pick<Film, 'title' | 'synopsis' | 'genre' | 'genre2' | 'theme' | 'theme2' | 'tone' | 'structure' | 'runtime' | 'rating' | 'format' | 'scope'>>;

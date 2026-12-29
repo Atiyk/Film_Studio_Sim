@@ -144,6 +144,12 @@ export const BAL = {
     targeted: { cost: 0.1, cap: 0.4, pull: 0.22 },
     /** Log-odds lost for each recent similar release by the same studio. */
     repeat: 0.14,
+    /**
+     * Talk around a film, 0 to 1. `usual` is what an ordinary campaign reaches by opening. `news`: share of a region newly aware in a week
+     * that counts as big news. `rise` and `fall`: how fast it follows. `fresh`: weeks before a campaign starts to repeat itself.
+     * `pull` moves interest in log-odds, `rush` brings opening weekend forward and `talk` lifts word of mouth, each per point from usual.
+     */
+    momentum: { usual: 0.42, news: 0.035, rise: 0.4, fall: 0.24, fresh: 9, pull: 0.3, rush: 0.14, talk: 0.18 },
     awarenessCap: 0.96,
     decay: 0.985,
     maxWeeks: 14,
@@ -193,6 +199,13 @@ export const BAL = {
     discovery: 1.5,
     /** Audience score where a film starts being pressed on friends, points until that counts in full, and what it adds to talk and to how long interest keeps. */
     loved: { from: 6.9, per: 1.4, talk: 0.5, keep: 0.07 },
+    /** People each satisfied viewer tells about a film, on top of the ones they bring along. */
+    spreads: 2.2,
+    /**
+     * What it is worth to give people a kind of film they have been missing. `memory`: weeks in which two thirds of a film's effect on the
+     * appetite for its own kind wears off. `usual`: what each genre's audience is normally given. `gain`: the most a gap adds to a film's audience.
+     */
+    room: { memory: 34, usual: [2.2, 2.6, 2.6, 1.6, 2.2, 2.6, 0.9, 0.6], gain: { contained: 0.5, moderate: 0.4, epic: 0.14 } },
     /** Share of a region's screens at which most willing viewers have a convenient showing. */
     accessK: 0.03,
     /** Direct and general substitution between films. */
@@ -246,6 +259,16 @@ export const BAL = {
     popularityDecay: 0.9988,
     awarenessDecay: 0.9994,
     hypeDecay: 0.97,
+    /**
+     * Appetite for one more, 0 to 100. Every release spends `spend` of it, a side story `side`. It comes back toward `full` by `back` a week,
+     * which is about half the gap in a year and a half. `usual` neither helps nor hurts; `pull` is the log-odds per 100 points either way.
+     */
+    hunger: { start: 60, spend: 0.52, side: 0.34, full: 92, back: 0.0088, usual: 58, pull: 0.75 },
+    /** What it is worth to have the faces people love back, and to lose them, in log-odds at full attachment. */
+    back: 0.2,
+    lost: 0.46,
+    /** Years a series must have been silent before it can start over. Long enough for a new audience, short enough for the old one to remember. */
+    rebootYears: 4,
   },
 
   /**

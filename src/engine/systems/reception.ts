@@ -5,6 +5,7 @@ import { clamp } from '../rng';
 import type { Film, GameState, ReviewReason } from '../types';
 import { castChemistry } from './casting';
 import { crowding } from './filmmath';
+import { promiseKept } from './marketing';
 
 const phi = (z: number) => 1 / (1 + Math.exp(-1.702 * z));
 
@@ -21,8 +22,9 @@ export function recastPenalty(s: GameState, f: Film): number {
   for (const c of f.characters) {
     if (c.originId === null) continue;
     const o = fr?.characters.find((x) => x.id === c.originId);
-    if (o && o.actorId !== null && o.actorId !== c.actorId) p += (o.popularity / 100) * (c.importance === 'lead' ? 5 : 2);
+    if (o && o.actorId !== null && o.actorId !== c.actorId) p += (o.popularity / 100) * (c.importance === 'lead' ? 5 : 2) * clamp(1 - ((c.perf ?? 55) - 60) / 30, 0.4, 1);
   }
+  // Part of it is only suspicion. A new face who is good in the part wins half of it back.
   return Math.min(8, p);
 }
 
@@ -77,7 +79,7 @@ export function audienceVerdict(s: GameState, f: Film): void {
   const std = s.market.standard;
   const craftBar = (std.craft - 63) * BAL.quality.standardPull;
   const crowdBar = BAL.quality.crowdMid + (std.crowd - 64) * BAL.quality.standardPull;
-  const view = f.craft!.crowd - mismatch * 11 - fatiguePenalty(s, f) * 0.8 - recastPenalty(s, f) + rng.normal(0, 2.4);
+  const view = f.craft!.crowd - mismatch * 11 + (f.campaign ? promiseKept(f, f.campaign.angle) * 2 : 0) - fatiguePenalty(s, f) * 0.8 - recastPenalty(s, f) + rng.normal(0, 2.4);
   rec.audience = Math.round(clamp(6.35 + (view - crowdBar) / 8.4, 1.2, 9.4) * 10) / 10;
   const fan = f.craft!.total * 0.55 + view * 0.35 + f.script.originality * 0.1;
   rec.fans = Math.round(clamp(3.05 + (fan - craftBar - 62) / 12, 0.6, 4.8) * 10) / 10;

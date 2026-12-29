@@ -33,4 +33,16 @@ export const ANGLES: Record<Angle, { label: string; note: string }> = {
   acclaim: { label: 'Critical acclaim', note: 'Sell the reviews.' },
   franchise: { label: 'Franchise', note: 'Sell the return.' },
 };
+/** Whom each pitch speaks to, by audience segment, around 1. */
+export const ANGLE_SEG: Record<Angle, number[]> = {
+  humor: [1.1, 1.15, 1.15, 0.95, 0.85, 0.95, 0.85, 1],
+  action: [0.95, 1.15, 0.9, 1.25, 1, 0.9, 0.75, 1.15],
+  romance: [0.9, 1, 1.35, 0.75, 0.75, 1.15, 1, 0.85],
+  emotion: [1.1, 0.85, 1.05, 0.8, 0.75, 1.25, 1.2, 0.9],
+  suspense: [0.75, 1, 1, 1.25, 1.25, 1.05, 1.05, 0.95],
+  star: [1, 1.05, 1.15, 1, 0.95, 1.1, 0.8, 1.1],
+  spectacle: [1.15, 1.1, 0.9, 1.1, 0.95, 0.85, 0.8, 1.3],
+  acclaim: [0.8, 0.8, 1, 0.85, 0.85, 1.2, 1.5, 0.85],
+  franchise: [1.1, 1.15, 0.95, 1.05, 1.05, 0.9, 0.85, 1.2],
+};
 export const ANGLE_IDS = Object.keys(ANGLES) as Angle[];

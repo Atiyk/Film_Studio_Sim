@@ -47,11 +47,19 @@ export interface Talent {
   films: number[];
   /** Career interruption: unavailable until this week. */
   awayUntil: number;
-  log: { week: number; text: string }[];
+  log: CareerNote[];
   /** Long-term agreement in force, if any. */
   pact: number | null;
   /** Skill snapshot a year ago, for trend arrows. */
   prev: [number, number, number, number, number];
+}
+
+/** A turning point in a career. The kind and film are there when it can be traced to one. */
+export interface CareerNote {
+  week: number;
+  text: string;
+  kind?: 'breakout' | 'acclaim' | 'genre' | 'award' | 'craft';
+  filmId?: number;
 }
 
 export interface Character {
@@ -94,6 +102,8 @@ export type Stage =
 export type Source = 'original' | 'generated' | 'screenplay' | 'pitch' | 'book' | 'graphic' | 'remake' | 'turnaround' | 'franchise';
 /** How a film meets the public. Wide opens everywhere at once; limited stays small; platform starts small and earns its screens. */
 export type ReleaseType = 'wide' | 'limited' | 'platform';
+/** What a film is trying to be first. An intention: whether it comes off depends on the people and the money behind it. */
+export type Direction = 'balanced' | 'commercial' | 'artistic' | 'character' | 'spectacle' | 'filmmaker';
 export type FranchiseMode = 'sequel' | 'prequel' | 'spinoff' | 'crossover' | 'reboot' | 'finale' | 'standalone';
 
 export interface Script {
@@ -184,6 +194,8 @@ export interface Campaign {
   reach: RegionVec;
   /** Lift or drag on interest from what has happened during the campaign, per region. Log scale. */
   buzz: RegionVec;
+  /** How much the film is being talked about, per region, 0..1. Built by an active, honest campaign and lost quickly without one. */
+  momentum: RegionVec;
   log: CampaignEvent[];
 }
 export interface CampaignEvent {
@@ -216,6 +228,44 @@ export interface Tracking {
   aware: [number, number];
   want: [number, number];
   spent: number;
+}
+
+/** A film catching on in the culture for a few weeks. At most one per film. */
+export interface Moment {
+  kind: 'performance' | 'craze' | 'region' | 'sleeper' | 'topic';
+  week: number;
+  until: number;
+  /** Share of the people who had not heard of it who do so each week. */
+  strength: number;
+  region: number | null;
+  text: string;
+}
+/** A private screening for an invited audience, before critics see the film. */
+export interface TestScreening {
+  state: 'booked' | 'running' | 'done';
+  /** The week the results are in. */
+  ready: number;
+  cost: number;
+  weeks: number;
+  notes: { about: 'script' | 'direction' | 'cast' | 'production' | 'post' | 'audience'; good: boolean; text: string }[];
+  /** The part of the film the audience had most trouble with, as far as anyone could tell. */
+  weak: 'script' | 'cast' | 'post' | null;
+  fix: 'keep' | 'recut' | 'reshoot' | null;
+}
+/** A digital service's offer for one film. */
+export interface DigitalOffer {
+  id: number;
+  filmId: number;
+  /** Index into the digital buyers. */
+  buyer: number;
+  /** premiere: instead of theatres. window: an exclusive period after them. */
+  kind: 'premiere' | 'window';
+  price: number;
+  years: number;
+  /** Part of the home income still to come that the window replaces. */
+  share: number;
+  expires: number;
+  status: 'open' | 'accepted' | 'declined' | 'withdrawn';
 }
 
 export interface DealTerms {
@@ -323,6 +373,10 @@ export interface Release {
   pool: number[][];
   unserved: number;
   selfReleased: number[];
+  /** Rounds of late offers for territories nobody had bought. */
+  late: number;
+  /** Regions that opened after the first week, with the week they did. */
+  joined: Record<number, number>;
 }
 
 export interface ProductionPlan {
@@ -448,6 +502,16 @@ export interface Film {
   tracking: Tracking[];
   /** Auditions held or booked for this film. */
   auditions: Audition[];
+  direction: Direction;
+  /** The private screening, if one was booked. */
+  test: TestScreening | null;
+  /** A creative disagreement has already come up on this film. */
+  clash: boolean;
+  moment: Moment | null;
+  /** Which continuity of its series the film belongs to. 0 is the original. */
+  generation: number;
+  /** The exclusive digital window sold after theatres. */
+  window: { buyer: number; price: number; from: number; until: number } | null;
 }
 /** A paid screen test. It says how someone plays one part today and nothing about their future. */
 export interface Audition {
@@ -529,6 +593,8 @@ export interface Studio {
   regional: RegionVec;
   recognition: number;
   identity: StudioIdentity;
+  /** What the trade last called it, so a new reputation is news once. */
+  brand: string | null;
   /** Home region. */
   home: number;
   /** Distribution arm, if any. */
@@ -567,6 +633,8 @@ export interface FranchiseCharacter {
   firstFilm: number | null;
   popularity: number;
   appearances: number;
+  /** The continuity this version of the character belongs to. */
+  generation: number;
 }
 export interface Franchise {
   id: number;
@@ -589,6 +657,10 @@ export interface Franchise {
   regional: RegionVec;
   loyalty: number;
   fatigue: number;
+  /** How ready audiences are for another one, 0-100. Spent by every release and won back by time. */
+  hunger: number;
+  /** The continuity now in use. A reboot starts the next. */
+  generation: number;
   lastRelease: number;
   history: { week: number; popularity: number; fatigue: number; loyalty?: number; hype?: number }[];
   concluded: boolean;
@@ -746,6 +818,8 @@ export type DecisionKind =
   | 'onset'
   | 'overrun'
   | 'testscreening'
+  | 'test'
+  | 'creative'
   | 'controversy'
   | 'injury'
   | 'extension'
@@ -866,16 +940,11 @@ export interface Research {
   week: number;
   level: number;
   genre: number[];
-  genreTrend: number[];
-  genreSupply: number[];
   theme: number[];
-  themeTrend: number[];
-  themeSupply: number[];
   /** [region][genre], around 1. */
   taste: number[][];
   /** How particular pairings are doing, for teams good enough to look that closely. */
   heat: Record<string, number>;
-  load: Record<string, number>;
 }
 /** A finished year, written up from what really happened. */
 export interface Yearbook {
@@ -919,8 +988,8 @@ export interface Settings {
   autosave: boolean;
   /** What the studio's people handle on every new film unless the film says otherwise. */
   delegate: FilmDelegation;
-  /** The first-film guide: whether it is showing, and the film it is following. */
-  guide: { on: boolean; filmId: number | null };
+  /** The first-film tutorial. `offer` until the player picks. `seen` lists the notes already read. */
+  tour: { state: 'offer' | 'on' | 'off' | 'done'; filmId: number | null; seen: string[] };
 }
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -947,6 +1016,9 @@ export interface GameState {
   propertyOffers: PropertyOffer[];
   distributionOffers: DistributionOffer[];
   exhibitionOffers: ExhibitionOffer[];
+  digitalOffers: DigitalOffer[];
+  /** The player's films that have opened and whose opening report has not been read. */
+  openings: number[];
   negotiations: Record<string, Negotiation>;
   decisions: Decision[];
   relations: Record<string, Relation>;

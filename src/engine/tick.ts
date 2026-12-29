@@ -23,7 +23,8 @@ import { learnFrom, openPools, runBoxOffice } from './systems/boxoffice';
 import { announce, bidsFor, isTentpole, refreshOffer, reviewRuns } from './systems/distribution';
 import { genreIdx, memoWeek } from './systems/filmmath';
 import { stepWorldEvents } from './systems/events';
-import { stepFranchises } from './systems/franchise';
+import { spendHunger, stepFranchises } from './systems/franchise';
+import { stepMoments } from './systems/moments';
 import { stepResearch } from './systems/research';
 import { noteSupply, stepMarket } from './systems/market';
 import { refreshInterest, stepCampaign } from './systems/marketing';
@@ -117,6 +118,7 @@ function runWeek(s: GameState): TickReport {
 
   // 5. The week at the movies.
   const running = runBoxOffice(s);
+  stepMoments(s, running);
   for (const f of running) {
     if (f.release!.weeks.length === 1) {
       openingNews(s, f);
@@ -186,6 +188,8 @@ function open(s: GameState, f: Film, stop: (x: Stop) => void): void {
   f.expected = f.studioId === s.playerId ? noteForecast(s, f, 'final').opening : currentForecast(s, f, 'final').opening;
   openPools(s, f);
   noteSupply(s, f);
+  spendHunger(s, f);
+  if (f.studioId === s.playerId) s.openings.push(f.id);
   f.stage = 'released';
   if (f.studioId !== s.playerId && isTentpole(s, f)) news(s, { kind: 'release', text: line(s, 'tentpole', f.id, { film: f.title, studio: s.studios[f.studioId]!.name, kind: GENRE_DEFS[f.genre].label.toLowerCase() }), filmId: f.id, studioId: f.studioId, weight: 2 });
   // A new chapter sends people back to the old ones, as long as they have heard of it.

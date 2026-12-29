@@ -3,7 +3,7 @@ import { ARCHETYPES, type Archetype, type ContentRating, type Format, type Impor
 import { GENRE_THEMES } from '../config/themes';
 import { newId } from '../core';
 import { clamp, type Rng } from '../rng';
-import type { CharRelation, Character, FranchiseMode, GameState, Gender, Source } from '../types';
+import type { CharRelation, Character, Direction, FranchiseMode, GameState, Gender, Source } from '../types';
 import { characterName, surnameOf } from './names';
 import { leadOf, relink, rollSeed, type Seed, synopsis } from './synopsis';
 import { movieTitle, retitle } from './titles';
@@ -33,6 +33,7 @@ export interface Concept {
   idea: Seed | null;
   /** What the player chose or wrote. Generating again never touches these. */
   own: string[];
+  direction?: Direction;
 }
 export type ConceptPrefs = Partial<Omit<Concept, 'characters' | 'relations'>> & {
   /** People already in the story. They keep their parts, and the premise is written about them. */
