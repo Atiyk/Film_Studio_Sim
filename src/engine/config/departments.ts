@@ -20,7 +20,7 @@ export const DEPARTMENTS: Record<DepartmentId, DepartmentDef> = {
   development: { label: 'Development', gives: 'Brings in more scripts and rights, and reads them more accurately.', yearly: [0, 0.3e6, 0.9e6, 2.7e6, 8.1e6, 24.3e6] },
   distribution: { label: 'Distribution', gives: 'Lower fees, stronger bids and better theatre terms. From Advanced, your own releasing team.', yearly: [0, 1e6, 3e6, 9e6, 27e6, 81e6] },
   international: { label: 'International', gives: 'Campaigns you run outside North America reach further.', yearly: [0, 0.4e6, 1.2e6, 3.6e6, 10.8e6, 32.4e6] },
-  casting: { label: 'Casting', gives: 'Finds better people for less when casting is delegated, and suggests stronger shortlists.', yearly: [0, 0.15e6, 0.45e6, 1.35e6, 4e6, 12e6] },
+  casting: { label: 'Casting', gives: 'Finds better people for less when casting is delegated, and puts more names on every shortlist.', yearly: [0, 0.15e6, 0.45e6, 1.35e6, 4e6, 12e6] },
 };
 export const DEPARTMENT_IDS = Object.keys(DEPARTMENTS) as DepartmentId[];
 /** Fee to set up a level, as a share of what it adds to the yearly cost, and the weeks until it opens. */

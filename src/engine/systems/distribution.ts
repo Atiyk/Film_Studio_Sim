@@ -206,6 +206,7 @@ export function acceptDistribution(s: GameState, o: DistributionOffer): Deal {
   const f = s.films[o.filmId]!;
   const deal: Deal = { ...o.terms, regions: o.terms.regions.filter((r) => !dealFor(f, r)), distributorId: o.distributorId, signedWeek: s.week, receipts: 0, marketingSpent: 0, paidToProducer: 0, ancillary: 0 };
   o.status = 'accepted';
+  s.decisions = s.decisions.filter((d) => !(d.kind === 'digital' && d.filmId === f.id));
   if (!f.deals.length) f.releaseType = deal.format;
   f.deals.push(deal);
   s.distributors[o.distributorId]!.pickups.push(s.week);

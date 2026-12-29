@@ -75,7 +75,16 @@ export function shortlist(s: GameState, job: Job): { row: Row; why: string }[] {
   add([...near].sort((a, b) => b.fit! - a.fit!)[0], 'Strongest in the job');
   if (job.kind !== 'writer') add([...near].filter((r) => r.fit! > (rows[0]?.fit ?? 0) - 14).sort((a, b) => b.t.fame - a.t.fame)[0], 'Biggest name who would do it');
   add([...near].filter((r) => r.fit! > (rows[0]?.fit ?? 0) - 8).sort((a, b) => a.ask - b.ask)[0], 'Cheapest good option');
-  return out.slice(0, 3);
+  // A casting department looks further: people on the rise, people who already work well with this team, then the next best.
+  const max = 3 + s.departments.casting.level;
+  if (max > 3) {
+    const rising = near.find((r) => ['emerging', 'breakout'].includes(careerPhase(s, r.t).phase));
+    const team = [job.film.directorId, ...job.film.characters.map((c) => c.actorId)].filter((id): id is number => id !== null).map((id) => s.talent[id]!);
+    add(rising, 'On the way up');
+    add(near.find((r) => team.some((o) => (knownChemistry(s, r.t, o) ?? 0) > 0.25)), 'Works well with people you have signed');
+    for (const r of near) if (out.length < max) add(r, 'Also well suited');
+  }
+  return out.slice(0, max);
 }
 
 /** Ways of looking for someone. Each answers a different question about the same people. */
@@ -91,7 +100,7 @@ export const directorView = (s: GameState, f: Film, r: Row): number => {
   const d = s.talent[f.directorId!]!;
   return r.fit! + compatibility(s, d, r.t) * 16 + (isPartnership(s, d.id, r.t.id) ? 10 : 0);
 };
-export function through(s: GameState, job: Job, lens: Lens, max = 6): { row: Row; why: string }[] {
+export function through(s: GameState, job: Job, lens: Lens, max = 6 + s.departments.casting.level): { row: Row; why: string }[] {
   if (lens === 'all') return shortlist(s, job);
   const rows = rowsFor(s, job.kind, job).filter((r) => r.fit! > 0 && !r.dead);
   const can = rows.filter((r) => r.free && r.willing);

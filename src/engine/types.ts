@@ -455,6 +455,7 @@ export interface Audition {
   talentId: number;
   /** The week the result is in. */
   ready: number;
+  cost: number;
 }
 export interface PeopleBudget {
   development: number;

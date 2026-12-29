@@ -67,7 +67,7 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
         {!r.ok && !row.free && t.kind !== 'writer' && row.freeFrom - s.week <= 156 && <div className="stack s4"><div><Button icon="calendar" onClick={() => act((g) => setShootDate(g, f.id, row.freeFrom), `Shooting now starts ${dateShort(s, row.freeFrom)}.`)}>Move the shoot to {dateShort(s, row.freeFrom)}</Button></div><span className="small dim">Works only if everyone already signed is free then too.</span></div>}
         {r.ok && n?.status === 'dead' && <Note tone="bad">Talks broke down. {t.name} will not discuss this film again.</Note>}
         {r.ok && !r.value.willing && n?.status !== 'dead' && <Note tone="warn">{t.name} is not interested in this one.</Note>}
-        {open && rival && s.films[rival.filmId] && <Note tone="warn">{s.studios[rival.studioId]!.name} wants {t.name} for <a href={href('film', rival.filmId)}>{s.films[rival.filmId]!.title}</a> over the same dates, at about {usd(rival.offer)}. They will choose {rival.until <= s.week ? 'this week' : `by ${dateShort(s, rival.until)}`}.</Note>}
+        {open && rival && s.films[rival.filmId] && <Note tone="warn">{s.studios[rival.studioId]!.name} wants {t.name} for <i>{s.films[rival.filmId]!.title}</i> over the same dates, at about {usd(rival.offer)}. They will choose {rival.until <= s.week ? 'this week' : `by ${dateShort(s, rival.until)}`}.</Note>}
         {open && (
           <div className="stack">
             <div className="row between base"><span className="dim">{n.attempts ? 'Now asking' : 'Asking'}</span><b style={{ font: '700 30px/1 var(--head)' }} className="num">{usd(n.ask)}</b></div>

@@ -199,8 +199,8 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated
   // A cap the player set is a cap, whatever the team would rather do.
   const limit = st.isPlayer && f.brief.budget !== null ? f.brief.budget : Infinity;
   if (st.distributorId !== null) {
-    f.releaseType = bestFormat(s, f, ALL, 40e6);
-    const plan = planRelease(s, f, ALL, Math.max(3e5, Math.min(170e6, st.cash * 0.45 + creditLimit(s, st) * 0.3)), Math.exp(rng.normal(0, 0.22 * (1.3 - skill))) * lean * style.push);
+    f.releaseType = bestFormat(s, f, ALL, Math.min(limit, 40e6));
+    const plan = planRelease(s, f, ALL, Math.min(limit, Math.max(3e5, Math.min(170e6, st.cash * 0.45 + creditLimit(s, st) * 0.3))), Math.exp(rng.normal(0, 0.22 * (1.3 - skill))) * lean * style.push);
     if (plan.receipts < 0.5e6 || plan.receipts < plan.marketing * 1.05) return skipTheatres(s, f, plan.receipts < 0.5e6 ? 'unwanted' : 'paid');
     spendPlan = Math.min(limit, plan.marketing * (st.isPlayer ? style.spend : 1));
     ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);

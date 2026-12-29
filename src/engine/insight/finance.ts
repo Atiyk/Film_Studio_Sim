@@ -3,7 +3,8 @@ import { activeFilms, creditLimit, filmCost, filmProfit, libraryLeft, player, su
 import { projectValue } from '../commands';
 import { debt } from '../systems/loans';
 import { seriesValue } from '../systems/rights';
-import { weeklyPayroll } from '../systems/departments';
+import { DEPARTMENT_IDS, DEPARTMENTS } from '../config/departments';
+import { payOf, weeklyPayroll } from '../systems/departments';
 import { entitlement, forecast } from '../systems/boxoffice';
 import { exposure } from '../systems/budget';
 import { talentCommitments } from '../systems/casting';
@@ -75,6 +76,15 @@ export function outlook(s: GameState, weeks = 52, luck = 1): Horizon {
   };
   const h: Horizon = { points: [], step: STEP, production: 0, marketing: 0, retainers: 0, penalties: 0, payroll: weeklyPayroll(s) * weeks, loans: 0, theatrical: 0, distribution: 0, library: 0, low: { week: s.week, cash: st.cash } };
   put(-h.payroll, s.week, s.week + weeks);
+  // A bigger team already paid for costs more from the day it opens.
+  for (const d of DEPARTMENT_IDS) {
+    const p = s.departments[d].plan;
+    const left = p ? s.week + weeks - p.ready : 0;
+    if (!p || left <= 0) continue;
+    const more = Math.round(((DEPARTMENTS[d].yearly[p.to]! - payOf(s, d)) / 52) * left);
+    h.payroll += more;
+    put(-more, p.ready, s.week + weeks);
+  }
   if (s.loans.length) {
     // Close enough for a forecast: level payments until each loan is gone.
     for (const l of s.loans) {

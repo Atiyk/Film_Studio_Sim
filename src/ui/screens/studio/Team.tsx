@@ -18,7 +18,7 @@ function benefit(d: DepartmentId, l: number): string {
     case 'development': return `About ${['', '2 to 4', '5 to 8', '9 to 14', '15 to 22', '24 to 35'][l]} more scripts a year, and closer reader's reports.`;
     case 'distribution': return `${l >= 3 ? 'Your own releasing team: no booking fees, and finished films from others to bid on. ' : ''}Distributor fees about ${(EFFECT.fee[l]! * 100).toFixed(1)} points lower, more interest from buyers, and better theatre terms.`;
     case 'international': return `Your own campaigns outside North America reach ${p(EFFECT.abroad[l]!)} further.`;
-    case 'casting': return `Delegated casting makes better choices${l >= 2 ? ', and shortlists look deeper' : ''}.`;
+    case 'casting': return `Delegated casting makes better choices, and every shortlist has ${plural(l, 'more name')}.`;
   }
 }
 export function Team() {

@@ -2,7 +2,7 @@ import { news } from '../core';
 import { IMPORTANCE } from '../config/story';
 import { clamp, noise01 } from '../rng';
 import type { Character, Film, GameState, Negotiation, Talent } from '../types';
-import { heldElsewhere } from './agreements';
+import { heldElsewhere, pactFee } from './agreements';
 import { interest, isFree, marketRate, negKey, nice, openingAsk, openNegotiation, roleFit, shareFits, shootWindow, sign } from './casting';
 import { missingRoles } from './production';
 
@@ -68,7 +68,8 @@ export function stepCourtship(s: GameState): { filmId: number; text: string }[] 
     if (!mine || mine.studioId !== s.playerId) continue;
     const t = s.talent[n.talentId]!;
     const live = n.status === 'open' && t.kind !== 'writer' && t.retired === null && (mine.stage === 'packaging' || mine.stage === 'preproduction') && (t.kind === 'director' ? mine.directorId === null : mine.characters.some((c) => c.id === n.characterId && c.actorId === null));
-    if (!live) {
+    // A price fixed in a deal with the player is never reopened, and the person is not for anyone else on this film.
+    if (!live || pactFee(s, t, mine, 1) !== null) {
       n.rival = null;
       continue;
     }
@@ -76,7 +77,7 @@ export function stepCourtship(s: GameState): { filmId: number; text: string }[] 
     if (n.rival) {
       const f = s.films[n.rival.filmId];
       const role = f?.characters.find((c) => c.id === n.rival!.characterId) ?? null;
-      const open = f?.stage === 'packaging' && isFree(t, ...shootWindow(f)) && (t.kind === 'director' ? f.directorId === null : role !== null && role.actorId === null && !f.characters.some((c) => c.actorId === t.id));
+      const open = f?.stage === 'packaging' && !heldElsewhere(s, t, f.studioId) && isFree(t, ...shootWindow(f)) && (t.kind === 'director' ? f.directorId === null : role !== null && role.actorId === null && !f.characters.some((c) => c.actorId === t.id));
       if (!f || !open) n.rival = null;
       else if (s.week >= n.rival.until) {
         const theirs = openNegotiation(s, f, t, role);
@@ -85,7 +86,7 @@ export function stepCourtship(s: GameState): { filmId: number; text: string }[] 
           theirs.log.push({ offer: n.rival.offer, ask: n.rival.offer, accepted: true });
           theirs.status = 'signed';
           sign(s, f, t, role, n.rival.offer);
-          if (cares) news(s, { kind: 'deal', text: `${t.name} chose ${f.title} at ${s.studios[f.studioId]!.name} over ${mine.title}.`, talentId: t.id, filmId: f.id, studioId: f.studioId, concernsId: mine.id, weight: 2 });
+          if (cares) news(s, { kind: 'deal', text: `${t.name} chose ${f.title} at ${s.studios[f.studioId]!.name} over ${mine.title}.`, talentId: t.id, filmId: mine.id, studioId: f.studioId, concernsId: mine.id, weight: 2 });
         }
         n.rival = null;
       }
@@ -99,7 +100,7 @@ export function stepCourtship(s: GameState): { filmId: number; text: string }[] 
     answer(s, n, mine, t, x);
     if (!cares) continue;
     const text = `${s.studios[x.film.studioId]!.name} also wants ${t.name}, for ${x.film.title}.`;
-    news(s, { kind: 'deal', text, talentId: t.id, filmId: x.film.id, studioId: x.film.studioId, concernsId: mine.id, weight: 2 });
+    news(s, { kind: 'deal', text, talentId: t.id, filmId: mine.id, studioId: x.film.studioId, concernsId: mine.id, weight: 2 });
     if (!mine.delegate.casting) out.push({ filmId: mine.id, text });
   }
   return out;

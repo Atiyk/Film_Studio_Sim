@@ -118,7 +118,7 @@ export const OPTION_WEEKS = 52;
 
 /** Turns owned material into a project. Finished scripts skip straight to packaging. */
 export function developProperty(s: GameState, rng: Rng, p: Property, studioId: number, price: number): Film {
-  const c: Concept = generateConcept(s, rng, { title: p.title, ...(p.characters?.length ? { synopsis: p.synopsis, cast: { characters: p.characters.map((x) => ({ ...x })), relations: (p.relations ?? []).map((x) => ({ ...x })) } } : {}), genre: p.genre, genre2: p.genre2, theme: p.theme, theme2: p.theme2, tone: p.tone, structure: p.structure, scope: p.scope, source: p.kind === 'franchise' ? 'franchise' : p.kind });
+  const c: Concept = generateConcept(s, rng, { own: p.characters?.length ? ['title', 'synopsis'] : ['title'], title: p.title, ...(p.characters?.length ? { synopsis: p.synopsis, cast: { characters: p.characters.map((x) => ({ ...x })), relations: (p.relations ?? []).map((x) => ({ ...x })) } } : {}), genre: p.genre, genre2: p.genre2, theme: p.theme, theme2: p.theme2, tone: p.tone, structure: p.structure, scope: p.scope, source: p.kind === 'franchise' ? 'franchise' : p.kind });
   const f = createFilm(s, studioId, c);
   f.art = p.id;
   spend(s, f, 'rights', price);

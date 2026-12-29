@@ -60,8 +60,13 @@ export const draftConcept = (s: GameState, prefs: ConceptPrefs): Concept => {
 };
 /** Another concept, with everything the player chose, wrote or cast left as it is. */
 export function redraftConcept(s: GameState, c: Concept): Concept {
-  const kept = Object.fromEntries(c.own.filter((k) => k in c && k !== 'characters').map((k) => [k, c[k as keyof Concept]])) as ConceptPrefs;
-  return draftConcept(s, { ...kept, own: c.own, source: c.source, ...(c.own.includes('characters') ? { structure: c.structure, cast: { characters: c.characters, relations: c.relations } } : {}) });
+  // An empty box is not something the player wrote.
+  const own = c.own.filter((k) => !((k === 'title' || k === 'synopsis') && !c[k].trim()));
+  const kept = Object.fromEntries(own.filter((k) => k in c && k !== 'characters').map((k) => [k, c[k as keyof Concept]])) as ConceptPrefs;
+  // A premise names its people, and a story shape belongs to fiction or to documentary. Each keeps what it depends on.
+  const cast = own.includes('characters') || own.includes('synopsis');
+  const shaped = cast || own.includes('structure');
+  return draftConcept(s, { blend: !own.includes('genre') && !own.includes('theme'), ...kept, own, source: c.source, ...(shaped ? { genre: c.genre } : {}), ...(cast ? { structure: c.structure, cast: { characters: c.characters, relations: c.relations } } : {}) });
 }
 const claim = (own: string[], keys: string[]) => [...new Set([...own, ...keys])];
 /** Any change to a draft by hand. It becomes the player's own, and generated words around it follow. */
@@ -274,7 +279,7 @@ export function holdAudition(s: GameState, filmId: number, talentId: number, cha
   if (!affordable(s, cost)) return broke(s, cost);
   if (f.stage === 'preproduction' && cost > exposure(f).room) return no(`Only ${usd(exposure(f).room)} is left in the approved budget.`);
   spend(s, f, 'development', cost);
-  f.auditions.push({ characterId: c.id, talentId: t.id, ready: s.week + 1 });
+  f.auditions.push({ characterId: c.id, talentId: t.id, ready: s.week + 1, cost });
   return ok(cost);
 }
 /** Promises someone a share of the studio's profit on this film. It lowers what they ask for up front. Only while nothing is signed. */
@@ -460,7 +465,9 @@ export function abandon(s: GameState, filmId: number): Result {
 }
 /** Sells an unmade project to whoever wants it. The script goes with it. */
 export function projectValue(s: GameState, f: Film): number {
-  return Math.round((f.costs.rights + f.costs.development) * clamp(0.35 + (f.script.quality - 45) / 55, 0.1, 1.5) * (0.85 + noise01(s.seedNum, f.id, 5) * 0.3) * 0.001) * 1000;
+  // A buyer pays for the script. Readings for a cast that never signed are worth nothing to anyone else.
+  const script = f.costs.rights + f.costs.development - sum(f.auditions.map((x) => x.cost));
+  return Math.round(script * clamp(0.35 + (f.script.quality - 45) / 55, 0.1, 1.5) * (0.85 + noise01(s.seedNum, f.id, 5) * 0.3) * 0.001) * 1000;
 }
 export function sellProject(s: GameState, filmId: number): Result<number> {
   const f = mine(s, filmId);
@@ -729,6 +736,7 @@ export function confirmRelease(s: GameState, filmId: number): Result {
   f.stage = 'scheduled';
   noteForecast(s, f, rel.bookings.length ? 'booked' : 'plan');
   for (const o of s.distributionOffers) if (o.filmId === f.id && (o.status === 'open' || o.status === 'final')) o.status = 'declined';
+  s.decisions = s.decisions.filter((d) => !(d.kind === 'digital' && d.filmId === f.id));
   news(s, { kind: 'release', text: `${player(s).name} dates ${f.title}.`, filmId: f.id, studioId: s.playerId, weight: 1 });
   return fine;
 }

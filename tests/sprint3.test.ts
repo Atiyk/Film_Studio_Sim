@@ -20,6 +20,7 @@ import { assessment, classify, competitionFor, readMarket, research, scan } from
 import { filmPnl } from '../src/engine/insight/pnl';
 import { anticipated, predictions, recap, trending } from '../src/engine/insight/trades';
 import { chemistry, knownChemistry, negotiationOf, openNegotiation, shootWindow } from '../src/engine/systems/casting';
+import { signPact } from '../src/engine/systems/agreements';
 import { stepCourtship, suitor } from '../src/engine/systems/courtship';
 import { nextLevel } from '../src/engine/systems/departments';
 import { announce } from '../src/engine/systems/distribution';
@@ -480,6 +481,27 @@ describe('competing offers', () => {
     stepCourtship(s);
     expect(n.rival).toBeNull();
     expect(n.status).toBe('open');
+  });
+  const deal = { years: 3, films: 2, signing: 0, retainer: 0, rate: 1, penalty: 0, base: 2e6, raise: 0, backend: 0, franchiseId: null, floor: 0, full: 0 };
+  it('lapse when you sign the person to an exclusive contract while they decide', () => {
+    const { s, f, t, n } = wanted();
+    s.week = noiseWeek(s, n, f)!;
+    stepCourtship(s);
+    signPact(s, player(s), t, { ...deal, kind: 'exclusive' });
+    s.week = n.rival!.until;
+    stepCourtship(s);
+    expect(n.rival).toBeNull();
+    expect(t.bookings.some((b) => s.films[b.filmId]!.studioId !== s.playerId && b.start > s.week)).toBe(false);
+    expect(cmd.approach(s, f.id, t.id, n.characterId).ok).toBe(true);
+  });
+  it('never reopen a price your deal with the person already fixed', () => {
+    const { s, f, t, n } = wanted();
+    s.week = noiseWeek(s, n, f)!;
+    signPact(s, player(s), t, { ...deal, kind: 'multi' });
+    const ask = n.ask;
+    expect(stepCourtship(s)).toEqual([]);
+    expect(n.rival).toBeNull();
+    expect(n.ask).toBe(ask);
   });
 });
 
