@@ -110,6 +110,8 @@ export function extensionAsk(s: GameState, f: Film, r: number, screens: number, 
   const lev = bookingLeverage(s, f, r, null);
   // Between weeks the clock already points at the next one; during a week it does not.
   const from = extra ? s.week : s.week + 1;
+  // A shorter run on real screens beats a longer one on screens that are already promised.
+  while (weeks > 1 && screensOpen(s, f, r, from, weeks) < Math.min(screens, last) * 0.5) weeks--;
   screens = Math.max(1, Math.min(screens, screensOpen(s, f, r, from, weeks)));
   const o: ExhibitionOffer = { id: newId(s), filmId: f.id, region: r, kind: 'extension', screens, share: b.share, weeks, limitScreens: Math.round(screens * (1.08 + lev * 0.4)), limitShare: b.share + 0.01 + lev * 0.02, limitWeeks: weeks + 1, floor: Math.floor(screens * BAL.exhibition.guaranteeFloor), limitFloor: BAL.exhibition.guaranteeFloor + 0.06 + lev * 0.28, countered: false, status: 'open', expires: s.week + 1, note: '', ...(extra ? { extra: true as const } : {}) };
   s.exhibitionOffers.push(o);

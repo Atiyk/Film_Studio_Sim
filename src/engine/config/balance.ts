@@ -147,6 +147,8 @@ export const BAL = {
     maxTicketsPerDay: 250,
     /** No single film may hold more than this share of a circuit. */
     maxShare: 0.42,
+    /** Share of its screens a circuit never promises to films that have yet to open, so films already playing can stay. */
+    holdover: 0.05,
     guaranteeFloor: 0.55,
     /** A circuit wants to clear this many tickets per screen per day before giving a film more room. */
     targetTickets: 105,

@@ -5,6 +5,8 @@ import { player, sum } from '../src/engine/core';
 import { marketHeat } from '../src/engine/systems/boxoffice';
 import { seasonBoost } from '../src/engine/systems/filmmath';
 import { weekOfYear } from '../src/engine/config/calendar';
+import { REGIONS } from '../src/engine/config/regions';
+import { bookRegion, screensOpen } from '../src/engine/systems/distribution';
 import { byFame, compare, copy, gross, lab, must, play, run, total, world } from './helpers';
 
 const opening = (f: { release: { weeks: { gross: number[] }[] } | null }) => sum(f.release!.weeks[0]!.gross);
@@ -174,5 +176,23 @@ describe('risk', () => {
     must(cmd.setReleaseDate(s, f.id, s.week + 20));
     expect(player(s).cash).toBe(cash - cost);
     expect(f.release!.week).toBe(s.week + 20);
+  });
+});
+
+describe('a crowded week', () => {
+  it('leaves room for films already playing, however much the new ones want', () => {
+    const s = world('crowd', 0);
+    const mine = lab(s, { marketing: 10e6, week: s.week + 6, quality: 80, regions: [0] });
+    const at = mine.release!.week;
+    // Every screen the circuits will promise in advance goes to films that open three weeks later.
+    for (let i = 0; i < 6; i++) {
+      const g = lab(s, { marketing: 5e6, week: at + 3, regions: [0] });
+      bookRegion(s, g, 0, 1e6, 0.5, 6);
+    }
+    const next = lab(s, { marketing: 5e6, week: at + 3, regions: [0] });
+    next.release!.bookings = [];
+    expect(screensOpen(s, next, 0, at + 3, 1)).toBe(0);
+    mine.stage = 'released';
+    expect(screensOpen(s, mine, 0, at + 3, 2)).toBeGreaterThan(REGIONS[0]!.screens * 0.03);
   });
 });

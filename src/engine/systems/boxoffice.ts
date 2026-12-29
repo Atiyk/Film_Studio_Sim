@@ -115,7 +115,8 @@ export function splitAcrossCircuits(s: GameState, f: Film, r: number, screens: n
   const chains = CHAINS_BY_REGION[r]!;
   const out: number[] = [];
   const booked = bookedFilms(s, r);
-  const cap = chains.map((c) => Math.min(circuitRoom(s, c, week, weeks, f.id, booked), Math.floor(CHAINS[c]!.screens * BAL.exhibition.maxShare)));
+  const kept = f.stage === 'released' ? 0 : BAL.exhibition.holdover;
+  const cap = chains.map((c) => Math.min(Math.max(0, circuitRoom(s, c, week, weeks, f.id, booked) - Math.ceil(CHAINS[c]!.screens * kept)), Math.floor(CHAINS[c]!.screens * BAL.exhibition.maxShare)));
   const w = chains.map((c) => CHAINS[c]!.screens * circuitTaste(s, f, c) ** 2);
   let left = Math.min(Math.round(screens), sum(cap));
   const got = chains.map(() => 0);

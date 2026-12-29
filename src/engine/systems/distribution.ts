@@ -406,18 +406,22 @@ export function refreshOffer(s: GameState, o: ExhibitionOffer): boolean {
   const f = s.films[o.filmId]!;
   const rel = f.release;
   if (!rel) return false;
-  const open = screensOpen(s, f, o.region, o.kind === 'opening' ? rel.week : s.week, o.weeks);
-  if (open >= o.screens) return false;
   const was = o.screens;
+  const from = o.kind === 'opening' ? rel.week : s.week;
+  let open = screensOpen(s, f, o.region, from, o.weeks);
+  if (open >= o.screens) return false;
+  if (o.kind === 'extension') while (open < 1 && o.weeks > 1) open = screensOpen(s, f, o.region, from, --o.weeks);
+  open = Math.min(open, was);
   if (open < 1) {
     o.status = 'withdrawn';
-    o.note = 'Other films have taken every screen. Try another date.';
+    o.note = o.kind === 'opening' ? 'Other films have taken every screen. Try another date.' : 'Other films have taken every screen.';
+    s.decisions = s.decisions.filter((d) => d.data.offerId !== o.id);
     return true;
   }
   o.floor = Math.floor((o.floor / Math.max(1, was)) * open);
   o.screens = open;
   o.limitScreens = Math.min(o.limitScreens, open);
-  o.note = `Other films booked some of these screens. The offer is now ${open.toLocaleString('en-US')}, down from ${was.toLocaleString('en-US')}.`;
+  o.note = `Other films booked some of these screens. The offer is now ${open.toLocaleString('en-US')} for ${o.weeks} week${o.weeks > 1 ? 's' : ''}. It was ${was.toLocaleString('en-US')}.`;
   return true;
 }
 /** What moving to another week does to theatres already under contract. Shown before the move and applied as shown. */
