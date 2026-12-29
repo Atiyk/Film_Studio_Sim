@@ -66,7 +66,7 @@ export function sellWindow(s: GameState, f: Film, o: DigitalOffer): void {
   f.window = { buyer: o.buyer, price: o.price, from: s.week, until: s.week + o.years * 52 };
   receive(s, f, o.price, 'ancillary', 'Exclusive digital window');
   s.digitalOffers = s.digitalOffers.filter((x) => x.filmId !== f.id);
-  if (sum(f.gross) > 200e6 || f.studioId === s.playerId) news(s, { kind: 'deal', text: `${DIGITAL_BUYERS[o.buyer]!.name} buys ${f.title} for its first ${o.years} years at home.`, filmId: f.id, studioId: f.studioId, weight: f.studioId === s.playerId ? 2 : 1 });
+  if (sum(f.gross) > 500e6 || f.studioId === s.playerId) news(s, { kind: 'deal', text: `${DIGITAL_BUYERS[o.buyer]!.name} buys ${f.title} for its first ${o.years} years at home.`, filmId: f.id, studioId: f.studioId, weight: f.studioId === s.playerId ? 2 : 1 });
 }
 export function stepDigital(s: GameState): void {
   s.digitalOffers = s.digitalOffers.filter((o) => o.status === 'open' && o.expires > s.week && s.films[o.filmId]?.library && !s.films[o.filmId]!.library!.sold);

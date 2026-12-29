@@ -11,6 +11,11 @@ export const SEGMENTS = ['Families', 'Teens', 'Date night', 'Thrill seekers', 'H
 export const NS = SEGMENTS.length;
 export type SegVec = [number, number, number, number, number, number, number, number];
 
+/** "horror films", "thrillers". */
+export const GENRE_FILMS: Record<Genre, string> = { drama: 'dramas', comedy: 'comedies', action: 'action films', scifi: 'science fiction films', thriller: 'thrillers', horror: 'horror films', musical: 'musicals', documentary: 'documentaries' };
+/** "a horror film", "a thriller". */
+export const A_GENRE_FILM: Record<Genre, string> = { drama: 'a drama', comedy: 'a comedy', action: 'an action film', scifi: 'a science fiction film', thriller: 'a thriller', horror: 'a horror film', musical: 'a musical', documentary: 'a documentary' };
+
 export interface GenreDef {
   id: Genre;
   label: string;

@@ -39,8 +39,10 @@ export function identityOf(s: GameState, st: Studio): Identity {
   const top = GENRES.map((g) => ({ g, x: share((f) => f.genre === g) })).sort((a, b) => b.x - a.x)[0]!;
   const cost = mean((f) => f.budget.physical + f.budget.post);
   const out: { b: Brand; x: number }[] = [];
+  const leans: typeof out = [];
   const add = (b: Brand, x: number, bar: number) => {
     if (x >= bar) out.push({ b, x: x / bar });
+    if (x >= bar * 0.55) leans.push({ b, x: x / bar });
   };
   add(`${LABEL[top.g]} specialist`, top.x, big ? 0.6 : 0.46);
   add('Family entertainment', share((f) => ['G', 'PG'].includes(f.rating) && (f.format === 'animation' || ['family', 'animals', 'fantasy', 'adventure', 'school'].includes(f.theme))), 0.34);
@@ -51,7 +53,7 @@ export function identityOf(s: GameState, st: Studio): Identity {
   out.sort((a, b) => b.x - a.x);
   const main = out[0]?.b ?? null;
   // Many kinds of film and no single name for them is a name of its own, once there are enough of them.
-  if (big && (!main || top.x < 0.4)) return { main: 'Broad studio', second: main, films: n, reach };
+  if (big && (!main || top.x < 0.4)) return { main: 'Broad studio', second: main ?? leans.sort((a, b) => b.x - a.x)[0]?.b ?? null, films: n, reach };
   if (!main) return { main: n >= 6 && top.x < 0.4 ? 'Broad studio' : null, second: null, films: n, reach };
   return { main, second: out[1]?.b ?? null, films: n, reach };
 }

@@ -364,7 +364,7 @@ export function payAgreed(s: GameState, f: Film, cost: number): void {
   approveMore(f, cost - exposure(f).room);
   spend(s, f, 'overrun', cost);
 }
-export const money = (x: number) => (Math.abs(x) >= 1e6 ? `$${(x / 1e6).toFixed(Math.abs(x) >= 1e8 ? 0 : 1).replace(/\.0$/, '')}M` : `$${Math.round(x / 1000)}K`);
+export const money = (x: number) => (Math.abs(x) >= 9.995e8 ? `$${(x / 1e9).toFixed(2).replace(/\.?0+$/, '')}B` : Math.abs(x) >= 1e6 ? `$${(x / 1e6).toFixed(Math.abs(x) >= 1e8 ? 0 : 1).replace(/\.0$/, '')}M` : `$${Math.round(x / 1000)}K`);
 
 export function applyDispute(s: GameState, f: Film, a: number, b: number, how: string): void {
   const rng = rngFor(s, 'production');

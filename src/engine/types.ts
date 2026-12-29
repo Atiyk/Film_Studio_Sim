@@ -377,6 +377,8 @@ export interface Release {
   late: number;
   /** Talk about the film in each region, growing or souring week by week. 0 is ordinary, below 0 people are warning each other, 1 is a phenomenon. */
   swell: RegionVec;
+  /** What the trade has already said about how the public took to it: 1 growing, 2 a phenomenon, 4 collapsing. */
+  told?: number;
   /** Regions that opened after the first week, with the week they did. */
   joined: Record<number, number>;
 }

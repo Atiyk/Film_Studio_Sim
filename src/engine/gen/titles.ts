@@ -5,51 +5,83 @@ import { ideaOf, type Seed } from './synopsis';
 
 /**
  * Title shapes. {n} a title word from the story's own idea, {m} a second one, {a} an adjective, {p} the place, {P} the place
- * as a title, {at} the place with its preposition, {c} and {s} the lead's first and last names.
+ * as a title, {at} the place with its preposition, {w} a word the genre likes, {c} and {s} the lead's first and last names.
+ *
+ * Each genre has its own habits, as real ones do: thrillers and horror films are short and blunt, comedies talk to you, dramas are
+ * quiet, documentaries say what they are about. Shapes are listed more than once when a genre leans on them.
  */
-const ANY = ['The {a} {n}', '{a} {n}', '{P}', 'The {n} {at}', '{c} and the {n}', 'Goodbye, {p}', 'Leaving {p}', 'Last Seen {at}', 'Nothing Happens {at}', 'The Road to {p}', 'The {n} Nobody Wanted', 'Everything but the {n}', 'A Week {at}', 'Meanwhile, {at}', 'Letters from {p}', 'The {n} and the {m}', 'Ask Me About the {n}', '{c} {s}', 'What {c} Did Next', 'The {s} {n}', 'Winter {at}', 'Not Far from {p}', '{c}, Briefly', 'Once, {at}', 'The {n} Will Keep', 'Two Nights {at}', 'As Told by {c} {s}', 'Far from {p}', 'Somewhere Past {p}', 'The {a} Life of {c} {s}', 'A Map of {p}', 'Back {at}', 'Three Days {at}', '{c} and the Others', 'Tomorrow, {at}', 'The Long {n}', 'Small Hours {at}'];
 const BY_GENRE: Record<Genre, string[]> = {
-  drama: ['What the {n} Knew', 'After the {n}', 'The Weight of a {n}', 'A {n} for {c}', 'The {n} Years', 'Notes on a {n}', 'Before the {n}', 'A Room {at}', 'The Patience of {c} {s}', 'Things Left {at}', 'In Praise of the {n}', 'Forgive the {n}', 'The House of {s}', 'Early Light {at}'],
-  comedy: ['Not Another {n}', '{n} Trouble', 'Who Invited {c}?', '{c} Ruins Everything', 'Absolutely No {n}s', '{c} Has a {n}', 'The {n} Was {c}\u2019s Idea', 'Please Don\u2019t Tell {c}', 'How to Lose a {n}', 'Two {n}s Too Many', 'Sorry About the {n}', 'It\u2019s Only a {n}', '{c} Is Fine', 'Whose {n} Is This?', 'A Perfectly Good {n}', 'Nobody Asked {c}', '{c} Can Explain', 'Free {n} with Purchase', 'The {s}s Are Here', 'My {a} {n}'],
-  action: ['{n} Down', '{c}: {a} {n}', 'The Hard Road to {p}', 'One Way to {p}', '{n} by Dawn', '{c} Holds the Line', 'The Raid on {p}', 'Seven Minutes to {p}', '{s} Goes Loud', 'Everything Burns {at}', 'No Way Out of {p}', '{s}\u2019s War', 'Get {c} Out', 'Outrun {p}', '{c} Against {p}', 'Nobody Holds {p}', 'Everybody Wants the {n}', 'The {n} Job', '{s} Under Fire', 'Don\u2019t Follow {c}'],
-  scifi: ['Beyond {p}', 'The {n} Constant', '{n} Rising', 'We Were the {n}', 'The {n} Equation', '{p} Is Listening', 'The Second {n}', '{c} at the End of the World', 'The {n} We Built', 'Do Not Wake the {n}', 'Tomorrow Belongs to {p}', 'A Brief History of {p}', 'Light from {p}', 'The Other Side of {p}', '{c}, Transmitting', 'The {n} Dreams'],
-  thriller: ['The {n}', 'Dead {n}', '{n} {at}', 'Nobody Told {c}', 'The {n} Lies', 'What {c} Saw', '{c} Is Lying', 'No Trace of the {n}', 'A {n} in the Dark', 'The {n} Knows', 'Trust {c}', 'Whatever Happened {at}', 'The Name Behind the {n}', 'Quietly, {at}', 'Say Nothing, {c}', 'The {n} Was Open', '{c} Was Never Here'],
-  horror: ['The {n}', 'Don\u2019t Touch the {n}', 'It Came to {p}', 'The {n} Below', 'Feed the {n}', '{c} Is Not Home', 'What Came from {p}', 'Nobody Leaves {p}', '{c}, Wake Up', 'The {n} Is Hungry', 'Listen for the {n}', 'We Buried the {n}', '{n} at Midnight', 'Say Goodnight, {c}', 'It Wears {c}', 'Teeth {at}', 'The {n} Has a Name', 'Something {at}', 'Do Not Let {c} In'],
-  musical: ['{n}!', 'Sing, {c}', '{n} in the Key of {k}', 'Dancing Past {p}', '{c} in {k}', 'Every {n} Has a Song', '{c} Can\u2019t Dance', 'The {a} {n} Revue', 'Curtain Up {at}', 'A Song for {c}', 'Tap Twice for {c}', 'The {n} Blues', 'All Together Now, {c}', '{p}, in Four-Four', 'Hum the {n}'],
-  documentary: ['{n}: A History', 'The {n} Tapes', 'Inside the {n}', 'Finding the {n}', '{p}, Revisited', 'Who Owns the {n}?', 'A Year {at}', 'The {a} {n} Project', '{c} {s}: In Their Own Words', 'The {n} Files', 'Everyone Knew About {p}', 'An Oral History of {p}', 'Being {c} {s}', 'The People of {p}', 'The Truth About {p}'],
+  drama: ['The {n}', 'The {n}', '{n}', '{P}', '{P}', '{c} {s}', 'The {a} {n}', 'The {a} {n}', '{a} {n}s', 'The {n}s', '{c}', 'The {s}s', 'After the {n}', 'The {n} Years', 'A {n} for {c}', 'Letters from {p}', 'The House {at}', 'Winter {at}', 'What the {n} Knew', '{c} and {l}', 'Leaving {p}', 'The {n} and the {m}', 'The Last {n}', 'A Year {at}', '{s}\u2019s {n}', 'Our {n}', 'Before the {n}'],
+  comedy: ['The {n}', '{n} Trouble', 'The {a} {n}', '{c} and {l}', 'Meet the {s}s', 'The {s}s', 'Not My {n}', 'My {a} {n}', '{n} Season', 'The {n} Club', 'Who Invited {c}?', 'Ask {c}', 'Three {n}s', 'Bad {n}', 'Good {n}, Bad {n}', '{c} Can Explain', 'How to Lose a {n}', 'The {n} Exchange', '{P}', 'Plus One {n}', '{a} {n}s', 'The Other {s}', '{c} Moves In', 'Dear {c}', 'The {n} Plan', 'Just {c}', 'One {a} Weekend'],
+  action: ['{w} {n}', '{w} {n}', 'The {n}', '{s}', '{s}', '{c} {s}', '{s}\u2019s War', '{P}', '{P}', 'The {n} Job', '{n} Down', '{n} Run', 'Escape from {p}', 'The Raid on {p}', 'One Way to {p}', 'Out of {p}', 'Hold {p}', 'The {w} {n}', '{n} Zero', '{n} Protocol', 'Blood {at}', '{w} Hour', '{w} Ground', '{w} Exit', 'The Last {n}', 'Kill the {n}', '{a} and {a2}', '{n} Strike', 'Fall of {p}', '{s} Down'],
+  scifi: ['{P}', '{P}', '{n}', 'The {n}', '{w} {n}', 'The {n} Protocol', 'The {n} Effect', 'The Second {n}', 'Beyond {p}', '{n} Rising', 'The {a} {n}', 'Project {n}', 'After {p}', 'Return to {p}', 'The {n} Equation', 'Signal from {p}', 'The {n} Paradox', 'Last {n}', '{s}', 'The {s} Experiment', '{w} Horizon', '{w} Machine', 'The Lost {n}', 'Day of the {n}', 'Children of {p}'],
+  thriller: ['The {n}', 'The {n}', 'The {n}', '{n}', 'Dead {n}', '{w} {n}', 'The {w} {n}', 'The {a} {n}', 'The {n} {at}', '{P}', 'What {c} Saw', 'No {n}', 'The {s} {n}', 'The {s} File', 'Without a {n}', 'The Second {n}', 'The Other {n}', 'Find {c} {s}', '{c} Is Missing', 'Behind the {n}', '{w} Hours', '{w} Witness', 'The Girl {at}', 'The Man {at}', '{a}', 'Trust {c}', 'Last Night {at}'],
+  horror: ['The {n}', 'The {n}', '{n}', '{P}', '{P}', 'The {w} {n}', '{w} {n}', 'Below {p}', 'The {n} Below', 'It Came to {p}', 'The {s} House', 'Don\u2019t Touch the {n}', 'Nobody Leaves {p}', '{n} at Midnight', 'The {a} {n}', 'The Haunting of {p}', '{a}', 'Something {at}', 'The Thing {at}', 'Night {at}', 'We Buried the {n}', 'The {n} Man', 'Wake {c}', 'The {s} Curse', 'The Possession of {c} {s}', '{w} Night'],
+  musical: ['{n}!', '{P}', '{c}!', 'Sing, {c}', 'The {n} Revue', '{c} and {l}', 'The {a} {n}s', 'Dancing {at}', 'A Song for {c}', 'The {n} Blues', '{c} in {k}', 'The {n} Song', 'Curtain Up {at}', '{P}: The Musical', '{n}: The Musical', 'The {s} Sisters', 'The {s} Family Band', 'Every {n} Has a Song', 'Saturday Night {at}', '{a} Hearts', 'Tap Twice for {c}', 'Encore, {c}', 'One More {n}'],
+  documentary: ['{n}: A History', 'The {n} Tapes', 'Inside {p}', 'Inside the {n}', 'The {n}', '{P}', '{c} {s}', '{c} {s}: In Their Own Words', '{c} {s}: A Life', 'The {n} Files', 'A Year {at}', 'The People of {p}', 'The Truth About {p}', 'Finding the {n}', 'Finding {c} {s}', 'Who Owns the {n}?', 'The Rise and Fall of {p}', 'The Last {n}', 'The {n} Problem', 'Being {c} {s}', '{p}: The Untold Story', 'Saving the {n}', 'The Trouble with {p}', 'Searching for {c} {s}', 'The {n} Business'],
 };
+/** A handful any story can use, for variety. */
+const ANY = ['The {n} {at}', 'Three Days {at}', 'Two Nights {at}', '{c} and the {n}', 'The Road to {p}', 'The Long {n}', 'Goodbye, {p}', 'Back to {p}', 'The Life of {c} {s}'];
+/** What the biggest films are called: short enough to read across a street. */
+const EVENT = ['{P}', '{P}', '{s}', 'The {n}', '{w} {n}', '{n} Rising', 'The Last {n}', '{c} {s}', '{c} {s} and the {n}', '{c} {s} and the {a} {n}', 'Rise of the {n}', 'Return to {p}', 'The {a} {n}', 'Battle for {p}', '{n}', 'Legend of the {n}'];
+const WORDS: Record<Genre, string[]> = {
+  drama: ['Last', 'Quiet', 'Long', 'Other'],
+  comedy: ['Bad', 'Big', 'Wrong', 'Second'],
+  action: ['Final', 'Rogue', 'Hostile', 'Burning', 'Hard', 'Blind', 'Deadly', 'Moving', 'Iron', 'Broken', 'Wanted', 'Hidden', 'Black', 'Zero'],
+  scifi: ['Dark', 'Last', 'Quantum', 'Artificial', 'Infinite', 'Broken', 'Synthetic', 'Lost', 'Distant', 'Event', 'Perfect', 'Silent'],
+  thriller: ['Cold', 'Perfect', 'Silent', 'Hidden', 'Last', 'Blind', 'False', 'Dark', 'Missing', 'Deadly', 'Quiet', 'Final'],
+  horror: ['Black', 'Hollow', 'Dead', 'Red', 'Crooked', 'Cursed', 'Pale', 'Last', 'Buried', 'Dark', 'Hungry'],
+  musical: ['Golden', 'Big', 'Midnight', 'Second'],
+  documentary: ['Hidden', 'Lost', 'Last', 'Real'],
+};
+/** Everyday things that make a poor weapon or monster. Films with guns and ghosts in them look for another word. */
+const SOFT = new Set(['Sofa', 'Cake', 'Spoon', 'Turnip', 'Turkey', 'Honey Jar', 'Bunk Bed', 'Table', 'Memo', 'Leftover', 'Recipe', 'Recipe Card', 'Weed', 'Garden', 'Postcard', 'Oven', 'Cousin', 'Bouquet', 'Florist', 'Two-Step', 'Slipper', 'Tap Shoe', 'Ice Cream Truck', 'Jingle', 'Ribbon', 'Stamp', 'Invoice', 'Chair', 'Seating Plan', 'Group Photo', 'Red Pen', 'Menu', 'Dessert', 'Fifth Course', 'Teacup', 'Wedding Cake', 'Lazy', 'Bakery', 'Goose', 'Feather', 'Balloon', 'Hedge', 'Bottle', 'Perfume', 'Fourth Runner', 'Twelfth Chair', 'Three Uncles', 'Middle C', 'Sunday Gravy', 'Weather Presenter', 'Promotion', 'Time Card', 'Farewell Card', 'Cello', 'Coin', 'First Dance', 'Waltz', 'Blazer', 'Locker', 'Calendar', 'Puppet', 'Punchline', 'Tuesday', 'Night Game', 'Morning', 'Small Claim', 'Tailor', 'Shallow End', 'Lunch']);
+const HEAVY: readonly Genre[] = ['action', 'thriller', 'horror', 'scifi'];
+/** Words that count people or say how many, so "Three" or "Last" cannot go in front of them. */
+const COUNTED = /^(Two|Three|Ninety|First|Second|Third|Fourth|Fifth|Ninth|Twelfth|Thirteenth|Eleventh|Last|Half|Missing|Older|Perfect|Lost|Night|Dead|Blank|Red|Black)\b|^(Goodbye|Morning|Silence|Midnight|Accounts|Salvage|Evidence|Ninety Seconds|Static|Drought|Dawn|Retirement|Homecoming|Slumber|Heatwave|Depth|Weed|Freedom)$/;
 const KEYS = ['C', 'G', 'Blue', 'Summer', 'Rain'];
 
 /** "Chorus" becomes "Choruses". Words that are already plural stay as they are. */
 const plural = (n: string) => (/sis$/.test(n) ? n.replace(/sis$/, 'ses') : /([^saeiou]s|[aeiou]gs)$/.test(n) && !/ss$/.test(n) ? n : /[^aeiou]y$/.test(n) ? n.replace(/y$/, 'ies') : /(s|x|ch|sh)$/.test(n) ? `${n}es` : `${n}s`);
 const article = (x: string) => `${/^([AEIO]|U[^sn]|Un[^i])/.test(x) ? 'An' : 'A'} ${x}`;
 /** What a title is about. The same idea, place and lead as the premise. */
-export interface TitleSubject { genre: Genre; theme: string; seed: Seed; lead?: string | undefined }
-/** Two shapes from the shared list for every one that belongs to the genre, and now and then a title written for the idea itself. */
+export interface TitleSubject { genre: Genre; theme: string; seed: Seed; lead?: string | undefined; partner?: string | undefined; big?: boolean | undefined }
+/** Often a title written for the idea itself, and otherwise one shaped the way its genre does it. */
 export function movieTitle(rng: Rng, about: TitleSubject, used: Record<string, 1>): string {
   const kit = STORIES[about.theme]!;
   const { idea, place } = ideaOf(about.theme, about.seed);
   let where = place;
   const [first, ...rest] = (about.lead ?? 'Marlo Finch').split(' ');
   const last = rest[rest.length - 1] ?? first!;
+  const partner = about.partner?.split(' ')[0] ?? '';
+  const heavy = HEAVY.includes(about.genre) && idea.nouns.some((x) => !SOFT.has(x));
+  const nouns = heavy ? idea.nouns.filter((x) => !SOFT.has(x)) : idea.nouns;
   const fill = (shape: string, n: string, m: string) => shape
     .replaceAll('{s}s', plural(last)).replaceAll('{n}s', plural(n)).replaceAll('{n}', n).replaceAll('{m}', m)
     .replaceAll('{P}', where.name.replace(/^the /, 'The ')).replaceAll('{p}', where.name).replaceAll('{at}', `${where.prep} ${where.name}`)
-    .replaceAll('{a}', () => rng.pick(kit.adjectives)).replaceAll('{c}', first!).replaceAll('{s}', last).replaceAll('{k}', () => rng.pick(KEYS))
+    .replaceAll('{a}', () => rng.pick(kit.adjectives)).replaceAll('{a2}', () => rng.pick(kit.adjectives)).replaceAll('{w}', () => rng.pick(WORDS[about.genre])).replaceAll('{l}', partner).replaceAll('{c}', first!).replaceAll('{s}', last).replaceAll('{k}', () => rng.pick(KEYS))
     .replace(/\b([Aa]) (?=[AEIO]|U[np][^i])/g, '$1n ').replaceAll("'", '\u2019').replace(/^the /, 'The ').replace(/: the /, ': The ');
   const written = idea.titles.map((t) => fill(t, '', '')).filter((t) => !used[t]);
-  if (written.length && rng.chance(0.3)) {
+  if (written.length && rng.chance(about.big ? 0.15 : HEAVY.includes(about.genre) ? 0.24 : 0.4)) {
     const t = rng.pick(written);
     used[t] = 1;
     return t;
   }
   for (let i = 0; i < 80; i++) {
-    const n = rng.pick(idea.nouns);
     // An idea that has been used up borrows another place before it falls back on a number.
     if (i === 50) where = rng.pick(kit.places);
-    const title = fill(rng.chance(0.55) ? rng.pick(BY_GENRE[about.genre]) : rng.pick(ANY), n, rng.pick(idea.nouns.filter((x) => x !== n)));
+    const shape = rng.pick(about.big && about.genre !== 'documentary' && rng.chance(0.6) ? EVENT : rng.chance(0.9) ? BY_GENRE[about.genre] : ANY);
+    if (shape.includes('{l}') && !partner) continue;
+    const ofPlace = /(of|Inside|Below|Hold|Beyond|from|to|After|with|About|Leaves) \{p\}/.test(shape);
+    if (ofPlace && /\d|^(the )?(Hour|Second Term|Record|Leap|Bottom|Late Bus|Back Row)/.test(where.name)) continue;
+    if (/^Goodbye/.test(shape) && where.name.startsWith('the ')) continue;
+    const n = rng.pick(nouns);
+    if (/(Last|Second|Other|Three|Not My|No|Bad|Dead|My|\{w\}|\{a\}) \{n\}/.test(shape) && COUNTED.test(n)) continue;
+    const other = nouns.filter((x) => x !== n);
+    if (shape.includes('{m}') && !other.length) continue;
+    const title = fill(shape, n, other.length ? rng.pick(other) : '');
     const words = title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 3);
-    if (new Set(words).size !== words.length || title.length > 34 || /\d.*\b(9|to 1987)$|Lisbon, 1755,|, 1755 Is/.test(title) || used[title]) continue;
+    if (new Set(words).size !== words.length || title.length > 32 || /\d.*\b(9|to 1987)$|Lisbon, 1755,|, 1755 Is/.test(title) || used[title]) continue;
     used[title] = 1;
     return title;
   }
@@ -67,13 +99,15 @@ export function retitle(title: string, before: string | undefined, after: string
 }
 
 const ROMAN = ['', '', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
-const SEQUEL = ['Aftermath', 'Reckoning', 'Homecoming', 'The Long Way Back', 'No Return', 'Second Light', 'Hollow Ground', 'The Next Chapter', 'Crossfire', 'Night Falls', 'All In', 'Wildfire', 'Old Debts', 'The Far Shore', 'Deep Water', 'A Harder Winter', 'Broken Ground', 'What Remains', 'The Quiet Mile', 'Second Fire', 'Unfinished Business', 'Blood and Weather'];
-const PREQUEL = ['Origins', 'First Light', 'Before the Storm', 'The Beginning', 'Year One', 'Young Blood', 'How It Began', 'The First Mile'];
-const FINALE = ['The Last Stand', 'Endings', 'Home at Last', 'The Final Hour', 'Farewell', 'Lay It Down', 'The Long Goodnight', 'All Accounts Settled'];
+/** Second titles, by the mood of the series. A series does not use the same one twice, and neighbours rarely share one. */
+const SEQUEL = ['Aftermath', 'Reckoning', 'Homecoming', 'No Return', 'Second Strike', 'Crossfire', 'Nightfall', 'All In', 'Wildfire', 'Old Debts', 'Deep Water', 'Broken Ground', 'Second Fire', 'Unfinished Business', 'Blood Ties', 'Fallout', 'Countdown', 'Last Light', 'Black Winter', 'The Hunted', 'Retribution', 'Ground Zero', 'Exile', 'Blackout', 'Redline', 'Vengeance', 'Breaking Point', 'Allegiance', 'The Betrayal', 'Uprising', 'Ascension', 'Divided', 'Awakening', 'Extinction', 'Resurrection', 'Inferno'];
+const QUIET_SEQUEL = ['What Remains', 'The Return', 'The Next Generation', 'A New Season', 'The Homecoming', 'The Years After', 'Coming Home', 'One Last Summer', 'The Children', 'Letters Home', 'Ten Years Later', 'The Second Act'];
+const PREQUEL = ['Origins', 'First Light', 'Before the Storm', 'The Beginning', 'Year One', 'Genesis', 'Day One', 'The Founding'];
+const FINALE = ['The Last Stand', 'The Final Hour', 'Farewell', 'The Final Chapter', 'Last Rites', 'The End', 'No Tomorrow', 'One Last Time'];
 /** Comedies and musicals get lighter words. */
-const LIGHT_SEQUEL = ['Round Two', 'Back Again', 'Homecoming', 'The Long Weekend', 'No Refunds', 'Second Helping', 'On Vacation', 'The Next Chapter', 'Plus One', 'Up All Night', 'All In', 'Worse Than Before', 'Bring a Coat', 'Still Here', 'Now with Children', 'The In-Laws', 'Same Again, Please'];
-const LIGHT_PREQUEL = ['The Early Years', 'How It Started', 'Before We Met', 'The Beginning', 'Year One', 'Younger and Dumber'];
-const LIGHT_FINALE = ['Last Orders', 'Happy Endings', 'Last One Out', 'The Final Bow', 'Farewell', 'Turn Off the Lights'];
+const LIGHT_SEQUEL = ['Round Two', 'Back Again', 'Homecoming', 'The Long Weekend', 'No Refunds', 'Second Helping', 'On Vacation', 'Plus One', 'Up All Night', 'All In', 'The In-Laws', 'Reunion', 'The Wedding', 'Road Trip', 'Family Reunion', 'The Sequel', 'Christmas Special', 'Out of Town', 'Double Trouble', 'The Honeymoon', 'Encore', 'Party of Five', 'Moving Day', 'Baby on Board'];
+const LIGHT_PREQUEL = ['The Early Years', 'How It Started', 'Before We Met', 'The Beginning', 'Year One', 'The School Years', 'First Date'];
+const LIGHT_FINALE = ['Last Call', 'Happy Endings', 'One Last Time', 'The Final Bow', 'Farewell', 'The Last Weekend'];
 const LIGHT: readonly Genre[] = ['comedy', 'musical'];
 
 export function franchiseTitle(rng: Rng, base: string, mode: string, count: number, lead: string, used: Record<string, 1>, genre: Genre): string {
@@ -81,17 +115,26 @@ export function franchiseTitle(rng: Rng, base: string, mode: string, count: numb
   const opts: string[] = [];
   // A series named after a subtitled film builds on the part before the colon.
   const clean = base.replace(/[!?]$/, '').split(':')[0]!;
+  // "The Heist" makes "Return to the Heist" and "A Heist Story". A title that is already a sentence does not.
+  const noun = /^(The|A|An) \S+( \S+)?$/.test(clean) ? clean.replace(/^(The|A|An) /, '') : null;
+  const place = noun !== null && /(House|Hill|Falls|Bay|Station|Hotel|Island|Valley|Lake|City|Motel|Inn|Forest)$/.test(noun);
+  // A name that ends in a figure cannot take another.
+  const counts = !/\d[A-Z]?$|\b[IVX]+$/.test(clean);
+  const quiet = genre === 'drama' || genre === 'documentary';
   if (mode === 'sequel') {
-    if (count < 10) opts.push(`${clean} ${count + 1}`, `${clean} ${ROMAN[Math.min(10, count + 1)]}`);
-    opts.push(...(light ? LIGHT_SEQUEL : SEQUEL).map((s) => `${clean}: ${s}`));
-  } else if (mode === 'prequel') opts.push(...(light ? LIGHT_PREQUEL : PREQUEL).map((s) => `${clean}: ${s}`));
-  else if (mode === 'finale') opts.push(...(light ? LIGHT_FINALE : FINALE).map((s) => `${clean}: ${s}`));
-  else if (mode === 'reboot') opts.push(`${clean} Reborn`, `The New ${clean.replace(/^The /, '')}`, `${clean}: Rebirth`, `${clean} Again`, `${clean}: From the Top`, `${clean}: Made New`);
-  else if (mode === 'spinoff') opts.push(`${lead}: ${article(clean.replace(/^(The|A|An) /, ''))} Story`, `${lead} Alone`, `The Ballad of ${lead}`, `Meanwhile, ${lead}`, `${lead} Goes First`);
-  else if (mode === 'crossover') opts.push(`${clean}: Collision`, `${clean}: United`, `${clean}: Worlds Apart`);
-  else opts.push(`Tales of ${clean.replace(/^(The|A|An) /, '')}`, `${clean}: Another Story`, `${clean}: Elsewhere`);
+    if (count < 10 && counts) opts.push(`${clean} ${count + 1}`, `${clean} ${ROMAN[Math.min(10, count + 1)]}`);
+    if (place) opts.push(`Return to ${clean.replace(/^The /, 'the ')}`, `Back to ${clean.replace(/^The /, 'the ')}`);
+    else if (noun && count < 4) opts.push(`Another ${noun}`, `The Next ${noun}`, `The ${noun} Returns`);
+    if (clean === lead) opts.push(`${lead} Returns`, `The Return of ${lead}`, `${lead} Rides Again`);
+    opts.push(...(light ? LIGHT_SEQUEL : quiet ? QUIET_SEQUEL : SEQUEL).map((s) => `${clean}: ${s}`));
+  } else if (mode === 'prequel') opts.push(...(noun ? [`The First ${noun}`, `Before the ${noun}`] : []), ...(light ? LIGHT_PREQUEL : PREQUEL).map((s) => `${clean}: ${s}`));
+  else if (mode === 'finale') opts.push(...(noun ? [`The Last ${noun}`] : []), ...(light ? LIGHT_FINALE : FINALE).map((s) => `${clean}: ${s}`));
+  else if (mode === 'reboot') opts.push(...(noun ? [`The New ${noun}`] : []), `${clean} Returns`, `${clean}: Rebirth`, `${clean}: A New Beginning`, `${clean}: Reborn`, `${clean}: Year One`);
+  else if (mode === 'spinoff') opts.push(...(noun ? [`${lead}: ${article(noun)} Story`] : []), `${lead}`, `${lead}: Alone`, `The Ballad of ${lead}`, `Being ${lead}`, `${lead}'s Way`.replace("'", '\u2019'));
+  else if (mode === 'crossover') opts.push(`${clean}: Collision`, `${clean}: United`, `${clean}: Worlds Apart`, `${clean}: Alliance`, `${clean}: Showdown`, `${clean} vs. the World`);
+  else opts.push(`${clean} Stories`, `${clean}: Another Story`, `${clean}: Untold`, `${clean}: Elsewhere`);
   const free = opts.filter((o) => !used[o]);
-  let title = free.length ? (mode === 'sequel' && count < 5 && rng.chance(0.45) ? free[0]! : rng.pick(free)) : `${clean} ${count + 1}`;
+  let title = free.length ? (mode === 'sequel' && counts && count < 5 && rng.chance(0.4) ? free[0]! : rng.pick(free)) : `${clean} ${count + 1}`;
   let n = count + 1;
   while (used[title]) title = `${clean} ${++n}`;
   used[title] = 1;

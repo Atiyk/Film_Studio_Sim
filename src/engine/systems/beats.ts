@@ -1,4 +1,6 @@
 import { filmCost, isPublic, news, spend, spendable } from '../core';
+import { A_GENRE_FILM } from '../config/genres';
+import { line } from '../config/lines';
 import { clamp } from '../rng';
 import type { Beat, Deal, Film, GameState } from '../types';
 import { addBuzz } from './buzz';
@@ -61,7 +63,7 @@ export function runBeat(s: GameState, f: Film, beat: Beat, payer?: Deal): void {
   const known = castFame(f, s.talent) / 100 + (fr ? fr.awareness / 160 : 0);
   if (beat === 'announcement') {
     lift(0.004 + known * 0.022);
-    if (st.isPlayer || known > 0.55) news(s, { kind: 'release', text: `${st.name} announces ${f.title}${fr ? `, the next ${fr.name} film` : ''}.`, filmId: f.id, studioId: st.id, weight: 1 });
+    if (st.isPlayer || known > 0.55) news(s, { kind: 'release', text: announced(s, f), filmId: f.id, studioId: st.id, weight: 1 });
   } else if (beat === 'trailer') {
     const pull = trailerPull(f);
     lift(0.01 + known * 0.03 + Math.max(0, pull) * 0.06);
@@ -71,6 +73,18 @@ export function runBeat(s: GameState, f: Film, beat: Beat, payer?: Deal): void {
   } else if (beat === 'final') {
     addBuzz(f, 0.06);
   }
+}
+/** What an announcement leads with: the series, a face people know, the person directing, or the kind of film it is. */
+function announced(s: GameState, f: Film): string {
+  const base = { film: f.title, studio: s.studios[f.studioId]!.name };
+  const fr = f.franchiseId !== null ? s.franchises[f.franchiseId] : undefined;
+  if (fr && fr.films.length > 1 && fr.name !== f.title) return line(s, 'announceSeries', f.id, { ...base, name: fr.name });
+  const cast = f.characters.filter((c) => c.importance === 'lead' && c.actorId !== null).map((c) => s.talent[c.actorId!]!).filter(Boolean).sort((a, b) => b.fame - a.fame);
+  const kind = A_GENRE_FILM[f.genre];
+  if (cast[0] && cast[0].fame >= 45) return line(s, cast[1] && cast[1].fame >= 40 ? 'announcePair' : 'announceStar', f.id, { ...base, kind, name: cast[0].name, other: cast[1]?.name ?? '' });
+  const boss = f.directorId !== null ? s.talent[f.directorId] : undefined;
+  if (boss && boss.reputation >= 55) return line(s, 'announceDirector', f.id, { ...base, kind, name: boss.name });
+  return line(s, 'announce', f.id, { ...base, kind });
 }
 /** Rivals, distributors and delegated films work through the same moments at the same prices, without being asked. */
 export function autoBeats(s: GameState, f: Film): void {

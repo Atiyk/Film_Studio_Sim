@@ -159,7 +159,7 @@ const mine = (c: Pick<Concept, 'own'>, key: string) => c.own.includes(key);
 export function restory(rng: Rng, c: Told, used: Record<string, 1>, force = false): Story {
   const idea = rollSeed(rng, c.theme, c.idea);
   const keep = mine(c, 'title') || !!c.mode;
-  const title = keep ? c.title : movieTitle(rng, { genre: c.genre, theme: c.theme, seed: idea, lead: leadOf(c.characters)?.name }, used);
+  const title = keep ? c.title : movieTitle(rng, { genre: c.genre, theme: c.theme, seed: idea, lead: leadOf(c.characters)?.name, partner: partnerOf(c.characters) }, used);
   const told = !force && mine(c, 'synopsis');
   return { idea: told && keep ? null : idea, title, synopsis: told ? c.synopsis : synopsis(rng, { ...c, seed: idea }) };
 }
@@ -183,6 +183,8 @@ export function newFaces<T extends Pick<Concept, 'theme' | 'synopsis' | 'charact
   const next = castFromStructure(state, rng, c.structure, c.theme, c.characters.filter((x) => x.originId !== null || x.actorId !== null));
   return { structure: c.structure, ...next, synopsis: relink(c.synopsis, c.characters, next.characters) };
 }
+/** The other half of a story about two people. */
+const partnerOf = (people: readonly Character[]) => people.find((c) => ['love', 'coprotagonist', 'bestfriend'].includes(c.archetype) && c.id !== leadOf(people)?.id)?.name;
 export function generateConcept(state: GameState, rng: Rng, prefs: ConceptPrefs = {}): Concept {
   const genre = prefs.genre ?? rng.pick(GENRES);
   const genre2 = prefs.genre2 !== undefined ? prefs.genre2 : prefs.blend && SECOND[genre].length && rng.chance(0.4) ? rng.pick(SECOND[genre]) : null;
@@ -204,7 +206,7 @@ export function generateConcept(state: GameState, rng: Rng, prefs: ConceptPrefs 
     if (doomed.length && rng.chance(0.6)) rng.pick(doomed).fate = 'dies';
   }
   return {
-    title: prefs.title ?? movieTitle(rng, { genre, theme, seed: idea!, lead: leadOf(characters)?.name }, state.usedTitles),
+    title: prefs.title ?? movieTitle(rng, { genre, theme, seed: idea!, lead: leadOf(characters)?.name, partner: partnerOf(characters), big: scope === 'epic' }, state.usedTitles),
     synopsis: prefs.synopsis ?? synopsis(rng, { genre, theme, structure, characters, seed: idea!, mode: prefs.mode ?? null }),
     genre,
     genre2,

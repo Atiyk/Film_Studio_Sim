@@ -71,7 +71,6 @@ export function stepResponse(s: GameState, running: Film[]): void {
     const liked = clamp((aud - R.loved) / 1.1, 0, 2);
     const sour = clamp((R.sourAt - aud) / 1.2, 0, 2);
     const loudest = Math.max(...rel.swell);
-    const lowest = Math.min(...rel.swell);
     for (let r = 0; r < REGIONS.length; r++) {
       const was = rel.swell[r]!;
       const age = s.week - (rel.joined[r] ?? rel.week);
@@ -95,24 +94,35 @@ export function stepResponse(s: GameState, running: Film[]): void {
       }
       rel.swell[r] = r3(clamp(now, -1, R.most));
     }
-    report(s, f, loudest, lowest);
+    report(s, f);
   }
 }
-/** Tells the trade when the public has made up its mind about a film, once each way it can go. Never on opening week: nobody knows yet. */
-function report(s: GameState, f: Film, was: number, low: number): void {
-  const n = f.release!.weeks.length;
-  const now = Math.max(...f.release!.swell);
-  const total = sum(f.gross);
+const TOLD = { grows: 1, phenomenon: 2, collapses: 4 } as const;
+/**
+ * Tells the trade when the public has made up its mind about a film, once each way it can go. Where most of the tickets are sold decides
+ * which way that is. Never on opening week: nobody knows yet.
+ */
+function report(s: GameState, f: Film): void {
+  const rel = f.release!;
+  const n = rel.weeks.length;
   if (n < 3) return;
-  const say = (key: 'grows' | 'phenomenon' | 'collapses', kind: 'hit' | 'flop', weight: 2 | 3) => {
-    const text = line(s, key, f.id, { film: f.title, money: money(total), first: money(sum(f.release!.weeks[0]!.gross)), n });
+  const last = rel.weeks[n - 1]!.gross;
+  const now = sum(rel.swell.map((x, r) => x * last[r]!)) / Math.max(1, sum(last));
+  const top = Math.max(...rel.swell);
+  const total = sum(f.gross);
+  const mine = f.studioId === s.playerId;
+  const told = rel.told ?? 0;
+  const say = (key: keyof typeof TOLD, kind: 'hit' | 'flop', weight: 2 | 3) => {
+    rel.told = told | TOLD[key];
+    const text = line(s, key, f.id, { film: f.title, money: money(total), first: money(sum(rel.weeks[0]!.gross)), n });
     news(s, { kind, text, filmId: f.id, studioId: f.studioId, weight });
     f.incidents.push({ week: s.week, text, good: kind === 'hit' });
   };
-  const mine = f.studioId === s.playerId;
-  if (was < 1 && now >= 1 && total > 25e6) say('phenomenon', 'hit', 3);
-  else if (was < 0.45 && now >= 0.45 && now < 1 && total > 4e6) say('grows', 'hit', mine || total > 60e6 ? 3 : 2);
-  else if (low > -0.6 && Math.min(...f.release!.swell) <= -0.6 && (filmCost(f) > 60e6 || mine)) say('collapses', 'flop', filmCost(f) > 100e6 || mine ? 3 : 2);
+  // A small film can be a phenomenon too, but only by leaving its own size far behind.
+  const huge = total > 400e6 || (total > 60e6 && total > filmCost(f) * 9);
+  if (!(told & 6) && top >= 0.9 && now >= 0.6 && huge) say('phenomenon', 'hit', 3);
+  else if (!told && now >= 0.4 && total > 4e6) say('grows', 'hit', mine || total > 60e6 ? 3 : 2);
+  else if (!(told & 6) && now <= -0.5 && (filmCost(f) > 60e6 || mine)) say('collapses', 'flop', filmCost(f) > 100e6 || mine ? 3 : 2);
 }
 /** Says so when a film passes everything released before it. Nothing is a record until there is a history to beat. */
 export function recordNews(s: GameState, running: Film[]): void {

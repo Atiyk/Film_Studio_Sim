@@ -1,6 +1,6 @@
 import { line } from '../config/lines';
 import { BAL } from '../config/balance';
-import { GENRE_DEFS, GENRES, NG } from '../config/genres';
+import { GENRE_FILMS, GENRES, NG } from '../config/genres';
 import { NR, REGIONS, type RegionVec } from '../config/regions';
 import { TRAIT_IDS, type Trait } from '../config/story';
 import { ageOf, bumpRel, news, newId, rngFor, sum } from '../core';
@@ -50,7 +50,7 @@ export function makeTalent(s: GameState, rng: Rng, kind: TalentKind, opts: { age
   const t: Talent = {
     id: newId(s),
     kind,
-    name: personName(rng, gender, s.usedNames),
+    name: personName(rng, gender, s.usedNames, homeRegion.id),
     gender,
     born: s.week - age * 52 - rng.int(0, 51),
     debut: s.week - Math.round(career * 52),
@@ -210,7 +210,7 @@ function turningPoint(s: GameState, film: Film, t: Talent, weight: number, perf:
     // A kind of film nobody had thought of them for. What they were good at before is untouched.
     t.prof[g] = r1(clamp(t.prof[g]! + rng.range(7, 15), 5, 92));
     t.assoc[g] = r1(clamp(t.assoc[g]! + 12 + seen * 14, 0, 95));
-    const kind = GENRE_DEFS[film.genre].label.toLowerCase();
+    const kind = GENRE_FILMS[film.genre];
     logTalent(s, t, `Found a new side of themselves in ${kind} with ${film.title}.`, { kind: 'genre', filmId: film.id });
     if (mine || t.fame > 38) news(s, { kind: 'career', text: line(s, 'newGenre', t.id, { name: t.name, film: film.title, kind }), filmId: film.id, talentId: t.id, weight: mine ? 2 : 1 });
   }

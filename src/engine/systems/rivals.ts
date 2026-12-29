@@ -90,8 +90,10 @@ function announceStance(s: GameState, st: Studio, was: Stance): void {
   const to = st.ai!.stance;
   if (to === 'steady' && was !== 'rebuilding') return;
   if (to === 'trimming' && !big) return;
-  const text = to === 'rebuilding' ? `${st.name} is starting over with fewer, smaller films.` : to === 'expanding' ? `${st.name} is planning more films after a long good run, and bigger ones.` : to === 'growing' ? (was === 'rebuilding' || was === 'trimming' ? `${st.name} is making more films again.` : `${st.name} is adding to its slate.`) : to === 'steady' ? `${st.name} is back to its usual slate.` : `${st.name} is cutting back after a weak few years.`;
+  const text = to === 'rebuilding' ? `${st.name} is starting over with fewer, smaller films.` : to === 'expanding' ? `${st.name} is planning more films after a long good run, and bigger ones.` : to === 'growing' ? `${st.name} is making more films again.` : to === 'steady' ? `${st.name} is back to its usual slate.` : `${st.name} is cutting back after a weak few years.`;
   if (up.includes(to) && up.includes(was)) return;
+  // One company growing a little is not a story.
+  if (to === 'growing' && was === 'steady') return;
   news(s, { kind: 'studio', text, studioId: st.id, weight: big ? 2 : 1 });
 }
 const r3 = (x: number) => Math.round(x * 1000) / 1000;

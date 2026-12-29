@@ -5,7 +5,7 @@
  */
 import { comboDemand, GENRE_DEMAND, THEME_DEMAND, themeRegion } from '../config/demand';
 import { RESEARCH } from '../config/departments';
-import { type Genre, GENRES } from '../config/genres';
+import { type Genre, GENRES, GENRE_FILMS } from '../config/genres';
 import { REGIONS } from '../config/regions';
 import { GENRE_THEMES, THEME_DEFS, THEME_IDS, themeIndex } from '../config/themes';
 import { activeFilms, isPublic, sum } from '../core';
@@ -92,13 +92,12 @@ export const comparable = (s: GameState, genre: Genre | null, theme: string | nu
 const ADJ: Record<string, string> = { romance: 'romantic', comingofage: 'coming-of-age', holiday: 'holiday', summer: 'summer', christmas: 'Christmas', dystopia: 'dystopian' };
 /** Subjects that do not sit in front of a noun. */
 const ABOUT: Record<string, string> = { animals: 'animals', ambition: 'ambition', friendship: 'friendship', redemption: 'redemption', rebellion: 'rebellion', exploration: 'exploration', mythology: 'myths', music: 'music', marriage: 'marriage', mob: 'organized crime', survival: 'survival', dance: 'dance' };
-const PLURAL: Record<Genre, string> = { drama: 'dramas', comedy: 'comedies', action: 'action films', scifi: 'science fiction films', thriller: 'thrillers', horror: 'horror films', musical: 'musicals', documentary: 'documentaries' };
 const themeWord = (theme: string) => ADJ[theme] ?? THEME_DEFS[theme]!.label.toLowerCase();
 /** "romantic comedies", "heist thrillers", "war films". */
 export const kindName = (genre: Genre | null, theme: string | null): string => {
   if (!genre) return !theme ? 'films' : ABOUT[theme] ? `films about ${ABOUT[theme]}` : `${themeWord(theme)} films`;
-  if (!theme) return PLURAL[genre];
-  return ABOUT[theme] ? `${PLURAL[genre]} about ${ABOUT[theme]}` : `${themeWord(theme)} ${PLURAL[genre]}`;
+  if (!theme) return GENRE_FILMS[genre];
+  return ABOUT[theme] ? `${GENRE_FILMS[genre]} about ${ABOUT[theme]}` : `${themeWord(theme)} ${GENRE_FILMS[genre]}`;
 };
 /**
  * The closest question the team can answer about one film: the pairing if anyone has studied pairings, otherwise the genre alone,

@@ -95,7 +95,7 @@ function FilmMenu({ f }: { f: Film }) {
   const can = !isOut(f) && f.stage !== 'shelved' && !f.deals.length;
   return (
     <>
-      {canFound(s, f) && <Button small kind="primary" onClick={() => setAsk('series')}>Create a sequel</Button>}
+      {canFound(s, f) && <Button small onClick={() => setAsk('series')}>Create a sequel</Button>}
       {f.franchiseId !== null && <LinkButton small to={href('series', f.franchiseId)}>Franchise</LinkButton>}
       {developing && <Button small onClick={() => setAsk('sell')}>Sell project</Button>}
       {can && <button type="button" className="iconbtn" aria-label="Abandon this film" title="Abandon this film" onClick={() => setAsk('abandon')}><Icon name="trash" size={18} /></button>}

@@ -244,6 +244,11 @@ function distName(s: GameState, f: Film): string {
   const maker = s.studios[f.studioId]!;
   return key === f.studioId || key === maker.distributorId ? maker.name : `${maker.name}, through ${s.distributors[key]?.name ?? 'a distributor'}`;
 }
+function KnownAs({ st }: { st: Studio }) {
+  const { s } = useGame();
+  const { main, second } = identityOf(s, st);
+  return main ? <>{main}{second && <span className="small dim">, {second.toLowerCase()}</span>}</> : <span className="dimmer">{st.isPlayer ? 'Not known yet' : 'Independent'}</span>;
+}
 function Studios() {
   const { s } = useGame();
   const now = yearOf(s, s.week);
@@ -258,7 +263,7 @@ function Studios() {
       <div className="panel">
         <Table label="Studios" rows={open} sort="g" id={(x) => x.id} me={(x) => x.isPlayer} go={(x) => (x.isPlayer ? href('studio') : href('rival', x.id))} columns={[
           { id: 'n', label: 'Studio', left: true, main: true, show: (x) => <span className="row"><Mark st={x} size={26} /><span className="strong"><StudioLink st={x} /></span></span> },
-          { id: 'k', label: 'Known as', left: true, hide: true, show: (x) => identityOf(s, x).main ?? <span className="dimmer">{x.isPlayer ? 'Unknown' : 'Independent'}</span> },
+          { id: 'k', label: 'Known as', left: true, hide: true, show: (x) => <KnownAs st={x} /> },
           { id: 'g', label: year ? `Gross, ${yearText(year.year)}` : 'Gross', key: g, show: (x) => (g(x) ? usd(g(x)) : '') },
           { id: 'c', label: 'Commercial', key: (x) => x.commercial, show: (x) => Math.round(x.commercial) }, { id: 'r', label: 'Films, past year', hide: true, key: (x) => count.get(x.id) ?? 0, show: (x) => count.get(x.id) ?? '-' }, { id: 'p', label: 'Prestige', key: (x) => x.prestige, show: (x) => Math.round(x.prestige) }, { id: 'f', label: 'Founded', hide: true, key: (x) => x.founded, show: (x) => yearAt(s, x.founded) },
         ]} />

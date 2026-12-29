@@ -73,6 +73,6 @@ export function lessons(s: GameState): Lesson[] {
     { id: 'date', title: 'Set the date and the campaign', done: at >= 7 || (!!f?.digitalOnly), to: go('release'), at: [{ mark: 'confirm' }, { mark: 'date' }], say: 'Look for a week that suits the film with nothing like it nearby. If you release it yourself, plan a campaign and book theatres too. Then confirm.' },
     { id: 'open', title: 'Opening day', done: out, to: go('release'), at: [next], say: `Tickets go on sale on the date you set. ${move}` },
     { id: 'results', title: 'See how it went', read: true, done: seen('results') || (!!f?.digitalOnly && at >= 9), to: go('results'), at: [{ mark: 'results' }], say: 'The opening shows how well it was sold. The weeks after show whether people liked it. Some films take weeks to find their crowd.' },
-    { id: 'money', title: 'Follow the money', read: true, done: seen('money'), to: go('money'), at: [{ mark: 'pnl' }], say: 'Box office is what tickets took. This page is what reached you, after theatres, fees and investors. Home income keeps arriving for years.' },
+    { id: 'money', title: 'Follow the money', read: true, done: seen('money'), to: go('money'), at: [{ mark: 'pnl' }], say: f?.digitalOnly ? 'This page is what the film cost and what the service paid. The rights come back to you when the license ends.' : 'Box office is what tickets took. This page is what reached you, after theatres, fees and investors. Home income keeps arriving for years.' },
   ];
 }

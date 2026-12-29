@@ -24,8 +24,9 @@ export function TourOffer() {
 const find = (l: Lesson | undefined) => {
   if (!l) return null;
   for (const a of l.at) {
-    const el = document.querySelector<HTMLElement>(`[data-tour="${a.mark}"]`);
-    if (el && el.offsetParent !== null) return { el, say: a.say ?? l.say, mark: a.mark };
+    // Some controls exist twice, for wide and narrow screens. Only one of them is showing.
+    const el = [...document.querySelectorAll<HTMLElement>(`[data-tour="${a.mark}"]`)].find((x) => x.offsetParent !== null);
+    if (el) return { el, say: a.say ?? l.say, mark: a.mark };
   }
   return null;
 };

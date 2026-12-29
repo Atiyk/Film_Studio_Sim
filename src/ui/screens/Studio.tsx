@@ -103,7 +103,8 @@ function Overview() {
 function Known() {
   const { s } = useGame();
   const x = identityOf(s, player(s));
-  return <p className="small dim clip">{x.main ? `${x.main}${x.second ? `, ${x.second.toLowerCase()}` : ''}. ${x.reach}` : x.films ? `${x.reach}. ${plural(x.films, 'film')} so far` : 'A new name nobody knows yet'}</p>;
+  const reach = x.reach === 'Unknown' ? 'Not widely known yet' : x.reach;
+  return <p className="small dim clip">{x.main ? `${x.main}${x.second ? `, ${x.second.toLowerCase()}` : ''}. ${reach}` : x.films ? `${reach}. ${plural(x.films, 'film')} so far` : 'A new name nobody knows yet'}</p>;
 }
 const VIEWS = { all: 'Everything', mine: 'Needs you' } as const;
 /** Every film in work: where it is, how far along, and what happens next. What waits for the player comes first. */
