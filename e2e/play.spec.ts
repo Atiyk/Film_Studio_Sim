@@ -93,6 +93,7 @@ test('A: a first romantic comedy, from a blank page to the analysis, saved and r
     if (await g.button('Pick a date').count()) await pickDate(g, 'Pick a date', 9);
     // Anything unsold can still be opened at home by hand.
     if (!(await g.main.getByText('Signed deals').count())) {
+      await g.button('Limited').click();
       await g.button('North America').click();
       await g.button(/^Plan it myself from/).click();
       await g.button(/^Ask circuits/).click();
@@ -343,7 +344,7 @@ test('E: the industry moves on: fast-forward, awards, records, rivals and changi
 
 test('second route: delegated casting, a negotiated distribution deal, and a full theatrical run', async ({ page }) => {
   const g = new Game(page);
-  await g.rich('hotel', 'Harbor Nine');
+  await g.rich('mike', 'Harbor Nine');
   await g.concept('Thriller', 'Quiet Arrangements', 'Moderate');
   await g.button('Add to the slate').click();
   await g.sign(g.button('Find a writer').first());
