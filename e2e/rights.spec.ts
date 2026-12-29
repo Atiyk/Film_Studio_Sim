@@ -45,9 +45,12 @@ test('a franchise shows where it stands, a lead signs for two more, and a spin-o
   const g = new Game(page);
   await g.import(s);
   await g.open(`film/${f.id}`);
-  await g.button('Start a franchise').click();
+  await g.button('Create a sequel').click();
   await g.dialog.getByRole('button', { name: /Start/ }).last().click();
-  for (const x of ['Awareness', 'Loyalty', 'Anticipation', 'Fatigue']) await expect(g.main).toContainText(x);
+  await expect(page).toHaveURL(/new\//);
+  await g.open('library/series');
+  await page.getByRole('link', { name: /Lantern House/ }).first().click();
+  for (const x of ['The next film', 'Audience', 'Steady interest', 'Roadmap']) await expect(g.main).toContainText(x);
   const series = page.url().split('#/')[1]!;
 
   await g.open(`person/${star.id}`);

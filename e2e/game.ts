@@ -53,9 +53,16 @@ export class Game {
   }
   /** Opens a save made by the engine, the same way a player imports a file. */
   async import(s: GameState) {
+    // Stories that start in the middle are not about the tutorial.
+    if (s.settings.tour.state === 'offer') s.settings.tour.state = 'off';
     await this.page.goto('/');
     await this.page.locator('input[type=file]').setInputFiles({ name: 'story.studio', mimeType: 'application/octet-stream', buffer: Buffer.from(await encode(s)) });
     await expect(this.button('Next week').first()).toBeVisible({ timeout: 30_000 });
+    // A film the engine has already opened gets its opening shown first.
+    if (s.openings.length) {
+      await expect(this.dialog).toBeVisible();
+      await this.clear();
+    }
   }
   /** Two frames, so React has rendered whatever just changed. */
   settled = () => this.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));

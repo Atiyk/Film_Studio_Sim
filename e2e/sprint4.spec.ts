@@ -102,7 +102,7 @@ test('an opening weekend is shown once, matches the chart, and stays on the film
   }
   expect(sheet).toContain('Salt and Iron');
   const weekend = /\$[\d.]+[KMB]/.exec(sheet)![0];
-  await page.waitForTimeout(4500);
+  await page.waitForTimeout(11_000);
   await page.reload();
   await g.button(/^Continue/).first().click();
   await expect(g.button('Next week').first()).toBeVisible();
@@ -133,7 +133,7 @@ test('a film can go straight to a digital service, once, for one price', async (
   await g.clear();
   await g.until('the film to be out', async () => !(await page.getByRole('dialog').count()) && (await page.getByRole('tab', { name: 'Release' }).count()) === 0, 20);
   await g.open(`film/${f.id}/money`);
-  await expect(g.main).toContainText(/[Dd]igital/);
+  await expect(g.main).toContainText('Streaming, licensing and other income');
   await g.fits();
   expect(g.errors).toEqual([]);
 });

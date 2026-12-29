@@ -7,14 +7,14 @@ test('market research speaks in words, never in money', async ({ page }) => {
   await g.found('words');
   for (const x of ['industry/market', 'industry/market/horror-supernatural', 'industry/market/comedy-romance']) {
     await g.open(x);
-    await expect(g.main).toContainText(/Demand|Opportunity/);
+    await expect(g.main).toContainText('Demand', { ignoreCase: true });
     expect(await g.text()).not.toMatch(/\$\d|\bROI\b|\d%/);
     await g.fits();
   }
   await g.open('new');
   await g.button('Horror').click();
   await page.getByLabel('Theme', { exact: true }).selectOption({ label: 'Supernatural' });
-  await expect(g.main).toContainText('Competition');
+  await expect(g.main).toContainText('What audiences want');
   expect((await g.text()).replace(/^.*Cash.*$/m, '')).not.toMatch(/\$\d/);
   expect(g.errors).toEqual([]);
 });
