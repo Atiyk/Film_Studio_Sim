@@ -31,19 +31,19 @@ No player, final economy. Invariants hold in all 40 runs. Each pair compares ver
 | | 8 years, 0.5 | 0.6 | 20 years, 0.5 | 0.6 | 30 years, 0.5 | 0.6 |
 | --- | --- | --- | --- | --- | --- | --- |
 | Seeds | 32 | 32 | 4 | 4 | 4 | 4 |
-| Domestic box office, mean, $B | 12.8 | 12.2 | 13.4 | 12.9 | 13.5 | PENDING |
-| Worldwide, low / mean / high, $B | 27.7 / 32.5 / 36.5 | 26.0 / 31.2 / 35.7 | 28.4 / 34.1 / 36.4 | 27.3 / 32.9 / 36.8 | 28.4 / 34.5 / 37.2 | PENDING |
-| Films a year | 142 to 193 | 145 to 197 | 136 to 198 | 147 to 196 | 132 to 198 | PENDING |
-| Median return on a film | -6% | -2% | 4% | 4% | 1% | PENDING |
-| Hits / losses | 18% / 53% | 19% / 51% | 19% / 48% | 19% / 48% | 18% / 50% | PENDING |
-| Median run, multiple, second-week drop | 12 weeks, 4.36, 45% | 12 weeks, 4.23, 44% | 13 weeks, 4.10, 48% | 12 weeks, 4.00, 48% | 12 weeks, 3.93, 50% | PENDING |
-| Critics, audience, mean / spread | 58 / 20, 6.87 / 0.90 | 60 / 19, 6.94 / 0.88 | 60 / 19, 6.97 / 0.88 | 61 / 19, 7.02 / 0.85 | 58 / 19, 6.91 / 0.90 | PENDING |
-| Studios open / closed | 21 / 0 | 21 / 0 | 21 / 0 | 21 / 0 | 21 / 0 | PENDING |
-| Series running | 54 | 56 | 107 | 106 | 143 | PENDING |
-| Screens in use | 85% | 80% | 82% | 81% | 81% | PENDING |
-| Films straight to digital | 36% | 37% | 43% | 45% | 43% | PENDING |
-| Average acting skill | 57.6 | 58.5 | 58.1 | 59.1 | 57.6 | PENDING |
-| Craft, first / middle / last year | 66.0 / 68.8 / 69.3 | 66.3 / 69.7 / 70.2 | 65.8 / 70.0 / 70.5 | 66.5 / 71.1 / 70.8 | 65.8 / 70.4 / 70.1 | PENDING |
+| Domestic box office, mean, $B | 12.8 | 12.2 | 13.4 | 12.9 | 13.5 | 13.2 |
+| Worldwide, low / mean / high, $B | 27.1 / 32.4 / 36.6 | 26.0 / 31.2 / 35.7 | 28.4 / 34.1 / 36.4 | 27.3 / 32.9 / 36.8 | 28.4 / 34.5 / 37.2 | 27.3 / 33.6 / 36.8 |
+| Films a year | 140 to 190 | 145 to 197 | 136 to 198 | 147 to 196 | 132 to 198 | 147 to 196 |
+| Median return on a film | -6% | -2% | 4% | 4% | 1% | 4% |
+| Hits / losses | 18% / 53% | 19% / 51% | 19% / 48% | 19% / 48% | 18% / 50% | 18% / 48% |
+| Median run, multiple, second-week drop | 12 weeks, 4.32, 45% | 12 weeks, 4.23, 44% | 13 weeks, 4.10, 48% | 12 weeks, 4.00, 48% | 12 weeks, 3.93, 50% | 12 weeks, 3.90, 49% |
+| Critics, audience, mean / spread | 58 / 20, 6.88 / 0.90 | 60 / 19, 6.94 / 0.88 | 60 / 19, 6.97 / 0.88 | 61 / 19, 7.02 / 0.85 | 58 / 19, 6.91 / 0.90 | 60 / 19, 7.01 / 0.87 |
+| Studios open / closed | 21 / 0 | 21 / 0 | 21 / 0 | 21 / 0 | 21 / 0 | 21 / 0 |
+| Series running | 58 | 56 | 107 | 106 | 143 | 134 |
+| Screens in use | 85% | 80% | 82% | 81% | 81% | 79% |
+| Films straight to digital | 36% | 37% | 43% | 45% | 43% | 46% |
+| Average acting skill | 57.6 | 58.5 | 58.1 | 59.1 | 57.6 | 58.9 |
+| Craft, first / middle / last year | 65.9 / 68.7 / 69.3 | 66.3 / 69.7 / 70.2 | 65.8 / 70.0 / 70.5 | 66.5 / 71.1 / 70.8 | 65.8 / 70.4 / 70.1 | 66.5 / 71.1 / 70.8 |
 
 Craft settles by year ten and does not climb after it. The industry is about the same size as in 0.5 and as steady.
 
@@ -53,15 +53,15 @@ Commands: `npm run sim -- --years 8 --runs 32 --from 1100`, then `--years 20` an
 
 | Company | Expected | First year | 8 years, 0.5 | 8 years | Lowest and highest seed | 20 years | 30 years | Films a year |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Crownlight Entertainment | 26.0% | 26.3% | 26.7% | 25.5% | 21.9 to 30.0% | 25.9% | PENDING | 20.2 |
-| Atlas Motion Pictures | 20.0% | 15.2% | 20.4% | 20.7% | 15.2 to 24.5% | 20.4% | PENDING | 22.8 |
-| Meridian Entertainment | 11.4% | 10.7% | 11.5% | 11.4% | 8.3 to 14.7% | 10.4% | PENDING | 7.8 |
-| Redwood Studios | 10.4% | 11.5% | 12.7% | 11.1% | 7.2 to 13.2% | 10.8% | PENDING | 16.4 |
-| Stillwater Pictures | 7.0% | 8.5% | 7.7% | 8.3% | 5.3 to 11.1% | 9.1% | PENDING | 15.8 |
-| Summit Crest Pictures | 6.7% | 3.6% | 5.9% | 6.0% | 3.9 to 8.0% | 5.0% | PENDING | 10.0 |
-| Silvergate Entertainment | 5.7% | 11.6% | 6.6% | 7.0% | 4.8 to 9.6% | 7.9% | PENDING | 11.8 |
-| Horizon Pictures | 3.9% | 3.9% | 2.9% | 3.5% | 1.8 to 5.3% | 3.2% | PENDING | 12.0 |
-| Other companies | 9.0% | 8.7% | 5.7% | 6.5% | 4.5 to 8.2% | 7.4% | PENDING | 45.2 |
+| Crownlight Entertainment | 26.0% | 26.3% | 27.0% | 25.5% | 21.9 to 30.0% | 25.9% | 25.4% | 20.2 |
+| Atlas Motion Pictures | 20.0% | 15.2% | 20.3% | 20.7% | 15.2 to 24.5% | 20.4% | 20.6% | 22.8 |
+| Meridian Entertainment | 11.4% | 10.7% | 11.8% | 11.4% | 8.3 to 14.7% | 10.4% | 9.9% | 7.8 |
+| Redwood Studios | 10.4% | 11.5% | 12.3% | 11.1% | 7.2 to 13.2% | 10.8% | 11.2% | 16.4 |
+| Stillwater Pictures | 7.0% | 8.5% | 7.6% | 8.3% | 5.3 to 11.1% | 9.1% | 9.2% | 15.8 |
+| Summit Crest Pictures | 6.7% | 3.6% | 6.1% | 6.0% | 3.9 to 8.0% | 5.0% | 5.1% | 10.0 |
+| Silvergate Entertainment | 5.7% | 11.6% | 6.2% | 7.0% | 4.8 to 9.6% | 7.9% | 7.6% | 11.8 |
+| Horizon Pictures | 3.9% | 3.9% | 3.0% | 3.5% | 1.8 to 5.3% | 3.2% | 3.3% | 12.0 |
+| Other companies | 9.0% | 8.7% | 5.8% | 6.5% | 4.5 to 8.2% | 7.4% | 7.8% | 45.2 |
 
 The first year follows the films already in the works, which are the same for everybody. That is why Silvergate starts high and Atlas low.
 
@@ -71,14 +71,14 @@ Share of domestic gross, and the median return on a film.
 
 | Genre | Reference | 8 years, 0.5 | 8 years | 20 years | 30 years | Median return, 0.5 | 0.6 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Drama | 9% | 10.8% | 12.5% | 12.5% | PENDING | -14% | -4% |
-| Comedy | 12% | 13.3% | 13.7% | 15.0% | PENDING | -11% | -5% |
-| Action | 35% | 28.4% | 29.2% | 29.9% | PENDING | 0% | 2% |
-| Science fiction | 15% | 15.7% | 15.2% | 14.9% | PENDING | 8% | 7% |
-| Thriller | 7% | 8.0% | 8.5% | 7.4% | PENDING | -22% | -9% |
-| Horror | 13% | 12.8% | 11.6% | 13.8% | PENDING | 8% | 7% |
-| Musical | 8% | 10.7% | 9.0% | 6.1% | PENDING | 11% | 19% |
-| Documentary | 1% | 0.3% | 0.4% | 0.3% | PENDING | 7% | 32% |
+| Drama | 9% | 10.6% | 12.5% | 12.5% | 12.4% | -15% | -4% |
+| Comedy | 12% | 13.9% | 13.7% | 15.0% | 15.6% | -11% | -5% |
+| Action | 35% | 28.6% | 29.2% | 29.9% | 28.4% | 2% | 2% |
+| Science fiction | 15% | 15.9% | 15.2% | 14.9% | 15.4% | 7% | 7% |
+| Thriller | 7% | 8.3% | 8.5% | 7.4% | 7.7% | -24% | -9% |
+| Horror | 13% | 12.5% | 11.6% | 13.8% | 14.1% | 12% | 7% |
+| Musical | 8% | 9.8% | 9.0% | 6.1% | 6.1% | 13% | 19% |
+| Documentary | 1% | 0.3% | 0.4% | 0.3% | 0.3% | 20% | 32% |
 
 Percentiles by budget, execution and kind of film, and what falls short, are in [BALANCE.md](BALANCE.md).
 
@@ -92,16 +92,16 @@ In nine automated careers, news about a rival's date near one of the player's fi
 
 ## Size and speed
 
-One world on the development machine, with the whole test suite running beside it, so these are on the slow side.
+One world on the development machine, with a lint and type check running beside the new code.
 
-| | 10 years | 20 years | 30 years |
-| --- | --- | --- | --- |
-| One week, median / slowest | 62 / 165 ms | 74 / 215 ms | 77 / 237 ms |
-| State as text | 16.3 MB | 28.7 MB | 41.0 MB |
-| Saved file | 3.8 MB | 6.6 MB | 9.4 MB |
-| Packing / opening a save | 0.6 / 0.5 s | 1.0 / 0.7 s | 1.4 / 1.1 s |
+| | 10 years, 0.5 | 10 years, 0.6 | 20 years, 0.5 | 20 years, 0.6 |
+| --- | --- | --- | --- | --- |
+| One week, median / slowest | 59 / 113 ms | 68 / 118 ms | 68 / 182 ms | 90 / 165 ms |
+| State as text | 16.5 MB | 16.5 MB | 29.0 MB | 29.4 MB |
+| Saved file | 3.9 MB | 3.8 MB | 6.6 MB | 6.7 MB |
+| Packing / opening a save | 0.5 / 0.4 s | 0.5 / 0.4 s | 0.8 / 0.7 s | 0.8 / 0.8 s |
 
-Saves are about a quarter larger than in 0.4, because there are more films, longer runs and more series. Weeks had slowed to about 170 ms in year twenty while the new rules were being built. Listing each studio's films once a week, and two similar changes, brought that to about 90 ms. Forty weeks from the same 20-year career gave byte-identical results before and after. A save waits for a pause of up to ten seconds in a long career, so it does not interrupt a click.
+Saves did not grow. A week costs more because audiences now remember what they have seen, and campaigns look for near-copies. That had reached 153 ms in year twenty, because every campaign searched every film ever made. Setting aside long-forgotten films once a week brought it to 90 ms. Two worlds of eleven years were byte-identical before and after that change. A save waits for a pause of up to ten seconds in a long career, so it does not interrupt a click.
 
 ## Not covered
 

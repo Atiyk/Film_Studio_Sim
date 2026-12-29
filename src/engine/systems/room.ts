@@ -28,10 +28,17 @@ function served(s: GameState): Seen[] {
   if (weekMemo.on) weekMemo.served = out;
   return out;
 }
+/** Every film but the ones that opened too long ago for anybody to remember. A long game has thousands of those, so this looks once a week. */
+function notLongGone(s: GameState): Film[] {
+  if (weekMemo.on && weekMemo.recent) return weekMemo.recent;
+  const most = Math.max(BAL.boxOffice.room.memory * 3, BAL.marketing.echo.memory * 4);
+  const out = Object.values(s.films).filter((f) => !(f.release && f.release.weeks.length > 0 && s.week - f.release.week >= most));
+  if (weekMemo.on) weekMemo.recent = out;
+  return out;
+}
 function recentFilms(s: GameState, weeks: number): Film[] {
   const out: Film[] = [];
-  for (const id in s.films) {
-    const f = s.films[id]!;
+  for (const f of notLongGone(s)) {
     if (f.release && f.release.weeks.length > 0 && s.week - f.release.week < weeks) out.push(f);
   }
   return out;
