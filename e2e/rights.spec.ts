@@ -106,7 +106,8 @@ test('a career of many years opens, advances, saves and comes back', async ({ pa
   await g.open('studio/cash');
   await expect(g.main).toContainText('Cash in the bank');
   await g.fits();
-  await page.waitForTimeout(4000);
+  // A pause is enough for the week to be on disk, however long the career.
+  await page.waitForTimeout(12_000);
   const after = await when();
   await page.reload();
   await page.getByRole('button', { name: /Continue|Low Tide|Test|Studio/ }).first().click().catch(() => undefined);

@@ -2,7 +2,7 @@
 
 A save is the whole game as JSON, compressed, with a checksum. The current format is 5. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
 
-The game saves after every week, and again a moment after you stop making changes, so a reload in the middle of a week loses nothing.
+The game saves at least every four weeks and whenever a week brings something that needs you. It also saves when you pause: after two and a half seconds, or up to ten in a career long enough to be slow to write.
 
 The first time an older game is opened, the original file is copied to its own slot before anything is written, so it can always be reached again.
 

@@ -82,6 +82,7 @@ export function advance(goal: Goal): void {
   dirty = true;
   set({ digest: { from, to: s.week, stops } });
   if (s.settings.autosave && (s.week - lastAuto >= 4 || stops.some((x) => x.kind !== 'production') || s.gameOver)) saveSoon(s);
+  else rest();
 }
 
 // ---------------------------------------------------------------- saves
@@ -100,15 +101,14 @@ let resting: ReturnType<typeof setTimeout> | undefined;
 /** Milliseconds the last save took. */
 let took = 0;
 /**
- * A pause after a decision is a good moment to save, so closing the tab in the middle of a week loses nothing. A career long enough
- * to be slow to write waits for the usual moments instead.
+ * A pause is a good moment to save, so closing the tab a little later loses nothing. A career long enough to be slow to write
+ * waits for a longer one.
  */
 function rest(): void {
   clearTimeout(resting);
-  if (took > 300) return;
   resting = setTimeout(() => {
     if (dirty && app.game?.settings.autosave && app.saving !== 'failed') void autosave();
-  }, 2500);
+  }, Math.min(10_000, Math.max(2500, took * 10)));
 }
 let writing: Promise<unknown> = Promise.resolve();
 export const autoId = (career: string) => `auto-${career}`;

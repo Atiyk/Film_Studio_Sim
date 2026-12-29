@@ -67,6 +67,6 @@ The survey keeps its numbers inside the save. No screen shows them, and tests ch
 
 ## Drawing the interface
 
-State changes in place, so the store keeps a version number that goes up with every change, and anything remembered on a screen depends on it. The new week is drawn first and saved afterwards. Decisions made between weeks are saved once the player has paused for two and a half seconds, unless saving has become slow. Long tables draw in steps. Posters, portraits and the studio marks are drawn in code from data.
+State changes in place, so the store keeps a version number that goes up with every change, and anything remembered on a screen depends on it. The new week is drawn first and saved afterwards. Anything not yet saved is written once the player pauses, for two and a half seconds or, when saving is slow, up to ten. Long tables draw in steps. Posters, portraits and the studio marks are drawn in code from data.
 
 World building runs in a worker, so starting a game never freezes the page.
