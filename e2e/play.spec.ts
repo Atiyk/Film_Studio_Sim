@@ -350,7 +350,8 @@ test('E: the industry moves on: fast-forward, awards, records, rivals and changi
 
 test('second route: delegated casting, a negotiated distribution deal, and a full theatrical run', async ({ page }) => {
   const g = new Game(page);
-  await g.rich('mike', 'Harbor Nine');
+  // A career in which somebody bids for this film. A weak one can be offered only to digital services.
+  await g.rich('papa', 'Harbor Nine');
   await g.concept('Thriller', 'Quiet Arrangements', 'Moderate');
   await g.button('Add to the slate').click();
   await g.sign(g.button('Find a writer').first());
