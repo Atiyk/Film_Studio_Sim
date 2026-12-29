@@ -83,3 +83,10 @@ export function compare(a: (s: GameState) => Lab, b: (s: GameState) => Lab, seed
   });
 }
 export const total = (list: { a: Film; b: Film }[], side: 'a' | 'b', get: (f: Film) => number = gross) => sum(list.map((x) => get(x[side])));
+/** A very cheap film people love, played to the end, so that it has made a profit whatever the year was like. */
+export function success(s: GameState, title = 'The Loud One'): Film {
+  const f = lab(s, { prefs: { title, scope: 'contained' }, marketing: 4e5, week: s.week + 9, quality: 84, crowd: 86, critics: 92 });
+  f.costs.physical = 2e5;
+  f.costs.post = 1e5;
+  return play(s, f);
+}

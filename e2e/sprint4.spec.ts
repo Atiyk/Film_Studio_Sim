@@ -78,6 +78,8 @@ test('direction and a private test screening are choices made on the film', asyn
 });
 
 test('an opening weekend is shown once, matches the chart, and stays on the film', async ({ page }) => {
+  // The figure counts up for a moment. This reads it once it has settled.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const s = world('event');
   const f = lab(s, { prefs: { title: 'Salt and Iron', genre: 'horror', theme: 'survival' }, quality: 80, crowd: 84, marketing: 20e6, week: s.week + 3 });
   f.delegate.release = false;

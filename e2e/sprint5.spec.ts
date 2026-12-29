@@ -1,0 +1,184 @@
+import { expect, test } from '@playwright/test';
+import * as cmd from '../src/engine/commands';
+import { player } from '../src/engine/core';
+import { goDigital } from '../src/engine/systems/ai';
+import { foundFranchise } from '../src/engine/systems/franchise';
+import { advanceWeek } from '../src/engine/game';
+import { stepFeats } from '../src/engine/systems/feats';
+import type { GameState } from '../src/engine/types';
+import { lab, must, play, run, success, world } from '../tests/helpers';
+import { Game } from './game';
+
+const openWeek = (s: GameState) => {
+  for (let i = 0; i < 30 && !s.openings.length; i++) advanceWeek(s);
+};
+
+test('a first film from a starter idea, made with a team, reaches the end in a few dozen presses', async ({ page }) => {
+  const g = new Game(page);
+  await g.found('starter', { tour: true });
+  let presses = 0;
+  const press = async (l: ReturnType<Game['button']>) => {
+    await l.click();
+    presses++;
+    await g.settled();
+  };
+  const coach = page.getByRole('region', { name: 'Tutorial' });
+  await g.open('new');
+  await press(page.locator('.starters .pick').first());
+  await expect(page.getByLabel('Title', { exact: true })).not.toHaveValue('');
+  await g.fits();
+  await press(page.getByRole('radio', { name: 'My team' }).or(g.button('My team')).first());
+  await expect(g.main).toContainText('You still greenlight');
+  await press(g.button('Add to the slate'));
+  for (let i = 0; i < 90 && !(await coach.innerText().catch(() => '')).includes('whole business'); i++) {
+    if (await page.getByRole('dialog').count()) {
+      const commit = g.dialog.getByRole('button', { name: /^Greenlight/ });
+      if (await commit.count()) await press(commit.last());
+      else await g.clear((t) => { presses += 2; return /outside theatres/.test(t) ? 'Open it in theatres anyway' : undefined; });
+      continue;
+    }
+    const mine = page.locator('[data-tour="greenlight"]').filter({ visible: true }).first();
+    if (await g.button('Got it').count()) await press(g.button('Got it').first());
+    else if ((await mine.count()) && (await mine.isEnabled())) await press(mine);
+    else if (await g.button('Take me there').count()) await press(g.button('Take me there').first());
+    else if (await g.button('Go to the next decision').count()) await press(g.button('Go to the next decision').first());
+    else await press(page.locator('.handoff').getByText('My team').first());
+  }
+  await expect(coach).toContainText('That is the whole business');
+  expect(presses).toBeLessThan(60);
+  expect(g.errors).toEqual([]);
+});
+
+test('every choice about a story is still there, one press away, and survives being opened and shut', async ({ page }) => {
+  const g = new Game(page);
+  await g.found('details');
+  await g.concept('Comedy', 'Two Left Shoes');
+  await expect(page.getByLabel('Second genre')).toHaveCount(0);
+  const details = g.button(/^Story details/);
+  await details.click();
+  for (const label of ['Second genre', 'Second theme', 'Rating', 'Format', 'Story structure', 'Running time']) await expect(page.getByLabel(label, { exact: true }).first()).toBeVisible();
+  await page.getByLabel('Second genre', { exact: true }).selectOption({ label: 'Musical' });
+  await details.click();
+  await expect(details).toContainText('with musical');
+  await g.button(/^Where the money goes/).click();
+  await expect(page.getByLabel(/How to divide it/)).toBeVisible();
+  await g.button(/^Characters and relationships/).click();
+  await expect(g.button('Add a character')).toBeVisible();
+  await g.money('Production budget', '2,345,678');
+  await g.fits();
+  await g.button('Add to the slate').click();
+  await expect(page.getByRole('heading', { name: 'Two Left Shoes', level: 1 })).toBeVisible();
+  await g.open(`${(await page.evaluate(() => location.hash)).replace(/^#\/|\/script$/g, '')}`);
+  // Told what it could make, never a season it cannot.
+  await expect(g.main).toContainText(/From about \w+/);
+  expect(g.errors).toEqual([]);
+});
+
+test('an opening is told in full, twice when there are two, and holds still for people who ask for that', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const s = world('test');
+  const a = lab(s, { prefs: { title: 'The Loud One' }, marketing: 40e6, week: s.week + 9, quality: 84, crowd: 86, critics: 92 });
+  lab(s, { prefs: { title: 'The Quiet One' }, marketing: 2e6, week: s.week + 9, quality: 42, crowd: 40, critics: 12 });
+  openWeek(s);
+  expect(s.openings).toHaveLength(2);
+  const g = new Game(page);
+  await page.goto('/');
+  s.settings.tour.state = 'off';
+  const { encode } = await import('../src/persistence/codec');
+  await page.locator('input[type=file]').setInputFiles({ name: 'x.studio', mimeType: 'application/octet-stream', buffer: Buffer.from(await encode(s)) });
+  await expect(g.dialog).toContainText('Opening weekend');
+  const seen: string[] = [];
+  for (let i = 0; i < 4 && (await page.getByRole('dialog').count()); i++) {
+    seen.push(await g.dialog.innerText());
+    await g.fits();
+    await g.dialog.getByRole('button', { name: /^(Next opening|Continue)$/ }).first().click();
+    await g.settled();
+  }
+  const text = seen.join('\n');
+  expect(text).toContain('The Loud One');
+  expect(text).toContain('The Quiet One');
+  // Still pictures show the final figure at once.
+  expect(seen[0]).toMatch(/\$[\d.]+[KM]/);
+  expect(a.release!.weeks.length).toBeGreaterThan(0);
+  expect(g.errors).toEqual([]);
+});
+
+test('a film sold to a service is announced without a box office it never had', async ({ page }) => {
+  const s = world('test');
+  const f = lab(s, { prefs: { title: 'Straight Home' }, marketing: 1e6, week: s.week + 9, quality: 60 });
+  Object.assign(f, { stage: 'finished', release: null, campaign: null });
+  goDigital(s, f);
+  const g = new Game(page);
+  await g.import(s);
+  await g.open(`film/${f.id}`);
+  await expect(g.main).not.toContainText('Opening weekend');
+  expect(g.errors).toEqual([]);
+});
+
+test('milestones are kept in the history once each, and a reload does not repeat them', async ({ page }) => {
+  const s = world('test');
+  success(s);
+  expect(stepFeats(s)).toEqual([]);
+  const told = s.feats!.find((x) => x.key === 'profit')!;
+  expect(told).toBeTruthy();
+  s.openings = [];
+  const g = new Game(page);
+  await g.import(s);
+  await g.open('studio/history');
+  await expect(g.main.getByText(told.text)).toHaveCount(1);
+  await page.waitForTimeout(4500);
+  await page.reload();
+  await g.button(/^Continue/).first().click();
+  await g.clear();
+  await g.open('studio/history');
+  await expect(g.main.getByText(told.text)).toHaveCount(1);
+  expect(g.errors).toEqual([]);
+});
+
+test('someone signed for a series comes back in their part at the price agreed, after a reload too', async ({ page }) => {
+  const s = world('test');
+  const f = play(s, lab(s, { prefs: { title: 'Nine Doors' }, marketing: 40e6, week: s.week + 9, quality: 82, critics: 88 }));
+  const fr = foundFranchise(s, f);
+  Object.assign(player(s), { prestige: 90, commercial: 90, cash: 9e7 });
+  const part = fr.characters.find((c) => c.actorId !== null)!;
+  must(cmd.signAgreement(s, part.actorId!, 'multi', 3, 1.4, { franchiseId: fr.id, role: part.id, years: 6 }));
+  const next = must(cmd.createProject(s, must(cmd.draftFranchiseFilm(s, fr.id, 'sequel')), 30e6));
+  next.script = { ...next.script, drafts: 1, quality: 72 };
+  next.stage = 'packaging';
+  s.openings = [];
+  const [due] = cmd.promisedTo(s, next);
+  expect(due!.problem).toBeNull();
+  const g = new Game(page);
+  await g.import(s);
+  await g.open(`person/${part.actorId}`);
+  await expect(g.main).toContainText(fr.name);
+  await page.waitForTimeout(4500);
+  await page.reload();
+  await g.button(/^Continue/).first().click();
+  await g.open(`film/${next.id}/cast`);
+  await expect(g.main).toContainText('Signed for this series');
+  await g.fits();
+  await g.button('Bring back').first().click();
+  await g.settled();
+  await expect(g.button('Bring back')).toHaveCount(0);
+  expect(g.errors).toEqual([]);
+});
+
+test('past films can be compared by size, with real scores and labelled estimates', async ({ page }) => {
+  const s = world('test');
+  s.departments.marketing.level = 5;
+  run(s, 1);
+  const g = new Game(page);
+  await g.import(s);
+  await g.open('industry/market/horror');
+  await expect(g.main).toContainText('Actual box office and scores');
+  const rows = page.getByRole('region', { name: 'Past films' }).getByRole('row');
+  const all = await rows.count();
+  await page.getByLabel('Budget', { exact: true }).selectOption({ label: 'Under $15M' });
+  await g.settled();
+  expect(await rows.count()).toBeGreaterThan(1);
+  expect(await rows.count()).toBeLessThanOrEqual(all);
+  expect(await g.text()).not.toMatch(/predicted|forecast|expected (gross|return)|ROI/i);
+  await g.fits();
+  expect(g.errors).toEqual([]);
+});

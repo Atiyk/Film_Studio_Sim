@@ -21,7 +21,7 @@ const R = BAL.response as typeof BAL.response & { hard: Partial<Record<Film['gen
 /** How far a film's fate is open. An original idea can go further either way than the fifth chapter of something. */
 function openness(f: Film): number {
   const fresh = clamp((f.script.originality - 50) / 35, -0.6, 1);
-  return clamp(1 + (f.scope === 'epic' ? 0.32 : 0) + fresh * 0.3 - (f.franchiseId !== null && f.mode !== 'reboot' ? 0.12 : 0) + (f.direction === 'artistic' || f.direction === 'filmmaker' ? 0.1 : f.direction === 'commercial' ? -0.1 : 0), 0.55, 1.5);
+  return clamp(1 + (f.scope === 'epic' ? 0.22 : 0) + fresh * 0.3 - (f.franchiseId !== null && f.mode !== 'reboot' ? 0.12 : 0) + (f.direction === 'artistic' || f.direction === 'filmmaker' ? 0.1 : f.direction === 'commercial' ? -0.1 : 0), 0.55, 1.5);
 }
 /** How well made and properly paid for a film is, from 0 to 1. This is what a studio controls, and what protects it. */
 export function solidity(f: Film): number {
@@ -31,7 +31,7 @@ export function solidity(f: Film): number {
 /** Whether the idea caught on while the film was being sold, in log-odds of interest. Good work takes the worst off a bad draw and nothing off a good one. */
 export function resonance(s: GameState, f: Film): number {
   const z = clamp(noiseN(s.seedNum, f.id, 41), -2.2, 3);
-  return z * R.idea * openness(f) * (z < 0 ? 1 - solidity(f) * R.shield : f.scope === 'epic' ? R.event : 1);
+  return z * R.idea * openness(f) * (z < 0 ? 1 - solidity(f) * R.shield : R.event[f.scope]);
 }
 /** Who turned up on the night against what tracking said. Tracking is surest about series and about films everybody has heard of. */
 export function turnout(s: GameState, f: Film, r: number): number {

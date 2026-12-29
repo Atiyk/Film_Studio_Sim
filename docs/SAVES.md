@@ -1,10 +1,23 @@
 # Saves and upgrades
 
-A save is the whole game as JSON, compressed, with a checksum. The current format is 6. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
+A save is the whole game as JSON, compressed, with a checksum. The current format is 7. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
 
 The game saves at least every four weeks and whenever a week brings something that needs you. It also saves when you pause: after two and a half seconds, or up to ten in a career long enough to be slow to write.
 
 The first time an older game is opened, the original file is copied to its own slot before anything is written, so it can always be reached again.
+
+## What format 7 changed
+
+This is the step for games begun in version 0.5 (format 6). No cash moves, and no contract, film, person or date changes.
+
+| Part of the game | After the upgrade |
+| --- | --- |
+| Cash, films, budgets, people, agreements, series, credits, awards and history | Exactly as they were |
+| Multi-picture deals | Hold for any part, as they did when they were signed. New ones can name a series and a part |
+| Milestones | What the studio had already done is noted without being announced again. New ones are told in the week they happen |
+| Who the studio discovered | Nothing is claimed. Older saves never wrote down how well known people were when they first signed |
+| People | The ones the career already has. The lesser-known skilled people added to the shared start appear only in new games |
+| Films in theatres | Keep what they have earned. Their weeks left to play use the new rules |
 
 ## What format 6 changed
 

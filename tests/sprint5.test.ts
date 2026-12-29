@@ -20,7 +20,7 @@ import type { Film, GameState } from '../src/engine/types';
 import { decode, encode } from '../src/persistence/codec';
 import { checkInvariants } from '../src/sim/invariants';
 import { lessons } from '../src/ui/tour';
-import { actors, copy, gross, lab, must, play, run, total, compare, world } from './helpers';
+import { actors, copy, gross, lab, must, play, run, success, total, compare, world } from './helpers';
 
 const clean = (s: GameState) => expect(checkInvariants(s)).toEqual([]);
 const scored = (audience: number, genre: Film['genre'] = 'comedy') => ({ genre, reception: { audience } }) as Film;
@@ -162,7 +162,7 @@ describe('advice about dates', () => {
 describe('milestones', () => {
   it('are written down once each, from what happened, and survive a reload', async () => {
     let s = world('test');
-    play(s, lab(s, { marketing: 30e6, week: s.week + 8, quality: 84, critics: 90 }));
+    success(s);
     const keys = s.feats!.map((x) => x.key);
     expect(keys.length).toBeGreaterThan(0);
     expect(new Set(keys).size).toBe(keys.length);
@@ -176,7 +176,7 @@ describe('milestones', () => {
   });
   it('are noted without a word for a studio that already had them', () => {
     const s = world('test');
-    play(s, lab(s, { marketing: 30e6, week: s.week + 8, quality: 84, critics: 90 }));
+    success(s);
     const n = s.feats!.length;
     s.feats = null;
     const told = s.news.length;

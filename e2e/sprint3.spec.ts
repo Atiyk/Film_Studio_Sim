@@ -15,7 +15,8 @@ test('market research speaks in words, never in money', async ({ page }) => {
   await g.button('Horror').click();
   await page.getByLabel('Theme', { exact: true }).selectOption({ label: 'Supernatural' });
   await expect(g.main).toContainText('What audiences want');
-  expect((await g.text()).replace(/^.*Cash.*$/m, '')).not.toMatch(/\$\d/);
+  // The starter films above say what they cost to make, which the player decides. Nothing about the market has a price.
+  expect((await g.text()).split('Or start from something familiar')[1]).not.toMatch(/\$\d/);
   expect(g.errors).toEqual([]);
 });
 

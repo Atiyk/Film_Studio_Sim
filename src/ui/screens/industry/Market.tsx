@@ -94,7 +94,8 @@ function Kind({ genre, theme }: { genre: Genre | null; theme: string | null }) {
   const rivals = comparable(s, genre, theme);
   const local = needs(genre, theme, 0);
   const mine = s.departments.marketing.level;
-  const past = Object.values(s.films).filter((f) => isOut(f) && f.release && !f.digitalOnly && (!genre || f.genre === genre) && (!theme || f.theme === theme || f.theme2 === theme) && f.release.week >= s.week - years * 52 && reportedBudget(s, f) >= span.from && reportedBudget(s, f) < span.to);
+  const ever = Object.values(s.films).filter((f) => isOut(f) && f.release && !f.digitalOnly && (!genre || f.genre === genre) && (!theme || f.theme === theme || f.theme2 === theme));
+  const past = ever.filter((f) => f.release!.week >= s.week - years * 52 && reportedBudget(s, f) >= span.from && reportedBudget(s, f) < span.to);
   return (
     <div className="stack s28">
       <Back to="industry" title={nameOf(r)}>{genre && theme && <LinkButton small kind="primary" to={href('new', `${genre}-${theme}`)}>Develop one</LinkButton>}</Back>
@@ -111,7 +112,7 @@ function Kind({ genre, theme }: { genre: Genre | null; theme: string | null }) {
         { id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{s.studios[f.studioId]!.name}</div></> },
         { id: 'w', label: 'Opens', show: (f) => (f.stage === 'released' ? 'In theatres' : f.release ? dateShort(s, f.release.week) : 'Undated') },
       ]} /> : <Empty title="Nobody has announced one" />}</div></Section>
-      <Section title="What past ones took" ><div className="fields" style={{ marginBottom: 12 }}><Select label="Released in the" value={years} onChange={setYears} options={SPANS} /><Select label="Budget" value={size} onChange={setSize} options={SIZES} /></div><div className="panel">{past.length ? <Table label="Past films" rows={past} sort="g" step={12} id={(f) => f.id} go={(f) => href('film', f.id)} me={(f) => f.studioId === s.playerId} columns={[
+      <Section title="What past ones took" >{ever.length > 0 && <div className="fields" style={{ marginBottom: 12 }}><Select label="Released in the" value={years} onChange={setYears} options={SPANS} /><Select label="Budget" value={size} onChange={setSize} options={SIZES} /></div>}<div className="panel">{past.length ? <Table label="Past films" rows={past} sort="g" step={12} id={(f) => f.id} go={(f) => href('film', f.id)} me={(f) => f.studioId === s.playerId} columns={[
         { id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{s.studios[f.studioId]!.name}</div></> },
         { id: 'y', label: 'Opened', key: (f) => f.release!.week, show: (f) => dateShort(s, f.release!.week) },
         { id: 'k', label: 'Critics', key: (f) => f.reception?.critics ?? 0, show: (f) => (f.reception ? `${Math.round(f.reception.critics)}%` : '') },

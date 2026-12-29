@@ -200,14 +200,14 @@ export const BAL = {
    * up against tracking. `shield`: how much of a bad draw a very well made film is spared. `sourAt`: how
    * far below that people start to warn each other. `carry`: how far word of mouth can go for a film people adore; `loved`, `fresh`, `performance` and `hungry`: what
    * devotion, a new idea, a great performance and an audience left waiting each do to that, in logs; `spread`: how much it differs between films with all of those the same; `most`: its limit. `rate`: weekly growth. `lasts`: weeks before it tires.
-   * `event`: how much more it is worth when the idea that catches on is a very big film. `talk`, `keep`, `reach`, `screens`, `told`: what full talk adds to word of mouth, to how long interest lasts, to who might come, to how fast circuits add
+   * `event`: how much more it is worth when the idea that catches on belongs to a bigger film. `talk`, `keep`, `reach`, `screens`, `told`: what full talk adds to word of mouth, to how long interest lasts, to who might come, to how fast circuits add
    * screens, and to how far the news travels. It stops adding anything once `everyone`, a share of a region's moviegoers, has been. `cold` and `drop`: the same for a film people dislike.
    */
   /** `scope`: how much further than usual a small film's fate can swing once people talk. `find`: how much readier people are to pass on something they found for themselves. */
-  response: { scope: { contained: 1.45, moderate: 1.3, epic: 1.2 }, find: { contained: 0.35, moderate: 0.25, epic: 0.3 }, idea: 0.62, event: 1.3, night: 0.24, shield: 0.45, pleased: { at: 6.8, width: 1.8 }, sourAt: 0.34, carry: 0.42, loved: 0.8, fresh: 0.65, performance: 0.55, spread: 0.95, hungry: 0.75, sell: 0.6, most: 2.1, rate: 1.15, lasts: 16, talk: 0.9, keep: 0.05, reach: 0.55, screens: 0.6, told: 1, cold: 0.6, drop: 0.16, everyone: 0.25, hard: { horror: 0.45, documentary: 0.45, thriller: 0.25, drama: 0.2 } },
+  response: { scope: { contained: 1.45, moderate: 1.3, epic: 1.2 }, find: { contained: 0.35, moderate: 0.25, epic: 0.3 }, idea: 0.62, event: { contained: 1, moderate: 1.3, epic: 1.55 }, night: 0.24, shield: 0.68, pleased: { at: 6.8, width: 1.8 }, sourAt: 0.34, carry: 0.42, loved: 0.8, fresh: 0.65, performance: 0.55, spread: 0.95, hungry: 0.75, sell: 0.6, most: 2.1, rate: 1.15, lasts: 16, talk: 0.9, keep: 0.05, reach: 0.55, screens: 0.6, told: 1, cold: 0.6, drop: 0.16, everyone: 0.25, hard: { horror: 0.45, documentary: 0.45, thriller: 0.25, drama: 0.2 } },
   boxOffice: {
     /** Log-odds that someone who knows about an ordinary film wants to see it, before anything about the film counts. */
-    interest: -2.86,
+    interest: -2.88,
     /** Share of the aware-and-interested pool that goes in a week, before rush and competition. */
     hazard: 0.54,
     /** How much more of its audience a film everyone knows about draws in its first week. */
@@ -220,7 +220,7 @@ export const BAL = {
     discovery: 1.5,
     /** What pleasing people does. `talk`: how much more a delighted viewer says, in logs. `stay`: share of the people still meaning to go who mean to next week, and `keep`
      * what delight adds to it. `wait`: how far people hold out for a loved film that has not reached them. `reach`: how much of everyone who could like it word of mouth can find. */
-    loved: { talk: 1.4, stay: 0.62, keep: 0.2, wait: 0.9, reach: 0.4 },
+    loved: { talk: 1.75, stay: 0.62, keep: 0.2, wait: 0.9, reach: 0.4 },
     /** People each satisfied viewer tells about a film, on top of the ones they bring along. */
     spreads: 2.2,
     /**
