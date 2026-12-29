@@ -54,11 +54,13 @@ Reading samples by hand is a judgement. Premises are one to three plain sentence
 | Awards test | People whose film was finished before Week 1 never had it on their page, so their award was missing too | The starting world keeps those credits, and older saves get them back |
 | Paired films | An audience left waiting was worth only about 7% more to a film | Those people are now keener as well as more numerous |
 | Industry runs | Small films had lost some of their upside while big ones gained it | The same change, which helps small films most |
+| Reading runs week by week | In a crowded summer or holiday week, circuits renewed runs in no useful order, so a film rated 8.5 and still taking $20M a week could lose every screen at once. It happened to one to five films a year | The fullest rooms are renewed first, a renewal promises only a minimum, and openings leave a little more room for films already playing |
 | Event counts | One film in seven had a cultural moment, which is not rare | Fewer, and a little stronger |
 | Reading the news | A film could be called a phenomenon and a collapse within weeks | Each verdict is given once, weighted by where the money is |
 | Browser play | The tutorial pointed at a hidden control on phones | It looks for the copy that is on screen |
 | Browser play | A film that ended its run with digital bids waiting did not stop time | It does now, with a link to the offers |
 | Name audit | Some generated names matched famous people | Removed, with a list that keeps them out |
+| Reading the news | A dozen series films announced as separate items in one week | One item for each studio |
 | Playing on a phone | Arrows in the list of films wrapped onto their own line | Hidden there. The whole row is the link |
 
 ## Closest alternatives
