@@ -334,8 +334,8 @@ export function runBoxOffice(s: GameState): Film[] {
       const event = eventPower(e.f);
       const loved = devotion(e.f);
       const been = e.f.release!.weeks.reduce((a, w) => a + w.tickets[r]!, 0) + tickets[i]!;
-      // Talk finds new people only while there are any. Once a third of a country has been, a phenomenon is just a very big hit.
-      const swell = Math.min(e.f.release!.swell[r]!, e.f.release!.swell[r]! * clamp(1 - been / (reg.population * P.everyone), 0, 1));
+      // Talk finds new people only while there are any. A small story runs out of them sooner than a spectacle does.
+      const swell = Math.min(e.f.release!.swell[r]!, e.f.release!.swell[r]! * clamp(1 - been / (reg.population * P.everyone[e.f.scope]), 0, 1));
       const mood = swell > 0 ? 1 + swell * P.talk : 1 + swell * P.cold;
       const talk = mood * (1 + heat(e.f, r) * BAL.marketing.momentum.talk) * (1 + event * BAL.marketing.event.talk) * B.wom * Math.exp(pleased * B.loved.talk) * (1 + clamp(e.f.reception!.critics - 80, 0, 20) / 90) * (1 + B.discovery * (1 - e.f.awareness[r]!) ** 2);
       const seenAll = been * 1.15;

@@ -204,7 +204,7 @@ export const BAL = {
    * screens, and to how far the news travels. It stops adding anything once `everyone`, a share of a region's moviegoers, has been. `cold` and `drop`: the same for a film people dislike.
    */
   /** `scope`: how much further than usual a small film's fate can swing once people talk. `find`: how much readier people are to pass on something they found for themselves. */
-  response: { scope: { contained: 1.45, moderate: 1.3, epic: 1.2 }, find: { contained: 0.35, moderate: 0.25, epic: 0.3 }, idea: 0.62, event: { contained: 1, moderate: 1.3, epic: 1.55 }, night: 0.24, shield: 0.68, pleased: { at: 6.8, width: 1.8 }, sourAt: 0.34, carry: 0.42, loved: 0.8, fresh: 0.65, performance: 0.55, spread: 0.95, hungry: 0.75, sell: 0.6, most: 2.1, rate: 1.15, lasts: 16, talk: 0.9, keep: 0.05, reach: 0.55, screens: 0.6, told: 1, cold: 0.6, drop: 0.16, everyone: 0.25, hard: { horror: 0.45, documentary: 0.45, thriller: 0.25, drama: 0.2 } },
+  response: { scope: { contained: 1.45, moderate: 1.3, epic: 1.2 }, find: { contained: 0.35, moderate: 0.25, epic: 0.3 }, idea: 0.62, event: { contained: 1, moderate: 1.3, epic: 1.55 }, night: 0.24, shield: 0.68, pleased: { at: 6.8, width: 1.8 }, sourAt: 0.34, carry: 0.42, loved: 0.8, fresh: 0.65, performance: 0.55, spread: 0.95, hungry: 0.75, sell: 0.6, most: 2.1, rate: 1.15, lasts: 16, talk: 0.9, keep: 0.05, reach: 0.55, screens: 0.6, told: 1, cold: 0.6, drop: 0.16, everyone: { contained: 0.09, moderate: 0.2, epic: 0.25 }, hard: { horror: 0.45, documentary: 0.45, thriller: 0.25, drama: 0.2 } },
   boxOffice: {
     /** Log-odds that someone who knows about an ordinary film wants to see it, before anything about the film counts. */
     interest: -2.88,
