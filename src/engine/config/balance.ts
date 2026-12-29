@@ -145,9 +145,10 @@ export const BAL = {
     /**
      * Audiences who have just seen nearly this film. `from`: how alike two films must be before the second one suffers, on the scale in `sameness`.
      * `memory`: weeks in which two thirds of it wears off. `own`: the least a studio's own last film counts for, because its followers saw it.
-     * `most`: the log-odds lost when there has been nothing else, and `per` how fast it gets there.
+     * `most`: the log-odds lost when there has been nothing else, `per` how fast it gets there, and `bend` how much of that
+     * waits for the third and fourth copy.
      */
-    echo: { from: 0.58, memory: 30, own: 0.5, most: 0.95, per: 0.55 },
+    echo: { from: 0.58, memory: 30, own: 0.5, most: 1.9, per: 0.55, bend: 1.5 },
     /**
      * Talk around a film, 0 to 1. `usual` is what an ordinary campaign reaches by opening. `news`: share of a region newly aware in a week
      * that counts as big news. `rise` and `fall`: how fast it follows. `fresh`: weeks before a campaign starts to repeat itself.
@@ -204,7 +205,7 @@ export const BAL = {
    * screens, and to how far the news travels. It stops adding anything once `everyone`, a share of a region's moviegoers, has been. `cold` and `drop`: the same for a film people dislike.
    */
   /** `scope`: how much further than usual a small film's fate can swing once people talk. `find`: how much readier people are to pass on something they found for themselves. */
-  response: { scope: { contained: 1.45, moderate: 1.3, epic: 1.2 }, find: { contained: 0.35, moderate: 0.25, epic: 0.3 }, idea: 0.62, event: { contained: 1, moderate: 1.3, epic: 1.55 }, night: 0.24, shield: 0.68, pleased: { at: 6.8, width: 1.8 }, sourAt: 0.34, carry: 0.42, loved: 0.8, fresh: 0.65, performance: 0.55, spread: 0.95, hungry: 0.75, sell: 0.6, most: 2.1, rate: 1.15, lasts: 16, talk: 0.9, keep: 0.05, reach: 0.55, screens: 0.6, told: 1, cold: 0.6, drop: 0.16, everyone: { contained: 0.09, moderate: 0.2, epic: 0.25 }, hard: { horror: 0.45, documentary: 0.45, thriller: 0.25, drama: 0.2 } },
+  response: { scope: { contained: 1.45, moderate: 1.3, epic: 1.2 }, find: { contained: 0.35, moderate: 0.25, epic: 0.3 }, idea: 0.62, event: { contained: 1, moderate: 1.3, epic: 1.55 }, night: 0.24, shield: 0.68, pleased: { at: 6.8, width: 1.8 }, sourAt: 0.34, carry: 0.42, loved: 0.8, fresh: 0.65, performance: 0.55, spread: 0.95, hungry: 0.75, sell: 0.6, most: 2.1, rate: 1.15, lasts: 16, talk: 0.9, keep: 0.05, reach: 0.55, screens: 0.6, told: 1, cold: 0.6, drop: 0.16, everyone: { contained: 0.09, moderate: 0.2, epic: 0.25 }, hard: { horror: 0.28, documentary: 0.36, thriller: 0.25, drama: 0.2 } },
   boxOffice: {
     /** Log-odds that someone who knows about an ordinary film wants to see it, before anything about the film counts. */
     interest: -2.88,

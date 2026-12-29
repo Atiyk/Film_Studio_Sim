@@ -198,8 +198,8 @@ export function eventPower(f: Film): number {
   const big = (1 - Math.exp(-((seen / E.half) ** E.curve))) * clamp(spent / need, 0, 1) ** E.fit;
   return big * clamp((f.craft.total - E.craft) / E.per, -0.6, 1);
 }
-/** What it costs a film that people have just had one like it, in log-odds of interest. It levels off: some people always want another. */
-export const repeatDrag = (s: GameState, f: Film): number => BAL.marketing.echo.most * (1 - Math.exp(-sated(s, f) * BAL.marketing.echo.per));
+/** What it costs a film that people have just had one like it, in log-odds of interest. One more is easily forgiven, a third and a fourth are not, and it levels off: some people always want another. */
+export const repeatDrag = (s: GameState, f: Film): number => BAL.marketing.echo.most * (1 - Math.exp(-((sated(s, f) * BAL.marketing.echo.per) ** BAL.marketing.echo.bend)));
 /** Share of aware people who want to see it. Deterministic for a given film and market state. */
 export function interestFor(s: GameState, f: Film, r: number, campaign: Campaign | null = f.campaign): number {
   return clamp(logistic(knownPull(s, f, r, campaign) + resonance(s, f) + noiseN(s.seedNum, f.id, 43, r) * (REGIONS[r]!.domestic ? BAL.marketing.local.home : BAL.marketing.local.abroad)), 0.02, 0.72);

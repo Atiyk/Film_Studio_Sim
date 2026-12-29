@@ -76,6 +76,8 @@ export const LEARNERS: Policy[] = [
   { name: 'Learner, ambitious', genres: ['thriller', 'scifi', 'comedy', 'action'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1.15, least: 0.85, preset: 'balanced', bet: 0.38, slate: 3, self: true, investors: 0.5, objective: 'efficient', script: 68, series: true, pacts: true, borrows: true, adapts: true },
   { name: 'Learner, craft first', genres: ['drama', 'thriller', 'documentary', 'comedy'], scopes: ['contained'], strategy: 'craft', level: 1.25, least: 0.9, preset: 'screen', bet: 0.3, slate: 2, self: false, investors: 0.4, objective: 'prestige', script: 70, writers: 1.5, pacts: true, adapts: true },
   { name: 'Same film every time', genres: ['horror'], themes: ['survival'], tone: 'dark', scopes: ['contained'], strategy: 'thrift', level: 1, least: 0.8, preset: 'balanced', bet: 0.2, slate: 5, self: false, investors: 0.2, objective: 'efficient', script: 60, repeats: true },
+  { name: 'Same money, one genre', genres: ['horror'], scopes: ['contained'], strategy: 'thrift', level: 1, least: 0.8, preset: 'balanced', bet: 0.2, slate: 5, self: false, investors: 0.2, objective: 'efficient', script: 60 },
+  { name: 'Same money, five genres', genres: ['horror', 'comedy', 'drama', 'thriller', 'scifi'], scopes: ['contained'], strategy: 'thrift', level: 1, least: 0.8, preset: 'balanced', bet: 0.2, slate: 5, self: false, investors: 0.2, objective: 'efficient', script: 60 },
 ];
 /** What a player who pays attention would plan for next, from things a player can see. */
 function learn(s: GameState, p: Policy): Policy {
