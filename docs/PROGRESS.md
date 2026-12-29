@@ -21,10 +21,10 @@ Version 0.5.0. The full loop is playable, from concept to library, with no place
 
 ## Known limitations
 
-- **Good films still flop.** About 8 to 9% of strong films do very badly against a target of 3%.
-- **Difficulty is uneven.** On Normal and as a major studio, automated players do clearly better than in 0.3. On Hard, four of eight plans stall. Starting cash and interest are the safe things to change.
-- **Small companies lose ground.** None closes, but those outside the top eight fall from 9% of the market to about 3% in thirty years.
-- **Old careers save slowly.** Packing a 20-year game takes about 0.9 s on the development machine, and longer on a phone. The game waits for a pause to do it.
+- **Good films still flop.** Strong films lose money 27 to 40% of the time, depending on size. Most films under $5M lose money. This is the price of the longer reach the best ones have, and it was asked for, but it may prove harsh for a careful small studio.
+- **Difficulty is uneven.** Mini-major and major starts are easy for every automated plan. Starting cash and interest are the safe things to change.
+- **Small companies stay small.** None closes, and they no longer fade over the decades, but those outside the top eight hold about 5% of the market against the 9% described.
+- **Old careers save slowly.** Packing a 20-year game takes about 1.1 s on the development machine, and longer on a phone. The game waits for a pause to do it.
 - **Browser coverage.** Tested in Chromium at phone and desktop sizes. Not tested in Safari or Firefox, or on a physical phone.
 - **Templates.** Titles, premises and news are written by rules. They fit the genre and the facts, and over a long career you will notice the patterns.
 - **Portraits and posters** are drawn in code. They are consistent and original, not photographic.

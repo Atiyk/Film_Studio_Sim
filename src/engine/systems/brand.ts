@@ -1,6 +1,6 @@
 import { GENRES, NG, type Genre } from '../config/genres';
 import { BAL } from '../config/balance';
-import { activeFilms, isPublic, news, outWeek, sum } from '../core';
+import { activeFilms, filmsOf, isPublic, news, outWeek, sum } from '../core';
 import { clamp } from '../rng';
 import type { Film, GameState, Studio } from '../types';
 import { genreIdx, weekMemo } from './filmmath';
@@ -23,7 +23,7 @@ const LABEL: Record<Genre, string> = { drama: 'Drama', comedy: 'Comedy', action:
 const WARM = new Set(['feelgood', 'inspirational']);
 
 export function catalogue(s: GameState, st: Studio): Film[] {
-  return Object.values(s.films).filter((f) => f.studioId === st.id && f.reception !== null && f.reception.audience > 0 && s.week - outWeek(f) < MEMORY && s.week >= outWeek(f));
+  return filmsOf(s, st.id).filter((f) => f.reception !== null && f.reception.audience > 0 && s.week - outWeek(f) < MEMORY && s.week >= outWeek(f));
 }
 export function identityOf(s: GameState, st: Studio): Identity {
   const films = catalogue(s, st);

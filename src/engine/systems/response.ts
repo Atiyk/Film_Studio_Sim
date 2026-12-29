@@ -129,12 +129,14 @@ export function recordNews(s: GameState, running: Film[]): void {
   if (s.week < 78) return;
   const big = running.filter((f) => sum(f.gross) > 4e8);
   if (!big.length) return;
+  const all = Object.values(s.films).map((f) => ({ f, gross: sum(f.gross) }));
   for (const f of big) {
     const total = sum(f.gross);
     const before = total - sum(f.release!.weeks[f.release!.weeks.length - 1]!.gross);
     let top: Film | null = null;
-    for (const id in s.films) if (Number(id) !== f.id && sum(s.films[id]!.gross) > (top ? sum(top.gross) : 0)) top = s.films[id]!;
-    if (top && before <= sum(top.gross) && total > sum(top.gross)) news(s, { kind: 'record', text: line(s, 'tops', f.id, { film: f.title, money: money(total), old: top.title }), filmId: f.id, studioId: f.studioId, weight: 4 });
+    let most = 0;
+    for (const x of all) if (x.f !== f && x.gross > most) [top, most] = [x.f, x.gross];
+    if (top && before <= most && total > most) news(s, { kind: 'record', text: line(s, 'tops', f.id, { film: f.title, money: money(total), old: top.title }), filmId: f.id, studioId: f.studioId, weight: 4 });
   }
 }
 /** The loudest a film is being talked about anywhere, from -1 to above 1. */

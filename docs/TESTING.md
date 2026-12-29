@@ -5,14 +5,16 @@
 | Command | Covers | Last result |
 | --- | --- | --- |
 | `npm run typecheck`, `npm run lint` | Strict TypeScript, ESLint | Clean |
-| `npm test` | 215 engine and save tests in 16 files, about six minutes on a busy machine | All pass |
-| `npm run e2e -- --trace off` | 27 scenarios in the production build, each at phone (390 x 844) and desktop (1280 x 860) | All 54 pass |
+| `npm test` | 242 engine and save tests in 17 files, about TIME | All pass |
+| `npm run e2e -- --trace off` | 34 scenarios in the production build, each at phone (390 x 844) and desktop (1280 x 860) | All 68 pass |
 
 `npm run e2e` reuses a server already running on port 4173. If one is running, rebuild first or it will test old code.
 
 The engine tests check behavior, not only return values: a gifted unknown beats a famous average actor, money opens a bad film but cannot hold it, direct competition hurts more than unrelated competition, circuits book exactly the number agreed, a budget never grows unless the player raises it, exclusive people cannot be hired by anyone else, no research screen changes the game, a reloaded game continues identically, the best market research always matches the market, a department costs what it says, no rival is lost to bankruptcy, a concept never drops what the player chose, a rival bid is a real film with real money, films do not get better every year, and every dollar of cash appears in the ledger.
 
-The browser tests play whole workflows: a first romantic comedy from a blank page to its analysis, saved and reopened; a self-released film with an exact campaign and bargained theatres; a series with a roadmap; scouting and signing people; years of industry news, awards and changing demand; a delegated film with a distributor; a clash resolved by moving the shoot; and a run extension. The newest cover the first-film guide, market research that shows words and no money, opening and canceling a department, the date picker, a film's profit and loss, and the trades in an empty and a busy industry. Others cover export and import, a damaged save, a full disk, offline play, and the fit and control names of every screen in a new game and a later one.
+The newest engine tests cover the spread of results for the same film, runs that add up to their total and survive a reload, moments that cannot be fished for, late bids, digital offers, recasting and rest in a series, directions, test screenings, awards that follow the credits, and saves from every earlier version.
+
+The browser tests play whole workflows: a first romantic comedy from a blank page to its analysis, saved and reopened; a self-released film with an exact campaign and bargained theatres; a series with a roadmap; scouting and signing people; years of industry news, awards and changing demand; a delegated film with a distributor; a clash resolved by moving the shoot; and a run extension. The newest cover the start screen after a first game, the tutorial through a stop and a reload, a creative direction and a private test screening, a digital offer and an opening weekend that is shown once. Others cover market research that shows words and no money, opening and canceling a department, the date picker, a film's profit and loss, and the trades in an empty and a busy industry. The rest cover export and import, a damaged save, a full disk, offline play, and the fit and control names of every screen in a new game and a later one.
 
 ## Invariants
 
@@ -20,73 +22,64 @@ The browser tests play whole workflows: a first romantic comedy from a blank pag
 
 ## Industry runs
 
-No player, final economy. Invariants hold in all 16 runs. "Craft" is the average of the films that opened in a year. Film returns, critics, runs and outcomes describe the last four years of each run. Each pair compares version 0.3 with 0.4 on the same seeds. A changed number reshuffles every world, so compare the averages and not single films.
+No player, final economy. Invariants hold in all 40 runs. Each pair compares version 0.4 with 0.5 on the same seeds. A changed number reshuffles every world, so compare the averages and not single films.
 
-| | 10 years, 0.3 | 0.4 | 20 years, 0.3 | 0.4 | 30 years, 0.3 | 0.4 |
+| | 8 years, 0.4 | 0.5 | 20 years, 0.4 | 0.5 | 30 years, 0.4 | 0.5 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Seeds | 8 | 8 | 4 | 4 | 4 | 4 |
-| Domestic box office, mean, $B | 10.2 | 11.1 | 10.6 | 11.6 | 10.7 | 11.9 |
-| Worldwide, low / mean / high, $B | 19.9 / 25.9 / 29.1 | 20.5 / 28.4 / 31.5 | 19.9 / 26.7 / 29.3 | 21.8 / 29.7 / 32.8 | 19.9 / 27.1 / 29.3 | 21.8 / 30.5 / 34.0 |
-| Films a year | 112 to 158 | 130 to 170 | 94 to 155 | 118 to 170 | 84 to 155 | 114 to 170 |
-| Median cost / gross, $M | 56.7 / 74.4 | 56.8 / 86.0 | 81.0 / 107.5 | 72.6 / 122.8 | 85.3 / 122.3 | 91.9 / 135.1 |
-| Median return on a film | 1% | 12% | 1% | 25% | 3% | 21% |
-| Hits / losses | 10% / 50% | 18% / 43% | 10% / 50% | 24% / 39% | 11% / 49% | 20% / 39% |
-| Largest opening weekend, $M | 106 | 102 | 113 | 84 | 142 | 96 |
-| Median run, multiple, second-week drop | 9 weeks, 4.02, 39% | 11 weeks, 4.22, 37% | 9 weeks, 4.01, 41% | 12 weeks, 4.14, 38% | 9 weeks, 4.05, 39% | 12 weeks, 4.05, 39% |
-| Critics, audience, mean / spread | 58 / 20, 6.76 / 0.85 | 57 / 20, 6.73 / 0.86 | 57 / 19, 6.77 / 0.86 | 57 / 20, 6.70 / 0.88 | 56 / 20, 6.72 / 0.89 | 57 / 20, 6.68 / 0.87 |
-| Studios open / closed | 18 / 6.1 | 21 / 0 | 17 / 12.8 | 21 / 0 | 17 / 18.5 | 21 / 0 |
-| Screens in use | 80% | 65% | 90% | 66% | 91% | 66% |
-| Films straight to digital | 40% | 39% | 42% | 42% | 41% | 42% |
-| Of those, no theatre plan worked at any price | not kept | 30% | not kept | 32% | not kept | 36% |
-| Craft, first / middle / last year | 65.4 / 68.0 / 68.5 | 64.8 / 67.8 / 68.3 | 65.4 / 68.7 / 68.6 | 64.8 / 68.3 / 69.1 | 65.4 / 68.5 / 68.4 | 64.8 / 68.9 / 68.8 |
+| Seeds | 32 | 32 | 4 | 4 | 4 | 4 |
+| Domestic box office, mean, $B | 11.1 | 12.8 | 11.8 | 13.3 | 12.0 | 13.5 |
+| Worldwide, low / mean / high, $B | 22.2 / 28.3 / 31.0 | 29.2 / 32.6 / 34.9 | 22.8 / 30.0 / 32.8 | 29.1 / 33.8 / 36.1 | 22.8 / 30.5 / 32.8 | 29.1 / 34.3 / 36.6 |
+| Films a year | 142 to 163 | 152 to 183 | 123 to 162 | 151 to 188 | 120 to 162 | 151 to 191 |
+| Median return on a film | 13% | -6% | 19% | 4% | 15% | 4% |
+| Hits / losses | 20% / 44% | 18% / 53% | 21% / 40% | 19% / 49% | 19% / 43% | 17% / 48% |
+| Median run, multiple, second-week drop | 11 weeks, 4.26, 37% | 12 weeks, 4.31, 46% | 12 weeks, 4.13, 39% | 13 weeks, 4.13, 48% | 11 weeks, 4.02, 40% | 12 weeks, 3.80, 50% |
+| Critics, audience, mean / spread | 57 / 20, 6.71 / 0.87 | 59 / 20, 6.88 / 0.90 | 56 / 20, 6.72 / 0.87 | 59 / 19, 6.97 / 0.87 | 55 / 20, 6.64 / 0.87 | 59 / 19, 6.89 / 0.88 |
+| Studios open / closed | 21 / 0 | 21 / 0 | 21 / 0 | 21 / 0 | 21 / 0 | 21 / 0 |
+| Series running | 42 | 58 | 81 | 114 | 107 | 148 |
+| Screens in use | 65% | 85% | 65% | 83% | 64% | 82% |
+| Films straight to digital | 36% | 36% | 43% | 43% | 43% | 44% |
+| Craft, first / middle / last year | 64.9 / 67.3 / 68.1 | 65.9 / 68.8 / 69.4 | 64.8 / 69.0 / 68.9 | 65.9 / 70.3 / 70.6 | 64.8 / 69.0 / 68.5 | 65.9 / 70.6 / 70.3 |
 
-Commands: `npm run sim -- --years 10 --seeds a,b,c,d,e,f,g,h`, and `--years 20` or `--years 30` with `--seeds a,b,c,d`.
+Craft settles by year ten and does not climb after it. The industry is about a tenth larger than in 0.4 and as steady.
+
+Commands: `npm run sim -- --years 8 --runs 8 --from 1` and `--runs 24 --from 101`, then `--years 20` and `--years 30` with `--runs 4 --from 201`. Add `--csv films.csv` for one line per film.
 
 ### Share of domestic distribution
 
-| Company | Expected | First year | 10 years, 0.3 | 10 years | Lowest and highest seed | 20 years | 30 years | Films a year | Range in the brief |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Crownlight Entertainment | 26.0% | 24.3% | 28.0% | 27.4% | 22.5 to 30.6% | 29.5% | 29.3% | 20.3 | 13 to 19 |
-| Atlas Motion Pictures | 20.0% | 20.9% | 22.4% | 24.6% | 21.5 to 27.7% | 25.9% | 26.3% | 23.6 | 19 to 27 |
-| Meridian Entertainment | 11.4% | 9.9% | 12.1% | 10.8% | 6.7 to 14.2% | 10.5% | 10.2% | 7.4 | 4 to 8 |
-| Redwood Studios | 10.4% | 10.6% | 10.1% | 9.9% | 8.6 to 12.8% | 10.4% | 11.2% | 15.0 | 10 to 16 |
-| Stillwater Pictures | 7.0% | 8.8% | 6.7% | 8.5% | 6.4 to 10.0% | 7.8% | 8.1% | 16.1 | 10 to 16 |
-| Summit Crest Pictures | 6.7% | 5.2% | 7.6% | 5.5% | 4.0 to 6.7% | 5.4% | 5.4% | 9.0 | 6 to 12 |
-| Silvergate Entertainment | 5.7% | 6.3% | 6.4% | 6.0% | 3.5 to 9.0% | 5.1% | 4.9% | 11.1 | 9 to 15 |
-| Horizon Pictures | 3.9% | 4.0% | 3.2% | 2.9% | 1.6 to 3.9% | 2.4% | 2.1% | 11.0 | 18 to 28 |
-| Other companies | 9.0% | 10.1% | 3.5% | 4.5% | 3.8 to 5.3% | 3.1% | 2.7% | 32.7 | 40 to 65 |
+| Company | Expected | First year | 8 years, 0.4 | 8 years | Lowest and highest seed | 20 years | 30 years | Films a year |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Crownlight Entertainment | 26.0% | 29.0% | 25.7% | 27.1% | 22.2 to 31.1% | 25.6% | 24.4% | 20.3 |
+| Atlas Motion Pictures | 20.0% | 14.7% | 23.4% | 20.5% | 15.9 to 26.9% | 23.0% | 23.3% | 22.7 |
+| Redwood Studios | 10.4% | 11.9% | 11.0% | 12.2% | 9.9 to 14.6% | 11.7% | 11.5% | 16.6 |
+| Meridian Entertainment | 11.4% | 9.6% | 11.3% | 11.3% | 8.5 to 14.1% | 10.9% | 10.0% | 7.8 |
+| Stillwater Pictures | 7.0% | 7.8% | 8.9% | 8.0% | 5.1 to 10.4% | 8.7% | 9.5% | 15.8 |
+| Silvergate Entertainment | 5.7% | 12.0% | 5.9% | 6.9% | 4.0 to 10.9% | 6.5% | 6.3% | 12.0 |
+| Summit Crest Pictures | 6.7% | 3.4% | 5.5% | 5.5% | 3.7 to 8.7% | 6.4% | 7.3% | 9.9 |
+| Horizon Pictures | 3.9% | 3.4% | 3.3% | 3.0% | 2.0 to 4.5% | 2.2% | 2.6% | 11.9 |
+| Other companies | 9.0% | 8.1% | 5.0% | 5.7% | | 5.0% | 5.1% | 45.4 |
+
+The first year follows the films already in the works, which are the same for everybody. That is why Silvergate starts high and Atlas low.
 
 ### Genres
 
-| Genre | Reference | 10 years, 0.3 | 10 years | 20 years | 30 years | Median return, 10 years, 0.3 | 0.4 |
+Share of domestic gross, and the median return on a film.
+
+| Genre | Reference | 8 years, 0.4 | 8 years | 20 years | 30 years | Median return, 0.4 | 0.5 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Drama | 9% | 9.9% | 11.5% | 10.7% | 11.2% | -9% | 6% |
-| Comedy | 12% | 16.4% | 13.3% | 14.6% | 14.4% | 6% | 14% |
-| Action | 35% | 24.7% | 28.0% | 29.2% | 26.7% | 12% | 19% |
-| Science fiction | 15% | 18.1% | 18.1% | 14.4% | 14.7% | 8% | 19% |
-| Thriller | 7% | 8.8% | 8.8% | 9.8% | 10.7% | -10% | -2% |
-| Horror | 13% | 14.1% | 11.3% | 12.7% | 13.9% | 10% | 33% |
-| Musical | 8% | 7.8% | 8.9% | 8.2% | 8.1% | 19% | 36% |
-| Documentary | 1% | 0.2% | 0.2% | 0.3% | 0.2% | -6% | -35% |
+| Drama | 9% | 10.7% | 11.1% | 12.5% | 12.8% | 2% | -16% |
+| Comedy | 12% | 14.1% | 14.1% | 13.9% | 14.6% | 10% | -6% |
+| Action | 35% | 27.6% | 28.1% | 29.3% | 28.7% | 21% | 6% |
+| Science fiction | 15% | 14.9% | 14.7% | 16.0% | 14.9% | 19% | 0% |
+| Thriller | 7% | 8.9% | 8.9% | 6.2% | 6.4% | -1% | -26% |
+| Horror | 13% | 12.7% | 13.1% | 13.4% | 14.4% | 31% | 6% |
+| Musical | 8% | 10.9% | 9.7% | 8.5% | 7.9% | 27% | 10% |
+| Documentary | 1% | 0.2% | 0.3% | 0.2% | 0.2% | -15% | -6% |
 
-### Quality and results
-
-Rival films from the last four years of the eight 10-year runs: 3,849 in 0.3 and 4,344 in 0.4. Films that opened in theatres only. The target from the brief is a benchmark, not a quota.
-
-| Craft | Films | Severe flop, 0.3 | 0.4 | Target | Under target, 0.4 | Meets target, 0.4 | Breakout, 0.3 | 0.4 | Target |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Poor, below 52 | 8 | 85% | 75% | 45% | 25% | 0% | 0% | 0% | 3% |
-| Average, 52 to 65 | 1,421 | 30% | 33% | 15% | 31% | 33% | 2% | 4% | 10% |
-| Strong, 66 to 76 | 2,724 | 11% | 9% | 3% | 23% | 51% | 8% | 18% | 25% |
-| Exceptional, 77 and up | 191 | 1% | 0% | 0% | 5% | 38% | 29% | 57% | 40% |
-
-Over 20 and 30 years, strong films flop badly 8% of the time and break out 22% and 17%.
-
-What these figures mean, and what falls short, is in [BALANCE.md](BALANCE.md).
+Percentiles by budget, execution and kind of film, and what falls short, are in [BALANCE.md](BALANCE.md).
 
 ## Player strategies
 
-Eight automated plans on 32 seeds: `npm run sim -- --bots --years 8 --runs 32`, and 16 seeds with `--difficulty easy` and `--difficulty hard`. Bigger starts: `npm run sim -- --bots --years 6 --runs 8 --stage established` (or `mini`, `major`). Market research: `npx tsx scripts/research.ts 6 3`. Results are in [BALANCE.md](BALANCE.md).
+Eight automated plans: `npm run sim -- --bots --years 6 --runs 8 --from 301`, with `--difficulty easy` or `hard`, or `--stage established`, `mini` or `major`. Market research: `npx tsx scripts/research.ts 6 3`. One decision at a time: `npx tsx scripts/effects.ts pairs 6`. How often events happen: `npx tsx scripts/effects.ts years 4`. Results are in [BALANCE.md](BALANCE.md).
 
 ## Notices
 

@@ -387,7 +387,7 @@ describe('partners in different territories', () => {
     f.campaign = null;
     f.stage = 'finished';
     must(cmd.confirmRelease(s, f.id));
-    while (f.release!.weeks.length < 5 && f.stage !== 'library') run(s, 1);
+    while (f.release!.weeks.length < 5 && (f.stage as string) !== 'library') run(s, 1);
     expect(f.deals[0]!.marketingSpent).toBeCloseTo(2e6, 0);
     expect(f.deals[1]!.marketingSpent).toBeCloseTo(3e6, 0);
   });
