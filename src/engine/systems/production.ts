@@ -10,7 +10,7 @@ import { usePact } from './agreements';
 import { absorb, approveMore, exposure } from './budget';
 import { adequacy, complexity, complexityEffect, crowding, genreIdx, genreProf, planDurations, productionNeeds, teamCapacity } from './filmmath';
 import { developFromFilm } from './talent';
-import { partnerSpirit } from './partners';
+import { isPartnership, partnerSpirit } from './partners';
 import { effect, strain } from './departments';
 import { stepClash } from './clash';
 import { directionLean } from './direction';
@@ -529,7 +529,9 @@ export function assembleCraft(s: GameState, f: Film): void {
   const dAbility = d.skills[0] * 0.56 + d.skills[1] * 0.15 + d.skills[2] * 0.09 + genreProf(d, f) * 0.2;
   const wild = d.traits.includes('perfectionist') ? 0.85 : d.traits.includes('temperamental') ? 1.25 : 1;
   const w = f.script.writerId !== null ? relValue(s, d.id, f.script.writerId) : 0;
-  const direction = clamp(5 + dAbility * 0.87 + complexityEffect(cx, dAbility) + env * 4 + spark + w / 25 + d.pref[genreIdx(f.genre)]! * 2.5 + (d.traits.includes('perfectionist') ? 1.5 : 0) + rng.normal(0, Q.directorNoise * wild * aim.swing) + f.adjust.direction + aim.direction, 5, 99);
+  // People who have made good films together know what the other one means. It makes a bad day less likely, not a good film better.
+  const shorthand = (id: number | null) => (id !== null && isPartnership(s, d.id, id) ? 0.82 : 1);
+  const direction = clamp(5 + dAbility * 0.87 + complexityEffect(cx, dAbility) + env * 4 + spark + w / 25 + d.pref[genreIdx(f.genre)]! * 2.5 + (d.traits.includes('perfectionist') ? 1.5 : 0) + rng.normal(0, Q.directorNoise * wild * aim.swing * shorthand(f.script.writerId)) + f.adjust.direction + aim.direction, 5, 99);
   let cast = 0;
   let weight = 0;
   for (const c of f.characters) {
@@ -541,7 +543,7 @@ export function assembleCraft(s: GameState, f: Film): void {
       const steady = 1.35 - t.skills[3] / 145;
       const guide = compatibility(s, d, t) * 4 + (d.skills[0] - 55) * 0.1;
       const page = (f.script.quality - 56) * 0.09;
-      p = roleFit(s, t, c, f) + guide + page + env * 3.5 + spark * 0.8 + (t.traits.includes('perfectionist') ? 1.5 : 0) + rng.normal(0, Q.castNoise * steady);
+      p = roleFit(s, t, c, f) + guide + page + env * 3.5 + spark * 0.8 + (t.traits.includes('perfectionist') ? 1.5 : 0) + rng.normal(0, Q.castNoise * steady * shorthand(t.id));
     }
     c.perf = Math.round(clamp(p, 4, 99));
     cast += c.perf * k;

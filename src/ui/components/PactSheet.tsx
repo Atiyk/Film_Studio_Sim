@@ -16,8 +16,17 @@ export function PactSheet({ t, onClose }: { t: Talent; onClose: () => void }) {
   const [raise, setRaise] = useState(0.15);
   const [backend, setBackend] = useState(0);
   const [series, setSeries] = useState<number>(-1);
+  const [part, setPart] = useState<number | null>(null);
+  const [years, setYears] = useState(5);
   const owned = Object.values(s.franchises).filter((x) => x.ownerId === s.playerId);
-  const extras = { raise, backend, franchiseId: series < 0 ? null : series };
+  const parts = series < 0 || t.kind !== 'actor' ? [] : (s.franchises[series]?.characters.filter((c) => c.status !== 'dead') ?? []);
+  const extras = { raise, backend, years, franchiseId: series < 0 ? null : series, role: part };
+  const pick = (id: number) => {
+    setSeries(id);
+    // The part they already play, when there is one.
+    setPart(id < 0 ? null : (s.franchises[id]!.characters.find((c) => c.actorId === t.id)?.id ?? null));
+    if (id < 0) setFilms((n) => Math.max(2, n));
+  };
   const r = pactTalks(s, t.id, kind, films, extra, extras);
   const x = r.ok ? r.value : null;
   return (
@@ -28,8 +37,10 @@ export function PactSheet({ t, onClose }: { t: Talent; onClose: () => void }) {
         {!r.ok && <Note tone="warn">{r.error}</Note>}
         {x && (
           <>
-            {kind === 'multi' && <Slider label="Films promised" value={films} min={2} max={4} onChange={setFilms} show={(n) => plural(n, 'film')} />}
-            {kind === 'multi' && owned.length > 0 && t.kind !== 'writer' && <Select label="What the films are" value={series} onChange={setSeries} options={[{ id: -1, label: 'Any of your films' }, ...owned.map((x) => ({ id: x.id, label: `${x.name} films only` }))]} hint={series < 0 ? 'You decide which films count.' : 'They commit to the sequels. Other films with you are priced separately.'} />}
+            {kind === 'multi' && <Slider label="Films promised" value={films} min={series < 0 ? 2 : 1} max={4} onChange={setFilms} show={(n) => plural(n, 'film')} />}
+            {kind === 'multi' && owned.length > 0 && t.kind !== 'writer' && <Select label="What the films are" value={series} onChange={pick} options={[{ id: -1, label: 'Any of your films' }, ...owned.map((x) => ({ id: x.id, label: `${x.name} films only` }))]} hint={series < 0 ? 'You decide which films count.' : 'They commit to the sequels. Other films with you are priced separately.'} />}
+            {kind === 'multi' && parts.length > 0 && <Select label="The part" value={part ?? -1} onChange={(n) => setPart(n < 0 ? null : n)} options={[{ id: -1, label: 'Any part' }, ...parts.map((c) => ({ id: c.id, label: c.actorId === t.id ? `${c.name}, their part now` : c.name }))]} hint="In any other part they are priced separately." />}
+            {kind === 'multi' && <Slider label="Time to use them" value={years} min={3} max={6} onChange={setYears} show={(n) => plural(n, 'year')} note="A longer wait costs more today. Films not started by then are paid for as unmade." />}
             {kind === 'multi' && <Slider label="Raise for each further film" value={raise} min={0} max={0.5} step={0.05} onChange={setRaise} show={pct} note="Agreed now, however big the last one was." />}
             {kind === 'multi' && t.kind !== 'writer' && <Slider label="Share of each film's profit" value={backend} min={0} max={0.1} step={0.005} onChange={setBackend} show={(n) => (n ? pct(n, 1) : 'None')} note="Paid only when a film makes a profit." />}
             <Slider label="Offer more than usual" value={Math.round((extra - 1) * 100)} min={0} max={50} step={5} onChange={(n) => setExtra(1 + n / 100)} show={(n) => (n ? `${n}% more` : 'Usual terms')} />

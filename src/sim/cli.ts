@@ -5,7 +5,8 @@
  *   npm run sim -- --bots --years 10 --seeds alpha         player strategies from a standard start
  *   npm run sim -- --bots --stage mini --seeds a           the same plans with a larger studio: startup, established, mini, major
  *   npm run sim -- --bots --rows                           every run, not only the summary
- *   npm run sim -- --bots --plans "Low-budget horror"      only the named strategies
+ *   npm run sim -- --bots --learners                       players who change their plan with what they learn, and one who never does
+ *   npm run sim -- --bots --plans "Low-budget horror"      only the named strategies, separated by /
  *   npm run sim -- --years 10 --set market.fatigue=0.03    try another value of one constant
  *   npm run sim -- --years 10 --json out.json --csv films.csv
  * Seeds are shared out over the processor cores. --jobs 1 keeps everything in one process.
@@ -21,8 +22,10 @@ import { filmCost, filmProfit, libraryLeft, outWeek, player, sum } from '../engi
 import { advanceWeek, industry, newGame } from '../engine/game';
 import { worth } from '../engine/insight/finance';
 import { debt } from '../engine/systems/loans';
+import { noiseN } from '../engine/rng';
+import { resonance } from '../engine/systems/response';
 import type { Difficulty, Film, GameState } from '../engine/types';
-import { act, POLICIES } from './bot';
+import { act, LEARNERS, POLICIES } from './bot';
 import { checkInvariants } from './invariants';
 import { bandOf, craftOfYear, type IndustryReport, measure, outcomeOf, totalCost } from './metrics';
 
@@ -89,7 +92,8 @@ if (jobs > 1) {
   if (!bots && arg('csv', '')) writeFileSync(arg('csv', ''), parts.map((x, i) => readFileSync(`${x.out}.csv`, 'utf8').split('\n').slice(i ? 1 : 0).join('\n')).join('\n'));
 } else if (bots) {
   const names = arg('plans', '');
-  const plans = names ? POLICIES.filter((p) => names.split(',').includes(p.name)) : POLICIES;
+  const from = process.argv.includes('--learners') ? LEARNERS : POLICIES;
+  const plans = names ? [...POLICIES, ...LEARNERS].filter((p) => names.split('/').includes(p.name)) : from;
   const rows: Row[] = [];
   for (const seed of seeds) {
     const fresh = newGame({ seed, studioName: 'Test Pictures', color: '#2f43c4', mark: 0, difficulty });
@@ -100,6 +104,7 @@ if (jobs > 1) {
       const start = player(s).cash;
       let low = Infinity;
       let mid = 0;
+      let third = 0;
       let owed = 0;
       let rescues = 0;
       let bad: string[] = [];
@@ -111,6 +116,7 @@ if (jobs > 1) {
         low = Math.min(low, player(s).cash);
         owed = Math.max(owed, debt(s));
         if (w === Math.min(52 * 5, years * 26)) mid = worth(s).total;
+        if (w === 155) third = worth(s).total;
         if (w % 26 === 25 && !bad.length) bad = checkInvariants(s);
       }
       const films = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage === 'library');
@@ -119,10 +125,12 @@ if (jobs > 1) {
       const own = (f: Film) => filmCost(f) - f.equity.amount;
       const profit = films.map((f) => filmProfit(f) + libraryLeft(f));
       const opened = films.filter((f) => !f.digitalOnly);
+      const order = films.slice().sort((a, b) => a.library!.start - b.library!.start).map((f) => filmProfit(f) + libraryLeft(f));
       rows.push({
         seed, plan: p.name, end: s.gameOver ? `closed yr ${(s.week / 52).toFixed(1)}` : 'open', 'cash $M': M(me.cash), 'start $M': M(start), 'mid value $M': M(mid), 'value $M': M(v.total), 'low $M': M(low), 'peak debt $M': M(owed), rescues,
         films: films.length, digital: films.length - opened.length, 'gross $M': M(sum(films.map((f) => sum(f.gross)))), 'best $M': M(Math.max(0, ...films.map((f) => sum(f.gross)))),
         'profit $M': M(sum(profit)), 'best profit $M': M(Math.max(0, ...profit)), 'worst profit $M': M(Math.min(0, ...profit)), 'film ROI': sum(films.map(own)) > 0 ? pct(sum(profit) / sum(films.map(own))) : '0%', hits: pct(mean(profit.map((x) => (x > 0 ? 1 : 0)))), 'mean cost $M': M(mean(films.map(filmCost))),
+        'first $M': M(order[0] ?? 0), 'first five $M': M(sum(order.slice(0, 5))), 'first five hits': order.slice(0, 5).filter((x) => x > 0).length, 'biggest budget $M': M(Math.max(0, ...films.map((f) => filmCost(f) - f.costs.marketing))), 'value yr3 $M': M(third),
         critics: Math.round(mean(films.map((f) => f.reception!.critics))), prestige: Math.round(me.prestige), commercial: Math.round(me.commercial), awards: sum(films.map((f) => f.awards.filter((a) => a.won).length)),
       });
       if (bad.length) console.log(`INVARIANTS BROKEN  --seeds ${seed} --plans "${p.name}":`, bad.slice(0, 5));
@@ -140,9 +148,15 @@ if (jobs > 1) {
     let bad: string[] = [];
     let slow = 0;
     const craft: number[] = [];
+    const known = new Map<number, [string, string, string]>();
     for (let w = 0; w < years * 52; w++) {
       const t = performance.now();
       advanceWeek(s);
+      // Old films lose their campaign details to keep saves small, so they are written down while the film is new.
+      if (arg('csv', '')) for (const id of s.active) {
+        const f = s.films[id]!;
+        if (f.stage === 'released' && !known.has(id)) known.set(id, [package_(s, f).toFixed(2), (f.campaign?.mismatch ?? 0).toFixed(2), f.awareness[0].toFixed(2)]);
+      }
       slow = Math.max(slow, performance.now() - t);
       if (w % 52 === 51) craft.push(craftOfYear(s));
       if (w % 13 === 12 && !bad.length) bad = checkInvariants(s).map((x) => `week ${w + 1}: ${x}`);
@@ -151,14 +165,19 @@ if (jobs > 1) {
     const took = (performance.now() - t0) / 1000;
     const m = measure(s);
     reports.push({ seed, craft, ...m });
-    if (arg('csv', '')) for (const f of Object.values(s.films)) if (f.stage === 'library' && f.craft && (f.release || f.digitalOnly)) films.push([seed, s.epoch + Math.floor(outWeek(f) / 52), JSON.stringify(f.title), s.studios[f.studioId]!.name, f.genre, f.theme, f.scope, Math.round(totalCost(f)), Math.round(sum(f.gross)), Math.round(f.gross[0]), f.craft.total, f.reception!.critics, f.reception!.audience, bandOf(f), outcomeOf(s, f), f.digitalOnly ? `digital-${f.digitalWhy}` : f.releaseType, Math.round(f.costs.marketing + sum(f.deals.map((d) => d.marketingSpent))), Math.round(filmProfit(f) + libraryLeft(f)), ((f.release?.weeks[0] ? sum(f.release.weeks[0].gross) : 0) / Math.max(1, f.expected)).toFixed(2), f.source, f.release?.weeks.length ?? 0, f.release?.weeks[0] ? Math.round(sum(f.release.weeks[0].gross)) : 0, f.franchiseId !== null && f.mode ? 1 : 0, f.release ? Math.max(0, ...f.release.weeks.map((w, i) => (sum(w.gross) > sum(f.release!.weeks[0]!.gross) * 1.05 ? i + 1 : 0))) : 0].join(','));
+    if (arg('csv', '')) for (const f of Object.values(s.films)) if (f.stage === 'library' && f.craft && (f.release || f.digitalOnly)) films.push([seed, s.epoch + Math.floor(outWeek(f) / 52), JSON.stringify(f.title), s.studios[f.studioId]!.name, f.genre, f.theme, f.scope, Math.round(totalCost(f)), Math.round(sum(f.gross)), Math.round(f.gross[0]), f.craft.total, f.reception!.critics, f.reception!.audience, bandOf(f), outcomeOf(s, f), f.digitalOnly ? `digital-${f.digitalWhy}` : f.releaseType, Math.round(f.costs.marketing + sum(f.deals.map((d) => d.marketingSpent))), Math.round(filmProfit(f) + libraryLeft(f)), ((f.release?.weeks[0] ? sum(f.release.weeks[0].gross) : 0) / Math.max(1, f.expected)).toFixed(2), f.source, f.release?.weeks.length ?? 0, f.release?.weeks[0] ? Math.round(sum(f.release.weeks[0].gross)) : 0, f.franchiseId !== null && f.mode ? 1 : 0, f.release ? Math.max(0, ...f.release.weeks.map((w, i) => (sum(w.gross) > sum(f.release!.weeks[0]!.gross) * 1.05 ? i + 1 : 0))) : 0, Math.round(filmCost(f) - f.costs.marketing), Math.round(f.craft.crowd), known.get(f.id)?.[0] ?? 0, known.get(f.id)?.[1] ?? 0, f.release?.weeks[0] ? Math.round(sum(f.release.weeks[0].screens)) : 0, known.get(f.id)?.[2] ?? 0, f.release ? s.studios[f.studioId]!.distributorId === null && f.deals.length ? 'sold' : 'own' : '', f.moment?.kind ?? '', f.release ? Math.max(0, ...f.release.weeks.map((w) => sum(w.screens))) : 0].join(','));
     console.log(`${seed}: ${years} years in ${took.toFixed(1)}s, slowest week ${slow.toFixed(0)}ms, save ${M(JSON.stringify(s).length)} MB, ${bad.length ? `INVARIANTS BROKEN: ${bad.slice(0, 5).join('; ')}` : 'invariants hold'}`);
     if (!quiet) show(m);
   }
   if (seeds.length > 1) summary(reports);
   if (broken) console.log(`${broken} of ${seeds.length} runs broke an invariant.`);
   save(reports);
-  if (arg('csv', '')) writeFileSync(arg('csv', ''), ['seed,year,title,studio,genre,theme,scope,cost,worldwide,domestic,craft,critics,audience,band,outcome,type,marketing,net,opening_vs_forecast,source,weeks,opening,series,peak', ...films].join('\n'));
+  if (arg('csv', '')) writeFileSync(arg('csv', ''), ['seed,year,title,studio,genre,theme,scope,cost,worldwide,domestic,craft,critics,audience,band,outcome,type,marketing,net,opening_vs_forecast,source,weeks,opening,series,peak,production,crowd,pull,mismatch,screens,aware,route,moment,mostscreens', ...films].join('\n'));
+}
+/** What the film's makers and sellers did for it, in log-odds of interest: everything knowable before opening, with the luck taken back out. */
+function package_(s: GameState, f: Film): number {
+  const want = Math.min(0.99, Math.max(0.01, f.interest[0]));
+  return Math.log(want / (1 - want)) - resonance(s, f) - noiseN(s.seedNum, f.id, 43, 0) * BAL.marketing.local.home;
 }
 type Run = IndustryReport & { seed: string; craft: number[] };
 type Row = Record<'seed' | 'plan' | 'end' | 'cash $M' | 'best $M', string> & Record<string, string | number>;
@@ -179,6 +198,11 @@ function table(rows: Row[]): void {
   console.table(Object.fromEntries(names.map((n) => {
     const l = rows.filter((r) => r.plan === n);
     return [n, { films: at(num(l, 'films'), 0.5), 'mean cost $M': at(num(l, 'mean cost $M'), 0.5), 'profit $M': at(num(l, 'profit $M'), 0.5), ROI: `${at(num(l, 'film ROI'), 0.5)}%`, 'profitable films': `${at(num(l, 'hits'), 0.5)}%`, 'best film gross $M': at(num(l, 'best $M'), 0.5), 'best film profit $M': at(num(l, 'best profit $M'), 0.5), 'worst film $M': at(num(l, 'worst profit $M'), 0.5), 'peak debt $M': at(num(l, 'peak debt $M'), 0.5), critics: at(num(l, 'critics'), 0.5), prestige: at(num(l, 'prestige'), 0.5), commercial: at(num(l, 'commercial'), 0.5), awards: at(num(l, 'awards'), 0.5) }];
+  })));
+  console.table(Object.fromEntries(names.map((n) => {
+    const l = rows.filter((r) => r.plan === n);
+    const share = (k: string, over = 0) => pct(mean(num(l, k).map((x) => (x > over ? 1 : 0))));
+    return [n, { 'first film profitable': share('first $M'), 'first five profitable': share('first five $M'), 'hits in first five': mean(num(l, 'first five hits')).toFixed(1), 'lowest cash $M p10': at(num(l, 'low $M'), 0.1), 'lowest cash p50': at(num(l, 'low $M'), 0.5), 'value yr 3 p10': at(num(l, 'value yr3 $M'), 0.1), 'value yr 3 p50': at(num(l, 'value yr3 $M'), 0.5), 'biggest budget p50': at(num(l, 'biggest budget $M'), 0.5), 'biggest budget p90': at(num(l, 'biggest budget $M'), 0.9) }];
   })));
 }
 function save(x: unknown): void {

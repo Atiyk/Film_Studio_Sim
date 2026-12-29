@@ -2,7 +2,7 @@ import { BAL } from '../config/balance';
 import { fridayLabel } from '../config/calendar';
 import { GENRE_DEFS } from '../config/genres';
 import { CHAINS_BY_REGION, NR, REGIONS } from '../config/regions';
-import { activeFilms, bumpRel, chainId, isPublic, newId, news, productionCost, relValue, rngFor, sum, vec } from '../core';
+import { activeFilms, bumpRel, chainId, filmsOf, isPublic, newId, news, productionCost, relValue, rngFor, sum, vec } from '../core';
 import { clamp, noise01, noiseN, type Rng } from '../rng';
 import type { Deal, DealTerms, DistributionOffer, Distributor, ExhibitionOffer, Film, GameState, RegionBooking, Release, ReleaseType } from '../types';
 import { forecast, formatCap, marketHeat, payProducer, seasonDemand, splitAcrossCircuits } from './boxoffice';
@@ -10,6 +10,7 @@ import { genreIdx, overlap, roundMoney, seasonBoost, segmentAppeal } from './fil
 import { awarenessFrom, baseAwareness, combineAwareness, dealFor, effectiveSpend, autoMix, interestFor, leadWeeks, makeCampaign, partnerEdge, SERIOUS } from './marketing';
 
 import { effect } from './departments';
+import { holdOf } from './response';
 
 const ALL = REGIONS.map((_, i) => i);
 
@@ -76,6 +77,40 @@ export function idealScreens(opening: number, r: number, leverage: number, f?: P
 
 // ---------------------------------------------------------------- offers from distributors
 
+/** What a distributor has learned from releasing a studio's films. `known`: how much there is to go on, 0 to 1. `trust`: how it went, -1 to 1. */
+export interface Dealings {
+  films: number;
+  hits: number;
+  /** Films of the same kind as the one on the table. */
+  alike: number;
+  known: number;
+  trust: number;
+}
+/**
+ * Read from the contracts themselves, never from a stored score. A company that has made money on a studio's films of this kind knows how to
+ * sell the next one. One film that did not work is a small mark against a long record, and old results fade.
+ */
+export function dealings(s: GameState, d: Pick<Distributor, 'id'>, studioId: number, f: Pick<Film, 'id' | 'genre' | 'theme'>): Dealings {
+  const out: Dealings = { films: 0, hits: 0, alike: 0, known: 0, trust: 0 };
+  let good = 0;
+  let all = 0;
+  for (const x of filmsOf(s, studioId)) {
+    if (x.id === f.id || x.stage !== 'library') continue;
+    for (const k of x.deals) {
+      if (k.distributorId !== d.id) continue;
+      const left = (k.receipts - k.marketingSpent - k.paidToProducer) / Math.max(5e5, k.marketingSpent);
+      const w = Math.exp(-(s.week - k.signedWeek) / 260) * (x.genre === f.genre ? (x.theme === f.theme ? 1.15 : 1) : 0.45);
+      out.films++;
+      if (left > 0) out.hits++;
+      if (x.genre === f.genre) out.alike++;
+      good += clamp(left * 1.6, -0.6, 1) * w;
+      all += w;
+    }
+  }
+  out.known = 1 - Math.exp(-all * 0.6);
+  out.trust = all > 0 ? (good / all) * out.known : 0;
+  return out;
+}
 /** `late`: territories opening while the film already plays elsewhere, and how far it has beaten what was expected of it. */
 export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: number[]; proof: number }): DistributionOffer[] {
   const out: DistributionOffer[] = [];
@@ -97,7 +132,9 @@ export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: numbe
     const regions = d.regions.filter((r) => open.includes(r));
     if (!regions.length) continue;
     // Each buyer misjudges a film in its own way, consistently.
-    const read = Math.exp(noiseN(s.seedNum, d.id, f.id, 7) * 0.3);
+    const past = dealings(s, d, studio.id, f);
+    // Someone who has sold this studio's films before misreads the next one by less.
+    const read = Math.exp(noiseN(s.seedNum, d.id, f.id, 7) * 0.3 * (1 - past.known * 0.45));
     const taste = 1 + d.genreBias[genreIdx(f.genre)]! * 0.25 + d.prestigeTaste * clamp((rec.critics - 60) / 40, -0.6, 1) * 0.5;
     const rel = relValue(s, d.id, studio.id);
     const most = Math.min(d.maxMarketing, Math.max(1e6, d.cash * 0.35 + 2e6));
@@ -107,15 +144,15 @@ export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: numbe
     const plan = planRelease(s, f, regions, most, read * taste * 0.92 * (late?.proof ?? 1), late ? s.week + 3 : undefined, (r) => partnerEdge(d, f, r));
     f.releaseType = own;
     const need = d.kind === 'major' ? 22e6 / (1 + d.acquire * 0.4) : d.kind === 'specialty' ? 1.3e6 : d.kind === 'boutique' ? 0.12e6 : 0.05e6;
-    if (plan.receipts < need * (1 - rel / 260) * (1 - access)) continue;
+    if (plan.receipts < need * (1 - rel / 260) * (1 - access) * (1 - past.trust * 0.35)) continue;
     if (d.kind === 'boutique' && plan.receipts > 40e6) continue;
     if (d.acquire < 1) continue;
     const margin = plan.receipts / Math.max(1, plan.marketing);
     if (margin < 1.05) continue;
-    const appetite = clamp(0.25 + Math.log(plan.receipts / need) * 0.3 + rel / 200 + (taste - 1) * 0.6 + access * 0.35, 0, 0.95);
+    const appetite = clamp(0.25 + Math.log(plan.receipts / need) * 0.3 + rel / 200 + (taste - 1) * 0.6 + access * 0.35 + past.trust * 0.25, 0, 0.95);
     if (!rng.chance(appetite)) continue;
     const risk = clamp(1.7 - margin * 0.35, 0, 1) * 0.07;
-    const limitFee = clamp(d.fee + risk - rel / 900 - studio.commercial / 1600 - clamp(margin - 3, 0, 4) * 0.008 - deal, 0.1, 0.4);
+    const limitFee = clamp(d.fee + risk - rel / 900 - studio.commercial / 1600 - past.trust * 0.02 - clamp(margin - 3, 0, 4) * 0.008 - deal, 0.1, 0.4);
     const feePct = clamp(limitFee + rng.range(0.02, 0.065), 0.12, 0.42);
     const limitMarketing = plan.marketing * rng.range(1.05, 1.3);
     const net = Math.max(0, plan.receipts * (1 - feePct) - plan.marketing);
@@ -204,7 +241,9 @@ export function counterDistribution(s: GameState, o: DistributionOffer, ask: { f
 }
 
 /** What a company brings that another does not, in one line. Shown beside its offer. */
-export function pitchOf(d: Distributor, f: Film): string {
+export function pitchOf(d: Distributor, f: Film, past?: Dealings): string {
+  if (past && past.alike > 0 && past.trust > 0.15) return `Has done well out of releasing ${past.alike === 1 ? 'a film' : 'films'} like this with you, and knows how to sell the next one.`;
+  if (past && past.films > 1 && past.trust > 0.15) return `Has released ${past.films} of your films and wants to keep going.`;
   const g = d.genreBias[genreIdx(f.genre)]!;
   if (!d.regions.includes(0)) return 'Knows theatres outside North America better than anyone, and spends well there.';
   if (d.kind !== 'major' && g >= 0.5) return `Lives on ${GENRE_DEFS[f.genre].label.toLowerCase()}. Its own audience will hear about this first.`;
@@ -515,7 +554,7 @@ export function reviewRuns(s: GameState, running: Film[], askPlayer: (f: Film, r
     const screens = last.screens[r]!;
     const per = screens > 0 ? last.tickets[r]! / 7 / screens : 0;
     const talk = rel.swell[r]!;
-    const trend = clamp(0.62 + (f.reception!.audience - 6) * 0.09 + talk * 0.1, 0.3, 1.05);
+    const trend = holdOf(f, r);
     if (per * trend < E.dropTickets || last.gross[r]! < BAL.boxOffice.minRunGross * (r === 0 ? 1 : 0.4) || s.week - rel.week > 26 + Math.max(0, talk) * 14) {
       b.closed = true;
       continue;

@@ -7,6 +7,7 @@ import { nextDates, SHOWS } from '../../engine/systems/awards';
 import { weeklyPayroll, yearlyPayroll } from '../../engine/systems/departments';
 import { Icon } from '../components/Icon';
 import { Recap } from '../components/Recap';
+import { Quiet } from '../components/Skip';
 import { NewsList } from '../components/NewsList';
 import { useState } from 'react';
 import type { Film } from '../../engine/types';
@@ -81,6 +82,7 @@ function Overview() {
       {st.cash < -room.limit ? <Note tone="bad">Past the credit limit. The studio closes if this lasts ten weeks. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : st.cash < 0 ? <Note tone="warn">Living on credit at {(room.interest * 5200).toFixed(0)}% a year. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : risk && h ? <Note tone={risk === 'limit' ? 'bad' : 'warn'}>{risk === 'limit' ? 'On current plans you run out of credit' : 'On current plans you go into credit'} around {dateShort(s, h.low.week)}. <a className="link" href={href('studio', 'cash')}>See commitments</a></Note> : null}
       <div className="two">
         <div className="stack s28">
+          <Quiet />
           {films.length > 0 && <Pipeline films={films} />}
           {films.length === 0 && (
             <div className="nextup"><h2>{out.length ? 'Nothing in development' : 'Make your first film'}</h2><p className="dim">{burn ? `Payroll costs ${usd(burn)} a week whether or not a film is moving.` : 'Start with an idea of your own, or read what agents have sent. Nothing costs money until you hire someone.'}</p><div className="actions"><LinkButton kind="primary" tour="new-film" to={href('new')}>Create a film</LinkButton>{offers.length > 0 && <LinkButton to={href('projects', 'incoming')}>Read {plural(offers.length, 'offer')}</LinkButton>}</div></div>
@@ -91,7 +93,7 @@ function Overview() {
           <Ahead />
           <Standing />
           <Section title="Milestones" action={<a className="link small" href={href('studio', 'history')}>History</a>}>
-            <ul className="panel rows">{latest.map((m, i) => <li key={i}>{m.filmId !== undefined ? <a className="item" href={href('film', m.filmId)}><span className="grow">{m.text}</span><span className="small dim nowrap">{dateShort(s, m.week)}</span></a> : <div className="item"><span className="grow">{m.text}</span><span className="small dim nowrap">{dateShort(s, m.week)}</span></div>}</li>)}</ul>
+            <ul className="panel rows">{latest.map((m, i) => <li key={i}>{m.filmId !== undefined || m.talentId !== undefined ? <a className="item" href={m.talentId !== undefined ? href('person', m.talentId) : href('film', m.filmId!)}><span className="grow">{m.text}</span><span className="small dim nowrap">{dateShort(s, m.week)}</span></a> : <div className="item"><span className="grow">{m.text}</span><span className="small dim nowrap">{dateShort(s, m.week)}</span></div>}</li>)}</ul>
           </Section>
         </div>
       </div>

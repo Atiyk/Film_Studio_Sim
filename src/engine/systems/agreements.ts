@@ -1,6 +1,6 @@
 import { book, bumpRel, news, newId, relOf, relValue, rngFor } from '../core';
-import { clamp } from '../rng';
-import type { Agreement, Film, GameState, Studio, Talent } from '../types';
+import { clamp, type Rng } from '../rng';
+import type { Agreement, Character, Film, GameState, Studio, Talent } from '../types';
 import { marketRate, nice } from './casting';
 import { livingTalent, logTalent } from './talent';
 import { ask } from './production';
@@ -8,7 +8,7 @@ import { ask } from './production';
 export type PactKind = Agreement['kind'];
 export const PACT_DEFS: Record<PactKind, { label: string; note: string; years: number; bar: number; rate: number }> = {
   firstlook: { label: 'First look', note: 'They bring you their projects first and lean your way. They can still work elsewhere.', years: 2, bar: 40, rate: 0.94 },
-  multi: { label: 'Multi-picture', note: 'Two to four films at prices agreed today, raises included. Films you never make cost a penalty.', years: 5, bar: 44, rate: 0.88 },
+  multi: { label: 'Multi-picture', note: 'A fixed number of films at prices agreed today, raises included. Films you never make cost a penalty.', years: 5, bar: 44, rate: 0.88 },
   exclusive: { label: 'Exclusive', note: 'They work only for you. You pay for their time whether you use it or not.', years: 2, bar: 54, rate: 0.82 },
 };
 export const pactOf = (s: GameState, t: Talent): Agreement | null => (t.pact === null ? null : (s.agreements[t.pact] ?? null));
@@ -27,12 +27,12 @@ export const pactRate = (s: GameState, t: Talent, studioId: number): number => {
   const p = pactOf(s, t);
   return p && p.studioId === studioId && p.kind !== 'multi' ? p.rate : 1;
 };
-/** Whether a multi-picture deal still has a film to give to this one. Films promised to a series only count there. */
-const covers = (p: Agreement, f: Film) => p.kind === 'multi' && p.studioId === f.studioId && (p.used.includes(f.id) || p.used.length < p.films) && (p.franchiseId === null || p.franchiseId === f.franchiseId);
+/** Whether a multi-picture deal still has a film to give to this one. Films promised to a series only count there, and a named part only in that part. */
+const covers = (p: Agreement, f: Film, c?: Pick<Character, 'originId'> | null) => p.kind === 'multi' && p.studioId === f.studioId && (p.used.includes(f.id) || p.used.length < p.films) && (p.franchiseId === null || p.franchiseId === f.franchiseId) && (p.role === null || !c || c.originId === p.role);
 /** The fee a multi-picture deal fixes for this film, or null when no deal covers it. */
-export function pactFee(s: GameState, t: Talent, f: Film, role: number): number | null {
+export function pactFee(s: GameState, t: Talent, f: Film, role: number, c?: Pick<Character, 'originId'> | null): number | null {
   const p = pactOf(s, t);
-  if (!p || !covers(p, f)) return null;
+  if (!p || !covers(p, f, c)) return null;
   const n = p.used.includes(f.id) ? p.used.indexOf(f.id) : p.used.length;
   return p.base * (1 + p.raise) ** n * role;
 }
@@ -49,6 +49,7 @@ export interface PactTerms {
   raise: number;
   backend: number;
   franchiseId: number | null;
+  role: number | null;
   /** Everything it costs if nothing is ever made. */
   floor: number;
   /** Everything it costs if every film is made, before profit shares. */
@@ -60,13 +61,19 @@ export interface PactExtras {
   /** Share of the studio's profit on each film, 0 to 0.1. */
   backend?: number;
   franchiseId?: number | null;
+  /** Id of the series character they are signed to play. */
+  role?: number | null;
+  /** How long the studio has to use the films, 3 to 6 years. */
+  years?: number;
 }
 /** `sweeten`: 1 to 1.5, how far above the usual price the studio is willing to go. */
 export function pactTerms(t: Talent, kind: PactKind, films: number, sweeten = 1, x: PactExtras = {}): PactTerms {
   const base = marketRate(t) * (t.traits.includes('mercenary') ? 1.15 : 1) * sweeten;
   const d = PACT_DEFS[kind];
-  const n = kind === 'multi' ? clamp(Math.round(films), 2, 4) : 0;
-  const signing = nice(base * (kind === 'multi' ? 0.07 * n : kind === 'exclusive' ? 0.1 : 0.04));
+  const n = kind === 'multi' ? clamp(Math.round(films), x.franchiseId != null ? 1 : 2, 4) : 0;
+  // Keeping someone waiting longer costs more.
+  const years = kind === 'multi' ? clamp(Math.round(x.years ?? d.years), 3, 6) : d.years;
+  const signing = nice(base * (kind === 'multi' ? 0.07 * n * (years / d.years) : kind === 'exclusive' ? 0.1 : 0.04));
   const retainer = kind === 'multi' ? 0 : nice(base * (kind === 'exclusive' ? 0.034 : 0.007));
   const penalty = kind === 'multi' ? nice(base * 0.25) : 0;
   const raise = kind === 'multi' ? clamp(x.raise ?? 0.15, 0, 0.5) : 0;
@@ -74,7 +81,7 @@ export function pactTerms(t: Talent, kind: PactKind, films: number, sweeten = 1,
   const fee = kind === 'multi' ? nice(base * d.rate) : 0;
   let fees = 0;
   for (let i = 0; i < n; i++) fees += fee * (1 + raise) ** i;
-  return { kind, years: d.years, films: n, signing, retainer, rate: d.rate, penalty, base: fee, raise, backend, franchiseId: kind === 'multi' ? (x.franchiseId ?? null) : null, floor: signing + retainer * 13 * d.years + penalty * n, full: Math.round(signing + retainer * 13 * d.years + fees) };
+  return { kind, years, films: n, signing, retainer, rate: d.rate, penalty, base: fee, raise, backend, franchiseId: kind === 'multi' ? (x.franchiseId ?? null) : null, role: kind === 'multi' && t.kind === 'actor' && x.franchiseId != null ? (x.role ?? null) : null, floor: signing + retainer * 13 * years + penalty * n, full: Math.round(signing + retainer * 13 * years + fees) };
 }
 export function pactInterest(s: GameState, t: Talent, studio: Studio, kind: PactKind, sweeten = 1, x: PactExtras = {}): { score: number; willing: boolean; reasons: { good: boolean; text: string }[] } {
   const reasons: { good: boolean; text: string }[] = [];
@@ -104,7 +111,7 @@ export function pactInterest(s: GameState, t: Talent, studio: Studio, kind: Pact
   return { score, willing: score >= PACT_DEFS[kind].bar, reasons };
 }
 export function signPact(s: GameState, studio: Studio, t: Talent, terms: PactTerms): Agreement {
-  const a: Agreement = { id: newId(s), studioId: studio.id, talentId: t.id, kind: terms.kind, start: s.week, end: s.week + terms.years * 52, retainer: terms.retainer, signing: terms.signing, films: terms.films, used: [], rate: terms.rate, penalty: terms.penalty, base: terms.base, raise: terms.raise, backend: terms.backend, franchiseId: terms.franchiseId, status: 'active', warned: false };
+  const a: Agreement = { id: newId(s), studioId: studio.id, talentId: t.id, kind: terms.kind, start: s.week, end: s.week + terms.years * 52, retainer: terms.retainer, signing: terms.signing, films: terms.films, used: [], rate: terms.rate, penalty: terms.penalty, base: terms.base, raise: terms.raise, backend: terms.backend, franchiseId: terms.franchiseId, role: terms.role, status: 'active', warned: false };
   s.agreements[a.id] = a;
   t.pact = a.id;
   book(s, studio, -terms.signing, `Agreement with ${t.name}`, 'talent');
@@ -117,7 +124,8 @@ export function signPact(s: GameState, studio: Studio, t: Talent, terms: PactTer
 export function usePact(s: GameState, t: Talent, studioId: number, filmId: number): void {
   const p = pactOf(s, t);
   if (!p || p.studioId !== studioId || p.used.includes(filmId)) return;
-  if (p.kind === 'multi' && !covers(p, s.films[filmId]!)) return;
+  const f = s.films[filmId]!;
+  if (p.kind === 'multi' && !covers(p, f, f.characters.find((c) => c.actorId === t.id))) return;
   p.used.push(filmId);
 }
 export function dropPactUse(s: GameState, t: Talent, filmId: number): void {
@@ -174,12 +182,30 @@ export function stepAgreements(s: GameState): void {
   }
   if (s.week % 6 === 0) recruit(s);
 }
+/** The face of a series that is doing well is worth a contract before the next film makes them dearer. Rivals pay for that too. */
+function tieToSeries(s: GameState, st: Studio, rng: Rng): boolean {
+  for (const fr of Object.values(s.franchises)) {
+    if (fr.ownerId !== st.id || fr.popularity < 52 || fr.concluded || fr.films.length < 1) continue;
+    for (const c of fr.characters) {
+      const t = c.actorId === null ? undefined : s.talent[c.actorId];
+      if (!t || t.retired !== null || t.pact !== null || c.popularity < 45 || !(s.films[fr.films.at(-1)!]?.characters.some((x) => x.actorId === t.id && x.importance === 'lead'))) continue;
+      const sweeten = rng.range(1, 1.3);
+      const extras = { franchiseId: fr.id, role: c.id, raise: 0.25 };
+      const terms = pactTerms(t, 'multi', 2, sweeten, extras);
+      if (terms.floor > st.cash * 0.04 || !pactInterest(s, t, st, 'multi', sweeten, extras).willing) continue;
+      signPact(s, st, t, terms);
+      return true;
+    }
+  }
+  return false;
+}
 /** Rivals tie down people they like, with the same terms and the same refusals. */
 function recruit(s: GameState): void {
   const rng = rngFor(s, 'ai');
   const studios = Object.values(s.studios).filter((x) => x.ai && x.closed === null && x.cash > 40e6);
   if (!studios.length) return;
   const st = rng.weighted(studios, (x) => x.commercial);
+  if (tieToSeries(s, st, rng)) return;
   const held = Object.values(s.agreements).filter((a) => a.studioId === st.id).length;
   if (held >= (st.distributorId !== null ? 5 : 2)) return;
   const pool = livingTalent(s).filter((t) => t.pact === null && t.awayUntil <= s.week && marketRate(t) < st.cash * 0.02 && relValue(s, t.id, st.id) > 4 && (relOf(s, t.id, st.id)?.n ?? 0) > 0);

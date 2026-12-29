@@ -32,7 +32,7 @@ export function Recap({ slim }: { slim?: boolean }) {
         </div>
       )}
       <p className="small">{busy.length ? busy.map(([n, w]) => `${n} ${w}`).join(', ') : 'No films in work'}.</p>
-      {r.note && <p className="small">{r.note.filmId !== undefined ? <a className="link" href={href('film', r.note.filmId)}>{r.note.text}</a> : r.note.text}</p>}
+      {r.note && <p className="small">{r.note.talentId !== undefined ? <a className="link" href={href('person', r.note.talentId)}>{r.note.text}</a> : r.note.filmId !== undefined ? <a className="link" href={href('film', r.note.filmId)}>{r.note.text}</a> : r.note.text}</p>}
       {!slim && mine && <p className="small dim">Next: <a className="link" href={href('film', mine.id)}>{mine.title}</a></p>}
     </section>
   );

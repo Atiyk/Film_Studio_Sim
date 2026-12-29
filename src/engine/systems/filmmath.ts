@@ -131,6 +131,25 @@ export function overlap(a: { seg: number[]; genre: string; genre2: string | null
   return clamp(Math.max(0, cos - 0.55) * 0.9 + tag * 0.75, 0, 1);
 }
 
+type Likeness = Pick<Film, 'genre' | 'genre2' | 'theme' | 'theme2' | 'tone' | 'structure' | 'scope'>;
+/**
+ * How far two films are the same evening out, 0 to 1. The story and the people it is for decide it: main genre and theme first, then tone,
+ * shape and scale. A new title changes nothing, and moving a genre or theme into second place changes very little.
+ */
+export function sameness(a: Likeness, b: Likeness, segA: number[], segB: number[]): number {
+  const same = (x: string, x2: string | null, y: string, y2: string | null) => (x === y ? 1 : x === y2 || x2 === y ? 0.75 : x2 !== null && x2 === y2 ? 0.25 : 0);
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (let i = 0; i < NS; i++) {
+    dot += segA[i]! * segB[i]!;
+    na += segA[i]! ** 2;
+    nb += segB[i]! ** 2;
+  }
+  const crowd = clamp((dot / Math.sqrt(na * nb) - 0.7) / 0.3, 0, 1);
+  return same(a.genre, a.genre2, b.genre, b.genre2) * 0.26 + same(a.theme, a.theme2, b.theme, b.theme2) * 0.26 + (a.tone === b.tone ? 0.12 : 0) + (a.structure === b.structure ? 0.14 : 0) + (a.scope === b.scope ? 0.08 : 0) + crowd * 0.14;
+}
+
 export interface Needs {
   physical: number;
   post: number;

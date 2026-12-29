@@ -711,8 +711,30 @@ export interface Agreement {
   backend: number;
   /** Series the films are promised to, if any. */
   franchiseId: number | null;
+  /** The part they are signed to play in that series, if one was named. */
+  role: number | null;
   status: 'active' | 'ended';
   warned: boolean;
+}
+
+/** Something the player's studio did, kept because it happened. It changes nothing else. */
+export interface Feat {
+  /** What it is about, such as `gross:100000000` or `star:41`. No key is ever kept twice. */
+  key: string;
+  week: number;
+  text: string;
+  filmId: number | null;
+  talentId: number | null;
+  /** Already true when an older save was opened, so it was never announced. */
+  old?: true;
+}
+/** Where someone stood on the day their first film for the player came out. */
+export interface Found {
+  filmId: number;
+  week: number;
+  fame: number;
+  /** It was the first film of their career in this record. */
+  debut: boolean;
 }
 
 /** A series someone is openly trying to sell. */
@@ -1023,6 +1045,10 @@ export interface GameState {
   digitalOffers: DigitalOffer[];
   /** The player's films that have opened and whose opening report has not been read. */
   openings: number[];
+  /** Firsts and records the player's studio has reached, each once. Null until the first week has looked at what an older save already did. */
+  feats: Feat[] | null;
+  /** How known each person was when they first worked for the player's studio, by talent id. */
+  found: Record<number, Found>;
   negotiations: Record<string, Negotiation>;
   decisions: Decision[];
   relations: Record<string, Relation>;

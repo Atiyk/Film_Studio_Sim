@@ -1,23 +1,24 @@
 import { useState } from 'react';
-import { createFromChapter, createProject, draftChapter, draftConcept, draftFranchiseFilm, editDraft, editDraftCast, MAX_BUDGET, recastDraft, redraftConcept, repremiseDraft, reshapeDraft } from '../../engine/commands';
+import { createFromChapter, createProject, setDelegation, draftChapter, draftConcept, draftFranchiseFilm, editDraft, editDraftCast, MAX_BUDGET, recastDraft, redraftConcept, repremiseDraft, reshapeDraft } from '../../engine/commands';
 import { GENRES, GENRE_DEFS, type Genre } from '../../engine/config/genres';
 import { CONTENT_RATINGS, type ContentRating, type Format, isDocStructure, type Scope, SCOPE_DEFS, SCOPES, STRUCTURE_IDS, STRUCTURES, type Tone, TONE_DEFS, TONES } from '../../engine/config/story';
 import { GENRE_THEMES, THEME_DEFS, THEMES } from '../../engine/config/themes';
-import { player } from '../../engine/core';
+import { isOut, player } from '../../engine/core';
+import { earliestNew } from '../../engine/insight/ready';
 import type { Concept, ConceptPrefs } from '../../engine/gen/concept';
 import { linkNames, synopsisText } from '../../engine/gen/synopsis';
-import { FILM_PRESETS } from '../../engine/config/presets';
+import { FILM_PRESETS, FIRST_FILMS } from '../../engine/config/presets';
 import { budgetNote, shapeNotes } from '../../engine/insight/script';
 import { allocate, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, MIN_BUDGET, PRESETS, usualBudget } from '../../engine/systems/budget';
 import type { FranchiseMode } from '../../engine/types';
 import { Back } from '../components/Back';
 import { MarketBrief } from '../components/MarketBrief';
 import { Poster } from '../components/Poster';
-import { Button, KV, MoneyInput, Note, Section, Segmented, Select, Slider, Text } from '../components/ui';
+import { Button, Fold, KV, MoneyInput, Note, Section, Segmented, Select, Slider, Text } from '../components/ui';
 import { usd } from '../format';
 import { go } from '../router';
 import { act, useGame } from '../store';
-import { CastEditor } from './film/Script';
+import { CastEditor, roleLine } from './film/Script';
 import { Notes } from './film/Notes';
 
 export const themeOptions = (genre: string) => {
@@ -36,10 +37,11 @@ export function Create({ mode }: { mode: string }) {
     const r = chapter ? draftChapter(s, Number(chapter[1])) : next ? draftFranchiseFilm(s, Number(next[1]), next[2] as FranchiseMode) : null;
     return r?.ok ? r.value : null;
   });
-  if (!c) return <Brief start={wanted} onDraft={setC} />;
-  return <Editor c={c} chapter={chapter ? Number(chapter[1]) : null} onChange={setC} onReset={() => (c.franchiseId ? go('series', c.franchiseId) : setC(null))} />;
+  const [total, setTotal] = useState<number | null>(null);
+  if (!c) return <Brief start={wanted} onDraft={(x, budget) => { setTotal(budget ?? null); setC(x); }} />;
+  return <Editor c={c} budget={total} chapter={chapter ? Number(chapter[1]) : null} onChange={setC} onReset={() => (c.franchiseId ? go('series', c.franchiseId) : setC(null))} />;
 }
-function Brief({ start, onDraft }: { start: { genre: Genre; theme: string } | null; onDraft: (c: Concept) => void }) {
+function Brief({ start, onDraft }: { start: { genre: Genre; theme: string } | null; onDraft: (c: Concept, budget?: number) => void }) {
   const { s } = useGame();
   const [genre, setGenre] = useState<Genre | null>(start?.genre ?? null);
   const [theme, setTheme] = useState(start?.theme ?? '');
@@ -57,12 +59,27 @@ function Brief({ start, onDraft }: { start: { genre: Genre; theme: string } | nu
     const { genre: g, theme: t, scope: z, ...rest } = all[s.week % all.length]!;
     setPreset(id); setShape(rest); setGenre(g!); setTheme(t!); setScope(z!);
   };
+  // Offered until a first film is out. After that the player knows what a film takes.
+  const first = !start && !Object.values(s.films).some((f) => f.studioId === s.playerId && isOut(f));
   const own = (f: () => void) => { setPreset(null); setShape({}); f(); };
   return (
     <>
       <Back to="projects" title="New film" />
       <div className="stack s28" style={{ maxWidth: 760 }}>
-        <Section title="Start from something familiar">
+        {first && (
+          <Section title="A small first film">
+            <p className="dim" style={{ marginBottom: 12 }}>Films a new studio can afford, ready to change and add to the slate. None of them is a safe bet.</p>
+            <div className="starters">
+              {FIRST_FILMS.map((x) => (
+                <button key={x.id} type="button" className="pick" onClick={() => onDraft(draftConcept(s, { ...x.pick, source: 'generated' }), x.total)}>
+                  <span className="strong">{x.label}</span>
+                  <span className="small dim">{x.note} {x.needs}. About {usd(x.total)} to make.</span>
+                </button>
+              ))}
+            </div>
+          </Section>
+        )}
+        <Section title={first ? 'Or start from something familiar' : 'Start from something familiar'}>
           <div className="chips" role="group" aria-label="Kind of film">{FILM_PRESETS.map((p) => <button key={p.id} type="button" className="chip" aria-pressed={p.id === preset} onClick={() => choose(p.id)}>{p.label}</button>)}</div>
           {preset && <p className="small dim" style={{ marginTop: 8 }}>{FILM_PRESETS.find((p) => p.id === preset)!.note}</p>}
         </Section>
@@ -86,10 +103,11 @@ function Brief({ start, onDraft }: { start: { genre: Genre; theme: string } | nu
     </>
   );
 }
-function Editor({ c, chapter, onChange, onReset }: { c: Concept; chapter: number | null; onChange: (c: Concept) => void; onReset: () => void }) {
+function Editor({ c, budget, chapter, onChange, onReset }: { c: Concept; budget: number | null; chapter: number | null; onChange: (c: Concept) => void; onReset: () => void }) {
   const { s } = useGame();
-  const [typed, setTyped] = useState<number | null>(null);
+  const [typed, setTyped] = useState<number | null>(budget);
   const [preset, setPreset] = useState<BudgetPreset>('balanced');
+  const [hire, setHire] = useState<'me' | 'team'>(s.settings.delegate.writing && s.settings.delegate.casting ? 'team' : 'me');
   const set = (p: Partial<Concept>) => onChange(editDraft(s, c, p));
   const series = !!c.franchiseId;
   const usual = usualBudget(s, c);
@@ -100,7 +118,11 @@ function Editor({ c, chapter, onChange, onReset }: { c: Concept; chapter: number
   const kept = [c.own.includes('title') && c.title && 'title', c.own.includes('synopsis') && c.synopsis && 'premise', c.own.includes('characters') && 'characters'].filter(Boolean).join(', ');
   const create = () => {
     const r = act((g) => (chapter !== null ? createFromChapter(g, chapter, c, total, preset) : createProject(g, c, total, preset)), 'Added to your slate.');
-    if (r) go('film', r.value.id, 'script');
+    if (!r) return;
+    // Only what was changed here. The studio's own settings already apply to a new film.
+    const team = hire === 'team';
+    if (r.value.delegate.writing !== team || r.value.delegate.casting !== team) act((g) => setDelegation(g, r.value.id, { writing: team, casting: team }));
+    go('film', r.value.id, 'script');
   };
   return (
     <>
@@ -117,20 +139,35 @@ function Editor({ c, chapter, onChange, onReset }: { c: Concept; chapter: number
             </div>
             {!series && <p className="small dim">A new concept keeps every choice you have made{kept ? `, including your ${kept}` : ''}.</p>}
           </div>
-          <Section title="The film"><Shape c={c} set={set} restructure={(x) => onChange(reshapeDraft(s, c, x))} locked={series} /></Section>
-          <Section title="Characters"><CastEditor characters={c.characters} relations={c.relations} doc={c.genre === 'documentary'} onChange={(characters, relations) => onChange(editDraftCast(c, characters, relations))} /></Section>
+          <Section title="The film"><Basics c={c} set={set} restructure={(x) => onChange(reshapeDraft(s, c, x))} locked={series} /></Section>
+          <Section title="Who is in it">
+            <ul className="panel rows">{c.characters.filter((x) => x.importance !== 'minor').map((x) => <li key={x.id} className="item" style={{ minHeight: 44 }}><span className="grow"><span className="strong">{x.name}</span><span className="small dim" style={{ display: 'block' }}>{roleLine(x)}</span></span></li>)}</ul>
+          </Section>
+          <div>
+            <Fold title="Story details" note={detailLine(c)}><Details c={c} set={set} restructure={(x) => onChange(reshapeDraft(s, c, x))} locked={series} /></Fold>
+            <Fold title="Characters and relationships" note={`${c.characters.length} characters, ${c.relations.length} relationships. Names, ages, roles and ties.`}><CastEditor characters={c.characters} relations={c.relations} doc={c.genre === 'documentary'} onChange={(characters, relations) => onChange(editDraftCast(c, characters, relations))} /></Fold>
+          </div>
         </div>
         <div className="stack s28">
           <Section title="Budget">
             <div className="panel pad stack">
-              <MoneyInput label="Production budget" value={total} min={MIN_BUDGET} max={MAX_BUDGET} onChange={setTyped} hint={typed !== null && typed !== usual ? 'Marketing is separate.' : 'Set to suit this story. Marketing is separate.'} />
-              <Select label="How to divide it" value={preset} onChange={setPreset} options={(Object.keys(PRESETS) as BudgetPreset[]).map((p) => ({ id: p, label: PRESETS[p].label }))} hint={PRESETS[preset].note} />
-              <KV items={BUDGET_KEYS.map((k) => [BUDGET_LABEL[k], usd(parts[k])])} />
+              <MoneyInput label="Production budget" value={total} min={MIN_BUDGET} max={MAX_BUDGET} onChange={setTyped} hint={typed !== null && typed !== usual ? 'What it costs to make. Marketing is separate.' : 'What a film like this usually costs to make. Marketing is separate.'} />
               <Notes list={[budgetNote(c, total)]} />
+              <p className="small dim">The release is paid for later, by a distributor or by you. If you mean to do it yourself, keep money back.</p>
               {total > cash && <Note tone="warn">That is more than the {usd(cash)} you have. Investors can cover part of it once there is a script.</Note>}
             </div>
+            <Fold title="Where the money goes" note={PRESETS[preset].label}>
+              <Select label="How to divide it" value={preset} onChange={setPreset} options={(Object.keys(PRESETS) as BudgetPreset[]).map((p) => ({ id: p, label: PRESETS[p].label }))} hint={PRESETS[preset].note} />
+              <KV items={BUDGET_KEYS.map((k) => [BUDGET_LABEL[k], usd(parts[k])])} />
+            </Fold>
           </Section>
-          <Section title="What audiences want"><div className="panel pad"><MarketBrief genre={c.genre} theme={c.theme} /></div></Section>
+          <Section title="Who does the hiring">
+            <div className="panel pad stack s8">
+              <Segmented label="Who does the hiring" value={hire} onChange={setHire} options={[{ id: 'me', label: 'I do' }, { id: 'team', label: 'My team' }]} />
+              <p className="small dim">{hire === 'team' ? 'Your team finds the writer, director and cast inside this budget, at the same prices you would get. You still greenlight, and can take over at any point.' : 'You meet each person and make the offers. You can hand over any part of it later.'}</p>
+            </div>
+          </Section>
+          <Section title="What audiences want"><div className="panel pad"><MarketBrief genre={c.genre} theme={c.theme} earliest={earliestNew(s, c, parts)} /></div></Section>
           <Section title="The idea"><div className="row top" style={{ gap: 16 }}><Poster f={{ id: c.characters[0]?.id ?? 1, title: c.title || 'Untitled', genre: c.genre, theme: c.theme }} width={96} /><div className="grow"><Notes list={shapeNotes(c)} /></div></div></Section>
           <div className="stack s8">
             <Button kind="primary" full tour="approve" onClick={create}>Add to the slate</Button>
@@ -143,22 +180,33 @@ function Editor({ c, chapter, onChange, onReset }: { c: Concept; chapter: number
   );
 }
 type ShapeOf = Pick<Concept, 'genre' | 'genre2' | 'theme' | 'theme2' | 'tone' | 'structure' | 'runtime' | 'rating' | 'format' | 'scope'>;
-export function Shape({ c, set, restructure, locked }: { c: ShapeOf; set: (p: Partial<ShapeOf>) => void; restructure: (id: string) => void; locked?: boolean }) {
-  const doc = c.genre === 'documentary';
+type Part = { c: ShapeOf; set: (p: Partial<ShapeOf>) => void; locked?: boolean };
+const isDocGenre = (g: Genre) => g === 'documentary';
+const detailLine = (c: ShapeOf) => [STRUCTURES[c.structure]?.label, c.genre2 && `with ${GENRE_DEFS[c.genre2].label.toLowerCase()}`, c.theme2 && THEME_DEFS[c.theme2]!.label.toLowerCase(), c.format === 'animation' && 'animated', `${c.runtime} minutes`, c.rating].filter(Boolean).join(', ');
+/** The choices every film needs. */
+function Basics({ c, set, locked, restructure }: Part & { restructure?: (id: string) => void }) {
   const setGenre = (genre: Genre) => {
-    const crosses = (genre === 'documentary') !== doc;
-    set({ genre, ...(c.genre2 === genre || genre === 'documentary' ? { genre2: null } : {}), ...(genre === 'documentary' ? { format: 'live' as Format } : {}) });
-    if (crosses) restructure(genre === 'documentary' ? 'portrait' : 'hero');
+    const crosses = isDocGenre(genre) !== isDocGenre(c.genre);
+    set({ genre, ...(c.genre2 === genre || isDocGenre(genre) ? { genre2: null } : {}), ...(isDocGenre(genre) ? { format: 'live' as Format } : {}) });
+    if (crosses) restructure?.(isDocGenre(genre) ? 'portrait' : 'hero');
   };
+  return (
+    <div className="fields">
+      <Select label="Genre" value={c.genre} disabled={!!locked} onChange={setGenre} options={GENRES.map((g) => ({ id: g, label: GENRE_DEFS[g].label }))} />
+      <Select label="Theme" value={c.theme} onChange={(theme) => set({ theme, ...(c.theme2 === theme ? { theme2: null } : {}) })} options={themeOptions(c.genre)} />
+      <Select label="Tone" value={c.tone} onChange={(tone: Tone) => set({ tone })} options={TONES.map((t) => ({ id: t, label: TONE_DEFS[t].label }))} />
+      <Select label="Scale" value={c.scope} onChange={(scope: Scope) => set({ scope })} options={SCOPES.map((t) => ({ id: t, label: SCOPE_DEFS[t].label }))} />
+    </div>
+  );
+}
+/** The rest, which has a sensible answer already. */
+function Details({ c, set, restructure, locked }: Part & { restructure: (id: string) => void }) {
+  const doc = isDocGenre(c.genre);
   return (
     <div className="stack">
       <div className="fields">
-        <Select label="Genre" value={c.genre} disabled={!!locked} onChange={setGenre} options={GENRES.map((g) => ({ id: g, label: GENRE_DEFS[g].label }))} />
         <Select label="Second genre" value={c.genre2 ?? ''} onChange={(g) => set({ genre2: (g || null) as Genre | null })} options={[{ id: '', label: 'None' }, ...GENRES.filter((g) => g !== c.genre && g !== 'documentary').map((g) => ({ id: g as string, label: GENRE_DEFS[g].label }))]} disabled={doc} />
-        <Select label="Theme" value={c.theme} onChange={(theme) => set({ theme, ...(c.theme2 === theme ? { theme2: null } : {}) })} options={themeOptions(c.genre)} />
         <Select label="Second theme" value={c.theme2 ?? ''} onChange={(t) => set({ theme2: t || null })} options={[{ id: '', label: 'None' }, ...themeOptions(c.genre).filter((t) => t.id !== c.theme)]} />
-        <Select label="Tone" value={c.tone} onChange={(tone: Tone) => set({ tone })} options={TONES.map((t) => ({ id: t, label: TONE_DEFS[t].label }))} />
-        <Select label="Scale" value={c.scope} onChange={(scope: Scope) => set({ scope })} options={SCOPES.map((t) => ({ id: t, label: SCOPE_DEFS[t].label }))} />
         <Select label="Rating" value={c.rating} onChange={(rating: ContentRating) => set({ rating })} options={CONTENT_RATINGS.map((t) => ({ id: t, label: t }))} />
         <Select label="Format" value={c.format} disabled={doc} onChange={(format: Format) => set({ format })} options={[{ id: 'live', label: 'Live action' }, { id: 'animation', label: 'Animation' }]} />
       </div>
@@ -166,4 +214,8 @@ export function Shape({ c, set, restructure, locked }: { c: ShapeOf; set: (p: Pa
       <Slider label="Running time" value={c.runtime} min={c.format === 'animation' ? 75 : 78} max={200} onChange={(runtime) => set({ runtime })} show={(v) => `${v} minutes`} note={c.runtime > 150 ? 'A longer film costs more to shoot.' : undefined} />
     </div>
   );
+}
+/** Everything about the shape of a film, for one already on the slate. */
+export function Shape(p: Part & { restructure: (id: string) => void }) {
+  return <div className="stack"><Basics {...p} /><Details {...p} /></div>;
 }

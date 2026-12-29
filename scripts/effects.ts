@@ -1,6 +1,7 @@
 /**
  * Measures what single decisions are worth, holding everything else still.
  *   npx tsx scripts/effects.ts pairs 6 [prefix]     the same film twice in identical copies of several worlds
+ *   npx tsx scripts/effects.ts ratings 6 [prefix]   the same film, sold the same way, with only the audience's verdict changed
  *   npx tsx scripts/effects.ts years 10 [prefix]    how often things happen when the industry runs itself
  */
 import { ANGLES } from '../src/engine/config/marketing';
@@ -95,6 +96,32 @@ if (mode === 'pairs') {
   pair('Sequel with everybody recast, against everybody back', {}, chapter(60, 0), chapter(60, 9));
   pair('The same for characters nobody was attached to', {}, chapter(60, 0, 35), chapter(60, 9, 35));
   pair('Sequel after a long wait, against straight after', {}, chapter(20, 0), chapter(90, 0));
+} else if (mode === 'ratings') {
+  const scores = [5, 6, 6.5, 7, 7.5, 8, 8.1, 8.4, 8.5, 9, 9.4];
+  const got: Record<string, Record<number, number>> = {};
+  for (let i = 0; i < n; i++) {
+    for (const [genre, theme, scope, type] of [['horror', 'survival', 'contained', 'wide'], ['comedy', 'romance', 'moderate', 'wide'], ['drama', 'family', 'contained', 'limited'], ['action', 'heist', 'epic', 'wide']] as const) {
+      const s = copy(opened(`${prefix}${i}`));
+      const f = lab(s, { quality: 74, crowd: 76, marketing: scope === 'epic' ? 70e6 : scope === 'moderate' ? 20e6 : 5e6, week: s.week + 6, type, prefs: { genre, theme, scope } });
+      while (s.week < f.release!.week) advanceWeek(s);
+      // Everything up to opening night is shared. Only what people think when they come out differs.
+      const verdict = (crowd: number, weeks: number) => {
+        const t = copy(s);
+        const g = t.films[f.id]!;
+        g.craft!.crowd = crowd;
+        for (let w = 0; w < weeks && g.stage !== 'library'; w++) advanceWeek(t);
+        return g;
+      };
+      const probe = verdict(70, 1).reception!.history[0]!.audience;
+      const row: Record<number, number> = (got[`${prefix}${i} ${genre}`] = {});
+      for (const x of scores) row[x] = gross(verdict(70 + (x - probe) * 8.4, 60));
+    }
+  }
+  if (process.argv.includes('--raw')) for (const [k, row] of Object.entries(got)) console.log(`RAW ${k} ${scores.map((x) => row[x]).join(' ')}`);
+  for (const [a, b] of [[8, 8.1], [8.4, 8.5], [8.5, 9.4], [7, 9], [6, 7], [7, 8], [8, 9], [5, 7]] as const) {
+    const r = Object.values(got).map((row) => row[b]! / Math.max(1, row[a]!));
+    console.log(`${a} to ${b}`.padEnd(14), `${r.length} films  p10 x${at(r, 0.1).toFixed(2)}  median x${at(r, 0.5).toFixed(2)}  p90 x${at(r, 0.9).toFixed(2)}`);
+  }
 } else {
   const c = { films: 0, clash: 0, tested: 0, recut: 0, reshoot: 0, digital: 0, chosen: 0, late: 0, played: 0, windows: 0 };
   const moments: Record<string, number> = {};

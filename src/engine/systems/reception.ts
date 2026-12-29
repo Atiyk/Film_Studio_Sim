@@ -4,6 +4,7 @@ import { rngFor } from '../core';
 import { clamp } from '../rng';
 import type { Film, GameState, ReviewReason } from '../types';
 import { castChemistry } from './casting';
+import { attachment } from './series';
 import { crowding } from './filmmath';
 import { promiseKept } from './marketing';
 
@@ -22,10 +23,10 @@ export function recastPenalty(s: GameState, f: Film): number {
   for (const c of f.characters) {
     if (c.originId === null) continue;
     const o = fr?.characters.find((x) => x.id === c.originId);
-    if (o && o.actorId !== null && o.actorId !== c.actorId) p += (o.popularity / 100) * (c.importance === 'lead' ? 5 : 2) * clamp(1 - ((c.perf ?? 55) - 60) / 30, 0.4, 1);
+    if (o && o.actorId !== null && o.actorId !== c.actorId) p += attachment(o) * (c.importance === 'lead' ? 4 : c.importance === 'supporting' ? 1.6 : 0.3) * clamp(1 - ((c.perf ?? 55) - 60) / 25, 0.1, 1) * (fr!.concluded || s.talent[o.actorId]!.retired !== null ? 0.5 : 1);
   }
-  // Part of it is only suspicion. A new face who is good in the part wins half of it back.
-  return Math.min(8, p);
+  // Part of it is only suspicion. A new face who is good in the part wins nearly all of it back.
+  return 5 * (1 - Math.exp(-p / 5));
 }
 
 /** Critics and industry see the film before anyone bids for it. */

@@ -18,6 +18,27 @@ const OPPOSED: [Trait, Trait][] = [
   ['loyal', 'mercenary'],
 ];
 
+/** Share of newcomers who are already very good at the job, by kind. Nobody has heard of them, and nothing marks them out except their work. */
+const READY: Record<TalentKind, number> = { actor: 0.075, director: 0.16, writer: 0.12 };
+const readySkill = (rng: Rng) => clamp(rng.normal(74, 4), 68, 85);
+/**
+ * Makes a few people nobody knows as able as they might be, so a small studio has someone to find in Year 1. Their names, ages and looks
+ * stay, and so does everybody who is known or already at work.
+ */
+export function hideTalent(s: GameState, rng: Rng, want: Record<TalentKind, number>): void {
+  for (const kind of ['actor', 'director', 'writer'] as const) {
+    const quiet = livingTalent(s, kind).filter((t) => (kind === 'writer' ? t.reputation < 52 : t.fame < 16) && !t.bookings.length && !t.films.length && t.pact === null && ageOf(s, t) < 60);
+    const have = quiet.filter((t) => t.skills[0] >= 70).length;
+    for (const t of rng.sample(quiet.filter((x) => x.skills[0] < 64), Math.max(0, want[kind] - have))) {
+      const up = readySkill(rng) - t.skills[0];
+      t.skills[0] = r1(t.skills[0] + up);
+      if (kind !== 'actor') t.skills[1] = r1(clamp(t.skills[1] + up * 0.6, 12, 90));
+      t.prof = t.prof.map((x) => r1(clamp(x + up * 0.85, 8, 96)));
+      snapshot(t);
+    }
+  }
+}
+
 export function makeTalent(s: GameState, rng: Rng, kind: TalentKind, opts: { age?: number; newcomer?: boolean } = {}): Talent {
   const gender: Gender = rng.chance(0.5) ? 'f' : 'm';
   const age = opts.age ?? (opts.newcomer ? Math.round(clamp(rng.normal(kind === 'actor' ? 23 : 30, 4), 18, 48)) : Math.round(clamp(rng.normal(kind === 'actor' ? 38 : 45, 12), 19, 78)));
@@ -25,7 +46,7 @@ export function makeTalent(s: GameState, rng: Rng, kind: TalentKind, opts: { age
   // Experience lifts the average a little. It does not decide anyone's level.
   const mean = 47 + Math.min(9, career * 0.55);
   const sk = (m = mean, sd = 14) => clamp(rng.normal(m, sd), 12, 97);
-  const main = sk(mean, 14.5);
+  const main = opts.newcomer && rng.chance(READY[kind]) ? readySkill(rng) : sk(mean, 14.5);
   const skills: Talent['skills'] = [main, kind === 'actor' ? sk(50, 16) : sk(mean * 0.6 + main * 0.4, 12), kind === 'director' ? sk(52, 14) : sk(48, 15), sk(60, 15)];
   // Fame is drawn separately: career length and luck matter much more than ability.
   const luck = Math.pow(rng.next(), 2.6);

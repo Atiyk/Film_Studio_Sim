@@ -6,9 +6,9 @@ import { REGIONS } from '../../../engine/config/regions';
 import { THEME_DEFS } from '../../../engine/config/themes';
 import { sum } from '../../../engine/core';
 import { comparable, kindName, marketList, needs, type Read, readMarket, type Scope } from '../../../engine/insight/intel';
-import { nextSeason, reportedBudget } from '../../../engine/insight/market';
+import { reportedBudget } from '../../../engine/insight/market';
 import { Back } from '../../components/Back';
-import { Source, TierWord } from '../../components/MarketBrief';
+import { SeasonNote, Source, TierWord } from '../../components/MarketBrief';
 import { Button, Empty, Field, LinkButton, Section, Segmented, Select, Table } from '../../components/ui';
 import { dateShort, inText, inWeeks, usd } from '../../format';
 import { FilmLink, isOut, worldwide } from '../../lib';
@@ -82,16 +82,19 @@ function Seasons() {
     </Section>
   );
 }
-const SPANS = [{ id: 1, label: 'Past year' }, { id: 3, label: 'Three years' }, { id: 5, label: 'Five years' }, { id: 10, label: 'Ten years' }];
+const SPANS = [{ id: 1, label: 'Past year' }, { id: 3, label: 'Past three years' }, { id: 5, label: 'Past five years' }, { id: 10, label: 'Past ten years' }];
+/** Sizes a studio thinks in, by what the film is known or thought to have cost. */
+const SIZES = [{ id: 'all', label: 'Any budget', from: 0, to: Infinity }, { id: 's', label: 'Under $15M', from: 0, to: 15e6 }, { id: 'm', label: '$15M to $40M', from: 15e6, to: 40e6 }, { id: 'l', label: '$40M to $100M', from: 40e6, to: 100e6 }, { id: 'x', label: 'Over $100M', from: 100e6, to: Infinity }];
 function Kind({ genre, theme }: { genre: Genre | null; theme: string | null }) {
   const { s } = useGame();
   const [years, setYears] = useState(5);
+  const [size, setSize] = useState('all');
+  const span = SIZES.find((x) => x.id === size)!;
   const r = readMarket(s, genre, theme);
   const rivals = comparable(s, genre, theme);
-  const season = nextSeason(genre, theme, s.week);
   const local = needs(genre, theme, 0);
   const mine = s.departments.marketing.level;
-  const past = Object.values(s.films).filter((f) => isOut(f) && f.release && !f.digitalOnly && (!genre || f.genre === genre) && (!theme || f.theme === theme || f.theme2 === theme) && f.release.week >= s.week - years * 52);
+  const past = Object.values(s.films).filter((f) => isOut(f) && f.release && !f.digitalOnly && (!genre || f.genre === genre) && (!theme || f.theme === theme || f.theme2 === theme) && f.release.week >= s.week - years * 52 && reportedBudget(s, f) >= span.from && reportedBudget(s, f) < span.to);
   return (
     <div className="stack s28">
       <Back to="industry" title={nameOf(r)}>{genre && theme && <LinkButton small kind="primary" to={href('new', `${genre}-${theme}`)}>Develop one</LinkButton>}</Back>
@@ -99,7 +102,7 @@ function Kind({ genre, theme }: { genre: Genre | null; theme: string | null }) {
         <Section title="Demand"><div className="panel pad stack">
           <div className="row between base"><span>Worldwide</span><TierWord tier={r.tier} /></div>
           {r.tier === null && <p className="small dim">Your studio has not studied this. {article(LEVEL_NAMES[needs(genre, theme, null)]!)} Marketing department does.</p>}
-          {season && <p className="small dim">{season.name} suits this kind of film, {season.weeks === 0 ? 'and it is on now' : `starting ${inWeeks(season.weeks)}`}.</p>}
+          <SeasonNote genre={genre} theme={theme} />
           <Source />
         </div></Section>
         <Section title="By region"><div className="panel rows">{mine >= local ? REGIONS.map((x, i) => <div key={x.id} className="item" style={{ minHeight: 42 }}><span className="grow">{x.name}</span><TierWord tier={readMarket(s, genre, theme, i).tier} /></div>) : <p className="pad small dim">Not studied yet. {article(LEVEL_NAMES[local]!)} Marketing department compares regions for this.</p>}</div></Section>
@@ -108,13 +111,14 @@ function Kind({ genre, theme }: { genre: Genre | null; theme: string | null }) {
         { id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{s.studios[f.studioId]!.name}</div></> },
         { id: 'w', label: 'Opens', show: (f) => (f.stage === 'released' ? 'In theatres' : f.release ? dateShort(s, f.release.week) : 'Undated') },
       ]} /> : <Empty title="Nobody has announced one" />}</div></Section>
-      <Section title="What past ones took" action={<div style={{ width: 150 }}><Select label="Time range" hideLabel value={years} onChange={setYears} options={SPANS} /></div>}><div className="panel">{past.length ? <Table label="Past films" rows={past} sort="g" step={12} id={(f) => f.id} go={(f) => href('film', f.id)} me={(f) => f.studioId === s.playerId} columns={[
+      <Section title="What past ones took" ><div className="fields" style={{ marginBottom: 12 }}><Select label="Released in the" value={years} onChange={setYears} options={SPANS} /><Select label="Budget" value={size} onChange={setSize} options={SIZES} /></div><div className="panel">{past.length ? <Table label="Past films" rows={past} sort="g" step={12} id={(f) => f.id} go={(f) => href('film', f.id)} me={(f) => f.studioId === s.playerId} columns={[
         { id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{s.studios[f.studioId]!.name}</div></> },
         { id: 'y', label: 'Opened', key: (f) => f.release!.week, show: (f) => dateShort(s, f.release!.week) },
-        { id: 'c', label: 'Audience', hide: true, key: (f) => f.reception?.audience ?? 0, show: (f) => f.reception?.audience.toFixed(1) ?? '' },
+        { id: 'k', label: 'Critics', key: (f) => f.reception?.critics ?? 0, show: (f) => (f.reception ? `${Math.round(f.reception.critics)}%` : '') },
+        { id: 'c', label: 'Audience', key: (f) => f.reception?.audience ?? 0, show: (f) => f.reception?.audience.toFixed(1) ?? '' },
         { id: 'b', label: 'Budget, est.', hide: true, key: (f) => reportedBudget(s, f), show: (f) => usd(reportedBudget(s, f)) },
         { id: 'g', label: 'Worldwide', key: worldwide, show: (f) => usd(sum(f.gross)) },
-      ]} /> : <Empty title="None released in this time" />}</div><p className="small dim" style={{ marginTop: 8 }}>Actual box office. Budgets of other studios are trade estimates.</p></Section>
+      ]} /> : <Empty title="None like that in this time" />}</div><p className="small dim" style={{ marginTop: 8 }}>Actual box office and scores. Budgets of other studios are trade estimates.</p></Section>
     </div>
   );
 }

@@ -63,6 +63,8 @@ function absorbCast(s: GameState, fr: Franchise, f: Film): void {
     }
     map.set(c.id, e.id);
     e.appearances++;
+    // Somebody new in the part starts over with the audience, and keeps as much of its love as the performance earns.
+    if (c.actorId !== null && e.actorId !== null && e.actorId !== c.actorId) e.popularity *= clamp(0.55 + ((c.perf ?? 55) - 55) / 55, 0.55, 1);
     if (c.actorId !== null) e.actorId = c.actorId;
     if (f.mode !== 'prequel') e.status = c.fate === 'dies' ? 'dead' : c.fate === 'open' ? 'unresolved' : 'alive';
     const shine = (c.importance === 'lead' ? 60 : 36) * 0.5 + (c.perf ?? 55) * 0.35 + fr.popularity * 0.25;
@@ -84,10 +86,11 @@ export function franchiseResult(s: GameState, f: Film): void {
   const gap = (f.release!.week - fr.lastRelease) / 52;
   const before = s.films[fr.films[fr.films.length - 1]!]?.reception?.audience ?? aud;
   // A new face who wins people over is not a loss.
-  const recast = f.mode !== 'reboot' && f.characters.some((c) => {
+  const recast = f.mode === 'reboot' || fr.concluded ? 0 : Math.max(0, ...f.characters.map((c) => {
     const o = c.originId !== null ? fr.characters.find((x) => x.id === c.originId) : undefined;
-    return c.importance === 'lead' && o !== undefined && o.actorId !== null && o.actorId !== c.actorId && attachment(o) > 0.25 && (c.perf ?? 50) < 74;
-  });
+    if (c.importance !== 'lead' || !o || o.actorId === null || o.actorId === c.actorId) return 0;
+    return attachment(o) * clamp((76 - (c.perf ?? 50)) / 16, 0, 1) * (s.talent[o.actorId]!.retired !== null ? 0.35 : 1);
+  }));
   fr.films.push(f.id);
   if (f.generation > fr.generation) fr.generation = f.generation;
   absorbCast(s, fr, f);
@@ -97,8 +100,8 @@ export function franchiseResult(s: GameState, f: Film): void {
   const pull = reach - fr.popularity;
   fr.popularity = Math.round(clamp(fr.popularity + (pull < 0 && aud >= 7 ? pull * 0.1 : pull * 0.45) + (aud - 6.6) * 2.5, 4, 98));
   fr.awareness = Math.round(clamp(Math.max(fr.awareness, fr.awareness * 0.75 + reachOf(gross) * 0.4), 4, 99));
-  fr.loyalty = Math.round(clamp(fr.loyalty + (aud - 6.3) * 10 * (aud > 6.3 ? 1 - fr.loyalty / 160 : 1) + (f.mode === 'finale' && aud > 6.8 ? 4 : 0) - (recast ? 4 : 0), 0, 100));
-  fr.fatigue = Math.round(clamp(fr.fatigue + fatigueFrom(gap, aud, before, f.mode, recast), 0, 100) * 10) / 10;
+  fr.loyalty = Math.round(clamp(fr.loyalty + (aud - 6.3) * 10 * (aud > 6.3 ? 1 - fr.loyalty / 160 : 1) + (f.mode === 'finale' && aud > 6.8 ? 4 : 0) - recast * 4, 0, 100));
+  fr.fatigue = Math.round(clamp(fr.fatigue + fatigueFrom(gap, aud, before, f.mode, recast, fr.fatigue), 0, 100) * 10) / 10;
   fr.hype = Math.round(fr.hype * 0.3);
   for (let r = 0; r < 6; r++) {
     const share = gross > 0 ? f.gross[r]! / gross / [0.42, 0.2, 0.2, 0.06, 0.08, 0.04][r]! : 1;
@@ -113,13 +116,15 @@ export function franchiseResult(s: GameState, f: Film): void {
  * What one more chapter does to an audience's patience. Making films is not what tires people. Making them too
  * close together, worse than the last one, or with strangers in familiar parts is. A loved chapter after a rest wins some back.
  */
-export function fatigueFrom(gap: number, aud: number, before: number, mode: FranchiseMode | null, recast: boolean): number {
+export function fatigueFrom(gap: number, aud: number, before: number, mode: FranchiseMode | null, recast: number, worn = 0): number {
   const F = BAL.franchise;
   const rush = F.rush * clamp((F.restYears - gap) / F.restYears, 0, 1);
   const decline = Math.max(0, before - aud - 0.3) * F.decline;
   const poor = Math.max(0, 6.1 - aud) * F.poor * (mode === 'spinoff' || mode === 'crossover' ? 1.4 : 1);
   const joy = aud >= 7 && gap >= 1 ? 4 + (aud - 7) * 5 : 0;
-  return rush + decline + poor + (recast ? 5 : 0) - joy;
+  // A series people had given up on, done right again, is forgiven faster than it was condemned.
+  const mended = aud >= 7 && aud > before + 0.8 ? Math.min(worn * 0.35, (aud - before) * 8) : 0;
+  return rush + decline + poor + recast * 5 - joy - mended;
 }
 /** Anticipation a coming chapter supports today, 0-100: how known and trusted the series is, who is back, and how near it is. */
 export function hypeTarget(s: GameState, fr: Franchise): number {
@@ -142,7 +147,7 @@ export function stepFranchises(s: GameState): void {
   const F = BAL.franchise;
   for (const fr of Object.values(s.franchises)) {
     fr.fatigue *= F.fatigueDecay;
-    fr.hunger = Math.round((fr.hunger + (F.hunger.full - fr.hunger) * F.hunger.back) * 1000) / 1000;
+    fr.hunger = Math.round((fr.hunger + (F.hunger.full - fr.hunger) * F.hunger.back * (1 + (fr.loyalty / 100) * F.hunger.keen)) * 1000) / 1000;
     // Fatigue eats at interest. Being widely known, and loved, holds it up between chapters.
     fr.popularity = clamp(fr.popularity * (fr.fatigue > 55 ? 0.997 : 1 - (1 - F.popularityDecay) * (1.3 - fr.loyalty / 130)), 3, 98);
     fr.awareness = clamp(fr.awareness * F.awarenessDecay, 3, 99);

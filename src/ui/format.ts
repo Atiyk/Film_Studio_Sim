@@ -34,6 +34,9 @@ export const yearAt = (s: GameState, week: number) => yearText(yearOf(s, week));
 export const date = (s: GameState, week: number) => `${fridayLabel(week)}, ${yearAt(s, week)}`;
 /** Mar 13, with the year only when it is not this one. */
 export const dateShort = (s: GameState, week: number) => (yearOf(s, week) === yearOf(s, s.week) ? fridayLabel(week) : date(s, week));
+const MONTHS: Record<string, string> = { Jan: 'January', Feb: 'February', Mar: 'March', Apr: 'April', May: 'May', Jun: 'June', Jul: 'July', Aug: 'August', Sep: 'September', Oct: 'October', Nov: 'November', Dec: 'December' };
+/** For dates nobody can be exact about yet. */
+export const monthYear = (s: GameState, week: number) => `${MONTHS[fridayLabel(week).slice(0, 3)]}, ${yearAt(s, week)}`;
 export const weeks = (n: number) => `${n} week${n === 1 ? '' : 's'}`;
 export const inWeeks = (n: number) => (n <= 0 ? 'now' : n === 1 ? 'next week' : `in ${n} weeks`);
 export const weekNo = weekOfYear;

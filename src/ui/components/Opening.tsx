@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DIGITAL_BUYERS } from '../../engine/config/digital';
 import { REGIONS } from '../../engine/config/regions';
 import { closeOpenings } from '../../engine/commands';
@@ -19,6 +19,28 @@ const LINE: Record<Opening, string> = {
   soft: 'Softer than expected. The weeks ahead depend on what people say about it.',
   poor: 'Well short of what was expected. Good word of mouth is what it needs now.',
 };
+/** A first or a record, said once and plainly. */
+export const Feat = ({ text }: { text: string }) => <p className="feat"><Icon name="award" size={20} /><span className="strong">{text}</span></p>;
+
+/** Counts up to a figure in under a second. The real figure is what assistive technology reads, and what anyone who prefers less motion sees at once. */
+function CountUp({ to }: { to: number }) {
+  const [at, setAt] = useState(() => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0));
+  useEffect(() => {
+    if (at >= 1) return;
+    let id = 0;
+    const from = performance.now();
+    const tick = (now: number) => {
+      const x = Math.min(1, (now - from) / 850);
+      setAt(1 - (1 - x) ** 3);
+      if (x < 1) id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    // A tab in the background gets no frames, so the figure never waits on them.
+    const done = setTimeout(() => setAt(1), 1100);
+    return () => { cancelAnimationFrame(id); clearTimeout(done); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return <b className="num"><span aria-hidden="true">{usd(at >= 1 ? to : to * at)}</span><span className="sr">{usd(to)}</span></b>;
+}
 /** One film's opening, as an event. Every figure is the one the weekly chart is built from. */
 export function OpeningEvent({ film, onClose, more = 0 }: { film: Film; onClose: () => void; more?: number }) {
   const { s } = useGame();
@@ -29,16 +51,17 @@ export function OpeningEvent({ film, onClose, more = 0 }: { film: Film; onClose:
   const away = r.places.filter((p) => p.region !== 0);
   return (
     <Sheet title="Opening weekend" wide onClose={onClose} footer={<Foot film={film} more={more} onClose={onClose} />}>
-      <div className="opening">
+      <div className={cx('opening', r.result === 'poor' && 'quiet', (r.feats.length > 0 || r.result === 'huge') && 'bright')}>
         <div className="opening-top">
           <Poster f={film} width={132} />
           <div className="stack s8">
             <p className="small">Opened {date(s, r.week)}</p>
             <h1>{film.title}</h1>
-            <div className="opening-hero"><b className="num">{usd(r.days ? r.weekend : r.worldwide)}</b><span>{r.days ? 'Friday to Sunday in North America' : 'in the first seven days'}</span></div>
+            <div className="opening-hero"><CountUp to={r.days ? r.weekend : r.worldwide} /><span>{r.days ? 'Opening weekend in North America, Friday to Sunday' : 'First seven days, outside North America'}</span></div>
             <p className="strong">{LINE[r.result]}</p>
           </div>
         </div>
+        {r.feats.map((x) => <Feat key={x} text={x} />)}
       </div>
       <div className="stack s20" style={{ marginTop: 18 }}>
         {r.days && (

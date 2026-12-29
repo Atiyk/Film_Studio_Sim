@@ -26,7 +26,7 @@ export interface StudioWeek {
   /** The studio's best placed film last week, by worldwide gross. */
   best: { film: Film; rank: number } | null;
   /** One thing worth knowing, if there is one. */
-  note: { text: string; filmId?: number } | null;
+  note: { text: string; filmId?: number; talentId?: number } | null;
 }
 export function studioWeek(s: GameState, from = s.week - 1, to = s.week - 1): StudioWeek {
   const films = mine(s);
@@ -35,7 +35,7 @@ export function studioWeek(s: GameState, from = s.week - 1, to = s.week - 1): St
   const span = to - from + 1;
   const before = sum(films.map((f) => between(f, from - span, from - 1)));
   const last = films.flatMap((f) => { const w = f.release?.weeks.at(-1); return w && w.week === to && w.rank > 0 ? [{ film: f, rank: w.rank }] : []; }).sort((a, b) => a.rank - b.rank)[0] ?? null;
-  const mark = milestones(s).find((m) => m.week >= from && m.week <= to && m.filmId !== undefined);
+  const mark = milestones(s).find((m) => m.week >= from && m.week <= to && (m.filmId !== undefined || m.talentId !== undefined));
   const loud = films.filter((f) => f.stage === 'released').map((f) => ({ f, t: talkWord(f) })).find((x) => x.t && (x.f.release?.weeks.length ?? 0) > 1);
   return {
     from,
@@ -47,7 +47,7 @@ export function studioWeek(s: GameState, from = s.week - 1, to = s.week - 1): St
     gross: films.some((f) => f.release?.weeks.some((w) => w.week >= from && w.week <= to)) ? gross : null,
     before: before > 0 ? before : null,
     best: last,
-    note: mark ? { text: mark.text, ...(mark.filmId !== undefined ? { filmId: mark.filmId } : {}) } : loud ? { text: `${loud.f.title}: ${loud.t!.note}`, filmId: loud.f.id } : null,
+    note: mark ? { text: mark.text, ...(mark.talentId !== undefined ? { talentId: mark.talentId } : mark.filmId !== undefined ? { filmId: mark.filmId } : {}) } : loud ? { text: `${loud.f.title}: ${loud.t!.note}`, filmId: loud.f.id } : null,
   };
 }
 
@@ -72,6 +72,8 @@ export interface OpeningReport {
   result: Opening;
   /** Things that are true and worth saying. */
   marks: string[];
+  /** Studio firsts and records reached in the opening week. */
+  feats: string[];
 }
 /** How a film opened, once its first week is in the books. Null before that, and for films that never played in a theatre. */
 export function openingReport(s: GameState, f: Film): OpeningReport | null {
@@ -90,7 +92,8 @@ export function openingReport(s: GameState, f: Film): OpeningReport | null {
   else if (beats(own, first, total)) marks.push('The biggest opening your studio has had.');
   if (home && past.length >= 60 && beats(past, (g) => g.release!.openingWeekend, rel.openingWeekend)) marks.push('The biggest opening weekend on record.');
   else if (home && past.filter((g) => g.genre === f.genre).length >= 12 && beats(past.filter((g) => g.genre === f.genre), (g) => g.release!.openingWeekend, rel.openingWeekend)) marks.push('The biggest opening weekend of its genre so far.');
-  if (w.rank === 1) marks.push('Number one in the world this week.');
+  const feats = f.studioId === s.playerId ? (s.feats ?? []).filter((x) => x.filmId === f.id && x.talentId === null && !x.old && x.week === w.week) : [];
+  if (w.rank === 1 && !feats.some((x) => x.key === 'first')) marks.push('Number one in the world this week.');
   if (rel.unserved > sum(w.tickets) * 0.2) marks.push('Showings sold out. People were turned away.');
   const x = f.expected > 0 ? total / f.expected : 1;
   return {
@@ -107,6 +110,7 @@ export function openingReport(s: GameState, f: Film): OpeningReport | null {
     against: past.filter((g) => g.release!.weeks[0]!.week === w.week).map((g) => ({ film: g, gross: first(g) })).sort((a, b) => b.gross - a.gross).slice(0, 4),
     result: x >= 1.6 ? 'huge' : x >= 1.12 ? 'strong' : x >= 0.85 ? 'steady' : x >= 0.55 ? 'soft' : 'poor',
     marks: marks.slice(0, 3),
+    feats: feats.map((x) => x.text),
   };
 }
 

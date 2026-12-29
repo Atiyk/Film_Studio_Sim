@@ -38,6 +38,8 @@ export function continuity(s: GameState, f: Film, fr: Franchise): Continuity {
     return out;
   }
   const seen = new Set<number>();
+  // A story that has ended owes nobody its old cast, and people get used to someone they love having stopped work.
+  const ease = (id: number) => (fr.concluded ? 0.5 : 1) * (s.talent[id]!.retired !== null ? 0.35 : 1);
   for (const c of f.characters) {
     const o = origin(fr, c.originId);
     if (!o) continue;
@@ -45,17 +47,20 @@ export function continuity(s: GameState, f: Film, fr: Franchise): Continuity {
     const w = attachment(o) * (c.importance === 'lead' ? 1 : c.importance === 'supporting' ? 0.45 : 0.1);
     if (w <= 0 || o.actorId === null) continue;
     if (o.actorId === c.actorId) out.back.push({ name: o.name, actorId: o.actorId, weight: w });
-    else if (c.actorId !== null) out.lost.push({ name: o.name, actorId: o.actorId, weight: w * (s.talent[o.actorId]!.retired !== null ? 0.55 : 1), dropped: false });
+    else if (c.actorId !== null) out.lost.push({ name: o.name, actorId: o.actorId, weight: w * ease(o.actorId), dropped: false });
   }
   // Leaving out a character the story is about is noticed too, unless that story ended or the film never promised them.
+  // A chapter that hands the lead to somebody new is telling a new story, so fewer people expect the old faces.
+  const handed = !f.characters.some((c) => c.importance === 'lead' && c.originId !== null);
   if (f.mode === 'sequel' || f.mode === 'finale')
-    for (const o of current(fr, f)) if (!seen.has(o.id) && o.status !== 'dead' && o.actorId !== null && o.popularity >= 58) out.lost.push({ name: o.name, actorId: o.actorId, weight: attachment(o) * 0.5 * (s.talent[o.actorId]!.retired !== null ? 0.4 : 1), dropped: true });
+    for (const o of current(fr, f)) if (!seen.has(o.id) && o.status !== 'dead' && o.actorId !== null && o.popularity >= 58) out.lost.push({ name: o.name, actorId: o.actorId, weight: attachment(o) * (handed ? 0.25 : 0.5) * ease(o.actorId), dropped: true });
   return out;
 }
 export function continuityPull(s: GameState, f: Film, fr: Franchise): number {
   const k = continuity(s, f, fr);
   const F = BAL.franchise;
-  const add = (xs: { weight: number }[]) => Math.min(1.4, xs.reduce((a, x) => a + x.weight, 0));
+  // The first loved face that goes hurts most. By the third, people have already made up their minds.
+  const add = (xs: { weight: number }[]) => 1.4 * (1 - Math.exp(-xs.reduce((a, x) => a + x.weight, 0) / 1.4));
   // Nobody misses the cast of a series nobody loved.
   return (add(k.back) * F.back - add(k.lost) * F.lost) * clamp(0.25 + fr.popularity / 90, 0, 1);
 }
@@ -63,7 +68,7 @@ export function continuityPull(s: GameState, f: Film, fr: Franchise): number {
 export function seriesPull(s: GameState, f: Film, fr: Franchise, r: number): number {
   const H = BAL.franchise.hunger;
   const side = f.mode === 'spinoff' || f.mode === 'standalone';
-  return (((fr.popularity / 100) * fr.regional[r]!) / 100) * 1.35 * inherits(f, fr) + (fr.loyalty / 100) * 0.3 * inherits(f, fr) + (fr.hype / 100) * 0.35 - (fr.fatigue / 100) * 1.05 * (side ? 0.8 : 1) + ((fr.hunger - H.usual) / 100) * H.pull * (side ? 0.75 : 1) + continuityPull(s, f, fr);
+  return (((fr.popularity / 100) * fr.regional[r]!) / 100) * 1.35 * inherits(f, fr) + (fr.loyalty / 100) * BAL.franchise.loyal * inherits(f, fr) + (fr.hype / 100) * 0.35 - (fr.fatigue / 100) * 1.05 * (side ? 0.8 : 1) + ((fr.hunger - H.usual) / 100) * H.pull * (side ? 0.75 : 1) + continuityPull(s, f, fr);
 }
 /** Films of a series under way or waiting to open, from the moment they exist. */
 export const inTheWorks = (s: GameState, fr: Franchise): Film[] => activeFilms(s).filter((f) => f.franchiseId === fr.id && f.stage !== 'released');

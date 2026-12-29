@@ -12,7 +12,7 @@ import type { Deal, Film, GameState, WeekResult } from '../types';
 import { castFame, genreIdx, overlap, seasonBoost, segmentAppeal } from './filmmath';
 import { dealFor, plannedAwareness, eventPower, pitchTilt } from './marketing';
 import { driftRatings } from './reception';
-import { turnout } from './response';
+import { devotion, holdOf, satisfaction, turnout } from './response';
 import { roomFor } from './room';
 import { screensIn, screensOf } from './screens';
 
@@ -197,14 +197,14 @@ export function allocateScreens(s: GameState, running: Film[]): void {
         const lastScreens = last?.screens[region] ?? 0;
         // Circuits schedule next week from this week's tickets and a cautious view of the hold.
         const talk = rel.swell[region]!;
-        const trend = clamp(0.62 + ((f.reception?.audience ?? 6) - 6) * 0.09 + talk * 0.1, 0.3, 1.05);
+        const trend = holdOf(f, region);
         const daily = ((last?.tickets[region] ?? 0) / 7) * trend + (rel.unserved / 7) * (region === 0 ? 0.5 : 0);
         const share = lastScreens > 0 ? (rel.chainScreens[c]! + 0.15 * (inventory / all) * lastScreens) / (lastScreens * 1.15) : inventory / all;
         const perScreen = lastScreens > 0 ? (last!.tickets[region]! / 7 / lastScreens) * trend : 0;
         // Growth is limited by how fast prints and bookings can move.
         const hot = perScreen > E.targetTickets * 1.15;
         const plan = f.releaseType === 'platform' && s.week - rel.week >= 10 ? 'wide' : f.releaseType;
-        const growth = (hot ? (f.reception!.audience >= E.growth.lovedFrom ? E.growth.loved : E.growth.full) : E.growth.base)[plan] * (1 + Math.max(0, talk) * BAL.response.screens);
+        const growth = (hot ? E.growth.full[plan] + (E.growth.loved[plan] - E.growth.full[plan]) * devotion(f) : E.growth.base[plan]) * (1 + Math.max(0, talk) * BAL.response.screens);
         const ideal = Math.min((daily / E.targetTickets) * share * circuitTaste(s, f, c), Math.max(12, rel.chainScreens[c]! * growth));
         extra = Math.max(0, Math.min(cap, ideal) - base);
       }
@@ -294,7 +294,7 @@ export function runBoxOffice(s: GameState): Film[] {
       }
     }
     const tickets = list.map(() => 0);
-    const verdict = list.map((e) => (e.f.reception!.audience - 6.5) * 0.035);
+    const verdict = list.map((e) => satisfaction(e.f) * 0.055);
     for (let day = 0; day < 7; day++) {
       const want = list.map((e, i) => {
         if (!demand[i]) return 0;
@@ -329,20 +329,20 @@ export function runBoxOffice(s: GameState): Film[] {
       res.gross[r] = tickets[i]! * reg.ticketPrice;
       res.screens[r] = screens[i]!;
       const pool = e.f.release!.pool[r]!;
-      const aud = e.f.reception!.audience;
+      const pleased = satisfaction(e.f);
       const ceiling = audienceCeiling(s, e.f, r, e.seg);
       const event = eventPower(e.f);
-      const loved = clamp((aud - B.loved.from) / B.loved.per, 0, 1);
+      const loved = devotion(e.f);
       const been = e.f.release!.weeks.reduce((a, w) => a + w.tickets[r]!, 0) + tickets[i]!;
       // Talk finds new people only while there are any. Once a third of a country has been, a phenomenon is just a very big hit.
       const swell = Math.min(e.f.release!.swell[r]!, e.f.release!.swell[r]! * clamp(1 - been / (reg.population * P.everyone), 0, 1));
       const mood = swell > 0 ? 1 + swell * P.talk : 1 + swell * P.cold;
-      const talk = mood * (1 + heat(e.f, r) * BAL.marketing.momentum.talk) * (1 + event * BAL.marketing.event.talk) * (1 + loved * B.loved.talk) * B.wom * clamp((aud - 5.35) / 2, 0, 1.55) ** 1.25 * (1 + clamp(e.f.reception!.critics - 80, 0, 20) / 90) * (1 + B.discovery * (1 - e.f.awareness[r]!) ** 2);
+      const talk = mood * (1 + heat(e.f, r) * BAL.marketing.momentum.talk) * (1 + event * BAL.marketing.event.talk) * B.wom * Math.exp(pleased * B.loved.talk) * (1 + clamp(e.f.reception!.critics - 80, 0, 20) / 90) * (1 + B.discovery * (1 - e.f.awareness[r]!) ** 2);
       const seenAll = been * 1.15;
       // People wait for a film that has not reached their town yet, as long as they keep hearing it is good.
       const patient = Math.max(e.f.releaseType === 'platform' && e.age < 10 ? clamp((e.f.reception!.critics - 45) / 40, 0, 1) : 0, e.age < 18 ? loved * B.loved.wait : 0);
       const waiting = (1 - screenAccess(screens[i]!, r)) * patient;
-      const cool = clamp(0.62 + (aud - 6.4) * 0.07 + loved * B.loved.keep + event * BAL.marketing.event.hold + (swell > 0 ? swell * P.keep : swell * P.drop), 0.3, 0.94) * (1 - waiting) + 0.95 * waiting;
+      const cool = clamp(B.loved.stay + pleased * B.loved.keep + event * BAL.marketing.event.hold + (swell > 0 ? swell * P.keep : swell * P.drop), 0.3, 0.94) * (1 - waiting) + 0.95 * waiting;
       const tot = sum(bySeg[i]!) || 1;
       for (let g = 0; g < NS; g++) {
         const saw = (tickets[i]! * bySeg[i]![g]!) / tot;

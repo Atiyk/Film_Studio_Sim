@@ -160,10 +160,13 @@ export function interest(s: GameState, t: Talent, f: Film, studio: Studio, c: Ch
   score += add(clamp((s.week - last - 26) / 9, 0, 9), 'Eager to work again', '', 3);
   score += add(pactPull(s, t, studio.id), 'Under agreement with you', 'Has an understanding with another studio');
   // A signed multi-picture deal is a promise to turn up.
-  if (pactFee(s, t, f, 1) !== null) score += add(24, 'Promised you this film', '');
+  const promised = pactFee(s, t, f, 1, c) !== null;
+  if (promised) score += add(24, 'Promised you this film', '');
   score += add((studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 9, 'You are known for films like this', '');
   score += noiseN(s.seedNum, t.id, f.id, 3) * 5.5;
-  return { score, willing: score >= BAL.willingness.threshold, reasons: reasons.slice(0, 5) };
+  // Someone who sold an option on this very series has already said yes to the next one.
+  const bound = promised && pactOf(s, t)!.franchiseId !== null;
+  return { score, willing: bound || score >= BAL.willingness.threshold, reasons: reasons.slice(0, 5) };
 }
 
 // ---------------------------------------------------------------- money
@@ -222,7 +225,7 @@ export function openingAsk(s: GameState, t: Talent, f: Film, studio: Studio, c: 
   const greed = t.traits.includes('mercenary') ? 1.18 : 1;
   const role = c ? IMPORTANCE[c.importance].pay : 1;
   // A price agreed in advance is the price. Nobody reopens it because the last film was a hit.
-  const agreed = pactFee(s, t, f, role);
+  const agreed = pactFee(s, t, f, role, c);
   if (agreed !== null) return { ask: nice(agreed), floor: Math.round(nice(agreed) * 0.97) };
   const ask = (marketRate(t) * scale * passion * busy * role + seriesWorth(s, t, f, c)) * greed * pactRate(s, t, studio.id) * (1 - backendDiscount(s, f, t));
   const gap = lerp01(BAL.salary.floorMin, BAL.salary.floorMax, noise01(s.seedNum, t.id, f.id, 21)) - (t.traits.includes('confident') ? -0.03 : 0) - clamp(relValue(s, t.id, studio.id), 0, 60) / 900;
@@ -231,10 +234,10 @@ export function openingAsk(s: GameState, t: Talent, f: Film, studio: Studio, c: 
 /** Share of the studio's profit on this film offered to someone. */
 export const backendPct = (f: Film, talentId: number) => f.backend.find((b) => b.talentId === talentId)?.pct ?? 0;
 /** The share someone takes if they sign now: what was offered, or what a multi-picture deal already promises if that is more. */
-export const shareDue = (s: GameState, f: Film, t: Talent) => Math.max(backendPct(f, t.id), pactFee(s, t, f, 1) === null ? 0 : pactOf(s, t)!.backend);
+export const shareDue = (s: GameState, f: Film, t: Talent, c?: Character | null) => Math.max(backendPct(f, t.id), pactFee(s, t, f, 1, c) === null ? 0 : pactOf(s, t)!.backend);
 /** All profit shares on one film together. */
 export const MAX_BACKEND = 0.3;
-export const shareFits = (s: GameState, f: Film, t: Talent) => backendShare(f) + shareDue(s, f, t) <= MAX_BACKEND + 1e-9;
+export const shareFits = (s: GameState, f: Film, t: Talent, c?: Character | null) => backendShare(f) + shareDue(s, f, t, c) <= MAX_BACKEND + 1e-9;
 /** How far a profit share brings the fee down. People trust the promise more from a studio that has made money before. */
 export const backendDiscount = (s: GameState, f: Film, t: Talent) => Math.min(0.35, backendPct(f, t.id) * (1.1 + s.studios[f.studioId]!.commercial / 60));
 const lerp01 = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -311,7 +314,7 @@ export function sign(s: GameState, f: Film, t: Talent, c: Character | null, fee:
     f.directorFee = fee;
   }
   if (f.stage === 'preproduction') f.castPromise = Math.max(f.costs.talent, f.castPromise) + fee;
-  const share = shareDue(s, f, t);
+  const share = shareDue(s, f, t, c);
   usePact(s, t, f.studioId, f.id);
   f.backend = f.backend.filter((x) => x.talentId !== t.id);
   if (share > 0) f.backend.push({ talentId: t.id, pct: share });
@@ -368,6 +371,8 @@ export function autoHire(
   const [a, b] = opts.window;
   const blind = (1.05 - opts.skill) * 26 + 3;
   const strat = opts.strategy;
+  // Everybody reads the same reviews. Whoever has just been wonderful in something is on every list for a while.
+  const talked = (t: Talent) => (t.log.some((l) => (l.kind === 'breakout' || l.kind === 'acclaim') && s.week - l.week < 78) ? 9 : 0);
   const scored: { t: Talent; v: number }[] = [];
   for (const t of opts.pool ?? Object.values(s.talent)) {
     if (t.kind !== kind || t.retired !== null || opts.avoid?.has(t.id)) continue;
@@ -379,14 +384,14 @@ export function autoHire(
     if (rate * 0.4 > opts.cap) continue;
     const star = kind === 'writer' ? 0 : t.fame * (strat === 'stars' ? 0.62 : strat === 'craft' ? 0.12 : strat === 'discovery' ? -0.3 : strat === 'thrift' ? 0.16 : 0.32) * (c ? IMPORTANCE[c.importance].weight ** 0.5 : 1);
     const price = (rate / opts.cap) * (strat === 'thrift' ? 34 : strat === 'discovery' ? 24 : 18);
-    const v = fit * (strat === 'craft' ? 1.25 : 1) + star - price + relValue(s, t.id, studio.id) * 0.12 + (f.directorId !== null && kind === 'actor' ? relValue(s, t.id, f.directorId) * 0.06 : 0) + rng.normal(0, blind) + (c && isOriginalActor(s, t, c, f) ? 45 : 0);
+    const v = fit * (strat === 'craft' ? 1.25 : 1) + star - price + relValue(s, t.id, studio.id) * 0.12 + (f.directorId !== null && kind === 'actor' ? relValue(s, t.id, f.directorId) * 0.06 : 0) + rng.normal(0, blind) + talked(t) + (c && isOriginalActor(s, t, c, f) ? 45 : 0);
     scored.push({ t, v });
   }
   scored.sort((x, y) => y.v - x.v);
   let talks = 0;
   for (const { t } of scored.slice(0, 26)) {
     if (talks >= 6) break;
-    if ((kind !== 'writer' && !shareFits(s, f, t)) || !interest(s, t, f, studio, c).willing) continue;
+    if ((kind !== 'writer' && !shareFits(s, f, t, c)) || !interest(s, t, f, studio, c).willing) continue;
     talks++;
     const n = openNegotiation(s, f, t, c);
     while (n.status === 'open') {

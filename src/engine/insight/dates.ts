@@ -12,6 +12,7 @@ import { leadWeeks } from '../systems/marketing';
 import { screensIn } from '../systems/screens';
 import type { Film, GameState } from '../types';
 import { research } from './intel';
+import { readyWeek } from './ready';
 
 export interface DateLook extends WeekScore {
   /** Season that suits this film, if any. */
@@ -59,7 +60,7 @@ export function adviseDates(s: GameState, f: Film, from: number, span: number): 
   const d = research(s);
   const level = Math.min(d.level, levelOf(s, s.playerId, 'marketing'));
   const error = RESEARCH.error[level]!;
-  const ready = s.week + (['finished', 'scheduled'].includes(f.stage) ? 0 : Math.max(0, f.weeksLeft + (f.stage === 'post' ? 0 : f.plan.postWeeks) + (f.stage === 'shooting' || f.stage === 'post' ? 0 : f.plan.shootWeeks)));
+  const ready = readyWeek(s, f);
   const lead = leadWeeks(f.campaign?.budget ?? Math.max(200_000, (f.budget.physical + f.budget.post) * 0.45));
   const looks = Array.from({ length: Math.max(span, 40) }, (_, i) => {
     const week = from + i;

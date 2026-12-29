@@ -109,8 +109,9 @@ describe('market research', () => {
   it('gets better with every level and is never a matter of luck on a second look', () => {
     const hit = [0, 0, 0, 0, 0, 0];
     let n = 0;
-    for (const seed of ['r1', 'r2', 'r3', 'r4']) {
-      const s = world(seed, 2);
+    // Eight worlds, because eight genres in one world share the same surprises. scripts/research.ts measures many more.
+    for (const seed of ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8']) {
+      const s = world(seed, 1);
       n += GENRES.length;
       for (let level = 0; level <= 5; level++) {
         s.departments.marketing = { level, plan: null, pay: null };
@@ -490,7 +491,7 @@ describe('competing offers', () => {
     expect(n.rival).toBeNull();
     expect(n.status).toBe('open');
   });
-  const deal = { years: 3, films: 2, signing: 0, retainer: 0, rate: 1, penalty: 0, base: 2e6, raise: 0, backend: 0, franchiseId: null, floor: 0, full: 0 };
+  const deal = { years: 3, films: 2, signing: 0, retainer: 0, rate: 1, penalty: 0, base: 2e6, raise: 0, backend: 0, franchiseId: null, role: null, floor: 0, full: 0 };
   it('lapse when you sign the person to an exclusive contract while they decide', () => {
     const { s, f, t, n } = wanted();
     s.week = noiseWeek(s, n, f)!;
