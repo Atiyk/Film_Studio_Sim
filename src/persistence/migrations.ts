@@ -220,7 +220,7 @@ const STEPS: Record<number, (s: Raw) => void> = {
       }
       // Films that were already finished when a game began were missing from their makers' lists.
       if (!['finished', 'scheduled', 'released', 'library'].includes(f.stage)) continue;
-      for (const id of [...f.characters.map((c: Any) => c.actorId), f.directorId, f.script.writerId]) {
+      for (const id of [...(f.characters ?? []).map((c: Any) => c.actorId), f.directorId ?? null, f.script?.writerId ?? null]) {
         const t = id === null ? null : (s.talent as Record<string, Any>)[id];
         if (t && !t.films.includes(f.id)) t.films.unshift(f.id);
       }

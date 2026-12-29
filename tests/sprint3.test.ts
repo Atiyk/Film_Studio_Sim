@@ -265,8 +265,11 @@ describe('what the trade expects', () => {
     expect(shared).toBeLessThanOrEqual(sum(s.market.screens));
     expect(checkInvariants(s)).toEqual([]);
     // With every other film gone, the ones left spread out.
-    const few = films.slice(0, 4);
+    const few = [...films].sort((a, b) => sum(b.release!.chainScreens) - sum(a.release!.chainScreens)).slice(0, 4);
+    const before = films.map((f) => [...f.release!.chainScreens]);
+    allocateScreens(s, films);
     const crowd = sum(few.map((f) => sum(f.release!.chainScreens)));
+    films.forEach((f, i) => (f.release!.chainScreens = before[i]!));
     allocateScreens(s, few);
     expect(sum(few.map((f) => sum(f.release!.chainScreens)))).toBeGreaterThanOrEqual(crowd);
   });
@@ -287,7 +290,7 @@ describe('release dates', () => {
   it('that move near one of yours are reported once, without stopping time', () => {
     const s = world('dates');
     const f = lab(s, { marketing: 8e6, week: s.week + 20 });
-    const g = Object.values(s.films).find((x) => x.studioId !== s.playerId && x.stage === 'scheduled' && x.release)!;
+    const g = Object.values(s.films).find((x) => x.studioId !== s.playerId && x.stage === 'scheduled' && x.release && Math.abs(x.release.week - f.release!.week) > 2)!;
     Object.assign(g, { genre: f.genre, theme: f.theme, genre2: null, theme2: null });
     g.budget.physical = 200e6;
     announce(s, g, f.release!.week + 30);

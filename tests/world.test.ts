@@ -47,7 +47,8 @@ describe('the shared starting world', () => {
       if (f.release) expect(f.release.week).toBeGreaterThanOrEqual(0);
     }
     for (const t of Object.values(s.talent)) {
-      expect(t.films).toEqual([]);
+      // Only work already finished and waiting to open. Nobody has a past.
+      for (const id of t.films) expect(['finished', 'scheduled'], t.name).toContain(s.films[id]!.stage);
       expect(t.log).toEqual([]);
     }
     for (const st of Object.values(s.studios)) expect(st.yearly).toEqual([]);
