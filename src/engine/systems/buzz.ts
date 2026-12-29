@@ -99,7 +99,7 @@ export function campaignEvents(s: GameState, f: Film): void {
       { id: 'honest', label: 'Sell the film it is', detail: 'Switches to the pitch that fits best. A few percent of the budget is lost in the change.' },
       { id: 'stay', label: 'Keep the current pitch', detail: 'A bigger opening, perhaps, and a steeper fall.' },
     ], 'stay', { k: 5 });
-    else if (better !== c.angle && (s.studios[f.studioId]!.ai || f.delegate.marketing || f.delegate.release) && rng.chance(0.5)) retarget(s, f);
+    else if (better !== c.angle && (s.studios[f.studioId]!.ai || f.delegate.marketing) && rng.chance(0.5)) retarget(s, f);
   }
 }
 function question(s: GameState, f: Film, kind: 'campaign', title: string, body: string, options: { id: string; label: string; detail: string }[], fallback: string, data: Record<string, number>): void {

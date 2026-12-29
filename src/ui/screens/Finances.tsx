@@ -179,7 +179,7 @@ const CUTS: { id: string; label: string; by: (f: Film, year: (w: number) => stri
   { id: 'genre', label: 'Genre', by: (f) => GENRE_DEFS[f.genre].label },
   { id: 'theme', label: 'Theme', by: (f) => [f.theme, f.theme2].flatMap((t) => (t ? [THEME_DEFS[t]!.label] : [])) },
   { id: 'budget', label: 'Production budget', by: BAND },
-  { id: 'series', label: 'Series or original', by: (f) => (f.mode ? 'Series film' : 'Original') },
+  { id: 'series', label: 'Franchise or original', by: (f) => (f.mode ? 'Franchise film' : 'Original') },
   { id: 'route', label: 'Route to theatres', by: (f) => (f.digitalOnly ? 'Digital' : f.deals.length ? (f.release?.selfReleased.length ? 'Shared' : 'Distributor') : 'Released yourself') },
   { id: 'year', label: 'Year', by: (f, year) => year(outWeek(f)) },
 ];
