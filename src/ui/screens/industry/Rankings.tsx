@@ -3,6 +3,7 @@ import { GENRE_DEFS, type Genre, GENRES } from '../../../engine/config/genres';
 import { THEMES } from '../../../engine/config/themes';
 import { ageOf } from '../../../engine/core';
 import { career, studioRecord } from '../../../engine/insight/people';
+import { seriesStatus } from '../../../engine/systems/series';
 import { reportedBudget } from '../../../engine/insight/market';
 import type { Film, Talent, TalentKind } from '../../../engine/types';
 import { Check, type Column, Empty, Segmented, Select, Table } from '../../components/ui';
@@ -124,7 +125,7 @@ function SeriesRecords() {
   return (
     <div className="panel">
       {rows.length ? <Table label="Franchises" rank rows={rows} sort="g" id={(x) => x.fr.id} me={(x) => x.fr.ownerId === s.playerId} go={(x) => href('series', x.fr.id)} columns={[
-        { id: 'n', label: 'Franchise', left: true, main: true, show: (x) => <><a className="strong" href={href('series', x.fr.id)}>{x.fr.name}</a><div className="small dim">{s.studios[x.fr.ownerId]!.name}</div></> }, { id: 'g', label: 'Worldwide', key: (x) => x.g, show: (x) => usd(x.g) }, { id: 'f', label: 'Films', key: (x) => x.films.length, show: (x) => x.films.length }, { id: 'a', label: 'Per film', hide: true, key: (x) => x.g / x.films.length, show: (x) => usd(x.g / x.films.length) }, { id: 'p', label: 'Awareness', key: (x) => x.fr.awareness, show: (x) => Math.round(x.fr.awareness) }, { id: 't', label: 'Fatigue', hide: true, key: (x) => x.fr.fatigue, show: (x) => Math.round(x.fr.fatigue) }, { id: 'w', label: 'Awards', key: (x) => x.w, show: (x) => x.w || '-' },
+        { id: 'n', label: 'Franchise', left: true, main: true, show: (x) => <><a className="strong" href={href('series', x.fr.id)}>{x.fr.name}</a><div className="small dim">{s.studios[x.fr.ownerId]!.name}</div></> }, { id: 'g', label: 'Worldwide', key: (x) => x.g, show: (x) => usd(x.g) }, { id: 'f', label: 'Films', key: (x) => x.films.length, show: (x) => x.films.length }, { id: 'a', label: 'Per film', hide: true, key: (x) => x.g / x.films.length, show: (x) => usd(x.g / x.films.length) }, { id: 'p', label: 'Audience', left: true, hide: true, show: (x) => seriesStatus(s, x.fr).word }, { id: 'w', label: 'Awards', key: (x) => x.w, show: (x) => x.w || '-' },
       ]} /> : <Empty title="No franchises yet">A film becomes a franchise once its studio decides there is more to tell.</Empty>}
     </div>
   );

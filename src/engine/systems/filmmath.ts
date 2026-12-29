@@ -4,7 +4,7 @@ import { GENRE_DEFS, NS } from '../config/genres';
 import { NR, type RegionVec } from '../config/regions';
 import { IMPORTANCE, RATING_SEG, SCOPE_DEFS, STRUCTURES, TONE_DEFS } from '../config/story';
 import { THEME_DEFS } from '../config/themes';
-import { vec } from '../core';
+import { filmsMemo, vec } from '../core';
 import { clamp } from '../rng';
 import type { Budget, Character, Film, ProductionPlan, Property, Talent } from '../types';
 
@@ -46,15 +46,20 @@ export const genreIdx = (g: string) => ORDER.indexOf(g);
  * Results that cannot change while a week is being processed are remembered for that week only.
  * The memo is off outside advanceWeek, so player commands and a reloaded save see identical numbers.
  */
-export const weekMemo = { on: false, seg: new Map<number, number[]>(), channel: new Map<string, number>() };
+export const weekMemo = { on: false, seg: new Map<number, number[]>(), channel: new Map<string, number>(), room: new Map<string, number>(), served: null as unknown, ahead: null as number[] | null };
 export function memoWeek<T>(run: () => T): T {
-  weekMemo.on = true;
+  weekMemo.on = filmsMemo.on = true;
+  filmsMemo.by = null;
   weekMemo.seg.clear();
   weekMemo.channel.clear();
+  weekMemo.room.clear();
+  weekMemo.served = null;
+  weekMemo.ahead = null;
   try {
     return run();
   } finally {
-    weekMemo.on = false;
+    weekMemo.on = filmsMemo.on = false;
+    filmsMemo.by = null;
   }
 }
 

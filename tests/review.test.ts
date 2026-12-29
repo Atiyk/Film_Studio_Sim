@@ -47,7 +47,8 @@ describe('a new concept', () => {
   it('from rights that were bought keeps the name that was paid for', () => {
     const s = world('review', 0);
     player(s).cash = 50e6;
-    const p = Object.values(s.properties).find((x) => ['book', 'comic', 'remake', 'pitch'].includes(x.kind) && x.ownerId === null)!;
+    const p = Object.values(s.properties).find((x) => ['book', 'comic', 'remake', 'pitch'].includes(x.kind) && !x.franchiseId)!;
+    p.ownerId = null;
     p.characters = [];
     const f = developProperty(s, rngFor(s, 'names'), p, s.playerId, 1e5);
     expect(f.stage).toBe('concept');

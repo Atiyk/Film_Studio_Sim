@@ -56,14 +56,15 @@ export const EFFECT = {
  * weeks between surveys. At the top level nothing is estimated: the reading is the market as it stands today.
  */
 export const RESEARCH = {
-  error: [0.13, 0.09, 0.06, 0.035, 0.014, 0] as Ladder,
+  error: [0.1, 0.075, 0.052, 0.032, 0.013, 0] as Ladder,
   refresh: [26, 13, 8, 4, 2, 0] as Ladder,
   /** Weeks after which a reading is called out of date. */
   confidence: ['Limited', 'Low', 'Fair', 'Good', 'Very good', 'Exact'] as const,
-  /** Levels at which the team starts to study themes, regions, pairings, and themes by region. */
+  /** Levels at which the team starts to study themes, regions, pairings and themes by region, and pairings by region. */
   themes: 1,
   regions: 2,
   pairs: 3,
+  all: 4,
 };
 /** The level at which Distribution runs its own releasing operation. */
 export const ARM_LEVEL = 3;

@@ -16,7 +16,7 @@ export class Game {
   text = () => this.main.innerText();
 
   /** Founds a studio through the start screen. The seed fixes the luck a real player would get at random. */
-  async found(seed: string, o: { name?: string; difficulty?: 'Easy' | 'Normal' | 'Hard' } = {}) {
+  async found(seed: string, o: { name?: string; difficulty?: 'Easy' | 'Normal' | 'Hard'; tour?: boolean } = {}) {
     const name = o.name ?? 'Low Tide Pictures';
     await this.page.addInitScript((x) => {
       crypto.getRandomValues = ((a: Uint8Array) => {
@@ -29,6 +29,9 @@ export class Game {
     await this.page.getByLabel('Studio name').fill(name);
     await this.page.getByRole('radio', { name: new RegExp(`^${o.difficulty ?? 'Normal'}`) }).click();
     await this.button('Open the studio').click();
+    // A new studio is asked once whether it wants the tutorial.
+    const skip = this.button(o.tour ? /^Learn by/ : /^Skip/);
+    await skip.first().click({ timeout: 40_000 });
     await expect(this.page.getByRole('heading', { name, level: 1 })).toBeVisible({ timeout: 40_000 });
   }
   /** A new studio with money to spare, for stories that are not about money. */
@@ -50,9 +53,16 @@ export class Game {
   }
   /** Opens a save made by the engine, the same way a player imports a file. */
   async import(s: GameState) {
+    // Stories that start in the middle are not about the tutorial.
+    if (s.settings.tour.state === 'offer') s.settings.tour.state = 'off';
     await this.page.goto('/');
     await this.page.locator('input[type=file]').setInputFiles({ name: 'story.studio', mimeType: 'application/octet-stream', buffer: Buffer.from(await encode(s)) });
     await expect(this.button('Next week').first()).toBeVisible({ timeout: 30_000 });
+    // A film the engine has already opened gets its opening shown first.
+    if (s.openings.length) {
+      await expect(this.dialog).toBeVisible();
+      await this.clear();
+    }
   }
   /** Two frames, so React has rendered whatever just changed. */
   settled = () => this.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -93,7 +103,8 @@ export class Game {
     if (await done()) return seen;
     throw new Error(`Never reached: ${what}`);
   }
-  stage = (n: number) => async () => (await this.text()).includes(`step ${n} of 10`);
+  /** Where the film on screen has got to, in the words under its title. */
+  stage = (label: string) => async () => (await this.page.locator('.hero').innerText()).includes(label);
 
   async concept(genre: string, title: string, scale = 'Contained') {
     await this.open('new');
@@ -111,7 +122,8 @@ export class Game {
       const name = await this.dialog.getByRole('heading').first().innerText();
       const ask = this.dialog.getByRole('button', { name: 'Match the ask' });
       if (await ask.count()) {
-        await ask.click();
+        // Nothing to press when the offer already matches.
+        if (await ask.isEnabled()) await ask.click();
         await this.dialog.getByRole('button', { name: /^Offer/ }).click();
         await expect(this.page.getByRole('dialog')).toHaveCount(0);
         return name.replace(/^.*: /, '');
@@ -126,6 +138,6 @@ export class Game {
     if (await move.count()) await move.click();
     await this.button('Greenlight').click();
     await this.dialog.getByRole('button', { name: 'Greenlight' }).click();
-    await expect(this.main).toContainText('step 4 of 10');
+    await expect(this.main).toContainText('Pre-production');
   }
 }

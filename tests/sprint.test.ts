@@ -376,7 +376,8 @@ describe('campaign events', () => {
 describe('partners in different territories', () => {
   it('each spend what they promised once, however often the plan is redrawn', () => {
     const s = world('lab1');
-    const f = lab(s, { marketing: 0, week: s.week + 14, regions: [] });
+    // Good enough to play long enough to spend it all.
+    const f = lab(s, { quality: 80, marketing: 0, week: s.week + 14, regions: [] });
     const [a, b] = Object.keys(s.distributors).map(Number);
     const terms = { feePct: 0.25, recoupPct: 1, minimumGuarantee: 0, timing: 'mutual' as const, format: 'wide' as const, receipts: 0, paidToProducer: 0, ancillary: 0, signedWeek: s.week, rightsYears: 10, reach: [1, 1, 1, 1, 1, 1] as RegionVec };
     f.deals = [
@@ -386,7 +387,7 @@ describe('partners in different territories', () => {
     f.campaign = null;
     f.stage = 'finished';
     must(cmd.confirmRelease(s, f.id));
-    while (f.release!.weeks.length < 5) run(s, 1);
+    while (f.release!.weeks.length < 5 && (f.stage as string) !== 'library') run(s, 1);
     expect(f.deals[0]!.marketingSpent).toBeCloseTo(2e6, 0);
     expect(f.deals[1]!.marketingSpent).toBeCloseTo(3e6, 0);
   });

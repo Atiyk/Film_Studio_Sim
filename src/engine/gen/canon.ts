@@ -68,7 +68,8 @@ export function buildCanon(runUp: number = RUN_UP): GameState {
   // Anything that was sold off or dropped in the preparation is not part of the story.
   for (const f of Object.values(s.films)) if (f.stage === 'abandoned' || f.stage === 'library') delete s.films[f.id];
   for (const t of Object.values(s.talent)) {
-    t.films = [];
+    // A film that is finished and waiting to open stays with the people who made it.
+    t.films = t.films.filter((id) => s.films[id]);
     t.bookings = t.bookings.filter((b) => s.films[b.filmId]);
   }
   for (const [k, n] of Object.entries(s.negotiations)) if (n.status !== 'open' || !s.films[n.filmId]) delete s.negotiations[k];

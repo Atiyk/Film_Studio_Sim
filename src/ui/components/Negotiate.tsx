@@ -3,7 +3,7 @@ import { approach, holdAudition, offer, setBackend, setShootDate } from '../../e
 import { backendShare, player, relValue, spendable } from '../../engine/core';
 import { pactFee } from '../../engine/systems/agreements';
 import { careerPhase } from '../../engine/insight/careers';
-import { AUDITION_FAME, auditionCost, backendPct, MAX_BACKEND, knownChemistry, compatibility, shootWindow, talentCommitments } from '../../engine/systems/casting';
+import { AUDITION_FAME, auditionCost, backendPct, MAX_BACKEND, knownChemistry, compatibility, shootWindow } from '../../engine/systems/casting';
 import { genreIndex, GENRE_DEFS } from '../../engine/config/genres';
 import { TRAITS } from '../../engine/config/story';
 import { partnersOf } from '../../engine/systems/partners';
@@ -12,11 +12,12 @@ import { dateShort, exact, pct, plural, usd, weeks } from '../format';
 import { relationWord } from '../lib';
 import { href } from '../router';
 import { act, useGame } from '../store';
-import { describeRow, type Job, reading, SKILLS } from '../talentTools';
+import { describeRow, type Job, planFor, reading, SKILLS } from '../talentTools';
 import type { Talent } from '../../engine/types';
 import { StarButton } from './Compare';
 import { Icon } from './Icon';
 import { Portrait } from './Portrait';
+import { Tip } from './Tour';
 import { Button, Facts, Meter, MoneyInput, neat, Note, Sheet, Slider } from './ui';
 
 /** Three offers, each refusal dearer than the last. The same table for writers, directors and actors. */
@@ -68,6 +69,7 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
         {r.ok && n?.status === 'dead' && <Note tone="bad">Talks broke down. {t.name} will not discuss this film again.</Note>}
         {r.ok && !r.value.willing && n?.status !== 'dead' && <Note tone="warn">{t.name} is not interested in this one.</Note>}
         {open && rival && s.films[rival.filmId] && <Note tone="warn">{s.studios[rival.studioId]!.name} wants {t.name} for <i>{s.films[rival.filmId]!.title}</i> over the same dates, at about {usd(rival.offer)}. They will choose {rival.until <= s.week ? 'this week' : `by ${dateShort(s, rival.until)}`}.</Note>}
+        {open && <Tip mark="offer" />}
         {open && (
           <div className="stack">
             <div className="row between base"><span className="dim">{n.attempts ? 'Now asking' : 'Asking'}</span><b style={{ font: '700 30px/1 var(--head)' }} className="num">{usd(n.ask)}</b></div>
@@ -79,7 +81,7 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
               const max = Math.min(0.1, MAX_BACKEND - backendShare(f));
               return max > 0.004 ? <Slider label="Share of the film's profit" value={now} min={0} max={Math.floor(max * 200) / 200} step={0.005} onChange={(x) => { if (act((g) => setBackend(g, f.id, t.id, x))) setBid(null); }} show={(x) => (x ? pct(x, 1) : 'None')} note="Paid only if the film makes a profit. It lowers the fee they ask for today." /> : null;
             })()}
-            {(() => { const room = t.kind === 'writer' ? f.people.development - f.costs.development : t.kind === 'director' ? f.people.director : f.people.cast - talentCommitments(f) + f.directorFee; return amount > room && f.authorized !== null ? <p className="small warn">The plan has {usd(Math.max(0, room))} left for this. Above that, something else has to give.</p> : null; })()}
+            {(() => { const room = planFor(job); return amount > room && f.authorized !== null ? <p className="small warn">The plan has {usd(Math.max(0, room))} left for this. Above that, something else has to give.</p> : null; })()}
             {amount > cash && <Note tone="warn">That is more than you can reach, credit included.</Note>}
             <p className="small dim">{t.kind === 'writer' ? `Paid now. A draft takes about ${weeks(writingWeeks(f, t))}.` : `Holds them ${dateShort(s, a)} to ${dateShort(s, b)}. Paid during the shoot.`}</p>
           </div>

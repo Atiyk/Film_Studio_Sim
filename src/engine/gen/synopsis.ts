@@ -16,45 +16,45 @@ export const ideaOf = (theme: string, seed: Seed): { idea: Idea; place: Place } 
   return { idea: kit.ideas[seed.idea % kit.ideas.length]!, place: kit.places[seed.place % kit.places.length]! };
 };
 
-/** What the genre does with the idea. `{At}` is the place, with its preposition. */
+/** What the genre does with the idea, said plainly. `{At}` is the place, with its preposition. */
 const STAKES: Record<Genre, string[]> = {
-  drama: ['{At}, everybody remembers it differently.', 'Doing the right thing will cost somebody a home.', 'It has been coming for years, and it arrives in a week.', '{At}, silence has always been the polite answer.', 'Some of what gets said cannot be taken back.'],
-  comedy: ['It goes about as well as you would think.', '{At}, word gets around by lunch.', 'The plan has four steps. Three of them are apologizing.', 'What starts as a small favor ends up on the local news.', '{At}, nobody can keep a straight face or a secret.'],
-  action: ['There are nine hours left, and fewer friends every hour.', '{At}, the way in is easy. The way out is on fire.', 'Everyone with a gun is looking for the same door.', 'The backup is not coming, so there is no reason to be careful.', '{At}, the shooting starts before the talking does.'],
-  scifi: ['The answer is older than the question.', '{At}, the instruments agree on only one thing.', 'Somebody built this to be found.', 'Every fix makes the future a little less familiar.', '{At}, being human turns out to be a matter of opinion.'],
-  thriller: ['Somebody has been one step ahead the whole time.', '{At}, every phone is somebody else\'s ear.', 'The closer it gets to the truth, the shorter the list of people to trust.', 'There is a deadline, and someone else set it.', '{At}, a good alibi is easier to find than a friend.'],
-  horror: ['{At}, the lights are left on for a reason.', 'Whatever is doing this has been patient for a very long time.', 'It only comes closer when somebody says its name.', '{At}, people leave early or not at all.', 'By the third night, nobody is counting the doors.'],
-  musical: ['There is a song in it, if anyone dares to start.', '{At}, the whole street keeps time.', 'It all comes down to one number and a borrowed piano.', 'Some things can only be said in the second verse.', '{At}, even the arguments have a chorus.'],
-  documentary: ['The film was shot over one extraordinary year.', '{At}, the cameras stay long after the news crews leave.', 'It draws on hundreds of hours of footage never shown before.', 'No two people tell it the same way.', '{At}, the record and the memory do not match.'],
+  drama: ['{At}, old loyalties start to come apart.', 'It means facing a decision put off for years.', 'Not everyone wants the truth to come out.', 'A quiet life will not survive it.', 'Getting it right may cost the only home left.', 'By winter, two families are no longer speaking.'],
+  comedy: ['By the end of the week the whole town is involved.', 'One small lie leads to a much bigger one.', '{At}, word gets around by lunch.', 'The plan falls apart almost at once.', 'It would be easier without the local news outside.', 'There is also a wedding on Saturday.'],
+  action: ['There are nine hours to do it.', '{At}, both sides are already shooting.', 'The only way out is through the people hunting them.', 'Half the city is looking for them by morning.', 'Someone on their own side has sold them out.', 'There is no backup and no second chance.'],
+  scifi: ['What they find has been waiting a long time.', '{At}, the readings stop making sense.', 'Every attempt to fix it changes something else.', 'The company that built it wants it back.', 'Nobody on Earth is answering.', 'It may not be human, and it is learning.'],
+  thriller: ['Somebody has been watching from the start.', '{At}, no one is who they claim to be.', 'The police already have a suspect, and it is the wrong one.', 'There are two days left to prove it.', 'Then a second body turns up.', 'The evidence keeps pointing closer to home.'],
+  horror: ['Something in the building does not want them to leave.', '{At}, people have disappeared before.', 'It comes back every night, a little closer.', 'By the third night, one of them is missing.', 'The locals know what it is and will not say.', 'It has started using their voices.'],
+  musical: ['It all leads to one night on stage.', '{At}, half the town joins in.', 'The show opens in three weeks.', 'There is only money for one performance.', 'It starts with a borrowed piano.', 'The best song has not been written yet.'],
+  documentary: ['Filmed over three years.', 'With footage never shown before.', '{At}, the cameras stay after the news crews leave.', 'Those who were there do not agree on what happened.', 'Several of them are speaking for the first time.', 'The film follows what happens next.'],
 };
 /** Lines about the other people in the story. Each names a part, and is used only when somebody plays it. */
 const PEOPLE: string[] = [
-  '{mentor} has done this before, and did not enjoy it.', '{mentor} knows a way, but not a safe one.', '{mentor} offers help on one condition.', 'The advice comes from {mentor}. The consequences do not.',
-  '{antagonist} has a very good reason to stop it.', 'It suits {antagonist} that nothing ever changes.', '{antagonist} got there first.', 'The one person who could end it is {antagonist}, who is enjoying it too much.',
-  '{love} was not part of the plan.', 'Then there is {love}, who asks better questions than anyone.', '{love} would help, if someone thought to be honest about it.',
-  '{coprotagonist} insists on coming along.', 'The only volunteer is {coprotagonist}, which is not encouraging.', '{coprotagonist} wants the same thing for the opposite reason.',
-  '{rival} wants it just as badly.', '{rival} is better at this and says so.', 'It would be simpler if {rival} were a worse person.',
-  '{family} has not forgiven the last time.', '{family} knows more than anyone has thought to ask.', 'It would mean calling {family} for the first time in nine years.',
-  '{bestfriend} thinks it is a terrible idea and is already packing.', '{bestfriend} is the only one told the whole truth.',
-  '{confidant} has been keeping something back.', '{confidant} believes every word, which makes one person.',
-  '{wildcard} says it will all be fine. {wildcard} is not a reliable source.', 'Nobody can say whose side {wildcard} is on.',
-  '{authority} wants it handled quietly, or not at all.', '{foil} would have done it all differently, and mentions it often.',
-  '{comic} is helping, unfortunately.', '{sidekick} has a van, a plan and no license.',
-  '{subject} agreed to one interview. It lasted eleven months.', '{interviewee} tells it best, and has never told it before.', '{expert} thinks the official version has a hole in it.', '{interviewee} still keeps the evidence in a biscuit tin.',
+  '{mentor} has done it before and agrees to help.', '{mentor} offers help, on one condition.', '{mentor} warns against it from the start.',
+  '{antagonist} will do whatever it takes to stop it.', '{antagonist} has the money and the lawyers.', '{antagonist} got there first.', 'It puts them in the way of {antagonist}.',
+  'Falling for {love} was not part of the plan.', '{love} is leaving town at the end of the week.', '{love} does not know the whole story.',
+  '{coprotagonist} insists on coming along.', '{coprotagonist} wants the same thing for a very different reason.', 'The only other volunteer is {coprotagonist}.',
+  '{rival} wants it just as badly.', '{rival} has already made an offer.', '{rival} is better at this, and knows it.',
+  '{family} has not forgiven the last time.', '{family} knows more than anyone has asked.', 'First comes a call to {family}, after nine years of silence.',
+  '{bestfriend} thinks it is a terrible idea and comes anyway.', '{bestfriend} is the only one told the truth.',
+  '{confidant} has been keeping something back.', 'Only {confidant} believes it.',
+  '{wildcard} offers to help and makes it worse.', 'Nobody is sure whose side {wildcard} is on.',
+  '{authority} wants it kept quiet.', '{foil} would have done it differently.',
+  '{comic} is supposed to be keeping watch.', '{sidekick} has a van and most of a plan.',
+  '{subject} had always refused to be interviewed.', '{interviewee} has never spoken about it before.', '{expert} doubts the official version.', '{interviewee} kept the letters.', '{interviewee} was there on the day.', '{interviewee} agrees to go back.', '{expert} has spent twenty years on it.', '{subject} has a different story every time.',
 ];
 const PAIRS: Partial<Record<string, string[]>> = {
-  triangle: ['{love} makes it complicated. {rival} makes it impossible.', '{rival} and {love} were nearly happy before this.', 'Both {love} and {rival} think they are the reason.'],
-  ensemble: ['{comic} brings snacks, {wildcard} brings a crowbar, and nobody brings a plan.', 'It takes the whole crew, and {wildcard} is barely speaking to {comic}.'],
-  mystery: ['Everyone who could explain it, {confidant} included, has left town.', '{antagonist} has an answer for everything. {wildcard} has the wrong question, and it is the right one.', '{confidant} suspects {antagonist}. {authority} suspects them both.'],
-  risefall: ['By the time {rival} sends flowers, it is already over.', '{love} is there for the climb. {rival} is waiting for the fall.', '{mentor} warned that it would go this way, and so did {family}.'],
-  hero: ['{love} says to run. {mentor} says to run faster, the other way.', '{antagonist} made one offer, and will not make another.', '{mentor} knows the road. {antagonist} owns the end of it.', '{sidekick} is all the army there is, and {antagonist} has a real one.'],
-  revenge: ['{antagonist} has forgotten all about it. {confidant} wishes everyone would.', '{confidant} says to let it go. {antagonist} makes that hard.', 'There was a time when {antagonist} was almost family.'],
-  underdog: ['Only {mentor} thinks it can be done, and {rival} is already celebrating.', '{family} has seen this end badly before, and buys a ticket anyway.', '{rival} has the money, the crowd and a head start.'],
-  romance: ['{bestfriend} saw it coming. {foil} is hoping it goes away.', '{love} is leaving on Sunday, or possibly not.', '{bestfriend} has rules about this. {love} breaks the first four.'],
-  buddy: ['{coprotagonist} has a better idea. {antagonist} has a much better lawyer.', 'They would be fine if {coprotagonist} ever stopped talking.', '{authority} gave them one instruction between the two of them.'],
-  coming: ['{bestfriend} is leaving at the end of August, and {family} has not noticed.', '{family} still leaves the porch light on.', '{love} knows somewhere they can see the whole town from.'],
-  reconciliation: ['{family} kept every letter, unopened.', '{confidant} says to call first. Nobody ever has.'],
-  survival: ['{family} cannot go much farther, and {wildcard} has stopped helping.', 'There is enough left for two, and {wildcard} can count.', '{family} is the reason to keep going, and the reason to go slowly.'],
+  triangle: ['{love} is engaged to {rival}.', '{rival} and {love} were happy before this.', 'Both {love} and {rival} want an answer by Sunday.'],
+  ensemble: ['{comic} and {wildcard} are along too, and barely speaking.', 'It takes the whole crew, including {comic} and {wildcard}.'],
+  mystery: ['{confidant} suspects {antagonist}. {authority} suspects them both.', '{antagonist} has an alibi. {wildcard} does not.'],
+  risefall: ['{love} is there for the climb. {rival} is waiting for the fall.', '{mentor} saw it coming, and so did {family}.'],
+  hero: ['{mentor} knows the way. {antagonist} is already there.', '{love} is taken hostage, and {antagonist} names the price.', 'With only {sidekick} for help, it means going up against {antagonist}.'],
+  revenge: ['{antagonist} has built a new life. {confidant} says to leave it alone.', '{antagonist} was once almost family, as {confidant} remembers.'],
+  underdog: ['Only {mentor} thinks it can be done. {rival} is the favorite.', '{rival} has the money and the crowd, and {family} is not coming to watch.'],
+  romance: ['{love} is leaving on Sunday, and {bestfriend} is running out of patience.', '{bestfriend} saw it coming. {love} did not.'],
+  buddy: ['{coprotagonist} has a better idea. {antagonist} has a gun.', '{authority} wants it done without {coprotagonist}.'],
+  coming: ['{bestfriend} is moving away in August, and {family} has not noticed anything.', '{love} knows a way in.'],
+  reconciliation: ['{family} kept every letter, unopened.', '{confidant} says to call first.'],
+  survival: ['{family} is hurt, and {wildcard} wants to go on alone.', 'There is enough left for two, and {wildcard} knows it.'],
 };
 
 /**
@@ -121,9 +121,14 @@ export function synopsis(rng: Rng, c: { genre: Genre; theme: string; structure: 
       ? rng.pick([`${A} is ${who}. The cameras are there when ${event}.`, `${Event}, and ${A}, ${who}, has to ${want}.`, `A year with ${A}, ${who}, that changes when ${event}.`])
       : rng.pick([`It begins when ${event}. ${A} follows ${who} trying to ${want}.`, `${A} goes ${place.prep === 'on' || place.prep === 'in' || place.prep === 'at' ? 'to find' : 'looking for'} ${who}, just as ${event}.`]);
   } else {
-    const again = c.mode === 'sequel' || c.mode === 'finale' ? `${A} thought it was over. Then ${event}, and somebody has to ${want}.` : null;
-    open = again ?? rng.pick([`When ${event}, ${A}, ${who}, has to ${want}.`, `${A} is ${who}. Then ${event}, and there is nothing for it but to ${want}.`, `${A} is ${who}. Now ${event}, and somebody has to ${want}.`, ...(/\b(them|their|they|the clerk|the pilot)\b/.test(event) ? [] : [`${Event}. It falls to ${A}, ${who}, to ${want}.`])]);
+    const again = c.mode === 'sequel' || c.mode === 'finale' ? `${A} thought it was over. Then ${event}, and it is time to ${want}.` : null;
+    open = again ?? rng.pick([
+      `When ${event}, ${A}, ${who}, has to ${want}.`, `${A} is ${who}. When ${event}, the only thing left is to ${want}.`, `${A}, ${who}, has to ${want} when ${event}.`,
+      ...(/\b(them|their|they|the clerk|the pilot)\b/.test(event) ? [] : [`${Event}. Now ${A}, ${who}, has to ${want}.`, `After ${event}, ${A}, ${who}, has to ${want}.`]),
+    ]);
   }
   const stakes = rng.pick(STAKES[c.genre]).replace('{At}', at.charAt(0).toUpperCase() + at.slice(1));
-  return [open, ...(rng.chance(0.5) ? [people, stakes] : [stakes, people])].filter(Boolean).join(' ');
+  // Some pitches are one sentence long. Few need three.
+  const more = rng.weighted([[], [people], [stakes], [people, stakes], [stakes, people]], (_, i) => [2, 4, 4, 1.4, 0.8][i]!);
+  return [open, ...more].filter(Boolean).join(' ');
 }

@@ -2,7 +2,7 @@ import { GENRE_DEFS } from '../config/genres';
 import { weekOfYear, yearIndex } from '../config/calendar';
 import { activeFilms, calendarYear, sum } from '../core';
 import { clamp, noiseN } from '../rng';
-import { isLight, SHOWS } from '../systems/awards';
+import { isAdapted, isLight, SHOWS } from '../systems/awards';
 import { isTentpole } from '../systems/distribution';
 import type { Film, GameState } from '../types';
 import { reportedBudget } from './market';
@@ -116,11 +116,15 @@ export function predictions(s: GameState): { show: 'meridian' | 'laurel'; year: 
   const word = (p: number) => (p >= 80 ? 80 : p >= 68 ? 70 : p >= 52 ? 56 : p >= 42 ? 46 : 36);
   const cast = (gender: 'f' | 'm', importance: 'lead' | 'supporting', k: number) => top(films.filter((f) => f.genre !== 'documentary' && f.format === 'live').flatMap((f) => f.characters.filter((c) => c.importance === importance && c.actorId !== null && s.talent[c.actorId]?.gender === gender).map((c) => ({ film: f, talentId: c.actorId, v: word(c.perf ?? 50) * 0.6 + base(f) * 0.4 + s.talent[c.actorId!]!.reputation * 0.08 + hunch(c.actorId!, k) }))));
   const feature = (f: Film) => f.genre !== 'documentary';
+  const writers = (fits: (f: Film) => boolean, k: number) => top(films.filter((f) => fits(f) && f.script.writerId !== null && s.talent[f.script.writerId]).map((f) => ({ film: f, talentId: f.script.writerId, v: base(f) * 1.1 + s.talent[f.script.writerId!]!.reputation * 0.12 + hunch(f.script.writerId!, k) })));
   const races: Race[] = [
     ...(show === 'laurel' ? [{ category: 'Best Picture', picks: film(feature, 0) }] : [{ category: 'Best Drama', picks: film((f) => feature(f) && f.format === 'live' && !isLight(f), 0) }, { category: 'Best Comedy or Musical', picks: film((f) => feature(f) && f.format === 'live' && isLight(f), 1) }]),
     { category: 'Best Director', picks: top(films.filter((f) => f.directorId !== null).map((f) => ({ film: f, talentId: f.directorId, v: base(f) + s.talent[f.directorId!]!.reputation * 0.12 + hunch(f.directorId!, 2) }))) },
     { category: show === 'laurel' ? 'Best Actress' : 'Leading actresses', picks: cast('f', 'lead', 3) },
     { category: show === 'laurel' ? 'Best Actor' : 'Leading actors', picks: cast('m', 'lead', 4) },
+    { category: 'Supporting actresses', picks: cast('f', 'supporting', 7) },
+    { category: 'Supporting actors', picks: cast('m', 'supporting', 8) },
+    ...(show === 'laurel' ? [{ category: 'Best Original Screenplay', picks: writers((f) => !isAdapted(f), 9) }, { category: 'Best Adapted Screenplay', picks: writers(isAdapted, 10) }] : [{ category: 'Best Screenplay', picks: writers(() => true, 9) }]),
     { category: 'Best Animated Film', picks: film((f) => f.format === 'animation', 5) },
     { category: 'Best Documentary', picks: film((f) => f.genre === 'documentary', 6) },
   ].filter((r) => r.picks.length >= 2);

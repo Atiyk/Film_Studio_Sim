@@ -11,9 +11,9 @@ import { makeProperty } from '../systems/properties';
 import { makeTalent } from '../systems/talent';
 import { studioName } from './names';
 
-export const SCHEMA = 5;
+export const SCHEMA = 6;
 /** Raise this whenever the shared starting world changes, then run `npm run world`. */
-export const WORLD_VERSION = 3;
+export const WORLD_VERSION = 4;
 
 export interface NewGameOptions {
   seed: string;
@@ -67,12 +67,14 @@ export function emptyState(o: Pick<NewGameOptions, 'seed' | 'difficulty'>): Game
     departments: newDepartments(),
     research: null,
     dateNotices: {},
+    digitalOffers: [],
+    openings: [],
     loans: [],
     books: [],
     yearbooks: [],
     shortlist: [],
     worldVersion: WORLD_VERSION,
-    settings: { autoEvents: false, autosave: true, delegate: { writing: false, casting: false, production: false, marketing: false, release: false }, guide: { on: true, filmId: null } },
+    settings: { autoEvents: false, autosave: true, delegate: { writing: false, casting: false, production: false, marketing: false, release: false }, tour: { state: 'offer', filmId: null, seen: [] } },
     gameOver: null,
     usedTitles: {},
     usedNames: {},
@@ -116,6 +118,7 @@ export function makeStudio(s: GameState, rng: Rng, seed: StudioSeed, newcomer = 
     recognition: clamp(seed.recognition * scale, 1, 90),
     // An established studio is known for its usual fare. A new one is known for nothing.
     identity: { genre: bias.map((g) => (newcomer ? 0 : clamp((g / top) * 0.5, 0, 0.8))), theme: {}, pair: {} },
+    brand: null,
     home: seed.home,
     distributorId: null,
     ai: {
@@ -195,6 +198,7 @@ export function foundPlayerStudio(s: GameState, o: NewGameOptions): Studio {
     regional: vec(100),
     recognition: 0,
     identity: { genre: Array.from({ length: NG }, () => 0), theme: {}, pair: {} },
+    brand: null,
     home: 0,
     distributorId: null,
     ai: null,

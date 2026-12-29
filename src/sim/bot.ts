@@ -12,7 +12,9 @@ import { plannedSpend } from '../engine/insight/finance';
 import { marketHeat } from '../engine/systems/boxoffice';
 import { dealFor } from '../engine/systems/marketing';
 import { bestFormat, expectedProducerNet, pickReleaseWeek, planRelease } from '../engine/systems/distribution';
-import { digitalValue, expectedHome } from '../engine/systems/results';
+import { digitalValue } from '../engine/systems/digital';
+import { expectedHome } from '../engine/systems/results';
+import { recutPrice, reshootPrice, screeningCost } from '../engine/systems/screening';
 import { missingRoles } from '../engine/systems/production';
 import { roleFit } from '../engine/systems/casting';
 import { type BudgetPreset, exposure, fullBudget, suggestedTotal, usualBudget } from '../engine/systems/budget';
@@ -76,6 +78,7 @@ export function act(s: GameState, p: Policy): void {
   const me = player(s);
   for (const d of s.decisions.slice()) answer(s, d);
   for (const f of activeFilms(s)) if (f.studioId === me.id) work(s, f, p);
+  for (const o of s.digitalOffers.filter((x) => s.films[x.filmId]?.studioId === me.id).sort((a, b) => b.price / b.share - a.price / a.share)) if (s.digitalOffers.includes(o)) cmd.takeWindow(s, o.id);
   const mine = activeFilms(s).filter((f) => f.studioId === me.id && !['released', 'scheduled'].includes(f.stage));
   const free = freeMoney(s);
   if (s.week % 4 === 0) manage(s, p, free);
@@ -96,6 +99,14 @@ function answer(s: GameState, d: Decision): void {
   else if (d.kind === 'awardpush') pick = (d.data.big ?? 2.5e6) < cash * 0.03 ? 'big' : (d.data.small ?? 4e5) < cash * 0.04 ? 'small' : 'none';
   else if (d.kind === 'extension' && f && f.release) pick = can('accept') ? 'accept' : pick;
   else if (d.kind === 'agreement' && can('renew') && cash > 20e6) pick = 'renew';
+  else if (d.kind === 'test' && f?.test) {
+    const p = f.test.weak === null ? 'keep' : f.test.weak === 'post' ? 'recut' : 'reshoot';
+    pick = p === 'keep' || (p === 'recut' ? recutPrice(f) : reshootPrice(f)) < cash * 0.05 ? p : 'keep';
+  } else if (d.kind === 'creative') {
+    // Backs whoever has the better record, when there is a clear difference.
+    const [a, b] = [s.talent[d.data.a!]!, s.talent[d.data.b!]!];
+    pick = a.skills[0] > b.skills[0] + 6 ? 'backA' : b.skills[0] > a.skills[0] + 6 ? 'backB' : can('extra') && (d.data.cost ?? Infinity) < cash * 0.02 ? 'extra' : 'middle';
+  }
   if (!can(pick)) pick = d.fallback;
   if (!cmd.decide(s, d.id, pick).ok) cmd.decide(s, d.id, d.fallback);
 }
@@ -209,6 +220,12 @@ function work(s: GameState, f: Film, p: Policy): void {
       staff(s, f, p);
     }
   } else if (f.stage === 'finished' && f.screened !== null) sell(s, f, p);
+  if (f.stage === 'post' && !f.test && screeningCost(f) < player(s).cash * 0.01) cmd.bookTest(s, f.id);
+  if (f.stage === 'released') {
+    // A film that is working where it plays may draw buyers for the places it does not.
+    const late = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final')).map((o) => ({ o, x: expectedProducerNet(s, f, o.terms).net })).sort((a, b) => b.x - a.x)[0];
+    if (late && late.x > 0) cmd.takeDistribution(s, late.o.id);
+  }
   if (['post', 'finished', 'scheduled'].includes(f.stage) && !f.deals.length && filmCost(f) > 1.5e6) cmd.useBeat(s, f.id, 'trailer');
 }
 /** Sells only as much of the film as it takes to keep the studio's own stake inside its limit. */

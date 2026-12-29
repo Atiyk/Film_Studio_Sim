@@ -12,6 +12,24 @@ export const calendarYear = (s: GameState, week = s.week) => s.epoch + yearIndex
 export const yearName = (s: Pick<GameState, 'epoch'>, year: number) => (s.epoch < 1000 ? `Year ${year}` : String(year));
 export const woy = weekOfYear;
 export const ageOf = (s: GameState, t: Talent) => Math.floor((s.week - t.born) / 52);
+/**
+ * Every film a studio has made that existed when the week began. During a week the list is built once, because twenty studios ask for it
+ * many times and a long career holds thousands of films. A film added later that week has no results yet, so nobody asking would count it.
+ */
+export const filmsMemo = { by: null as Map<number, Film[]> | null, on: false };
+export function filmsOf(s: GameState, studioId: number): Film[] {
+  if (!filmsMemo.on) return Object.values(s.films).filter((f) => f.studioId === studioId);
+  if (!filmsMemo.by) {
+    filmsMemo.by = new Map();
+    for (const id in s.films) {
+      const f = s.films[id]!;
+      const list = filmsMemo.by.get(f.studioId);
+      if (list) list.push(f);
+      else filmsMemo.by.set(f.studioId, [f]);
+    }
+  }
+  return filmsMemo.by.get(studioId) ?? [];
+}
 export const activeFilms = (s: GameState): Film[] => s.active.map((id) => s.films[id]!);
 export const vec = (x = 0): RegionVec => [x, x, x, x, x, x];
 export const sum = (a: readonly number[]) => {
@@ -145,7 +163,7 @@ export function creditLimit(s: GameState, studio: Studio): number {
   const standing = F.creditBase + (studio.commercial * 1.2 + studio.prestige * 0.6) * F.creditPerReputation * (1 + studio.commercial / 25);
   if (!studio.isPlayer) return Math.round(standing);
   let library = 0;
-  for (const f of Object.values(s.films)) if (f.studioId === studio.id && f.library) library += libraryLeft(f);
+  for (const f of filmsOf(s, studio.id)) if (f.library) library += libraryLeft(f);
   // Bank loans use up the same trust. A rescue is priced on its own.
   const owed = sum(s.loans.filter((l) => l.kind === 'bank').map((l) => l.balance));
   return Math.max(0, Math.round((standing + library * F.library) * BAL.difficulty[s.difficulty].credit - owed));

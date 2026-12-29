@@ -169,7 +169,11 @@ function offerPush(s: GameState, rec: AwardRecord, show: 'meridian' | 'laurel'):
  * Finished films are worth more to anyone who licenses them, for as long as the prize is on the cover.
  */
 function spotlight(s: GameState, f: Film, size: number): void {
+  const fr = f.franchiseId !== null ? s.franchises[f.franchiseId] : undefined;
+  if (fr) fr.awareness = Math.round(clamp(fr.awareness + size * 0.7 * (1 - fr.awareness / 110), 0, 100) * 10) / 10;
   if (f.stage === 'released' && f.release?.pool.length) {
+    // Being in the running is a reason to talk about a film again, and circuits read the same papers.
+    if (f.campaign) f.campaign.momentum = f.campaign.momentum.map((m) => Math.round(Math.min(1, m + Math.min(0.25, size * 0.05)) * 1000) / 1000) as typeof f.campaign.momentum;
     for (let r = 0; r < f.awareness.length; r++) {
       const was = f.awareness[r]!;
       f.awareness[r] = 1 - (1 - was) * (1 - Math.min(0.12, size * 0.02));
@@ -203,10 +207,12 @@ export function ceremony(s: GameState, show: 'meridian' | 'laurel'): AwardRecord
     spotlight(s, f, (TOP.has(c.name) ? 4 : major ? 1.6 : 0.8) * D.weight);
     if (w.talentId !== null) {
       const t = s.talent[w.talentId]!;
-      t.reputation = clamp(t.reputation + scale(major ? 8 : 5, 1 - t.reputation / 115), 0, 99);
-      t.fame = clamp(t.fame + scale(major ? 6 : 3, 1 - t.fame / 110), 0, 99);
+      // A win makes an actor better known. For directors, and for writers most of all, it is standing in the business that changes.
+      const [known, respect] = t.kind === 'actor' ? [1.1, 1] : t.kind === 'director' ? [0.75, 1.15] : [0.3, 1.3];
+      t.reputation = clamp(t.reputation + scale(major ? 8 : 5, 1 - t.reputation / 115) * respect, 0, 99);
+      t.fame = clamp(t.fame + scale(major ? 6 : 3, 1 - t.fame / 110) * known, 0, 99);
       bumpRel(s, t.id, f.studioId, 6 * D.weight);
-      t.log.push({ week: s.week, text: `Won ${c.name} at the ${D.name} for ${f.title}.` });
+      t.log.push({ week: s.week, text: `Won ${c.name} at the ${D.name} for ${f.title}.`, kind: 'award', filmId: f.id });
     }
   }
   for (const c of rec.categories)

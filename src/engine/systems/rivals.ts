@@ -14,7 +14,8 @@ export function recentForm(s: GameState, st: Studio): number | null {
   const weight = (f: Film) => 1 - (s.week - releasedAt(f)) / 260;
   const cost = sum(films.map((f) => filmCost(f) * weight(f)));
   const back = sum(films.map((f) => (filmProfit(f) + libraryLeft(f)) * weight(f))) / Math.max(1, cost);
-  return clamp((back - BAL.ai.par) / BAL.ai.spread, -1.5, 1.5);
+  // A producer who sells each film to somebody keeps less of every dollar than a company with its own distribution, in good years too.
+  return clamp((back - (st.distributorId === null ? BAL.ai.parIndie : BAL.ai.par)) / BAL.ai.spread, -1.5, 1.5);
 }
 const releasedAt = (f: Film) => f.release?.week ?? f.library?.start ?? f.created;
 
@@ -89,8 +90,10 @@ function announceStance(s: GameState, st: Studio, was: Stance): void {
   const to = st.ai!.stance;
   if (to === 'steady' && was !== 'rebuilding') return;
   if (to === 'trimming' && !big) return;
-  const text = to === 'rebuilding' ? `${st.name} is starting over with fewer, smaller films.` : to === 'expanding' ? `${st.name} is planning more films after a long good run, and bigger ones.` : to === 'growing' ? (was === 'rebuilding' || was === 'trimming' ? `${st.name} is making more films again.` : `${st.name} is adding to its slate.`) : to === 'steady' ? `${st.name} is back to its usual slate.` : `${st.name} is cutting back after a weak few years.`;
+  const text = to === 'rebuilding' ? `${st.name} is starting over with fewer, smaller films.` : to === 'expanding' ? `${st.name} is planning more films after a long good run, and bigger ones.` : to === 'growing' ? `${st.name} is making more films again.` : to === 'steady' ? `${st.name} is back to its usual slate.` : `${st.name} is cutting back after a weak few years.`;
   if (up.includes(to) && up.includes(was)) return;
+  // One company growing a little is not a story.
+  if (to === 'growing' && was === 'steady') return;
   news(s, { kind: 'studio', text, studioId: st.id, weight: big ? 2 : 1 });
 }
 const r3 = (x: number) => Math.round(x * 1000) / 1000;

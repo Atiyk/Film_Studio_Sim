@@ -6,6 +6,7 @@ import { type Concept, generateConcept, makeCharacter } from '../gen/concept';
 import { franchiseTitle } from '../gen/titles';
 import { rollSeed, synopsis } from '../gen/synopsis';
 import { clamp, type Rng } from '../rng';
+import { attachment, inTheWorks } from './series';
 import type { Character, Film, Franchise, FranchiseMode, GameState } from '../types';
 
 /** Turns a released film into the first chapter of something. Its characters become permanent. */
@@ -31,6 +32,8 @@ export function foundFranchise(s: GameState, f: Film): Franchise {
     regional: f.gross.map((g, r) => (gross > 0 ? Math.round(clamp(100 + (g / gross / [0.42, 0.2, 0.2, 0.06, 0.08, 0.04][r]! - 1) * 25, 60, 150)) : 100)) as Franchise['regional'],
     loyalty: Math.round(clamp(30 + ((f.reception?.audience ?? 6) - 6) * 14, 5, 80)),
     fatigue: 0,
+    hunger: BAL.franchise.hunger.start,
+    generation: 0,
     lastRelease: f.release?.week ?? s.week,
     history: [],
     concluded: false,
@@ -49,16 +52,18 @@ const reachOf = (gross: number) => clamp(12 + Math.log10(Math.max(1, gross / 2e6
 function absorbCast(s: GameState, fr: Franchise, f: Film): void {
   const map = new Map<number, number>();
   for (const c of f.characters) {
-    let e = c.originId !== null ? fr.characters.find((x) => x.id === c.originId) : undefined;
+    const known = c.originId !== null ? fr.characters.find((x) => x.id === c.originId) : undefined;
+    // A new start tells its own version of a character. The old one keeps its actor and its history.
+    let e = known && known.generation === f.generation ? known : undefined;
     if (!e) {
       if (c.importance === 'minor') continue;
-      e = { id: newId(s), name: c.name, archetype: c.archetype, gender: c.gender === 'any' && c.actorId !== null ? s.talent[c.actorId]!.gender : c.gender, actorId: c.actorId, status: 'alive', firstFilm: f.id, popularity: 0, appearances: 0 };
+      e = { id: newId(s), name: c.name, archetype: c.archetype, generation: f.generation, gender: c.gender === 'any' && c.actorId !== null ? s.talent[c.actorId]!.gender : c.gender, actorId: c.actorId, status: 'alive', firstFilm: f.id, popularity: 0, appearances: 0 };
       fr.characters.push(e);
       c.originId = e.id;
     }
     map.set(c.id, e.id);
     e.appearances++;
-    if (f.mode === 'reboot' || c.actorId !== null) e.actorId = c.actorId;
+    if (c.actorId !== null) e.actorId = c.actorId;
     if (f.mode !== 'prequel') e.status = c.fate === 'dies' ? 'dead' : c.fate === 'open' ? 'unresolved' : 'alive';
     const shine = (c.importance === 'lead' ? 60 : 36) * 0.5 + (c.perf ?? 55) * 0.35 + fr.popularity * 0.25;
     e.popularity = Math.round(clamp(e.popularity ? e.popularity * 0.6 + shine * 0.4 : shine * 0.8, 1, 99));
@@ -78,17 +83,16 @@ export function franchiseResult(s: GameState, f: Film): void {
   const aud = f.reception!.audience;
   const gap = (f.release!.week - fr.lastRelease) / 52;
   const before = s.films[fr.films[fr.films.length - 1]!]?.reception?.audience ?? aud;
-  const recast = f.characters.some((c) => {
+  // A new face who wins people over is not a loss.
+  const recast = f.mode !== 'reboot' && f.characters.some((c) => {
     const o = c.originId !== null ? fr.characters.find((x) => x.id === c.originId) : undefined;
-    return f.mode !== 'reboot' && c.importance === 'lead' && o !== undefined && o.actorId !== null && o.actorId !== c.actorId;
+    return c.importance === 'lead' && o !== undefined && o.actorId !== null && o.actorId !== c.actorId && attachment(o) > 0.25 && (c.perf ?? 50) < 74;
   });
   fr.films.push(f.id);
+  if (f.generation > fr.generation) fr.generation = f.generation;
   absorbCast(s, fr, f);
   const reach = clamp(16 + Math.log10(Math.max(1, gross / 2e6)) * 25 + (aud - 6.4) * 6, 5, 97);
-  if (f.mode === 'reboot') {
-    fr.fatigue *= 0.35;
-    fr.concluded = false;
-  }
+  if (f.mode === 'reboot') fr.concluded = false;
   // A loved chapter never costs a series its standing, however small it was. A bad one always does.
   const pull = reach - fr.popularity;
   fr.popularity = Math.round(clamp(fr.popularity + (pull < 0 && aud >= 7 ? pull * 0.1 : pull * 0.45) + (aud - 6.6) * 2.5, 4, 98));
@@ -130,6 +134,7 @@ export function hypeTarget(s: GameState, fr: Franchise): number {
     const shown = (f.beats.announcement !== undefined ? 0.06 : 0) + (f.beats.trailer !== undefined ? 0.12 : 0) + (f.beats.final !== undefined ? 0.08 : 0);
     best = Math.max(best, (fr.popularity * 0.55 + fr.loyalty * 0.25 + 20) * (0.55 + back * 0.3 + word + shown) * near * (1 - fr.fatigue / 130));
   }
+  best *= clamp(0.55 + fr.hunger / 130, 0.5, 1.2);
   if (!best && s.roadmap.some((x) => x.franchiseId === fr.id && x.status === 'planned' && x.announced)) best = fr.popularity * 0.2;
   return clamp(best, 0, 100);
 }
@@ -137,6 +142,7 @@ export function stepFranchises(s: GameState): void {
   const F = BAL.franchise;
   for (const fr of Object.values(s.franchises)) {
     fr.fatigue *= F.fatigueDecay;
+    fr.hunger = Math.round((fr.hunger + (F.hunger.full - fr.hunger) * F.hunger.back) * 1000) / 1000;
     // Fatigue eats at interest. Being widely known, and loved, holds it up between chapters.
     fr.popularity = clamp(fr.popularity * (fr.fatigue > 55 ? 0.997 : 1 - (1 - F.popularityDecay) * (1.3 - fr.loyalty / 130)), 3, 98);
     fr.awareness = clamp(fr.awareness * F.awarenessDecay, 3, 99);
@@ -150,15 +156,31 @@ export function stepFranchises(s: GameState): void {
 
 export const MODE_LABEL: Record<FranchiseMode, string> = { sequel: 'Sequel', prequel: 'Prequel', spinoff: 'Spin-off', crossover: 'Crossover', reboot: 'Reboot', finale: 'Finale', standalone: 'Standalone story' };
 
+/** Why a series cannot start over yet, or null when it can. Only a series that has gone quiet may, and not while another film of it is on the way. */
+export function rebootBlock(s: GameState, fr: Franchise): string | null {
+  const years = BAL.franchise.rebootYears;
+  if (inTheWorks(s, fr).length || activeFilms(s).some((f) => f.franchiseId === fr.id)) return 'Another film in the series is under way.';
+  if (s.roadmap.some((x) => x.franchiseId === fr.id && x.status === 'planned' && x.mode !== 'reboot' && x.announced)) return 'Another chapter has been announced.';
+  const left = fr.lastRelease + years * 52 - s.week;
+  if (left > 0) return `A new start needs ${years} years without a release. ${left > 52 ? `About ${Math.round(left / 52)} years to go.` : 'Less than a year to go.'}`;
+  return null;
+}
+/** Spends some of the audience's appetite. Called when a film of the series opens, so the next one is judged from then on. */
+export function spendHunger(s: GameState, f: Film): void {
+  const fr = f.franchiseId ? s.franchises[f.franchiseId] : undefined;
+  if (!fr) return;
+  const H = BAL.franchise.hunger;
+  fr.hunger = Math.round(fr.hunger * (1 - (f.mode === 'spinoff' || f.mode === 'standalone' ? H.side : H.spend)) * 10) / 10;
+}
 /** Which kinds of film the established story allows. */
 export function modesFor(s: GameState, fr: Franchise): FranchiseMode[] {
-  const alive = fr.characters.filter((c) => c.status !== 'dead');
+  const alive = fr.characters.filter((c) => c.generation === fr.generation && c.status !== 'dead');
   const out: FranchiseMode[] = [];
   if (alive.length) out.push('sequel');
   out.push('prequel');
   if (alive.length > 1) out.push('spinoff');
   if (Object.values(s.franchises).some((x) => x.id !== fr.id && x.ownerId === fr.ownerId && x.characters.length)) out.push('crossover');
-  if (fr.films.length > 1 || s.week - fr.lastRelease > 52 * 4) out.push('reboot');
+  if (rebootBlock(s, fr) === null) out.push('reboot');
   if (fr.films.length > 1 && !fr.concluded && alive.length) out.push('finale');
   out.push('standalone');
   return out;
@@ -166,7 +188,7 @@ export function modesFor(s: GameState, fr: Franchise): FranchiseMode[] {
 
 export function franchiseConcept(s: GameState, rng: Rng, fr: Franchise, mode: FranchiseMode): Concept {
   const last = s.films[fr.films[fr.films.length - 1]!];
-  const usable = fr.characters.filter((c) => (mode === 'prequel' || mode === 'reboot' ? true : c.status !== 'dead')).sort((a, b) => b.popularity - a.popularity);
+  const usable = fr.characters.filter((c) => c.generation === fr.generation).filter((c) => (mode === 'prequel' || mode === 'reboot' ? true : c.status !== 'dead')).sort((a, b) => b.popularity - a.popularity);
   const base = generateConcept(s, rng, {
     title: 'x',
     synopsis: 'x',

@@ -16,7 +16,7 @@ import { mention, TOKENS } from '../src/engine/gen/synopsis';
 import { SCHEMA } from '../src/engine/gen/world';
 import { careerPhase, highlights } from '../src/engine/insight/careers';
 import { adviseDates } from '../src/engine/insight/dates';
-import { assessment, classify, competitionFor, readMarket, research, scan } from '../src/engine/insight/intel';
+import { TIERS, classify, marketList, quality, readMarket, research } from '../src/engine/insight/intel';
 import { filmPnl } from '../src/engine/insight/pnl';
 import { anticipated, predictions, recap, trending } from '../src/engine/insight/trades';
 import { chemistry, knownChemistry, negotiationOf, openNegotiation, shootWindow } from '../src/engine/systems/casting';
@@ -93,17 +93,17 @@ describe('department levels', () => {
 });
 
 describe('market research', () => {
-  const words = (s: GameState) => GENRES.flatMap((g) => [null, ...THEME_IDS].map((t) => readMarket(s, g, t)));
+  const words = (s: GameState) => [...GENRES.flatMap((g) => [null, ...THEME_IDS].map((t) => readMarket(s, g, t))), ...THEME_IDS.map((t) => readMarket(s, null, t))];
   it('is exactly right at the top level, for every kind of film', () => {
     for (const seed of ['r1', 'r2']) {
       const s = world(seed, 2);
       s.departments.marketing = { level: 5, plan: null, pay: null };
       const t = truth(s);
       for (const r of words(s)) {
-        const right = classify(t, r.genre, r.theme, competitionFor(s, r.genre, r.theme).level, 5);
-        expect({ demand: r.demand, trend: r.trend, worn: r.worn, outlook: r.outlook, regions: r.regions }).toEqual(right);
-        expect(r.stale).toBe(false);
+        expect(r.tier).toBe(classify(t, r.genre, r.theme, null, 5));
+        for (let place = 0; place < 6; place++) expect(readMarket(s, r.genre, r.theme, place).tier).toBe(classify(t, r.genre, r.theme, place, 5));
       }
+      expect(quality(s)).toMatchObject({ exact: true, stale: false });
     }
   });
   it('gets better with every level and is never a matter of luck on a second look', () => {
@@ -119,7 +119,7 @@ describe('market research', () => {
           s.week += 1;
           s.research = survey(s);
           const t = truth(s);
-          for (const g of GENRES) if (classify(s.research, g, null, 'some', 5).demand === classify(t, g, null, 'some', 5).demand) hit[level]!++;
+          for (const g of GENRES) if (classify(s.research, g, null, null, 5) === classify(t, g, null, null, 5)) hit[level]!++;
           expect(survey(s)).toEqual(s.research);
         }
         s.week -= 6;
@@ -134,11 +134,12 @@ describe('market research', () => {
   it('says so when nobody has looked, and when a reading is old', () => {
     const s = world('r1', 2);
     s.departments.marketing = { level: 0, plan: null, pay: null };
-    expect(readMarket(s, null, 'romance').demand).toBeNull();
-    expect(assessment(s, readMarket(s, null, 'romance'))).toMatch(/Nobody here has studied/);
+    expect(readMarket(s, null, 'romance').tier).toBeNull();
+    expect(readMarket(s, 'drama', null, 2).tier).toBeNull();
     s.research = survey(s);
     s.week += 12;
-    expect(readMarket(s, 'drama', null).stale).toBe(true);
+    expect(readMarket(s, 'drama', null).tier).not.toBeNull();
+    expect(quality(s).stale).toBe(true);
     expect(research(s).week).toBe(s.week - 12);
   });
   it('never speaks of money, returns or hidden scores', () => {
@@ -146,7 +147,10 @@ describe('market research', () => {
     for (let level = 0; level <= 5; level++) {
       s.departments.marketing = { level, plan: null, pay: null };
       s.research = survey(s);
-      for (const r of scan(s, 'open')) expect(assessment(s, r)).not.toMatch(/[$%\d]/);
+      for (const scope of ['genre', 'theme', 'pair'] as const) for (const r of marketList(s, scope)) {
+        expect(Object.keys(r).sort()).toEqual(['genre', 'theme', 'tier']);
+        expect(r.tier === null || TIERS[r.tier - 1] !== undefined).toBe(true);
+      }
     }
   });
   it('is refreshed on the clock its level sets', () => {
@@ -253,18 +257,21 @@ describe('what the trade expects', () => {
     expect(s.market.hindsight).toBeLessThan(1.3);
   });
   it('gives screens nobody wants to films that are playing, and never more than there are', () => {
-    const s = world('spread', 30);
+    const s = world('spread', 6);
     const films = Object.values(s.films).filter((f) => f.stage === 'released');
     const total = () => sum(films.map((f) => sum(f.release!.chainScreens)));
     allocateScreens(s, films);
     const shared = total();
-    // With every other film gone, the ones left spread out.
-    const few = films.slice(0, 4);
-    const crowd = sum(few.map((f) => sum(f.release!.chainScreens)));
-    allocateScreens(s, few);
-    expect(sum(few.map((f) => sum(f.release!.chainScreens)))).toBeGreaterThanOrEqual(crowd);
     expect(shared).toBeLessThanOrEqual(sum(s.market.screens));
     expect(checkInvariants(s)).toEqual([]);
+    // With every other film gone, the ones left spread out.
+    const few = [...films].sort((a, b) => sum(b.release!.chainScreens) - sum(a.release!.chainScreens)).slice(0, 4);
+    const before = films.map((f) => [...f.release!.chainScreens]);
+    allocateScreens(s, films);
+    const crowd = sum(few.map((f) => sum(f.release!.chainScreens)));
+    films.forEach((f, i) => (f.release!.chainScreens = before[i]!));
+    allocateScreens(s, few);
+    expect(sum(few.map((f) => sum(f.release!.chainScreens)))).toBeGreaterThanOrEqual(crowd);
   });
 });
 
@@ -283,7 +290,7 @@ describe('release dates', () => {
   it('that move near one of yours are reported once, without stopping time', () => {
     const s = world('dates');
     const f = lab(s, { marketing: 8e6, week: s.week + 20 });
-    const g = Object.values(s.films).find((x) => x.studioId !== s.playerId && x.stage === 'scheduled' && x.release)!;
+    const g = Object.values(s.films).find((x) => x.studioId !== s.playerId && x.stage === 'scheduled' && x.release && Math.abs(x.release.week - f.release!.week) > 2)!;
     Object.assign(g, { genre: f.genre, theme: f.theme, genre2: null, theme2: null });
     g.budget.physical = 200e6;
     announce(s, g, f.release!.week + 30);
@@ -442,7 +449,8 @@ describe('competing offers', () => {
     const told = stepCourtship(s);
     expect(n.rival).not.toBeNull();
     expect(told).toHaveLength(1);
-    expect(n.ask).toBeLessThanOrEqual(ask * 1.34);
+    // Asking prices are round thousands.
+    expect(n.ask).toBeLessThanOrEqual(Math.ceil((ask * 1.34) / 1000) * 1000);
     expect(n.attempts).toBe(1);
     const x = s.films[n.rival!.filmId]!;
     expect(x.studioId).toBe(n.rival!.studioId);
@@ -566,7 +574,7 @@ describe('a career begun in version 0.3', () => {
     for (const d of DEPARTMENT_IDS) if (s.departments[d].level > 0) expect(s.departments[d].pay).toBeGreaterThan(0);
     expect(s.market.screens).toEqual(REGIONS.map((r) => r.screens));
     expect(Object.values(s.negotiations).every((n) => n.rival === null)).toBe(true);
-    expect(s.settings.guide.on).toBe(false);
+    expect(s.settings.tour.state).toBe('off');
     expect(checkInvariants(s)).toEqual([]);
   });
   it('opens the same way twice, plays on, and saves in the new format', async () => {

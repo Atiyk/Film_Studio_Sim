@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import { buyFranchise, franchisePrice, haggleFranchise, listFranchise, unlistFranchise } from '../../engine/commands';
 import { listingOf, seriesValue } from '../../engine/systems/rights';
-import { REGIONS } from '../../engine/config/regions';
 import { ARCHETYPES, RELATION_TYPES } from '../../engine/config/story';
-import { outWeek, regionalScore } from '../../engine/core';
-import { MODE_LABEL } from '../../engine/systems/franchise';
-import type { Film, Franchise } from '../../engine/types';
+import { outWeek } from '../../engine/core';
+import { MODE_LABEL, modesFor, rebootBlock } from '../../engine/systems/franchise';
+import { seriesStatus } from '../../engine/systems/series';
+import type { Film, Franchise, FranchiseMode } from '../../engine/types';
 import { Back } from '../components/Back';
-import { Bars, LineChart } from '../components/charts';
+import { Icon } from '../components/Icon';
 import { Poster } from '../components/Poster';
 import { Portrait } from '../components/Portrait';
-import { Roadmap } from '../components/Roadmap';
-import { Button, Confirm, Empty, Facts, LinkButton, Meter, MoneyInput, Note, Section, SubTabs, Table } from '../components/ui';
-import { dateShort, exact, plural, signed, usd, yearAt, yearOf, yearShort } from '../format';
+import { MODE_NOTE, Roadmap } from '../components/Roadmap';
+import { Button, Confirm, Empty, Facts, LinkButton, MoneyInput, Section, SubTabs, Table } from '../components/ui';
+import { dateShort, exact, plural, signed, usd, yearAt } from '../format';
 import { FilmLink, genreName, isOut, isPublic, myCatalogue, myFilms, outlook, profitTone, reviewsOf, StudioLink, TalentLink, worldwide } from '../lib';
 import { href, swap } from '../router';
 import { act, useGame } from '../store';
@@ -66,7 +66,7 @@ function SeriesList() {
   const row = (x: Franchise) => {
     const f = s.films[x.films[0]!];
     const price = franchisePrice(s, x);
-    return <a key={x.id} className="item" href={href('series', x.id)}>{f && <Poster f={f} width={40} />}<span className="grow"><span className="strong" style={{ display: 'block' }}>{x.name}</span><span className="small dim">{plural(x.films.length, 'film')}, {usd(x.films.reduce((a, id) => a + (s.films[id] ? worldwide(s.films[id]!) : 0), 0))}, awareness {Math.round(x.awareness)}{x.ownerId !== s.playerId && `, ${s.studios[x.ownerId]!.name}`}</span></span>{x.ownerId !== s.playerId && price !== null && <span className="small dim nowrap">For sale</span>}</a>;
+    return <a key={x.id} className="item" href={href('series', x.id)}>{f && <Poster f={f} width={40} />}<span className="grow"><span className="strong" style={{ display: 'block' }}>{x.name}</span><span className="small dim">{seriesStatus(s, x).word}. {plural(x.films.length, 'film')}, {usd(x.films.reduce((a, id) => a + (s.films[id] ? worldwide(s.films[id]!) : 0), 0))}{x.ownerId !== s.playerId && `, ${s.studios[x.ownerId]!.name}`}</span></span>{x.ownerId !== s.playerId && price !== null && <span className="small dim nowrap">For sale</span>}</a>;
   };
   return (
     <div className="stack s28">
@@ -95,12 +95,13 @@ export function FranchiseScreen({ fr }: { fr: Franchise }) {
       <div className="two" style={{ marginTop: 24 }}>
         <div className="stack s28">
           {!mine && price !== null && <div className="nextup"><p>{s.studios[fr.ownerId]!.name} would sell the rights for {usd(price)}.{listing && ` ${listing.why}`}</p><div className="actions"><Button kind="primary" onClick={() => setBuy(true)}>Buy the franchise</Button>{!listing?.countered && <Haggle fr={fr} price={price} />}</div></div>}
+          {mine && <NextFilm fr={fr} />}
           <Roadmap fr={fr} />
           {making.length > 0 && <Section title="In the works"><div className="panel rows">{making.map((f) => <a key={f.id} className="item" href={href('film', f.id)}><Poster f={f} width={40} /><span className="grow strong">{f.title}</span><span className="small dim">{f.mode && MODE_LABEL[f.mode]}</span></a>)}</div></Section>}
           <Section title="Films"><div className="panel"><Table label="Films in the franchise" rows={films} id={(f) => f.id} go={(f) => href('film', f.id)} columns={[{ id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{f.mode ? MODE_LABEL[f.mode] : 'Original'}</div></> }, { id: 'y', label: 'Year', show: (f) => (f.release ? yearAt(s, f.release.week) : '') }, { id: 'c', label: 'Critics', show: (f) => (reviewsOf(s, f) ? `${reviewsOf(s, f)!.critics}%` : '') }, { id: 'w', label: 'Worldwide', show: (f) => usd(worldwide(f)) }]} /></div></Section>
           <Section title="Characters">
             <div className="panel rows">
-              {[...fr.characters].sort((a, b) => b.popularity - a.popularity).map((c) => { const t = c.actorId !== null ? s.talent[c.actorId] : null; return <div key={c.id} className="item">{t && <Portrait s={s} t={t} size={40} />}<div className="grow"><div className="strong">{c.name}</div><div className="small dim">{ARCHETYPES[c.archetype].label}{t && <>, played by <TalentLink t={t} /></>}{c.appearances > 1 && `, ${plural(c.appearances, 'film')}`}{cast.get(c.id)! > 1 && `, ${plural(cast.get(c.id)!, 'actor')} so far`}</div></div><span className={`tag ${c.status === 'dead' ? 'bad' : c.status === 'unresolved' ? 'warn' : ''}`}>{c.status === 'dead' ? 'Dead' : c.status === 'unresolved' ? 'Fate unknown' : 'Alive'}</span><span className="num small dim" title="Popularity">{c.popularity}</span></div>; })}
+              {[...fr.characters].sort((a, b) => b.popularity - a.popularity).map((c) => { const t = c.actorId !== null ? s.talent[c.actorId] : null; return <div key={c.id} className="item">{t && <Portrait s={s} t={t} size={40} />}<div className="grow"><div className="strong">{c.name}</div><div className="small dim">{ARCHETYPES[c.archetype].label}{t && <>, played by <TalentLink t={t} /></>}{c.appearances > 1 && `, ${plural(c.appearances, 'film')}`}{cast.get(c.id)! > 1 && `, ${plural(cast.get(c.id)!, 'actor')} so far`}</div></div><span className={`tag ${c.status === 'dead' ? 'bad' : c.status === 'unresolved' ? 'warn' : ''}`}>{c.status === 'dead' ? 'Dead' : c.status === 'unresolved' ? 'Fate unknown' : 'Alive'}</span></div>; })}
               {!fr.characters.length && <p className="pad dim">No continuing characters.</p>}
             </div>
           </Section>
@@ -108,44 +109,39 @@ export function FranchiseScreen({ fr }: { fr: Franchise }) {
         </div>
         <div className="stack s28">
           <Section title="Audience"><Standing fr={fr} /></Section>
-          <Next fr={fr} />
           <Promised fr={fr} />
           {mine && <Section title="The rights"><SellSeries fr={fr} busy={making.length > 0} /></Section>}
-          {fr.history.length > 1 && <Section title="Over time"><div className="panel pad"><LineChart label="Affection, loyalty and fatigue after each film" show={(x) => String(Math.round(x))} labels={fr.history.map((h) => yearShort(yearOf(s, h.week)))} series={[{ name: 'Affection', color: 'var(--c0)', points: fr.history.map((h) => h.popularity) }, { name: 'Loyalty', color: 'var(--c2)', points: fr.history.map((h) => h.loyalty ?? fr.loyalty) }, { name: 'Fatigue', color: 'var(--c1)', points: fr.history.map((h) => h.fatigue) }]} /></div></Section>}
-          <Section title="Around the world"><div className="panel pad"><Bars max={100} show={(x) => String(Math.round(x))} items={REGIONS.map((r, i) => ({ key: r.id, label: r.name, value: regionalScore(fr.popularity, fr.regional, i) }))} /></div></Section>
         </div>
       </div>
       {buy && price !== null && <Confirm title={`Buy ${fr.name}?`} yes={`Pay ${usd(price)}`} onClose={() => setBuy(false)} onYes={() => act((g) => buyFranchise(g, fr.id), `${fr.name} is yours.`)}><p>You get the characters, their history and the right to continue the story. Past films stay with the studio that made them.</p></Confirm>}
     </>
   );
 }
-const LEVEL = (x: number) => (x >= 70 ? 'high' : x >= 40 ? 'fair' : 'low');
-/** What people feel about the series now. All of it is earned from the films already out. */
+/** How people feel about the series now, in the words the trade would use. Earned from the films already out. */
 function Standing({ fr }: { fr: Franchise }) {
-  const tired = fr.fatigue > 45;
+  const { s } = useGame();
+  const x = seriesStatus(s, fr);
+  return <div className="panel pad stack s8"><p className={`strong ${x.tone}`} style={{ fontSize: 18 }}>{x.word}</p><p className="dim">{x.note}</p></div>;
+}
+const LEADS: FranchiseMode[] = ['sequel', 'prequel', 'standalone', 'spinoff', 'crossover', 'reboot', 'finale'];
+/** The way into the next film. A sequel is one press; everything else sits beside it. */
+function NextFilm({ fr }: { fr: Franchise }) {
+  const { s } = useGame();
+  const [open, setOpen] = useState(false);
+  const busy = Object.values(s.films).some((f) => f.franchiseId === fr.id && !isOut(f) && f.stage !== 'abandoned');
+  const modes = modesFor(s, fr);
+  const list = LEADS.filter((m) => modes.includes(m));
+  if (!list.length) return null;
+  const first = list[0]!;
   return (
-    <div className="panel pad stack">
-      <Meter label="Awareness, who knows it" value={fr.awareness} />
-      <Meter label="Affection, who likes it" value={fr.popularity} />
-      <Meter label="Loyalty, who comes back" value={fr.loyalty} />
-      <Meter label="Anticipation for the next one" value={fr.hype} />
-      <Meter label="Fatigue, who has had enough" value={fr.fatigue} tone={tired ? 'bad' : ''} />
-      {tired && <Note tone="warn">People need a rest from this. A year or two away helps, and so does a much better film.</Note>}
+    <div className="nextup">
+      <h2>The next film</h2>
+      <p className="dim">{busy ? 'One is in the works already. You can still start another.' : 'You choose the story, the people and the budget, as with any film. People who loved the last one will want its cast back.'}</p>
+      <div className="actions"><LinkButton kind={busy ? '' : 'primary'} to={href('new', `${fr.id}-${first}`)}>Create {/^[aeiou]/i.test(MODE_LABEL[first]) ? 'an' : 'a'} {MODE_LABEL[first].toLowerCase()}</LinkButton>{list.length > 1 && <Button onClick={() => setOpen(!open)}>{open ? 'Fewer choices' : 'Another kind of film'}</Button>}</div>
+      {open && <div className="panel rows">{list.slice(1).map((m) => <a key={m} className="item" href={href('new', `${fr.id}-${m}`)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{MODE_LABEL[m]}</span><span className="small dim">{MODE_NOTE[m]}</span></span><Icon name="right" size={16} /></a>)}</div>}
+      {open && rebootBlock(s, fr) && <p className="small dim">No reboot yet. {rebootBlock(s, fr)}</p>}
     </div>
   );
-}
-/** What the standing means for the next film. An outlook, kept apart from the record. */
-function Next({ fr }: { fr: Franchise }) {
-  const { s } = useGame();
-  if (fr.concluded || !fr.films.length) return null;
-  const years = (s.week - fr.lastRelease) / 52;
-  const lines = [
-    `Marketing starts ${LEVEL(fr.awareness) === 'high' ? 'far ahead, because most people know the name' : LEVEL(fr.awareness) === 'fair' ? 'some way ahead, because many people know the name' : 'almost from nothing, because few people know the name'}.`,
-    fr.popularity * 0.6 + fr.loyalty * 0.4 >= 55 ? 'A returning audience should make the opening bigger than a new title would get.' : 'The returning audience is small. The film has to win people over by itself.',
-    fr.fatigue > 45 ? 'Fatigue would undo much of that.' : years > 7 ? 'It has been away long enough for people to forget.' : null,
-    fr.popularity > 60 ? 'Theatres and distributors will give it better terms.' : null,
-  ].filter(Boolean);
-  return <Section title="Outlook for the next film"><ul className="panel pad stack s8">{lines.map((l) => <li key={l}>{l}</li>)}</ul></Section>;
 }
 /** Who has signed to come back, and on what terms. Only the owner sees contracts. */
 function Promised({ fr }: { fr: Franchise }) {

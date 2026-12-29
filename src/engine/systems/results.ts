@@ -6,8 +6,9 @@ import { bumpRel, chainId, domestic, filmCost, filmProfit, international, news, 
 import { clamp } from '../rng';
 import type { Deal, Film, GameState, Studio } from '../types';
 import { payProducer } from './boxoffice';
+import { offerWindow } from './digital';
 import { deactivate } from './film';
-import { castFame, genreIdx, productionNeeds, regionShare } from './filmmath';
+import { genreIdx, regionShare } from './filmmath';
 import { canFound, foundFranchise, franchiseResult } from './franchise';
 import { noteResult } from './market';
 import { careerEffects } from './talent';
@@ -164,6 +165,7 @@ export function closeRun(s: GameState, f: Film): void {
   const all = filmCost(f) + sum(f.deals.map((d) => d.marketingSpent));
   noteResult(s, f, gross / Math.max(1e5, all * 2.1));
   toLibrary(s, f);
+  offerWindow(s, f);
   const net = filmProfit(f) + f.library!.total;
   const base = { filmId: f.id, studioId: st.id };
   const end = { film: f.title, studio: st.name, money: money(gross) };
@@ -179,19 +181,6 @@ export function closeRun(s: GameState, f: Film): void {
     const fr = foundFranchise(s, f);
     news(s, { kind: 'franchise', text: `${st.name} plans to build a franchise around ${f.title}.`, ...base, franchiseId: fr.id, weight: 2 });
   }
-}
-
-/**
- * A straight-to-digital licence: small, certain, immediate. Services look at how the film plays, who is in it and
- * whether it looks like a real production, so a film made for next to nothing sells for next to nothing.
- */
-export function digitalValue(s: GameState, f: Film): number {
-  const c = f.craft!;
-  const base = BAL.digital[f.scope];
-  const need = productionNeeds(f);
-  const look = clamp((f.budget.physical + f.budget.post) / (need.physical + need.post), 0.02, 1) ** 0.8;
-  const names = 0.85 + (castFame(f, s.talent) / 100) * 0.6;
-  return Math.round((base * look * names * clamp(0.45 + (c.crowd - 45) / 28, 0.2, 1.9) * clamp(0.8 + (f.reception!.critics - 50) / 180, 0.5, 1.2) * (0.85 + s.market.genre[genreIdx(f.genre)]! * 0.15)) / 1000) * 1000;
 }
 
 /** What a buyer pays in a hurry for everything a studio's films still have to earn at home. */

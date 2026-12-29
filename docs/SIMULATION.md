@@ -23,7 +23,11 @@ Screens read the world through `src/engine/insight`. Those functions never chang
 
 Five craft components: script, direction, cast, production and post, weighted 30/25/25/12/8 with adjustments by genre. Each comes from the people involved, how well they fit, money against need, and noise. Need is worked out from genre, theme, scope, characters and format, so $100M helps a space adventure and is wasted on a two-hander. Past the need, more money does steadily less. Fame does not enter craft at all. Complexity helps when the team can handle it and hurts when it cannot.
 
-Craft and crowd appeal are separate results. Critics respond to craft, originality and tone. Audiences respond to crowd appeal, how honest the campaign was, series fatigue and recasting. Both grade against a slowly moving average of recent films, so an improving industry does not end with every film acclaimed.
+Craft and crowd appeal are separate results. **Creative direction** moves a few points. For a crowd costs critics and gains audiences. Artistic does the reverse, and only pays with a good director. Built on characters depends on the cast, spectacle on the money being there, and the filmmaker's own on their skill, with a wider spread. Balanced changes nothing and risks nothing. No direction is best for every film.
+
+**Test screenings** happen in the edit, once, for a small fee. A few hundred people say what works, with some error. A recut can mend pace, a reshoot can mend story or performances, and changing what already worked is a coin toss. **Disagreements** between people on a film come up on about one in ten, at most once each. Whoever knows the work better is more often right.
+
+Critics respond to craft, originality and tone. Audiences respond to crowd appeal, how honest the campaign was, series fatigue and recasting. Both grade against a slowly moving average of recent films, so an improving industry does not end with every film acclaimed.
 
 ## Demand
 
@@ -65,15 +69,39 @@ Mapped, that gives a reference mix of action 35, science fiction 15, horror 13, 
 ### Rules that follow
 
 - **Competition** happens in one place, the shared occasions. Films wanted by the same segments, or sharing a genre or theme, count more against each other. Nothing is penalised twice.
+- **Room.** A kind of film people have not been given lately has more people wanting it, and they are keener. It is judged on the main genre and theme against everything that opened in the last year or so and what is announced, weighted by how good and how widely seen it was. Small films gain most.
 - **Word of mouth** refills the pool from people who saw it. It is strongest for well-liked films few had heard of, which is where sleepers come from.
 - **Repeats.** A studio that releases the same kind of film again within a year or so loses some interest each time.
 - **Awareness** follows a diminishing curve. **Interest** mostly comes from the film, its cast, its reviews, what it looks like against what the story needs, and whether the pitch fits. Genres sold on spectacle gain from money on screen. Others do not.
 - **A big film that is good becomes an event.** From about $30M on screen, craft counts for more: interest, word of mouth and how long a run holds all rise with it, and most of a bad roll of luck is forgiven. A big film with weak craft gets the same effect in reverse. Money sets the scale and only quality decides the direction. The rule is the same for rivals.
-- **Luck has a floor.** Each film has a hidden pull that nobody can predict. The bad end is cut short and the good end is long, so a surprise hit is possible and a strong film is not wiped out by chance alone.
+## What the public makes of it
+
+Three things decide a gross, and the code keeps them apart.
+
+| | What it is | Where |
+| --- | --- | --- |
+| Potential | What could be known on paper: concept, people, money on screen, audience left waiting, franchise, studio, campaign, date, distribution | `knownPull()`, `audienceCeiling()` |
+| Execution | How good the finished film is | `assembleCraft()` |
+| Response | What audiences do, which nobody controls | `systems/response.ts` |
+
+There is no roll on the final gross. Response has four parts, each with a cause:
+
+1. **Whether the idea caught on** while the film was being sold. Sound work takes most of the damage off a bad draw and nothing off a good one.
+2. **Who turned up on the night.** Tracking is surest about series and films everyone has heard of.
+3. **How much people carry out with them.** A performance to imitate, an idea they have not seen, a film they had been waiting for. It counts only if they liked it.
+4. **What happens week by week.** Full rooms and good holds make talk grow, faster the more there is, until everyone it could reach has been reached. Disappointment does the reverse, and is quickest when a great many people saw the film at once. Success in one region is heard about in the others.
+
+Talk changes how many people know, how long they stay interested, and how soon circuits add or take screens. Everything still passes through the same awareness, seats and tickets, so a phenomenon needs somewhere to play. `openness()` gives an original film more room to go either way than the fifth chapter of something, and a small film more than an epic, because hardly anybody has heard of it when it opens. People are also keener to pass on something small that they found for themselves.
+
+**Campaign momentum.** Fresh news builds talk before opening, an honest message carries further than a false one, the same pitch wears out after two months or so, and silence loses most of it in weeks.
+
+**Cultural moments.** Fewer than one film in ten gets one: a performance everyone quotes, a craze, a country that takes it to heart, a sleeper, or a subject in the air. The film has to be playing and has to have earned it. The roll belongs to the film and its week of release, so moving the date, spending again or loading a save cannot buy another. It tells people who had not heard, so it can only fill the room that is left.
+
+**Awards.** A nomination or win brings people to a film that is still playing, by the prestige of the show.
 
 ## Screens
 
-Seventeen circuits share 50,000 domestic and 100,000 international screens. The number in an accepted offer is reserved exactly and is what the film opens on. Circuits never promise their last 5% to films that have yet to open, so a film people like can stay when a crowded week arrives. Bookings are a little generous, because a queue sent home does not come back. After opening week, contracted minimums come first. What is left goes to films by last week's sales per screen, taste and relationship, with a 42% cap on one film's share of a circuit. Growth and shrinkage are limited week to week. A film whose seats are full can grow much faster, and faster still if audiences rate it highly. Screens nobody asked for go to films that are playing, up to 2.2 times what each strictly needs, which is a convenience for audiences and not extra demand.
+Seventeen circuits share 50,000 domestic and 100,000 international screens. The number in an accepted offer is reserved exactly and is what the film opens on. Circuits never promise their last 10% to films that have yet to open, so a film people like can stay when a crowded week arrives. When a run comes up for renewal the fullest rooms go first, and only a minimum is promised, so one film cannot shut out another. Bookings are a little generous, because a queue sent home does not come back. After opening week, contracted minimums come first. What is left goes to films by last week's sales per screen, taste and relationship, with a 42% cap on one film's share of a circuit. Growth and shrinkage are limited week to week. A film whose seats are full can grow much faster, and faster still if audiences rate it highly. Screens nobody asked for go to films that are playing, up to 2.2 times what each strictly needs, which is a convenience for audiences and not extra demand.
 
 **New screens.** Every four years each region compares tickets sold per screen with what circuits are content with. If it was fuller, it builds a quarter of the difference, at most 4.5% at a time and 30% in all. News says so.
 
@@ -125,11 +153,19 @@ Payments are cumulative against what the contract entitles you to, so a dollar c
 
 Setting up a level costs half of what it adds to the yearly cost. Shrinking takes effect at once and costs eight weeks of the pay saved. Canceling a change that has not opened returns part of the fee. Distribution at Advanced and above runs the studio's own releasing team. What each level does is in `config/departments.ts`.
 
+**Late territories.** A film that fills its rooms, or takes far more than anyone expected, draws bids for regions it has not opened in. There are at most two rounds, between the third and twelfth week. A sold right is never on the table twice.
+
+**Digital services.** Four companies want different films and judge them differently. Before theatres, one can buy the film outright. After a run, one can buy a first window of two or three years. That price replaces part of what the library would have paid, so nothing is sold twice.
+
 **Franchises.** Returning people ask for their market price, a premium for how much the franchise needs them, and part of what the studio itself made last time, never more than 2.5 times their market price. A multi-picture deal fixes the price before the first hit.
+
+**Series.** A direct chapter inherits all of the name, a side story what its own lead has earned, a new start part of the memory. Each release spends appetite, which comes back by about half in a year and a half. Bringing loved characters back with the same faces helps, and recasting or leaving them out costs more than that. Attachment comes from how a part was played, not from how famous the actor is.
 
 ## Rivals
 
-Rivals pick projects from their taste, budget and reading of the market, develop and shoot them, hire through the same calendar, book the same screens and pay from their own cash. Companies without distribution sell finished films to those that have it, within each distributor's yearly capacity. A film counts once toward domestic share, for the company that released it.
+Rivals pick projects from their taste, budget and reading of the market, develop and shoot them, hire through the same calendar, book the same screens and pay from their own cash. Companies without distribution sell finished films to those that have it, within each distributor's yearly capacity. A film counts once toward domestic share, for the company that released it. The same chart can count films by who made them instead.
+
+**Identity.** After three releases a company is known for what it actually makes, in one or two of ten or so descriptions. It is settled at year end, helps a little with that audience, and fades after a year without a film. Trying something new costs nothing.
 
 `config/studios.ts` gives each company a plan, a budget range, a yearly slate and an expected share. The share is shown before anybody has opened a film. Nothing reads it to steer a result. Difficulty does not touch rivals at all.
 

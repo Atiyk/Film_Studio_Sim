@@ -1,55 +1,37 @@
+import { LEVEL_NAMES, RESEARCH } from '../../engine/config/departments';
 import type { Genre } from '../../engine/config/genres';
-import { REGIONS } from '../../engine/config/regions';
-import { assessment, type Read, readMarket, TONE, type Tone, WORD } from '../../engine/insight/intel';
+import { quality, type Tier, tierWord, viewOf } from '../../engine/insight/intel';
 import { nextSeason } from '../../engine/insight/market';
-import { dateShort, inWeeks } from '../format';
+import { date, inWeeks } from '../format';
 import { href } from '../router';
 import { useGame } from '../store';
 import { cx } from './ui';
 
-const CLASS: Record<Tone, string> = { good: 'good', mid: 'mid', bad: 'bad', none: 'none' };
-/** A market reading: always a word, with a color to match. Never a figure. */
-export function Reading<K extends keyof typeof WORD>({ of, value }: { of: K; value: keyof (typeof WORD)[K] | null }) {
-  if (value === null) return <span className="read none">Unknown</span>;
-  return <span className={cx('read', CLASS[(TONE[of] as Record<string, Tone>)[value as string]!])}>{(WORD[of] as Record<string, string>)[value as string]}</span>;
-}
-/** Says how far to trust it, and offers the way to a better one. */
-export function Source({ r }: { r: Pick<Read, 'confidence' | 'week' | 'stale'> }) {
+const TONE = ['none', 'bad', 'soft', 'mid', 'good', 'top'];
+/** How much audiences want something, in one of five words. Never a figure. */
+export const TierWord = ({ tier }: { tier: Tier | null }) => <span className={cx('read', TONE[tier ?? 0])}>{tierWord(tier)}</span>;
+
+/** Where the studio's view comes from, how old it is and how far to trust it. Said once, wherever the view is shown. */
+export function Source({ short }: { short?: boolean }) {
   const { s } = useGame();
-  return (
-    <p className="small dim">
-      {r.confidence === 'Exact' ? 'Exact, as of today.' : `${s.departments.marketing.level ? 'Marketing department' : 'Trade papers'}, ${r.confidence.toLowerCase()} confidence, ${dateShort(s, r.week)}.${r.stale ? ' This may be out of date.' : ''}`}{' '}
-      {s.departments.marketing.level < 3 && <a className="link" href={href('studio', 'team')}>Better research</a>}
-    </p>
-  );
+  const q = quality(s);
+  const level = s.departments.marketing.level;
+  const who = level ? `your ${LEVEL_NAMES[level]} Marketing department` : 'the trade papers';
+  if (q.exact) return <p className="small dim">{short ? 'Exact, as of today.' : "Your studio's view, from your World-class Marketing department. Exact, and always current."}</p>;
+  return <p className="small dim">{short ? '' : `Your studio's view, from ${who}. `}{q.confidence} accuracy, updated {date(s, q.week)}{q.stale ? '. It may have moved since' : ''}.{!short && ` A new survey comes every ${RESEARCH.refresh[level]} weeks.`} {level < RESEARCH.pairs && !short && <a className="link" href={href('studio', 'team')}>Better research</a>}</p>;
 }
-export function MarketFacts({ r }: { r: Read }) {
-  const { s } = useGame();
-  const season = nextSeason(r.genre, r.theme, s.week);
-  const known = r.regions.some((x) => x !== null);
-  return (
-    <div className="stack s12">
-      <p>{assessment(s, r)}</p>
-      <dl className="reads">
-        <div><dt>Opportunity</dt><dd><Reading of="outlook" value={r.outlook} /></dd></div>
-        <div><dt>Demand</dt><dd><Reading of="demand" value={r.demand} /></dd></div>
-        <div><dt>Trend</dt><dd><Reading of="trend" value={r.trend} /></dd></div>
-        <div><dt>Competition</dt><dd><Reading of="competition" value={r.competition} /></dd></div>
-      </dl>
-      {season && <p className="small dim">{season.name} suits this kind of film, {season.weeks === 0 ? 'and it is on now' : `starting ${inWeeks(season.weeks)}`}.</p>}
-      {known && <p className="small dim">{where(r)}</p>}
-      <Source r={r} />
-    </div>
-  );
-}
-const list = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0]!);
-function where(r: Read): string {
-  const at = (x: string) => REGIONS.filter((_, i) => r.regions[i] === x).map((g) => g.name);
-  const [up, down] = [at('stronger'), at('weaker')];
-  return [up.length ? `Stronger in ${list(up)}.` : '', down.length ? `Weaker in ${list(down)}.` : ''].filter(Boolean).join(' ') || 'About as popular in every region.';
-}
-/** What the market looks like for one kind of film. */
+/** What the studio knows about demand for one film, and how sure it is. A view of the genre alone is said to be just that. */
 export function MarketBrief({ genre, theme }: { genre: Genre; theme: string }) {
   const { s } = useGame();
-  return <MarketFacts r={readMarket(s, genre, theme)} />;
+  const v = viewOf(s, genre, theme);
+  const season = nextSeason(genre, theme, s.week);
+  const name = v.of.charAt(0).toUpperCase() + v.of.slice(1);
+  return (
+    <div className="stack s8">
+      <div className="row between base"><span>Demand for {v.of}</span><TierWord tier={v.read.tier} /></div>
+      {v.partial && <p className="small dim">{name} as a whole. Nobody at the studio has studied how this theme changes that.</p>}
+      {season && <p className="small dim">{season.name} suits this kind of film, {season.weeks === 0 ? 'and it is on now' : `starting ${inWeeks(season.weeks)}`}.</p>}
+      <Source short />
+    </div>
+  );
 }

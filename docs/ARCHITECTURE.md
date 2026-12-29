@@ -23,6 +23,7 @@ src/sim          plays the engine with no interface: industry runs, bots, checks
 | `engine/config/` | Every tuning number and content table | |
 | `engine/gen/` | Builds worlds, people, names, titles and concepts | |
 | `persistence/` | Packing, checksums, upgrades, save slots | |
+| `scripts/` | Building the world, and measuring research and single decisions | |
 | `sim/` | Command-line runs, eight player strategies, consistency checks | |
 | `ui/store.ts` | The only place that holds the game | |
 | `ui/screens/` | One file for each section, with a folder for its tabs | Edit state, except through `act()` |
@@ -39,6 +40,17 @@ src/sim          plays the engine with no interface: industry runs, bots, checks
 | Rival offers for people the player is talking to | `systems/courtship.ts` |
 | Career phases and highlights | `insight/careers.ts` |
 | Ways to search for a cast | `ui/talentTools.ts` |
+| What a film could do on paper, and what the public then makes of it | `systems/marketing.ts` (`knownPull`), `systems/response.ts` |
+| Audiences that have been left waiting | `systems/room.ts` |
+| Cultural moments | `systems/moments.ts` |
+| Creative direction, test screenings, disagreements | `systems/direction.ts`, `systems/screening.ts`, `systems/clash.ts` |
+| What a series passes on: recognition, returning faces, appetite | `systems/series.ts`, `systems/franchise.ts` |
+| Bids for a film that is already playing | `systems/late.ts` |
+| Digital services, before and after theatres | `config/digital.ts`, `systems/digital.ts` |
+| What a studio is known for | `systems/brand.ts` |
+| Awards history and records | `insight/records.ts` |
+| The weekly recap and the opening weekend | `insight/weekly.ts`, `ui/components/Recap.tsx`, `ui/components/Opening.tsx` |
+| The tutorial: lessons, and the coach that points | `ui/tour.ts`, `ui/components/Tour.tsx` |
 | Profit and loss for one film | `insight/pnl.ts` |
 | Trending, anticipated, predictions, the weekly recap | `insight/trades.ts` |
 | Presets, story ideas, press and set lines | `config/presets.ts`, `config/stories.ts`, `config/lines.ts` |
@@ -53,7 +65,7 @@ src/sim          plays the engine with no interface: industry runs, bots, checks
 
 1. `truth()` reads the demand the simulation uses this week.
 2. `survey()` copies it, with an error whose size depends on the Marketing level. The error comes from the seed, the week and the kind of film, not from a random stream, so looking twice gives the same answer. The survey is stored in the save and grows old until the next one.
-3. `classify()` turns either of them into words with the same rules. At the top level the screen reads the truth directly.
+3. `classify()` turns either of them into one of five words, from Very weak to Very strong, with the same rules. At the top level the screen reads the truth directly.
 
 The survey keeps its numbers inside the save. No screen shows them, and tests check that the words carry no figures.
 

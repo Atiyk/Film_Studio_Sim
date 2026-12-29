@@ -10,13 +10,13 @@ A turn is one week. You can advance one week, or skip ahead until something need
 
 1. **Find it.** Write an original concept, generate one and edit it, buy or option a script, pitch, book, graphic novel, remake or abandoned project, or continue a series you own.
 2. **Shape it.** Up to two genres and two themes, plus tone, rating, runtime, scope, structure, characters and the relationships between them. More characters add depth until the runtime or the team cannot carry them.
-3. **Write it.** Hire a writer. Order revisions, with diminishing returns.
+3. **Write it.** Hire a writer. Order revisions, with diminishing returns. Choose a creative direction: balanced, for a crowd, artistic, built on characters, spectacle, or the filmmaker's own. Each gives something and takes something.
 4. **Package it.** Hire a director, cast the roles, set the budget and shoot dates, and take on investors if you need them.
-5. **Shoot it.** The approved budget is a promise. Trouble is paid from the reserve, then cut from the film, unless you raise the total. Injuries, disputes and breakthroughs can ask for a decision.
-6. **Screen it.** Critics see it first. You can recut it once if it is not working.
+5. **Shoot it.** The approved budget is a promise. Trouble is paid from the reserve, then cut from the film, unless you raise the total. Injuries, disputes and breakthroughs can ask for a decision, and two people who both care may disagree about how to do it.
+6. **Screen it.** Show a cut to an invited audience while it can still change, then recut it, reshoot or leave it alone. Critics see the finished film next.
 7. **Sell it.** Distributors bid, or nobody does. Take a deal, release it yourself territory by territory, combine the two, license it digitally, or shelve it.
-8. **Release it.** Open wide, limited or on a platform. Compare dates, set the campaign by channel and message or hand it to your team with a budget and an objective, and book circuits for an exact number of screens. Tracking updates a dated forecast. Audience scores arrive on opening. Circuits move screens each week and may ask to extend.
-9. **Learn from it.** The analysis ranks what helped and what hurt, against the last forecast. Home release pays for five years. Characters can become a series, and the results change what people think of you.
+8. **Release it.** Open wide, limited or on a platform. Compare dates, set the campaign by channel and message or hand it to your team with a budget and an objective, and book circuits for an exact number of screens. Tracking updates a dated forecast. Audience scores arrive on opening. Circuits move screens each week and may ask to extend. A film that catches on can keep growing for weeks, and distributors may ask to open it where nobody has.
+9. **Learn from it.** The analysis ranks what helped and what hurt, against the last forecast. Home release pays for five years, and a digital service may buy the first window. Characters can become a series, and the results change what people think of you.
 
 ## Decisions and what they trade
 
@@ -31,6 +31,9 @@ A turn is one week. You can advance one week, or skip ahead until something need
 | Investors | Less of your cash at risk | A share of every receipt |
 | A share of the profit | A lower fee now | Up to 10% each and 30% together, paid only when the film makes money |
 | Platform release | A small bill, and a long run if critics love it | It stops where it opened if they do not |
+| Late offers for a hit | New territories without paying to open them | The distributor's fee. The longer you wait, the less talk is left |
+| A digital window after theatres | Cash now | A share of what the library would have paid slowly |
+| Test screening | A chance to fix what does not work | A little money and a week or more, and a room can be wrong |
 | Bank loan | A bigger film sooner | Interest and a payment every week, whatever happens |
 | Departments | Better work, better terms and clearer research | A fee to set up, weeks to build, and a cost every week whether or not you have films |
 | Sequel | Built-in awareness | Pricier cast, fatigue, unhappy fans if recast |
@@ -55,7 +58,7 @@ A profile says where someone is in their career, such as emerging, breaking out,
 
 ## Research
 
-Market research speaks in words: how much people want a kind of film, whether interest is growing, how many rivals are making it, and what that adds up to. It never gives a price, a gross, a return or a chance of success, because nobody has those. Five views show openings, what is growing, what is popular, what is crowded and how regions differ.
+Market research speaks in words: how much people want a kind of film, as one of five words from Very weak to Very strong. One list covers genres, themes and the two together, worldwide or in one region. It never gives a price, a gross, a return or a chance of success, because nobody has those.
 
 How often the words are right depends on your Marketing department. Without one you read the trade papers, which cover genres only and are often late. A better team covers themes, regions and pairings, looks more often and is wrong less. A World-class team is always right about the market as it is today. It still cannot tell you whether your film will be good.
 
@@ -67,13 +70,13 @@ Six teams, each from none to World-class: Production, Marketing, Development, Di
 
 ## Franchises
 
-Any success can become a franchise with its characters and cast attached. Four numbers describe it: awareness, loyalty, hype and fatigue. Awareness and loyalty are earned slowly and fade slowly. Hype rises with announcements, trailers, returning stars and a near date, and is gone after opening. The roadmap plans chapters years ahead, public or private. Fatigue comes from rushing, getting worse, recasting and failed spin-offs. A good film after a rest wins patience back, so a franchise that stays good keeps growing in value. Each new film also lifts the income of the older ones. The rights can be sold, and other companies' can be bought.
+Any success can become a franchise with its characters and cast attached. The game keeps awareness, loyalty, hype, fatigue and appetite, and says in words where the franchise stands. Appetite is spent by each release and comes back over a year or two. Awareness and loyalty are earned slowly and fade slowly. Hype rises with announcements, trailers, returning stars and a near date, and is gone after opening. The roadmap plans chapters years ahead, public or private. Fatigue comes from rushing, getting worse, recasting and failed spin-offs. A good film after a rest wins patience back, so a franchise that stays good keeps growing in value. Each new film also lifts the income of the older ones. A side story draws on what its own lead has earned. A franchise that has been silent for four years can start over with new versions of its characters. The rights can be sold, and other companies' can be bought.
 
 Size and quality work together. A good film with a big budget becomes an event: more people want it, they talk about it longer, and bad luck hurts it less. A weak one of the same size falls faster than a small film would. Rivals play by the same rule and return to the franchises that worked for them, so their events are dates to avoid.
 
 ## Awards
 
-Two shows honor the year just ended. The Meridians, in January, like films people saw. The Laurels, in March, like daring ones and are worth more. Nominations bring a choice of campaign. Wins lift prestige, fees and home income for years, and never guarantee a profit.
+Two shows honor the year just ended. The Meridians, in January, like films people saw. The Laurels, in March, like daring ones and are worth more. Nominations bring a choice of campaign. Wins lift prestige, fees and home income for years, and never guarantee a profit. A nomination brings people to a film still playing. Every nomination and win stays on the film, the person and the record book.
 
 ## Progression
 
@@ -91,7 +94,7 @@ Writing, casting, production problems, marketing and release can each be handed 
 
 ## Starting out
 
-Ten presets, such as a workplace comedy or a survival story, fill in a concept you can then change. They carry no bonus. A guide can walk through a first film one step at a time. It can be skipped, closed and opened again, and gives nothing but directions.
+Ten presets, such as a workplace comedy or a survival story, fill in a concept you can then change. They carry no bonus. A tutorial, offered once, follows a real first film. It points at the next control, moves on when the thing has happened, and can be stopped and resumed.
 
 A concept hangs together: the title, premise, place, characters and structure come from one idea. Change one part and the generated parts follow. Anything you chose or wrote stays as it is.
 
@@ -101,4 +104,4 @@ The Studio section shows cash, this year's profit, what is already committed and
 
 ## Interface
 
-Five sections: Studio, Projects, Talent, Industry, Library. All five sit in the bar on a phone, with cash, the date and Next week always in view. A film's page is the hub for everything about it, and shows the current step first. Detail sits behind tabs. Warm paper background, dark ink, one accent color, and a condensed sans for headings and figures. Posters and portraits are drawn in code from each film's or person's data. There is a dark theme.
+Five sections: Studio, Projects, Talent, Industry, Library. All five sit in the bar on a phone, with cash, the date and Next week always in view. The Studio page opens with the week's results and every film in work, with what each needs next. A film has one page from idea to library, with its stage and next step at the top and the choice to hand that step to your team. Detail sits behind tabs. Warm paper background, dark ink, one accent color, and a condensed sans for headings and figures. Posters and portraits are drawn in code from each film's or person's data. There is a dark theme.

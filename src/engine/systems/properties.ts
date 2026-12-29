@@ -17,7 +17,8 @@ export function makeProperty(s: GameState, rng: Rng, want: { genre?: Genre; qual
   let kind = rng.weighted(KINDS, (k) => ({ screenplay: 5, pitch: 3, book: 3, graphic: 1.6, remake: 1.2, turnaround: 1.6, franchise: 0 })[k]);
   let source: Film | null = null;
   if (kind === 'remake') {
-    const old = Object.values(s.films).filter((f) => f.release && f.stage === 'library' && !f.franchiseId && s.week - f.release.week > 52 * 5 && (f.reception?.audience ?? 0) > 6.4 && !Object.values(s.properties).some((p) => p.sourceFilmId === f.id));
+    const taken = new Set(Object.values(s.properties).map((p) => p.sourceFilmId));
+    const old = Object.values(s.films).filter((f) => f.release && f.stage === 'library' && !f.franchiseId && s.week - f.release.week > 52 * 5 && (f.reception?.audience ?? 0) > 6.4 && !taken.has(f.id));
     if (old.length) source = rng.pick(old);
     else kind = 'screenplay';
   }

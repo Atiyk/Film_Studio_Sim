@@ -4,16 +4,16 @@ import { Icon } from './Icon';
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
-export function Button({ children, onClick, kind = '', disabled, why, full, small, icon, type = 'button' }: { children: ReactNode; onClick?: () => void; kind?: '' | 'primary' | 'quiet' | 'danger'; disabled?: boolean | undefined; why?: string | undefined; full?: boolean; small?: boolean; icon?: string; type?: 'button' | 'submit' }) {
+export function Button({ children, onClick, kind = '', disabled, why, full, small, icon, tour, type = 'button' }: { children: ReactNode; tour?: string | undefined; onClick?: () => void; kind?: '' | 'primary' | 'quiet' | 'danger'; disabled?: boolean | undefined; why?: string | undefined; full?: boolean; small?: boolean; icon?: string; type?: 'button' | 'submit' }) {
   return (
-    <button type={type} className={cx('btn', kind, full && 'full', small && 'sm')} onClick={onClick} disabled={disabled} title={disabled ? why : undefined}>
+    <button type={type} className={cx('btn', kind, full && 'full', small && 'sm')} onClick={onClick} disabled={disabled} title={disabled ? why : undefined} data-tour={tour}>
       {icon && <Icon name={icon} size={18} />}
       {children}
     </button>
   );
 }
-export function LinkButton({ children, to, kind = '', small, full }: { children: ReactNode; to: string; kind?: '' | 'primary' | 'quiet'; small?: boolean; full?: boolean }) {
-  return <a className={cx('btn', kind, small && 'sm', full && 'full')} href={to}>{children}</a>;
+export function LinkButton({ children, to, kind = '', small, full, tour }: { children: ReactNode; tour?: string; to: string; kind?: '' | 'primary' | 'quiet'; small?: boolean; full?: boolean }) {
+  return <a className={cx('btn', kind, small && 'sm', full && 'full')} href={to} data-tour={tour}>{children}</a>;
 }
 export function IconButton({ name, label, onClick }: { name: string; label: string; onClick: () => void }) {
   return (
@@ -180,8 +180,8 @@ export function Note({ tone = '', children }: { tone?: '' | 'warn' | 'bad' | 'go
     </div>
   );
 }
-export const Facts = ({ items }: { items: [string, ReactNode][] }) => (
-  <dl className="facts">{items.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+export const Facts = ({ items, tour }: { items: [string, ReactNode][]; tour?: string }) => (
+  <dl className="facts" data-tour={tour}>{items.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 );
 export const KV = ({ items }: { items: ([ReactNode, ReactNode] | [ReactNode, ReactNode, 'total'] | null | false)[] }) => (
   <dl className="kv">

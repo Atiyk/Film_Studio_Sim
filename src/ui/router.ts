@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { href } from './href';
 
 /** Hash routes keep the game playable from any static host or from disk. */
 const read = () => (window.location.hash.replace(/^#\/?/, '') || 'studio').split('/').map(decodeURIComponent);
@@ -15,7 +16,7 @@ window.addEventListener('hashchange', () => {
   popping = false;
   requestAnimationFrame(() => window.scrollTo(0, to));
 });
-export const href = (...parts: (string | number)[]) => `#/${parts.map((p) => encodeURIComponent(String(p))).join('/')}`;
+export { href };
 export function go(...parts: (string | number)[]): void {
   offsets.set(path.join('/'), window.scrollY);
   window.location.hash = href(...parts);

@@ -1,10 +1,29 @@
 # Saves and upgrades
 
-A save is the whole game as JSON, compressed, with a checksum. The current format is 5. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
+A save is the whole game as JSON, compressed, with a checksum. The current format is 6. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
 
 The game saves at least every four weeks and whenever a week brings something that needs you. It also saves when you pause: after two and a half seconds, or up to ten in a career long enough to be slow to write.
 
 The first time an older game is opened, the original file is copied to its own slot before anything is written, so it can always be reached again.
+
+## What format 6 changed
+
+This is the step for games begun in version 0.4 (format 5). No cash moves and no title, name or premise is rewritten.
+
+| Part of the game | After the upgrade |
+| --- | --- |
+| Cash, films, budgets, people, agreements, series, credits, awards and history | Exactly as they were |
+| Films in work and out | Made with a balanced direction, with no test screening, no disagreement on set and no cultural moment on record |
+| Films now in theatres | Keep what they have earned. How people talk about them starts from neutral and builds from the next week |
+| Campaigns | Momentum starts at zero |
+| Franchises | Appetite for another film is worked out from how long ago the last one came out. Everything so far is one continuity |
+| Digital windows | None. A film whose run had already ended is not offered one |
+| Market research | Taken again the same week, at the level of your Marketing department |
+| Studio identities | Settled at the next year end |
+| People's filmographies | Films that were already finished when the game began were missing from their makers' lists. They are put back |
+| Tutorial | Off. It can be started from Settings |
+
+A returning player will notice that research shows one word for each kind of film, that a hit can keep growing for weeks, that big films can fail harder, and that distributors may ask for a film after it has opened.
 
 ## What format 5 changed
 
@@ -59,4 +78,4 @@ A rights sale made more than about five years before the save was written cannot
 
 ## Tested
 
-`tests/saves.test.ts` opens real files from the earlier formats, kept in `tests/fixtures`, checks cash, films, franchises and accounts, runs the full consistency check, plays on for two years, saves and reads the result back. Other tests cover damaged files, files from a newer version, a full disk, several careers side by side and falling back to the previous copy.
+`tests/saves.test.ts` opens real files from the earlier formats, kept in `tests/fixtures`, checks cash, films, franchises, agreements and accounts, runs the full consistency check, plays on for two years, saves and reads the result back. Other tests cover damaged files, files from a newer version, a full disk, several careers side by side and falling back to the previous copy.

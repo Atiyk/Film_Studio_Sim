@@ -86,6 +86,7 @@ export function nextStep(s: GameState, f: Film): Step {
   const writer = f.script.writerId !== null ? s.talent[f.script.writerId]! : null;
   switch (f.stage) {
     case 'concept':
+      if (f.delegate.writing) return wait('Your team is hiring a writer', 'They keep trying each week.', 'script');
       return go('Hire a writer', 'Shape the idea and its characters first. They are fixed once writing begins.', 'script', 'Find a writer');
     case 'writing':
       return wait(f.revision ? 'The screenplay is being revised' : 'The screenplay is being written', `${writer?.name ?? 'The writer'} delivers ${inWeeks(f.weeksLeft)}.`, 'script');
@@ -125,6 +126,21 @@ export function nextStep(s: GameState, f: Film): Step {
       return wait(STAGE_LABEL[f.stage], '', null);
   }
 }
+/** Where a film stands inside its stage, in a few words. */
+export function progressOf(s: GameState, f: Film): string {
+  switch (f.stage) {
+    case 'concept': return f.delegate.writing ? 'Your team is looking for a writer' : 'No writer yet';
+    case 'writing': return `${f.revision ? 'Next draft' : 'Draft'} due ${inWeeks(f.weeksLeft)}`;
+    case 'packaging': { const jobs = f.characters.filter((c) => c.importance !== 'minor').length + 1; const open = missingRoles(f).length + (f.directorId === null ? 1 : 0); return `${jobs - Math.min(jobs, open)} of ${jobs} jobs filled`; }
+    case 'preproduction': return `Cameras roll ${inWeeks(f.plan.start - s.week)}`;
+    case 'shooting': { const all = Math.max(f.plan.shootWeeks, s.week - f.plan.start + f.weeksLeft); return `Week ${Math.max(1, Math.min(all, all - f.weeksLeft + 1))} of ${all}`; }
+    case 'post': return `Finished ${inWeeks(f.weeksLeft)}`;
+    case 'finished': { const n = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final')).length; return f.screened === null ? 'Critics see it next week' : n ? `${n} offer${n === 1 ? '' : 's'}` : f.deals.length ? 'Sold, not dated' : 'No distributor yet'; }
+    case 'scheduled': return `Opens ${dateShort(s, f.release!.week)}`;
+    case 'released': return f.release!.weeks.length ? `Week ${f.release!.weeks.length}, ${usd(worldwide(f))}` : 'Opens this week';
+    default: return '';
+  }
+}
 export const myFilms = (s: GameState) => activeFilms(s).filter((f) => f.studioId === s.playerId);
 export const myCatalogue = (s: GameState) => Object.values(s.films).filter((f) => f.studioId === s.playerId && (isOut(f) || f.digitalOnly || f.stage === 'shelved'));
 /** Films stalled until the player acts, not counting decision cards. */
@@ -132,15 +148,15 @@ export const waitingFilms = (s: GameState) => myFilms(s).filter((f) => nextStep(
 export const STAGES: { id: Stage; label: string }[] = [
   { id: 'concept', label: 'Idea' }, { id: 'writing', label: 'Script' }, { id: 'packaging', label: 'Cast' }, { id: 'preproduction', label: 'Prep' }, { id: 'shooting', label: 'Shoot' }, { id: 'post', label: 'Edit' }, { id: 'finished', label: 'Sell' }, { id: 'scheduled', label: 'Dated' }, { id: 'released', label: 'Run' }, { id: 'library', label: 'Library' },
 ];
+export const Track = ({ f }: { f: Film }) => { const at = STAGES.findIndex((x) => x.id === f.stage); return <div className="stagebar" aria-hidden="true">{STAGES.map((x, i) => <span key={x.id}>{i <= at && <i />}</span>)}</div>; };
 export function StageBar({ f }: { f: Film }) {
+  const { s } = useGame();
   const at = STAGES.findIndex((x) => x.id === f.stage);
   if (at < 0) return null;
   return (
     <div className="stack s4">
-      <div className="stagebar" aria-hidden="true">
-        {STAGES.map((x, i) => <span key={x.id}>{i <= at && <i />}</span>)}
-      </div>
-      <div className="small dim">{STAGE_LABEL[f.stage]}{at < STAGES.length - 1 && `, step ${at + 1} of ${STAGES.length}`}</div>
+      <Track f={f} />
+      <div className="small dim">{STAGE_LABEL[f.stage]}{progressOf(s, f) && `. ${progressOf(s, f)}`}</div>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import * as cmd from '../src/engine/commands';
 import { backendShare, bumpRel, filmCost, outWeek, player, receive, relOf, sum } from '../src/engine/core';
 import { newGame } from '../src/engine/game';
 import { carried, periods, statement, waterfall } from '../src/engine/insight/accounts';
-import { readMarket, scan } from '../src/engine/insight/intel';
+import { marketList, readMarket } from '../src/engine/insight/intel';
 import { spread } from '../src/engine/insight/ratings';
 import { businessTies, knownFor, regard } from '../src/engine/insight/studio';
 import { endPact, PACT_DEFS, pactFee, pactInterest, pactPenalty, stepAgreements } from '../src/engine/systems/agreements';
@@ -302,12 +302,11 @@ describe('home rights', () => {
 });
 
 describe('market research', () => {
-  it('keeps audience and opportunity apart, and changes nothing by looking', () => {
+  it('changes nothing by looking', () => {
     const s = world('look', 1);
     const was = JSON.stringify(s);
     for (const g of ['horror', 'action', null] as const) for (const t of ['supernatural', 'space', null]) readMarket(s, g, t);
-    const lists = (['open', 'crowded'] as const).map((l) => scan(s, l).map((x) => `${x.genre}|${x.theme}`));
-    expect(lists[0]).not.toEqual(lists[1]);
+    for (const scope of ['genre', 'theme', 'pair'] as const) for (const place of [null, 0, 3]) marketList(s, scope, place);
     expect(JSON.stringify(s)).toBe(was);
   });
 });

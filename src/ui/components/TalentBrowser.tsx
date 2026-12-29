@@ -4,7 +4,7 @@ import type { TalentKind } from '../../engine/types';
 import { dateShort, plural, short, usd } from '../format';
 import { relationWord } from '../lib';
 import { useGame } from '../store';
-import { applyFilters, type Filters, type Job, NO_FILTERS, type Row, rowsFor, SKILLS, sortRows, type SortId } from '../talentTools';
+import { applyFilters, type Filters, type Job, NO_FILTERS, planFor, type Row, rowsFor, SKILLS, sortRows, type SortId } from '../talentTools';
 import { Icon } from './Icon';
 import { Portrait } from './Portrait';
 import { CompareSheet } from './Compare';
@@ -92,7 +92,7 @@ function Line({ r, job, sort, genre, picked, onPick }: { r: Row; job: Job | null
     fit: ['Fit', String(Math.round(r.fit ?? 0))], fame: ['Fame', String(Math.round(t.fame))], skill: [a, String(Math.round(t.skills[0]))], second: [b, String(Math.round(t.skills[1]))], prof: genre ? [GENRE_DEFS[genre].label, String(Math.round(t.prof[genreIndex[genre]]!))] : [GENRE_DEFS[best].label, String(Math.round(Math.max(...t.prof)))], rep: ['Reputation', String(Math.round(t.reputation))], followers: ['Followers', short(t.followers)], age: ['Age', String(r.age)], rel: [relationWord(r.rel), ''],
   };
   const [k, val] = lead[job && !['fame', 'skill', 'second', 'prof', 'rep', 'followers', 'age', 'rel'].includes(sort) ? 'fit' : sort] ?? lead.skill!;
-  const status = r.dead ? 'Talks are over' : r.fit === 0 ? 'Wrong for the part' : !r.free ? `Busy until ${dateShort(s, r.freeFrom)}` : r.willing === false ? 'Not interested' : null;
+  const status = r.dead ? 'Talks are over' : r.fit === 0 ? 'Wrong for the part' : !r.free ? `Busy until ${dateShort(s, r.freeFrom)}` : r.willing === false ? 'Not interested' : job && r.ask > planFor(job) ? 'Over what is left for this' : null;
   return (
     <button type="button" className={cx('item', picked && 'on')} aria-pressed={picked ?? undefined} onClick={() => onPick(r)}>
       <Portrait s={s} t={t} size={44} />

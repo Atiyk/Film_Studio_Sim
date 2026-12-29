@@ -1,11 +1,11 @@
 import { showName } from '../../engine/systems/awards';
-import { FORECAST_LABEL, finalForecast, forecastRange } from '../../engine/systems/tracking';
 import { decide, haggleExhibition } from '../../engine/commands';
-import { player, sum } from '../../engine/core';
-import type { Decision, ExhibitionOffer, Film } from '../../engine/types';
+import { player } from '../../engine/core';
+import type { Decision, ExhibitionOffer, Film, GameState } from '../../engine/types';
 import type { Stop } from '../../engine/tick';
 import { Button, Facts, Note, Sheet, Slider } from '../components/ui';
 import { Icon } from '../components/Icon';
+import { Recap } from '../components/Recap';
 import { Poster } from '../components/Poster';
 import { dateShort, num, pct, plural, usd, weeks } from '../format';
 import { FilmLink, nextStep, worldwide } from '../lib';
@@ -16,7 +16,9 @@ import { criticQuotes } from '../reviews';
 import { AwardsTable } from './Awards';
 
 const LOUD: Stop['kind'][] = ['decision', 'offers', 'talent', 'reviews', 'release', 'run', 'awards', 'over', 'money', 'expiring', 'production'];
-export const worthReporting = (d: Digest) => d.stops.some((x) => LOUD.includes(x.kind));
+/** An opening with results has its own screen. */
+const shown = (s: GameState, x: Stop) => x.kind === 'release' && x.filmId !== undefined && !!s.films[x.filmId]?.release?.weeks.length;
+export const worthReporting = (s: GameState, d: Digest) => d.stops.some((x) => LOUD.includes(x.kind) && !shown(s, x));
 
 /** What just happened. Only appears when something did. */
 export function ReportSheet({ digest, onClose, onDecide }: { digest: Digest; onClose: () => void; onDecide: () => void }) {
@@ -26,30 +28,28 @@ export function ReportSheet({ digest, onClose, onDecide }: { digest: Digest; onC
   const awards = has('awards').length > 0;
   const night = s.awards[s.awards.length - 1];
   const reviews = has('reviews');
-  const opened = has('release');
-  const rest = digest.stops.filter((x) => !['awards', 'reviews', 'release', 'decision', 'offers'].includes(x.kind));
+  const opened = has('release').filter((x) => !shown(s, x));
+  const rest = digest.stops.filter((x) => !['awards', 'reviews', 'release', 'decision'].includes(x.kind) && !(x.kind === 'offers' && reviews.some((r) => r.filmId === x.filmId)));
   const decisions = s.decisions.length;
   const films = (l: Stop[]) => [...new Set(l.map((x) => x.filmId))].filter((x): x is number => x !== undefined).map((id) => s.films[id]!);
-  const title = awards && night ? showName(night.show) : reviews.length ? 'The reviews are in' : opened.length ? 'Opening results' : has('run').length ? 'End of the run' : `Week of ${dateShort(s, digest.to)}`;
+  const title = awards && night ? showName(night.show) : reviews.length ? 'The reviews are in' : has('run').length ? 'End of the run' : `Week of ${dateShort(s, digest.to)}`;
   return (
     <Sheet title={title} wide={awards} onClose={onClose} footer={<div className="actions">{decisions > 0 ? <Button kind="primary" onClick={onDecide}>See {decisions === 1 ? 'the decision' : `${decisions} decisions`}</Button> : <Button kind={reviews.length ? '' : 'primary'} onClick={onClose}>Continue</Button>}{decisions > 0 && <Button onClick={onClose}>Later</Button>}</div>}>
       <div className="stack s20">
         {awards && night && <AwardsTable rec={night} />}
         {films(reviews).map((f) => <Reviews key={f.id} f={f} onClose={onClose} />)}
-        {opened.map((x) => {
-          const f = x.filmId !== undefined ? s.films[x.filmId] : undefined;
-          return f?.release?.weeks.length ? <Opening key={f.id} f={f} onClose={onClose} /> : <Note key={x.text} tone="warn">{x.text}</Note>;
-        })}
+        {opened.map((x) => <Note key={x.text} tone="warn">{x.text}</Note>)}
         {rest.length > 0 && (
           <ul className="panel rows">
             {rest.map((x, i) => {
               const f = x.filmId !== undefined ? s.films[x.filmId] : undefined;
               const step = f && f.studioId === s.playerId ? nextStep(s, f) : null;
               const body = <><span className="grow"><span className="strong" style={{ display: 'block' }}>{x.text}</span>{step?.mine && <span className="small dim">{step.title}. {step.detail}</span>}</span></>;
-              return <li key={i}>{f ? <a className="item" href={href('film', f.id, step?.tab ?? '')} onClick={onClose}>{body}<Icon name="right" size={18} /></a> : <div className="item">{body}</div>}</li>;
+              return <li key={i}>{f ? <a className="item" href={href('film', f.id, x.kind === 'offers' ? (f.stage === 'released' ? 'results' : f.stage === 'library' ? 'money' : 'release') : step?.tab ?? '')} onClick={onClose}>{body}<Icon name="right" size={18} /></a> : <div className="item">{body}</div>}</li>;
             })}
           </ul>
         )}
+        <Recap slim />
         {has('decision').length > 0 && <div className="stack s4">{has('decision').map((x, i) => <Note key={i} tone="warn">{x.text}</Note>)}</div>}
       </div>
     </Sheet>
@@ -83,27 +83,6 @@ export const Quotes = ({ list }: { list: { text: string; by: string; outlet: str
     ))}
   </div>
 );
-function Opening({ f, onClose }: { f: Film; onClose: () => void }) {
-  const w = f.release!.weeks[0]!;
-  const all = sum(w.gross);
-  const fc = finalForecast(f);
-  const [lo, hi] = fc ? forecastRange(fc) : [0, 0];
-  const word = !fc ? '' : all > hi ? 'Above the forecast.' : all < lo ? 'Below the forecast.' : 'Within the forecast.';
-  return (
-    <div className="stack">
-      <div className="hero" style={{ marginBottom: 0 }}>
-        <Poster f={f} />
-        <div className="stack">
-          <h1>{f.title}</h1>
-          <Facts items={[['Domestic opening day', usd(f.release!.openingDay)], ['Domestic weekend', usd(f.release!.openingWeekend)], ['Week, worldwide', usd(all)], ['Chart', w.rank ? `No. ${w.rank}` : 'Unranked']]} />
-        </div>
-      </div>
-      {fc && <p><span className="strong">{word}</span> The {FORECAST_LABEL[fc.kind].toLowerCase()} was {usd(lo)} to {usd(hi)} for the first week, worldwide.</p>}
-      <p>{w.screens[0]! > 0 ? `${num(w.screens[0]!)} North American screens. ` : ''}Audiences give it {f.reception!.audience.toFixed(1)} out of 10.</p>
-      <a className="btn" href={href('film', f.id, 'results')} onClick={onClose}>See the full results</a>
-    </div>
-  );
-}
 function Closed({ onClose }: { onClose: () => void }) {
   const { s } = useGame();
   const st = player(s);

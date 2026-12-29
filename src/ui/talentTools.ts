@@ -5,7 +5,7 @@ import { RELATION_TYPES } from '../engine/config/story';
 import { careerPhase } from '../engine/insight/careers';
 import { career } from '../engine/insight/people';
 import { isPartnership } from '../engine/systems/partners';
-import { auditioned, chemistry, compatibility, earliestFree, interest, isFree, isOriginalActor, knownChemistry, marketRate, negotiationOf, openingAsk, roleFit, shootWindow } from '../engine/systems/casting';
+import { auditioned, chemistry, compatibility, earliestFree, interest, isFree, isOriginalActor, knownChemistry, marketRate, negotiationOf, openingAsk, roleFit, shootWindow, talentCommitments } from '../engine/systems/casting';
 import { genreProf } from '../engine/systems/filmmath';
 import { writerAbility, writingWeeks } from '../engine/systems/production';
 import type { Character, Film, GameState, Talent, TalentKind } from '../engine/types';
@@ -37,6 +37,8 @@ export interface Row {
   returning: boolean;
   suggested: number;
 }
+/** What the approved budget still has for this job. */
+export const planFor = ({ film: f, kind }: Pick<Job, 'film' | 'kind'>): number => Math.max(0, kind === 'writer' ? f.people.development - f.costs.development : kind === 'director' ? f.people.director : f.people.cast - (talentCommitments(f) - f.directorFee));
 export const directorFit = (t: Talent, f: Film) => t.skills[0] * 0.55 + genreProf(t, f) * 0.25 + t.skills[1] * 0.1 + t.skills[2] * 0.1;
 export function describeRow(s: GameState, t: Talent, job: Job | null): Row {
   const age = ageOf(s, t);

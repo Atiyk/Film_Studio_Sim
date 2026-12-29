@@ -1,0 +1,24 @@
+/**
+ * Digital services. All fictional. Each wants a different kind of film and judges it by different things, so the best price for one
+ * film is rarely the best price for another. `genres` in the usual order: drama, comedy, action, scifi, thriller, horror, musical, documentary.
+ */
+export interface DigitalBuyer {
+  name: string;
+  note: string;
+  genres: number[];
+  /** What each counts for: how a crowd takes the film, what critics say, and who is in it. */
+  crowd: number;
+  critics: number;
+  names: number;
+  /** General level of its prices. */
+  pays: number;
+  /** Lowest crowd appeal and critics' score it will take. It must meet one of them. */
+  floor: { crowd: number; critics: number };
+  years: number;
+}
+export const DIGITAL_BUYERS: DigitalBuyer[] = [
+  { name: 'Lantern Street', note: 'The biggest service. Wants crowd-pleasers and faces people know.', genres: [-0.15, 0.3, 0.3, 0.2, 0.1, -0.1, 0.2, -0.5], crowd: 1.2, critics: 0.2, names: 1.3, pays: 1.02, floor: { crowd: 58, critics: 101 }, years: 5 },
+  { name: 'The Reading Room', note: 'Smaller and choosier. Pays for reviews.', genres: [0.45, -0.1, -0.5, 0, 0.1, -0.2, 0.05, 0.6], crowd: 0.3, critics: 1.6, names: 0.6, pays: 0.98, floor: { crowd: 101, critics: 68 }, years: 7 },
+  { name: 'After Midnight', note: 'Horror, thrillers and anything strange.', genres: [-0.5, -0.3, 0.15, 0.35, 0.35, 0.55, -0.6, -0.5], crowd: 1, critics: 0.4, names: 0.4, pays: 0.92, floor: { crowd: 50, critics: 60 }, years: 4 },
+  { name: 'Homebody', note: 'Buys a lot of films and pays modestly for each.', genres: [0.05, 0.15, 0, -0.05, 0.05, 0, 0.1, 0.1], crowd: 0.8, critics: 0.3, names: 0.6, pays: 0.72, floor: { crowd: 42, critics: 45 }, years: 6 },
+];

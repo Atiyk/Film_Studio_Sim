@@ -13,6 +13,7 @@ import { dateShort, num, pct, usd, yearAt, yearOf, yearShort, yearText } from '.
 import { FilmLink, genreName, isOut, Mark, StudioLink, worldwide } from '../lib';
 import { href, swap } from '../router';
 import { useGame } from '../store';
+import { identityOf } from '../../engine/systems/brand';
 import { Market } from './industry/Market';
 import { YearbookScreen } from './industry/Yearbook';
 import { AwardsRace, Anticipated, Recap, Trending } from './industry/Trades';
@@ -131,6 +132,45 @@ function ByYear() {
 }
 /** Domestic market share by the company that put each film in theatres. Until there are results, what the trade expects. */
 function Share() {
+  const [lens, setLens] = useState<'released' | 'made'>('released');
+  return (
+    <div className="stack">
+      <div className="narrow"><Segmented label="Count films by" value={lens} onChange={setLens} options={[{ id: 'released', label: 'Who released it' }, { id: 'made', label: 'Who made it' }]} /></div>
+      {lens === 'released' ? <Released /> : <Made />}
+    </div>
+  );
+}
+/** The same tickets credited to the studio that produced each film. A small company's hit shows up here even when a major released it. */
+function Made() {
+  const { s, v } = useGame();
+  const years = s.years.filter((y) => sum(Object.values(y.distGross)) > 0).map((y) => y.year).reverse();
+  const [year, setYear] = useState(0);
+  const rows = useMemo(() => {
+    const by = new Map<number, { gross: number; films: number; best: Film }>();
+    for (const f of Object.values(s.films)) {
+      if (!f.release || !isOut(f) || f.gross[0] <= 0 || (year && yearOf(s, f.release.week) !== year)) continue;
+      const x = by.get(f.studioId) ?? { gross: 0, films: 0, best: f };
+      by.set(f.studioId, { gross: x.gross + f.gross[0], films: x.films + 1, best: f.gross[0] > x.best.gross[0] ? f : x.best });
+    }
+    const all = sum([...by.values()].map((x) => x.gross)) || 1;
+    return [...by].map(([id, x]) => ({ st: s.studios[id]!, share: x.gross / all, ...x }));
+  }, [s, v, year]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!rows.length) return <div className="panel"><Empty title="Nobody has opened a film yet" /></div>;
+  return (
+    <div className="stack">
+      <div style={{ maxWidth: 200 }}><Select label="Year" value={year} onChange={setYear} options={[{ id: 0, label: 'Since Year 1' }, ...years.map((x) => ({ id: x, label: yearText(x) }))]} /></div>
+      <div className="panel"><Table label="Domestic gross by producer" rank sort="s" rows={rows} id={(x) => x.st.id} me={(x) => x.st.isPlayer} go={(x) => (x.st.isPlayer ? href('studio') : href('rival', x.st.id))} columns={[
+        { id: 'n', label: 'Studio', left: true, main: true, show: (x) => <span className="row"><Mark st={x.st} size={24} /><StudioLink st={x.st} /></span> },
+        { id: 's', label: 'Share', key: (x) => x.share, show: (x) => <b>{pct(x.share, 1)}</b> },
+        { id: 'g', label: 'Domestic gross', key: (x) => x.gross, show: (x) => usd(x.gross) },
+        { id: 'f', label: 'Films', key: (x) => x.films, show: (x) => x.films },
+        { id: 'b', label: 'Biggest', hide: true, left: true, show: (x) => <FilmLink f={x.best} /> },
+      ]} /></div>
+      <p className="small dim">Production share: each film counts for the studio that made it, by the year it opened.</p>
+    </div>
+  );
+}
+function Released() {
   const { s } = useGame();
   const years = s.years.filter((y) => sum(Object.values(y.distGross)) > 0).map((y) => y.year).reverse();
   const [year, setYear] = useState(0);
@@ -145,7 +185,7 @@ function Share() {
         { id: 's', label: years.length ? 'Share' : 'Expected share', key: (x) => x.share, show: (x) => <b>{pct(x.share, 1)}</b> },
         ...(years.length ? [{ id: 'g', label: 'Domestic gross', key: (x: (typeof rows)[number]) => x.gross, show: (x: (typeof rows)[number]) => usd(x.gross) }, { id: 'f', label: 'Films', key: (x: (typeof rows)[number]) => x.films, show: (x: (typeof rows)[number]) => x.films }, { id: 'e', label: 'Expected at the start', hide: true, key: (x: (typeof rows)[number]) => x.expected ?? 0, show: (x: (typeof rows)[number]) => (x.expected ? pct(x.expected, 1) : '-') }] : []),
       ]} /></div>
-      <p className="small dim">Each film counts once, for the company that released it at home, whoever made it.</p>
+      <p className="small dim">Distribution share: each film counts once, for the company that released it at home, whoever made it.</p>
     </div>
   );
 }
@@ -204,6 +244,11 @@ function distName(s: GameState, f: Film): string {
   const maker = s.studios[f.studioId]!;
   return key === f.studioId || key === maker.distributorId ? maker.name : `${maker.name}, through ${s.distributors[key]?.name ?? 'a distributor'}`;
 }
+function KnownAs({ st }: { st: Studio }) {
+  const { s } = useGame();
+  const { main, second } = identityOf(s, st);
+  return main ? <>{main}{second && <span className="small dim">, {second.toLowerCase()}</span>}</> : <span className="dimmer">{st.isPlayer ? 'Not known yet' : 'Independent'}</span>;
+}
 function Studios() {
   const { s } = useGame();
   const now = yearOf(s, s.week);
@@ -218,6 +263,7 @@ function Studios() {
       <div className="panel">
         <Table label="Studios" rows={open} sort="g" id={(x) => x.id} me={(x) => x.isPlayer} go={(x) => (x.isPlayer ? href('studio') : href('rival', x.id))} columns={[
           { id: 'n', label: 'Studio', left: true, main: true, show: (x) => <span className="row"><Mark st={x} size={26} /><span className="strong"><StudioLink st={x} /></span></span> },
+          { id: 'k', label: 'Known as', left: true, hide: true, show: (x) => <KnownAs st={x} /> },
           { id: 'g', label: year ? `Gross, ${yearText(year.year)}` : 'Gross', key: g, show: (x) => (g(x) ? usd(g(x)) : '') },
           { id: 'c', label: 'Commercial', key: (x) => x.commercial, show: (x) => Math.round(x.commercial) }, { id: 'r', label: 'Films, past year', hide: true, key: (x) => count.get(x.id) ?? 0, show: (x) => count.get(x.id) ?? '-' }, { id: 'p', label: 'Prestige', key: (x) => x.prestige, show: (x) => Math.round(x.prestige) }, { id: 'f', label: 'Founded', hide: true, key: (x) => x.founded, show: (x) => yearAt(s, x.founded) },
         ]} />

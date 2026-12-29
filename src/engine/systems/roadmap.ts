@@ -1,7 +1,7 @@
 import { calendarYear, news, newId, rngFor, yearName } from '../core';
 import { franchiseTitle } from '../gen/titles';
 import { clamp, type Rng } from '../rng';
-import type { Film, Franchise, FranchiseMode, GameState, RoadmapItem } from '../types';
+import type { Film, Franchise, FranchiseMode, GameState, NewsItem, RoadmapItem } from '../types';
 import { MODE_LABEL, modesFor } from './franchise';
 
 export type RoadmapStatus = 'proposed' | 'development' | 'greenlit' | 'production' | 'announced' | 'released' | 'cancelled';
@@ -56,6 +56,7 @@ export function stepRoadmaps(s: GameState): void {
   if (s.week % 26 !== 13) return;
   s.roadmap = s.roadmap.filter((i) => s.franchises[i.franchiseId] && !(i.status !== 'planned' && s.week - i.target > 260) && !(i.status === 'cancelled' && s.week - i.created > 156));
   const rng = rngFor(s, 'ai');
+  const before = s.news.length;
   for (const fr of Object.values(s.franchises)) {
     const st = s.studios[fr.ownerId]!;
     if (!st.ai || st.closed !== null) continue;
@@ -70,6 +71,23 @@ export function stepRoadmaps(s: GameState): void {
       const mode = rng.weighted(modesFor(s, fr), (m) => ({ sequel: fr.concluded ? 0.2 : 6, prequel: 0.8, spinoff: k ? 3 : 1, crossover: 0.5, reboot: 0.05, finale: 0.1, standalone: 0.3 })[m]);
       const i = planChapter(s, rng, fr, mode, s.week + 80 + k * 70 + rng.int(0, 26));
       if (fr.popularity > 58) announceChapter(s, i);
+    }
+  }
+  gather(s, before);
+}
+/** A studio lays out its plans in one announcement, not one for each film. */
+function gather(s: GameState, before: number): void {
+  const fresh = s.news.splice(before);
+  const plans = (n: NewsItem) => fresh.filter((x) => x.studioId === n.studioId && x.kind === 'franchise' && x.text.includes(' announces '));
+  for (const n of fresh) {
+    const all = plans(n);
+    if (all.length < 2 || !all.includes(n)) s.news.push(n);
+    else if (n === all[0]) {
+      const titles = all.map((x) => x.text.split(' announces ')[1]!.replace(/, planned for [^,]*$/, ''));
+      const shown = titles.slice(0, 3);
+      const rest = titles.length - shown.length;
+      const list = rest ? `${shown.join(', ')} and ${rest} more` : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`;
+      s.news.push({ ...n, text: `${s.studios[n.studioId!]!.name} announces its next series films: ${list}.`, weight: Math.max(...all.map((x) => x.weight)) });
     }
   }
 }

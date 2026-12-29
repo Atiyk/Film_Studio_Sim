@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import type { Goal } from '../engine/advance';
 import { player } from '../engine/core';
 import { Icon } from './components/Icon';
+import { Openings } from './components/Opening';
 import { SearchSheet } from './components/Search';
 import { Inbox, unread } from './components/Inbox';
+import { Tour, TourOffer } from './components/Tour';
 import { Button, cx, Section, Select, Sheet } from './components/ui';
 import { date, dateShort, STAGE_LABEL, usd, weekNo } from './format';
 import { Mark, myFilms, nextStep, waitingFilms } from './lib';
@@ -57,7 +59,9 @@ function Game() {
   const [find, setFind] = useState(false);
   useShortcut(() => setFind(true));
   const [seen, setSeen] = useState(digest);
-  const showReport = digest !== null && digest !== seen && worthReporting(digest);
+  // An opening is an event of its own and comes first. The rest of the news waits behind it.
+  const opening = !s.gameOver && s.openings.some((id) => s.films[id]?.digitalOnly || s.films[id]?.release?.weeks.length);
+  const showReport = !opening && digest !== null && digest !== seen && worthReporting(s, digest);
   const st = player(s);
   const f = page === 'film' ? s.films[Number(arg)] : undefined;
   const tab = page === 'film' ? (f?.studioId === s.playerId && f.stage !== 'library' ? 'projects' : 'library') : (TABS.find((t) => t.id === page || t.also.includes(page))?.id ?? 'studio');
@@ -101,9 +105,12 @@ function Game() {
         </nav>
       </div>
       {showReport && <ReportSheet digest={digest} onClose={() => setSeen(digest)} onDecide={() => { setSeen(digest); setAsk(true); }} />}
-      {ask && !showReport && <DecisionsSheet onClose={() => setAsk(false)} />}
+      {opening && <Openings />}
+      {ask && !showReport && !opening && <DecisionsSheet onClose={() => setAsk(false)} />}
       {find && !showReport && <SearchSheet onClose={() => setFind(false)} />}
       {inbox && !showReport && <Inbox onClose={() => setInbox(false)} />}
+      <Tour />
+      <TourOffer />
     </div>
   );
 }
@@ -174,7 +181,7 @@ function Advance({ onAsk }: { onAsk: () => void }) {
   const jump = (goal: Goal) => run(() => advance(goal));
   return (
     <>
-      <div className="advance">
+      <div className="advance" data-tour="advance">
         <button type="button" onClick={jump({ kind: 'weeks', n: 1 })}><Icon name="next" size={18} />Next week</button>
         <button type="button" aria-label="More ways to advance" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="up" size={18} /></button>
       </div>

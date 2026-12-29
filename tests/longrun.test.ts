@@ -5,7 +5,8 @@ import { checkInvariants } from '../src/sim/invariants';
 import { craftOfYear, measure } from '../src/sim/metrics';
 
 describe.concurrent.each(['alpha', 'nova'])('twenty years on seed %s', (seed) => {
-  it('stays healthy', () => {
+  // Both seeds share one thread, so the clock of each covers the two.
+  it('stays healthy', { timeout: 600_000 }, () => {
     const s = industry(seed);
     const craft: number[] = [];
     for (let w = 0; w < 52 * 20; w++) {

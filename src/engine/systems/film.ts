@@ -85,6 +85,12 @@ export function createFilm(s: GameState, studioId: number, c: Concept): Film {
     forecasts: [],
     tracking: [],
     auditions: [],
+    direction: c.direction ?? 'balanced',
+    test: null,
+    clash: false,
+    moment: null,
+    generation: c.franchiseId ? (s.franchises[c.franchiseId]?.generation ?? 0) + (c.mode === 'reboot' ? 1 : 0) : 0,
+    window: null,
   };
   s.films[id] = film;
   s.active.push(id);

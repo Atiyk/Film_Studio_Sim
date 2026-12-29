@@ -1,17 +1,16 @@
 import { useMemo, useState } from 'react';
-import { dismiss, setDelegation } from '../../../engine/commands';
+import { dismiss } from '../../../engine/commands';
 import { shootWindow, talentCommitments } from '../../../engine/systems/casting';
-import { missingRoles } from '../../../engine/systems/production';
-import type { CastStrategy, Film, Talent } from '../../../engine/types';
+import type { Film, Talent } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { Negotiate } from '../../components/Negotiate';
 import { Portrait } from '../../components/Portrait';
 import { TalentBrowser } from '../../components/TalentBrowser';
-import { Button, Check, Confirm, KV, Note, Section, Select, Sheet } from '../../components/ui';
-import { dateShort, plural, usd } from '../../format';
+import { Button, Confirm, KV, Note, Section, Sheet } from '../../components/ui';
+import { dateShort, usd } from '../../format';
 import { href } from '../../router';
 import { act, toast, useGame } from '../../store';
-import { type Job, ensemble, KIND_NAME, type Lens, lensesFor, through } from '../../talentTools';
+import { type Job, ensemble, planFor, KIND_NAME, type Lens, lensesFor, type Row, through } from '../../talentTools';
 import { roleLine } from './Script';
 
 /** Shortlist first, everyone second. Picking a person opens the talks. */
@@ -34,7 +33,7 @@ export function Hire({ job, onClose }: { job: Job; onClose: () => void }) {
                 {best.map(({ row, why }) => (
                   <button key={row.t.id} type="button" className="item" onClick={() => setWho(row.t)}>
                     <Portrait s={s} t={row.t} size={48} />
-                    <span className="grow"><span className="strong clip" style={{ display: 'block' }}>{row.t.name}</span><span className="small dim">{why}</span></span>
+                    <span className="grow"><span className="strong clip" style={{ display: 'block' }}>{row.t.name}</span><span className="small dim">{why}</span><Fits row={row} job={job} /></span>
                     <span style={{ textAlign: 'right' }} className="num"><span className="strong" style={{ display: 'block' }}>Fit {Math.round(row.fit!)}</span><span className="small dim">{usd(row.ask)}</span></span>
                   </button>
                 ))}
@@ -52,8 +51,17 @@ export function Hire({ job, onClose }: { job: Job; onClose: () => void }) {
     </>
   );
 }
-const STRATEGY: { id: CastStrategy; label: string }[] = [{ id: 'balanced', label: 'Balanced' }, { id: 'craft', label: 'Best performances' }, { id: 'stars', label: 'Recognizable names' }, { id: 'discovery', label: 'New faces' }, { id: 'thrift', label: 'Strictly on budget' }];
-
+/** Says plainly whether a suggestion fits the plan, the dates and their wishes. A good name is not the same as an affordable one. */
+function Fits({ row, job }: { row: Row; job: Job }) {
+  const { s } = useGame();
+  const over = row.ask - planFor(job);
+  const flags: [string, string][] = [
+    ...(!row.free ? [[`Busy until ${dateShort(s, row.freeFrom)}`, 'warn'] as [string, string]] : []),
+    ...(row.willing === false ? [['Not interested', 'warn'] as [string, string]] : []),
+    over > 0 ? [`${usd(over)} over what is left for this`, 'warn'] : ['Inside the budget', 'good'],
+  ];
+  return <span className="row s6 wrap" style={{ marginTop: 3 }}>{flags.map(([t, tone]) => <span key={t} className={`tag ${tone}`}>{t}</span>)}</span>;
+}
 export function CastTab({ f }: { f: Film }) {
   const { s } = useGame();
   const [job, setJob] = useState<Job | null>(null);
@@ -63,7 +71,6 @@ export function CastTab({ f }: { f: Film }) {
   const director = f.directorId !== null ? s.talent[f.directorId]! : null;
   const [a, b] = shootWindow(f);
   const left = f.people.director + f.people.cast - talentCommitments(f);
-  const missing = missingRoles(f).length + (director ? 0 : 1);
   const seat = (key: string | number, t: Talent | null, title: string, line: string, fee: number, onCast: () => void, id: number | null, minor = false) => (
     <div key={key} className="item">
       {t ? <Portrait s={s} t={t} size={44} /> : <span className="portrait" style={{ width: 44, height: 44, display: 'grid', placeItems: 'center', background: 'var(--sunken)', color: 'var(--ink-3)' }}><Icon name="talent" /></span>}
@@ -73,12 +80,12 @@ export function CastTab({ f }: { f: Film }) {
       </div>
       {t ? (
         <div className="row s4"><span className="num">{usd(fee)}</span>{open && <button type="button" className="iconbtn" aria-label={`Let ${t.name} go`} onClick={() => setDrop({ id, t, fee })}><Icon name="close" size={18} /></button>}</div>
-      ) : open ? <Button small kind={minor ? '' : 'primary'} onClick={onCast}>{id === null ? 'Hire' : 'Cast'}</Button> : null}
+      ) : open ? <Button small kind={minor ? '' : 'primary'} tour={id === null ? 'director' : minor ? undefined : 'role'} onClick={onCast}>{id === null ? 'Hire' : 'Cast'}</Button> : null}
     </div>
   );
   return (
     <div className="two">
-      <Section title={open ? 'Director and cast' : 'Director and cast'} action={open ? <span className="small dim">Shooting {dateShort(s, a)} to {dateShort(s, b)}</span> : undefined}>
+      <Section title="Director and cast" action={open ? <span className="small dim">Shooting {dateShort(s, a)} to {dateShort(s, b)}</span> : undefined}>
         {early && <div style={{ marginBottom: 12 }}><Note>Nobody signs on to a blank page. Casting opens when the script is finished.</Note></div>}
         <div className="panel rows">
           {seat('d', director, 'Director', director ? '' : 'Not hired', f.directorFee, () => setJob({ film: f, kind: 'director', role: null }), null)}
@@ -86,15 +93,6 @@ export function CastTab({ f }: { f: Film }) {
         </div>
       </Section>
       <div className="stack s28">
-        {open && (
-          <Section title="Casting team">
-            <div className="panel pad stack">
-              <Check label="Let my team cast this film" note="They hire a director and fill every open role within the budget below, a few talks a week. They keep the same calendars, three offers and prices as you." checked={f.delegate.casting} onChange={(casting) => act((g) => setDelegation(g, f.id, { casting }))} />
-              <Select label="Brief" value={f.castStrategy} disabled={!f.delegate.casting} onChange={(strategy) => act((g) => setDelegation(g, f.id, {}, { strategy }))} options={STRATEGY} />
-              {f.delegate.casting && (missing ? <p className="small dim">{plural(missing, 'job')} to fill. Advance a week and check back.</p> : <Note tone="good">Every job is filled.</Note>)}
-            </div>
-          </Section>
-        )}
         <Ensemble f={f} />
         <Section title="Fees" action={open && f.stage === 'packaging' ? <a className="link small" href={href('film', f.id, 'budget')}>Change the budget</a> : undefined}>
           <div className="panel pad stack">

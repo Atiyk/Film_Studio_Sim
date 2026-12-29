@@ -7,6 +7,7 @@ import { clamp, noise01, noiseN } from '../rng';
 import type { Character, Film, GameState, Negotiation, Studio, Talent, TalentKind } from '../types';
 import { dropPactUse, heldElsewhere, pactFee, pactOf, pactPull, pactRate, usePact } from './agreements';
 import { genreIdx, genreProf, productionNeeds } from './filmmath';
+import { directionPull } from './direction';
 import { isPartnership } from './partners';
 
 // ---------------------------------------------------------------- calendars
@@ -135,6 +136,7 @@ export function interest(s: GameState, t: Talent, f: Film, studio: Studio, c: Ch
   if (f.script.drafts > 0) score += add((f.script.quality - 54) * 0.62 * (creative ? 1.2 : 1), 'Admires the script', 'Unconvinced by the script');
   if (f.script.originality > 0 && creative) score += add((f.script.originality - 52) * 0.2, 'Drawn to an original idea', 'Finds the idea familiar');
   score += add(t.pref[genreIdx(f.genre)]! * 9, `Enjoys working in ${GENRE_DEFS[f.genre].label.toLowerCase()}`, `Not looking for ${GENRE_DEFS[f.genre].label.toLowerCase()}`);
+  score += add(directionPull(f, t.kind, t.skills[0]), t.kind === 'director' ? 'Likes the freedom you are offering' : 'Drawn to what you want this film to be', '');
   if (c) {
     const role = c.importance === 'lead' ? 7 : c.importance === 'supporting' ? -t.fame * 0.12 : -t.fame * 0.42;
     score += add(role, 'It is a leading role', 'The part is too small');

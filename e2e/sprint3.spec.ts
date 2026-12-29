@@ -2,45 +2,19 @@ import { expect, test } from '@playwright/test';
 import { lab, play, run, world } from '../tests/helpers';
 import { Game } from './game';
 
-test('the first-film guide leads, steps aside, and comes back', async ({ page }) => {
-  const g = new Game(page);
-  await g.found('guide');
-  await expect(g.main).toContainText('Make your first film');
-  await g.fits();
-  await g.main.getByRole('link', { name: 'Create a film' }).first().click();
-  await expect(page).toHaveURL(/new/);
-  await g.concept('Horror', 'The Quiet Tenant');
-  await g.button('Add to the slate').click();
-  await expect(g.main).toContainText('Step 2 of 8');
-  await g.sign(g.button('Find a writer').first());
-  // A pause is enough for the game to save itself.
-  await page.waitForTimeout(4500);
-  await page.reload();
-  await g.button(/^Continue/).first().click();
-  await g.open('studio');
-  await expect(g.main).toContainText('Your first film');
-  await g.button('Hide the guide').first().click();
-  await expect(g.main).not.toContainText('Your first film');
-  await g.open('settings');
-  await page.getByLabel('Show the first-film guide').check();
-  await g.open('studio');
-  await expect(g.main).toContainText('Your first film');
-  expect(g.errors).toEqual([]);
-});
-
 test('market research speaks in words, never in money', async ({ page }) => {
   const g = new Game(page);
   await g.found('words');
   for (const x of ['industry/market', 'industry/market/horror-supernatural', 'industry/market/comedy-romance']) {
     await g.open(x);
-    await expect(g.main).toContainText(/Demand|Opportunity/);
+    await expect(g.main).toContainText('Demand', { ignoreCase: true });
     expect(await g.text()).not.toMatch(/\$\d|\bROI\b|\d%/);
     await g.fits();
   }
   await g.open('new');
   await g.button('Horror').click();
   await page.getByLabel('Theme', { exact: true }).selectOption({ label: 'Supernatural' });
-  await expect(g.main).toContainText('Competition');
+  await expect(g.main).toContainText('What audiences want');
   expect((await g.text()).replace(/^.*Cash.*$/m, '')).not.toMatch(/\$\d/);
   expect(g.errors).toEqual([]);
 });

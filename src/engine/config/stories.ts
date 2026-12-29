@@ -156,7 +156,7 @@ a wedding photographer|a print shows guests who have not been born yet|keep the 
 an antique dealer|an old answering machine takes messages from next week|return one call|Answering Machine/Message/Antique|You Have One New Tomorrow/Leave It After the Tone`],
   supernatural: ['Hollow/Pale/Whispering/Restless/Unquiet/Uninvited', 'at Wither House/on the Third Stair/in Blackmoor/at the Drowned Church/in Saltgrave/at Room Zero', `
 a skeptical ghost hunter|the equipment finally works, and every reading points at them|find out when they died|Ghost Hunter/Reading/Haunting|You First/All the Needles Moved
-a widow who hears the house breathing|the breathing stops|find out what was keeping it alive|Widow/House/Breath|The House Held Its Breath/Inhale
+the last tenant of a house that breathes|the breathing stops|find out what was keeping it alive|Tenant/House/Breath|The House Held Its Breath/Inhale
 a night porter at a seaside hotel|a room that was bricked up a century ago calls for service|take up the tray|Porter/Bricked-Up Room/Room Service|Towels for Room Zero/Somebody Rang
 a sleepwalker|the footprints at dawn belong to more than one person|stay awake for one full night|Sleepwalker/Footprint/Dawn|Two Sets of Prints/It Walks When I Do
 a bell ringer in a flooded village|the church rings from under the water|answer before it reaches thirteen|Bell/Flooded Church/Thirteenth Toll|Twelve, and Then One More/The Bell Under Saltgrave`],
@@ -170,7 +170,7 @@ a blacksmith who makes only spoons|a prophecy describes a sword in unfortunate d
 a disgraced knight|a village pays in turnips for protection|make a stand nobody will sing about|Knight/Village/Turnip|Paid in Turnips/No Songs for Oxmoor
 a stonemason caught in a siege|the weak spot in the wall is their own mistake|mend it from the wrong side|Siege/Stonemason/Wall|One Loose Stone/The Mason of Greywall
 a jester who can read|the king's letters are not saying what the council claims|tell the truth as a joke|Jester/King/Sealed Letter|Laughing at the Council/The Only Fool Who Read It
-a falconer's daughter|a bird returns with a ring from a lost prince|ride north before the council hears|Falconer/Ring/Prince|North with the Falcon/A Ring from Ravenhold
+a falconer's apprentice|a bird returns with a ring from a lost prince|ride north before the council hears|Falconer/Ring/Prince|North with the Falcon/A Ring from Ravenhold
 a monk who copies books|a page appears in handwriting centuries too early|hide the book or finish it|Manuscript/Monk/Marginal Note|In the Margins/The Scribe's Mistake`],
   western: ['Lawless/Lonesome/Dusty/Crooked/Unbranded/Sunburnt', 'at Dry Creek/on Red Mesa/in Perdition Gulch/on the Abilene Line/in Contention Wells/at Two Graves', `
 a sheriff without a badge|the outlaw gang asks for a fair trial|find twelve people willing to sit|Sheriff/Jury/Badge|Twelve Good Men, or Nine/Law Enough
@@ -181,7 +181,7 @@ a railroad surveyor|the line is drawn straight through the last free town|bend i
   historical: ['Gilded/Forgotten/Imperial/Unfinished/Candlelit/Provincial', 'in Lisbon, 1755/at the Winter Palace/in the Old Republic/at the Court of Navarre/in Occupied Antwerp/on Gaslight Square', `
 a court painter|the queen asks to be painted as she truly is|survive the unveiling|Portrait/Queen/Court Painter|An Honest Likeness of the Queen/Paint Me Old
 a printer in an occupied city|the enemy orders ten thousand posters|leave one word wrong|Printer/Poster/Misprint|Ten Thousand Lies/One Letter Out of Place
-a lady's maid who can forge a hand|her employer dies an hour before signing a treaty|become a duchess until Friday|Treaty/Duchess/Lady's Maid|The Duchess Until Friday/Signed in Her Absence
+a servant who can forge a hand|the duchess dies an hour before signing a treaty|keep up the pretense until Friday|Treaty/Duchess/Lady's Maid|The Duchess Until Friday/Signed in Her Absence
 a clock keeper at a doomed observatory|the empire decides to abolish a week|keep the true date in secret|Calendar/Observatory/Missing Week|The Week They Took Away/True Time
 a ship's surgeon|a slave ship's passenger list is copied out twice|get both versions to a court that will read them|Surgeon/Ship's List/Voyage|Two Lists/Testimony of the Tide`],
   mythology: ['Mortal/Golden/Wrathful/Ancient/Thunderstruck/Unworshipped', 'in the Underworld/under Olympus/on the River of the Dead/at the Gates of Dawn/in the Labyrinth/at World\'s Navel', `

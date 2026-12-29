@@ -10,6 +10,9 @@ import { autoBeats } from './systems/beats';
 import { campaignFrom, planBrief } from './systems/brief';
 import { stepLoans } from './systems/loans';
 import { effect, stepDepartments, weeklyPayroll } from './systems/departments';
+import { stepDigital } from './systems/digital';
+import { acceptLate, lateBids } from './systems/late';
+import { fadeBrands, settleBrands } from './systems/brand';
 import { writeYearbook } from './systems/yearbook';
 import { makeStudio } from './gen/world';
 import { clamp } from './rng';
@@ -23,7 +26,9 @@ import { learnFrom, openPools, runBoxOffice } from './systems/boxoffice';
 import { announce, bidsFor, isTentpole, refreshOffer, reviewRuns } from './systems/distribution';
 import { genreIdx, memoWeek } from './systems/filmmath';
 import { stepWorldEvents } from './systems/events';
-import { stepFranchises } from './systems/franchise';
+import { spendHunger, stepFranchises } from './systems/franchise';
+import { recordNews, stepResponse } from './systems/response';
+import { stepMoments } from './systems/moments';
 import { stepResearch } from './systems/research';
 import { noteSupply, stepMarket } from './systems/market';
 import { refreshInterest, stepCampaign } from './systems/marketing';
@@ -117,6 +122,9 @@ function runWeek(s: GameState): TickReport {
 
   // 5. The week at the movies.
   const running = runBoxOffice(s);
+  stepResponse(s, running);
+  recordNews(s, running);
+  stepMoments(s, running);
   for (const f of running) {
     if (f.release!.weeks.length === 1) {
       openingNews(s, f);
@@ -124,15 +132,26 @@ function runWeek(s: GameState): TickReport {
       if (f.studioId === s.playerId) stop({ kind: 'release', text: `${f.title} has opened.`, filmId: f.id });
     }
   }
+  for (const f of running) {
+    const late = lateBids(s, f);
+    if (!late.length) continue;
+    if (f.studioId === s.playerId && !f.delegate.release) {
+      s.distributionOffers.push(...late);
+      stop({ kind: 'offers', text: `${late.length === 1 ? 'A distributor wants' : `${late.length} distributors want`} ${f.title} for places it has not opened.`, filmId: f.id });
+    } else acceptLate(s, f, late, s.week + 1);
+  }
   const done = reviewRuns(s, running, (f, r, screens, weeks) => extensionAsk(s, f, r, screens, weeks));
   for (const f of done) {
     closeRun(s, f);
     if (f.studioId === s.playerId) stop({ kind: 'run', text: `${f.title} has finished its theatrical run.`, filmId: f.id });
+    const wanted = s.digitalOffers.filter((o) => o.filmId === f.id).length;
+    if (wanted) stop({ kind: 'offers', text: `${wanted === 1 ? 'A digital service wants' : `${wanted} digital services want`} ${f.title} for its first years at home.`, filmId: f.id });
   }
   recordWeek(s, running);
 
   // 6. Everything on a slower clock.
   stepLibrary(s);
+  stepDigital(s);
   stepFranchises(s);
   stepProperties(s, BAL.world.properties);
   stepRoadmaps(s);
@@ -147,6 +166,7 @@ function runWeek(s: GameState): TickReport {
   }
   for (const o of s.distributionOffers) if ((o.status === 'open' || o.status === 'final') && o.expires < s.week) o.status = 'withdrawn';
   for (const o of s.exhibitionOffers) refreshOffer(s, o);
+  if (w % 13 === 0) fadeBrands(s);
   if (w === 52) endYear(s);
   const q = s.books[s.books.length - 1];
   if (q && w % 13 === 0) q.carried = carried(s);
@@ -186,6 +206,8 @@ function open(s: GameState, f: Film, stop: (x: Stop) => void): void {
   f.expected = f.studioId === s.playerId ? noteForecast(s, f, 'final').opening : currentForecast(s, f, 'final').opening;
   openPools(s, f);
   noteSupply(s, f);
+  spendHunger(s, f);
+  if (f.studioId === s.playerId) s.openings.push(f.id);
   f.stage = 'released';
   if (f.studioId !== s.playerId && isTentpole(s, f)) news(s, { kind: 'release', text: line(s, 'tentpole', f.id, { film: f.title, studio: s.studios[f.studioId]!.name, kind: GENRE_DEFS[f.genre].label.toLowerCase() }), filmId: f.id, studioId: f.studioId, weight: 2 });
   // A new chapter sends people back to the old ones, as long as they have heard of it.
@@ -314,6 +336,7 @@ function endYear(s: GameState): void {
   const mine = me?.yearly.find((y) => y.year === calendarYear(s));
   if (me && mine) mine.standing = { prestige: Math.round(me.prestige), commercial: Math.round(me.commercial), recognition: Math.round(me.recognition), known: knownFor(me) };
   yearlyTalent(s);
+  settleBrands(s);
   adaptRivals(s);
   reviewCapacity(s);
   const rng = rngFor(s, 'ai');
@@ -382,6 +405,6 @@ function prune(s: GameState): void {
     if (t.retired !== null && t.films.length === 0 && !needed.has(t.id) && s.week - t.retired > 52) delete s.talent[t.id];
   }
   s.ledger = s.ledger.filter((e) => s.week - e.week <= 156);
-  s.distributionOffers = s.distributionOffers.filter((o) => ['finished', 'scheduled'].includes(s.films[o.filmId]?.stage ?? ''));
+  s.distributionOffers = s.distributionOffers.filter((o) => ['finished', 'scheduled', 'released'].includes(s.films[o.filmId]?.stage ?? ''));
   s.exhibitionOffers = s.exhibitionOffers.filter((o) => ['scheduled', 'released'].includes(s.films[o.filmId]?.stage ?? ''));
 }
