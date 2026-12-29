@@ -7,7 +7,7 @@ import { THEME_DEMAND } from '../config/demand';
 import { activeFilms, bumpRel, creditLimit, filmCost, news, receive, rngFor, spend, sum } from '../core';
 import { generateConcept } from '../gen/concept';
 import { clamp, type Rng } from '../rng';
-import type { Character, Film, GameState, ReleaseStyle, Studio } from '../types';
+import type { Character, DistributionOffer, Film, GameState, ReleaseStyle, Studio } from '../types';
 import { weekOfYear } from '../config/calendar';
 import { autoHire, release, shootPeople, shootWindow, sign } from './casting';
 import { createFilm, deactivate } from './film';
@@ -20,7 +20,7 @@ import { effect } from './departments';
 import { acceptDistribution, announce, autoBook, bestFormat, bidsFor, expectedProducerNet, pickReleaseWeek, planRelease, scoreWeek } from './distribution';
 import { dealFor, jointCampaign, leadWeeks, refreshInterest } from './marketing';
 import { availableProperties, developProperty } from './properties';
-import { beginPreproduction, missingRoles, moveShoot, recalcPlan, resolveConflict, revisionCost, startRevision, startWriting } from './production';
+import { ask, beginPreproduction, missingRoles, money, moveShoot, recalcPlan, resolveConflict, revisionCost, startRevision, startWriting } from './production';
 import { digitalValue, expectedHome, toLibrary } from './results';
 import { exposure } from './budget';
 
@@ -72,7 +72,7 @@ export function originate(s: GameState, st: Studio): Film | null {
     const g = chooseGenre(s, st, rng);
     const props = availableProperties(s).filter((p) => p.genre === g && p.ask < total * 0.12);
     if (props.length && rng.chance(0.1 + ai.adapt * 0.75)) f = developProperty(s, rng, rng.weighted(props, (p) => Math.exp((p.reader - 55) / 12 + p.following / 40)), st.id, props[0]!.ask);
-    else f = createFilm(s, st.id, generateConcept(s, rng, { genre: g, theme: chooseTheme(s, g, st, rng), scope: scopeFor(total / screenCost(g), rng), source: 'original', ...(DRAWN.includes(g) && total > 3e6 && rng.chance(ai.animation) ? { format: 'animation' as const } : {}) }));
+    else f = createFilm(s, st.id, generateConcept(s, rng, { blend: true, genre: g, theme: chooseTheme(s, g, st, rng), scope: scopeFor(total / screenCost(g), rng), source: 'original', ...(DRAWN.includes(g) && total > 3e6 && rng.chance(ai.animation) ? { format: 'animation' as const } : {}) }));
     if (f.scope !== scopeFor(total / screenCost(g), rng) && f.script.drafts > 0) total = Math.max(total, productionNeeds(f).physical);
   }
   const need = productionNeeds(f);
@@ -187,6 +187,7 @@ function packageAi(s: GameState, st: Studio, f: Film, rng: Rng): void {
 
 /** Distribution, date and campaign for a finished film, decided by an AI studio or by the player's delegate. */
 export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated' | 'digital' | 'waiting' {
+  if (s.decisions.some((d) => d.kind === 'digital' && d.filmId === f.id)) return 'waiting';
   const skill = st.ai?.skill ?? 0.84 + effect(s, st.id, 'distribution', 'delegate') * 0.66;
   const lean = st.ai?.marketingLean ?? 1;
   refreshInterest(s, f);
@@ -194,11 +195,13 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated
   if (st.ai && showToPlayer(s, st, f)) return 'waiting';
   const style = STYLES[f.releaseStyle];
   let spendPlan = 0;
+  // A cap the player set is a cap, whatever the team would rather do.
+  const limit = st.isPlayer && f.brief.budget !== null ? f.brief.budget : Infinity;
   if (st.distributorId !== null) {
     f.releaseType = bestFormat(s, f, ALL, 40e6);
     const plan = planRelease(s, f, ALL, Math.max(3e5, Math.min(170e6, st.cash * 0.45 + creditLimit(s, st) * 0.3)), Math.exp(rng.normal(0, 0.22 * (1.3 - skill))) * lean * style.push);
-    if (plan.receipts < 0.5e6 || plan.receipts < plan.marketing * 1.05) return goDigital(s, f, plan.receipts < 0.5e6 ? 'unwanted' : 'paid');
-    spendPlan = plan.marketing * (st.isPlayer ? style.spend : 1);
+    if (plan.receipts < 0.5e6 || plan.receipts < plan.marketing * 1.05) return skipTheatres(s, f, plan.receipts < 0.5e6 ? 'unwanted' : 'paid');
+    spendPlan = Math.min(limit, plan.marketing * (st.isPlayer ? style.spend : 1));
     ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
     f.release!.selfReleased = ALL.slice();
   } else {
@@ -220,14 +223,14 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated
       spendPlan = best.terms.marketing;
       ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
     } else {
-      const most = Math.max(6e4, Math.min(st.cash * 0.2, 2.5e6 + f.budget.physical * 0.25));
+      const most = Math.min(limit, Math.max(6e4, Math.min(st.cash * 0.2, 2.5e6 + f.budget.physical * 0.25)));
       f.releaseType = bestFormat(s, f, [0], most);
       const plan = planRelease(s, f, [0], most, 0.9);
       if (plan.receipts - plan.marketing + expectedHome(f, plan.receipts / REGIONS[0]!.distributorShare, plan.receipts, null) > flat && plan.receipts > 1e5) {
         spendPlan = plan.marketing;
         ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
         f.release!.selfReleased = [0];
-      } else return goDigital(s, f, bids.length || plan.receipts > plan.marketing ? 'paid' : 'unwanted');
+      } else return skipTheatres(s, f, bids.length || plan.receipts > plan.marketing ? 'paid' : 'unwanted', bids);
     }
   }
   if (st.ai) closeListing(s, f);
@@ -236,6 +239,15 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng): 'dated
   if (style.abroad !== 1) tilt(f, style.abroad);
   f.stage = 'scheduled';
   return 'dated';
+}
+/** Rivals decide this for themselves. For the player it ends the film's life in theatres, so the team asks first. */
+function skipTheatres(s: GameState, f: Film, why: 'paid' | 'unwanted', bids: DistributionOffer[] = []): 'digital' | 'waiting' {
+  if (f.studioId !== s.playerId) return goDigital(s, f, why);
+  if (s.decisions.some((d) => d.kind === 'digital' && d.filmId === f.id)) return 'waiting';
+  for (const b of bids) if (!s.distributionOffers.includes(b)) s.distributionOffers.push(b);
+  const v = digitalValue(s, f);
+  ask(s, { kind: 'digital', film: f, title: `${f.title} may be worth more outside theatres`, body: `Your team found no theatrical release likely to beat a digital sale of ${money(v)}. A sale is final and the film will not open in theatres.`, options: [{ id: 'keep', label: 'I will arrange it', detail: 'Any offers stay open for you to compare.' }, { id: 'sell', label: `Sell for ${money(v)}`, detail: 'Paid today. No theatres, no box office.' }], fallback: 'keep', weeks: 3, data: why === 'unwanted' ? { unwanted: 1 } : {} });
+  return 'waiting';
 }
 function ensureDate(s: GameState, st: Studio, f: Film, rng: Rng, lead: number): void {
   const min = s.week + lead;

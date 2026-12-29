@@ -3,10 +3,10 @@ import { GENRE_DEFS, type Genre, GENRES } from '../../../engine/config/genres';
 import { THEMES } from '../../../engine/config/themes';
 import { ageOf } from '../../../engine/core';
 import { career, studioRecord } from '../../../engine/insight/people';
-import { reportedBudget, tradeBooks } from '../../../engine/insight/market';
+import { reportedBudget } from '../../../engine/insight/market';
 import type { Film, Talent, TalentKind } from '../../../engine/types';
 import { Check, type Column, Empty, Segmented, Select, Table } from '../../components/ui';
-import { num, pct, signed, usd, yearAt, yearOf, yearText } from '../../format';
+import { num, usd, yearAt, yearOf, yearText } from '../../format';
 import { FilmLink, isOut, Mark, StudioLink, TalentLink, worldwide } from '../../lib';
 import { href, swap } from '../../router';
 import { useGame } from '../../store';
@@ -17,7 +17,7 @@ export function Rankings({ sub }: { sub: string }) {
   const at = GROUPS.some((g) => g.id === sub) ? sub : 'films';
   return (
     <div className="stack">
-      <Segmented label="Rankings of" value={at} onChange={(x) => swap('library', 'rankings', x)} options={GROUPS} />
+      <Segmented label="Rankings of" value={at} onChange={(x) => swap('industry', 'rankings', x)} options={GROUPS} />
       {at === 'films' && <Films />}
       {at === 'people' && <People />}
       {at === 'studios' && <StudioRecords />}
@@ -25,14 +25,12 @@ export function Rankings({ sub }: { sub: string }) {
     </div>
   );
 }
-const EST = 'Trade estimate: the producers\' and distributors\' share of tickets plus home income, less production and marketing. Everyone who shared in the film is counted together. Budgets of other studios are rounded.';
 interface Rank {
   label: string;
   get: (f: Film) => number;
   show: (f: Film) => ReactNode;
   /** Keeps tiny samples out of ratings and ratios. */
   keep?: (f: Film) => boolean;
-  low?: boolean;
   note?: string;
 }
 function Films() {
@@ -43,26 +41,23 @@ function Films() {
   const [year, setYear] = useState(0);
   const [series, setSeries] = useState(false);
   const money = (label: string, get: (f: Film) => number): Rank => ({ label, get, show: (f) => usd(get(f)), keep: (f) => get(f) > 0 });
-  const ended = (f: Film) => f.stage === 'library' && reportedBudget(s, f) > 250_000;
   const RANKS: Record<string, Rank> = {
     worldwide: money('Worldwide', worldwide), domestic: money('Domestic', (f) => f.gross[0]), international: money('International', (f) => worldwide(f) - f.gross[0]), opening: money('Opening weekend', (f) => f.release?.openingWeekend ?? 0),
     critics: { label: 'Best reviewed', get: (f) => f.reception!.critics, show: (f) => `${f.reception!.critics}%` },
     audience: { label: 'Best loved', get: (f) => f.reception!.audience, show: (f) => f.reception!.audience.toFixed(1), keep: (f) => f.reception!.votes > 200 },
     fans: { label: 'Top on Framebook', get: (f) => f.reception!.fans, show: (f) => f.reception!.fans.toFixed(1), keep: (f) => f.reception!.votes > 200 },
-    profit: { label: 'Most profitable', get: (f) => tradeBooks(s, f).net, show: (f) => <span className="good">{signed(tradeBooks(s, f).net)}</span>, keep: (f) => ended(f) && tradeBooks(s, f).net > 0, note: EST },
-    roi: { label: 'Best return on cost', get: (f) => tradeBooks(s, f).back, show: (f) => `+${pct(tradeBooks(s, f).back)}`, keep: (f) => ended(f) && tradeBooks(s, f).net > 0, note: EST },
-    flops: { label: 'Biggest losses', get: (f) => tradeBooks(s, f).net, show: (f) => <span className="bad">{usd(tradeBooks(s, f).net)}</span>, keep: (f) => ended(f) && tradeBooks(s, f).net < 0, low: true, note: EST },
+    legs: { label: 'Longest legs', get: (f) => f.gross[0] / Math.max(1, f.release!.openingWeekend), show: (f) => `${(f.gross[0] / Math.max(1, f.release!.openingWeekend)).toFixed(1)}x`, keep: (f) => f.stage === 'library' && f.release!.openingWeekend > 1e6, note: 'Domestic total against the opening weekend. Films that opened in at least $1M.' },
   };
   const rank = RANKS[by]!;
   const films = useMemo(() => Object.values(s.films).filter((f) => isOut(f) && f.reception && !!f.release?.weeks.length && !f.digitalOnly), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
   const years = [...new Set(films.map((f) => yearOf(s, f.release!.week)))].sort((a, b) => b - a);
-  const list = films.filter((f) => (rank.keep?.(f) ?? true) && (!genre || f.genre === genre || f.genre2 === genre) && (!theme || f.theme === theme || f.theme2 === theme) && (!year || yearOf(s, f.release!.week) === year) && (!series || f.franchiseId !== null)).sort((a, b) => (rank.low ? rank.get(a) - rank.get(b) : rank.get(b) - rank.get(a)) || worldwide(b) - worldwide(a)).slice(0, 200);
+  const list = films.filter((f) => (rank.keep?.(f) ?? true) && (!genre || f.genre === genre || f.genre2 === genre) && (!theme || f.theme === theme || f.theme2 === theme) && (!year || yearOf(s, f.release!.week) === year) && (!series || f.franchiseId !== null)).sort((a, b) => rank.get(b) - rank.get(a) || worldwide(b) - worldwide(a)).slice(0, 200);
   const columns: Column<Film>[] = [
     { id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{s.studios[f.studioId]!.name}</div></> },
     { id: 'v', label: rank.label, show: (f) => <b>{rank.show(f)}</b> },
     { id: 'y', label: 'Opened', show: (f) => yearAt(s, f.release!.week) },
     ...(by === 'worldwide' ? [] : [{ id: 'w', label: 'Worldwide', show: (f: Film) => usd(worldwide(f)) }]),
-    { id: 'b', label: 'Budget', hide: true, show: (f) => usd(reportedBudget(s, f)) },
+    { id: 'b', label: 'Budget, est.', hide: true, show: (f) => usd(reportedBudget(s, f)) },
   ];
   return (
     <div className="stack">
@@ -98,7 +93,7 @@ function People() {
         ...(kind === 'actor' ? [{ id: 'l', label: 'Leads', hide: true, key: (x: R) => x.c.leads, show: (x: R) => x.c.leads }] : []),
         { id: 'c', label: 'Critics', key: (x) => x.c.critics ?? 0, show: (x) => (x.c.critics === null ? '-' : `${Math.round(x.c.critics)}%`) },
         { id: 'a', label: 'Audience', hide: true, key: (x) => x.c.audience ?? 0, show: (x) => x.c.audience?.toFixed(1) ?? '-' },
-        ...(kind === 'actor' ? [] : [{ id: 'b', label: 'Usual budget', hide: true, key: (x: R) => x.c.budget ?? 0, show: (x: R) => (x.c.budget ? usd(x.c.budget) : '-') }]),
+        ...(kind === 'actor' ? [] : [{ id: 'b', label: 'Usual budget, est.', hide: true, key: (x: R) => x.c.budget ?? 0, show: (x: R) => (x.c.budget ? usd(x.c.budget) : '-') }]),
         { id: 'w', label: 'Awards', key: (x) => x.c.wins * 100 + x.c.nominations, show: (x) => (x.c.nominations ? `${x.c.wins} of ${x.c.nominations}` : '-') },
       ]} /> : <Empty title="No careers yet">Records fill up as films are released.</Empty>}</div>
       <p className="small dim">Awards are wins out of nominations.</p>
@@ -115,11 +110,11 @@ function StudioRecords() {
         { id: 'n', label: 'Studio', left: true, main: true, show: (x) => <span className="row"><Mark st={x.st} size={26} /><span className="strong"><StudioLink st={x.st} />{x.st.closed !== null && <span className="small dim"> closed</span>}</span></span> },
         { id: 'g', label: 'Gross, all films', key: (x) => x.r.gross, show: (x) => usd(x.r.gross) },
         { id: 'f', label: 'Films', key: (x) => x.r.films.length, show: (x) => num(x.r.films.length) },
-        { id: 'h', label: 'Hits', key: (x) => x.r.hits / x.r.films.length, show: (x) => pct(x.r.hits / x.r.films.length) },
+        { id: 'h', label: 'Over $100M', key: (x) => x.r.hits, show: (x) => x.r.hits || '-' },
         { id: 'c', label: 'Critics', key: (x) => x.r.critics ?? 0, show: (x) => `${Math.round(x.r.critics ?? 0)}%` },
         { id: 'w', label: 'Awards', key: (x) => x.r.wins, show: (x) => x.r.wins || '-' },
       ]} /> : <Empty title="No releases yet" />}</div>
-      <p className="small dim">Counts films a studio made, whoever released them. A hit made money by the trade's estimate, home income included.</p>
+      <p className="small dim">Counts films a studio made, whoever released them.</p>
     </div>
   );
 }

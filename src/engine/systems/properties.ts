@@ -2,9 +2,8 @@ import { GENRES, GENRE_LIST, type Genre } from '../config/genres';
 
 
 import { newId, player, rngFor, spend, sum } from '../core';
-import { type Concept, generateConcept, newPremise } from '../gen/concept';
+import { type Concept, generateConcept } from '../gen/concept';
 import { personName } from '../gen/names';
-import { movieTitle } from '../gen/titles';
 import { clamp, type Rng } from '../rng';
 import type { Film, GameState, Property, PropertyOffer, Studio } from '../types';
 import { nice } from './casting';
@@ -23,8 +22,8 @@ export function makeProperty(s: GameState, rng: Rng, want: { genre?: Genre; qual
     else kind = 'screenplay';
   }
   const genre = source?.genre ?? want.genre ?? rng.pick(kind === 'graphic' ? (['action', 'scifi', 'horror', 'thriller', 'comedy'] as const) : GENRES);
-  const c = generateConcept(s, rng, source ? { genre, genre2: source.genre2, theme: source.theme, theme2: source.theme2, title: source.title } : { genre, title: 'x' });
-  const title = source ? source.title : movieTitle(rng, genre, c.theme, s.usedTitles);
+  const c = generateConcept(s, rng, source ? { genre, genre2: source.genre2, theme: source.theme, theme2: source.theme2, title: source.title } : { genre, blend: true });
+  const title = c.title;
   const ready = kind === 'screenplay' || kind === 'turnaround';
   const quality = clamp(rng.normal(want.quality ?? 57, 10), 22, 94);
   const following = kind === 'book' ? clamp(rng.normal(34, 20), 3, 95) : kind === 'graphic' ? clamp(rng.normal(38, 18), 5, 95) : source ? clamp(25 + Math.log10(Math.max(1, sum(source.gross) / 1e6)) * 16, 10, 85) : 0;
@@ -119,9 +118,7 @@ export const OPTION_WEEKS = 52;
 
 /** Turns owned material into a project. Finished scripts skip straight to packaging. */
 export function developProperty(s: GameState, rng: Rng, p: Property, studioId: number, price: number): Film {
-  const c: Concept = generateConcept(s, rng, { title: p.title, synopsis: p.synopsis, genre: p.genre, genre2: p.genre2, theme: p.theme, theme2: p.theme2, tone: p.tone, structure: p.structure, scope: p.scope, source: p.kind === 'franchise' ? 'franchise' : p.kind });
-  if (p.characters?.length) Object.assign(c, { characters: p.characters.map((x) => ({ ...x })), relations: (p.relations ?? []).map((x) => ({ ...x })) });
-  else c.synopsis = newPremise(rng, c);
+  const c: Concept = generateConcept(s, rng, { title: p.title, ...(p.characters?.length ? { synopsis: p.synopsis, cast: { characters: p.characters.map((x) => ({ ...x })), relations: (p.relations ?? []).map((x) => ({ ...x })) } } : {}), genre: p.genre, genre2: p.genre2, theme: p.theme, theme2: p.theme2, tone: p.tone, structure: p.structure, scope: p.scope, source: p.kind === 'franchise' ? 'franchise' : p.kind });
   const f = createFilm(s, studioId, c);
   f.art = p.id;
   spend(s, f, 'rights', price);

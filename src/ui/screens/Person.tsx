@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { tradeBooks } from '../../engine/insight/market';
 import { career } from '../../engine/insight/people';
 import { PACT_DEFS, pactOf } from '../../engine/systems/agreements';
 import { showName } from '../../engine/systems/awards';
@@ -18,8 +17,8 @@ import { Bars } from '../components/charts';
 import { Icon } from '../components/Icon';
 import { Portrait } from '../components/Portrait';
 import { Button, Empty, Facts, KV, Meter, Note, Section, Table } from '../components/ui';
-import { date, dateShort, short, signed, usd, yearAt, yearText } from '../format';
-import { FilmLink, isOut, isPublic, profitTone, relationWord, TalentItem, waitingFilms, worldwide } from '../lib';
+import { date, dateShort, short, usd, yearAt, yearText } from '../format';
+import { FilmLink, isOut, isPublic, relationWord, TalentItem, waitingFilms, worldwide } from '../lib';
 import { href } from '../router';
 import { useGame } from '../store';
 import { KIND_NAME, SKILLS } from '../talentTools';
@@ -76,7 +75,6 @@ export function Person({ t }: { t: Talent }) {
                   { id: 'c', label: 'Critics', key: (f) => f.reception?.critics ?? -1, show: (f) => (f.reception ? `${f.reception.critics}%` : '') },
                   ...(t.kind === 'actor' ? [{ id: 'p', label: 'Performance', hide: true, key: (f: Film) => perfOf(f) ?? -1, show: (f: Film) => (isOut(f) && perfOf(f) ? Math.round(perfOf(f)!) : '') }] : []),
                   { id: 'g', label: 'Worldwide', key: worldwide, show: (f) => (worldwide(f) ? usd(worldwide(f)) : '') },
-                  { id: 'm', label: 'Est. result', hide: true, key: (f) => (f.stage === 'library' ? tradeBooks(s, f).net : -1e12), show: (f) => (f.stage === 'library' && worldwide(f) ? <span className={profitTone(tradeBooks(s, f).net)}>{signed(tradeBooks(s, f).net)}</span> : '') },
                 ]} />
               ) : <Empty title="No credits yet">Everyone starts somewhere.</Empty>}
             </div>

@@ -1,7 +1,7 @@
 import { GENRES, type Genre } from '../config/genres';
 import { outWeek, isOut, sum } from '../core';
 import type { Film, GameState, Studio, Talent } from '../types';
-import { reportedBudget, tradeBooks } from './market';
+import { reportedBudget } from './market';
 
 export interface Career {
   films: Film[];
@@ -51,9 +51,10 @@ export interface StudioRecord {
   gross: number;
   critics: number | null;
   wins: number;
+  /** Films that took more than $100M worldwide. */
   hits: number;
 }
 export function studioRecord(s: GameState, st: Studio, films = Object.values(s.films)): StudioRecord {
   const mine = films.filter((f) => f.studioId === st.id && isOut(f) && f.reception);
-  return { films: mine, gross: sum(mine.map((f) => sum(f.gross))), critics: mean(mine.map((f) => f.reception!.critics)), wins: sum(mine.map((f) => f.awards.filter((a) => a.won).length)), hits: mine.filter((f) => f.stage === 'library' && tradeBooks(s, f).net > 0).length };
+  return { films: mine, gross: sum(mine.map((f) => sum(f.gross))), critics: mean(mine.map((f) => f.reception!.critics)), wins: sum(mine.map((f) => f.awards.filter((a) => a.won).length)), hits: mine.filter((f) => sum(f.gross) >= 100e6).length };
 }

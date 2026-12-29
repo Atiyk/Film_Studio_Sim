@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { debtRoom } from '../../engine/commands';
 import { player, sum } from '../../engine/core';
 import { periods, statement } from '../../engine/insight/accounts';
@@ -6,7 +5,7 @@ import { outlook as project, trouble } from '../../engine/insight/finance';
 import { milestones, regard } from '../../engine/insight/studio';
 import { nextDates, SHOWS } from '../../engine/systems/awards';
 import { weeklyPayroll, yearlyPayroll } from '../../engine/systems/departments';
-import type { Film } from '../../engine/types';
+import { Guide } from '../components/Guide';
 import { Icon } from '../components/Icon';
 import { NewsList } from '../components/NewsList';
 import { Poster } from '../components/Poster';
@@ -14,7 +13,7 @@ import { cx, Facts, LinkButton, Meter, Note, Section, SubTabs } from '../compone
 import { dateShort, plural, signed, usd } from '../format';
 import { FilmItem, Mark, myCatalogue, myFilms, nextStep, outlook, profitTone, worldwide } from '../lib';
 import { href, swap } from '../router';
-import { useApp, useGame } from '../store';
+import { useGame } from '../store';
 import { Cash, owedTotal } from './studio/Cash';
 import { History } from './studio/History';
 import { Identity } from './studio/Identity';
@@ -83,7 +82,7 @@ function Overview() {
       {st.cash < -room.limit ? <Note tone="bad">Past the credit limit. The studio closes if this lasts ten weeks. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : st.cash < 0 ? <Note tone="warn">Living on credit at {(room.interest * 5200).toFixed(0)}% a year. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : risk && h ? <Note tone={risk === 'limit' ? 'bad' : 'warn'}>{risk === 'limit' ? 'On current plans you run out of credit' : 'On current plans you go into credit'} around {dateShort(s, h.low.week)}. <a className="link" href={href('studio', 'cash')}>See commitments</a></Note> : null}
       <div className="two">
         <div className="stack s28">
-          {!out.some((f) => f.release?.weeks.length || f.digitalOnly) && <FirstFilm films={films} offers={offers.length} />}
+          <Guide />
           {mine.length > 0 && (
             <Section title="Waiting for you">
               <div className="panel rows">
@@ -113,7 +112,7 @@ function Overview() {
               <div className="panel rows">{moving.map(({ f, step }) => <FilmItem key={f.id} f={f} sub={<>{step.title}. {step.detail}</>} />)}</div>
             </Section>
           )}
-          {films.length === 0 && out.length > 0 && (
+          {films.length === 0 && (out.length > 0 || !s.settings.guide.on) && (
             <div className="nextup"><h2>Nothing in development</h2><p className="dim">{burn ? `Payroll costs ${usd(burn)} a week whether or not a film is moving.` : 'Nothing is costing you money either. Take your time.'}</p><div className="actions"><LinkButton kind="primary" to={href('new')}>Create a film</LinkButton>{offers.length > 0 && <LinkButton to={href('projects', 'incoming')}>Read {plural(offers.length, 'offer')}</LinkButton>}</div></div>
           )}
           {heads.length > 0 && <Section title="In the trades" action={<a className="link small" href={href('industry')}>All news</a>}><NewsList items={heads} /></Section>}
@@ -129,32 +128,6 @@ function Overview() {
     </div>
   );
 }
-
-const HIDE = (career: string) => `above-the-line:guide:${career}`;
-/** Five steps to a first release, ticked off by what has actually happened. Can be put away. */
-function FirstFilm({ films, offers }: { films: Film[]; offers: number }) {
-  const { career } = useApp();
-  const [gone, setGone] = useState(() => { try { return localStorage.getItem(HIDE(career)) !== null; } catch { return false; } });
-  const f = [...films].sort((a, b) => ORDER.indexOf(b.stage) - ORDER.indexOf(a.stage))[0];
-  if (gone && f) return null;
-  const at = f ? ORDER.indexOf(f.stage) : -1;
-  const steps = [
-    { done: at >= 0, text: 'Find a story', note: 'Shape your own, or buy a script somebody sends you.' },
-    { done: at >= 2, text: 'Get it written', note: 'A writer turns the idea into a screenplay over a few months.' },
-    { done: at >= 3, text: 'Sign a director and cast, then greenlight', note: 'Small films work well at $1M to $3M.' },
-    { done: at >= 6, text: 'Shoot and edit it', note: 'It takes most of a year. You only step in if something goes wrong.' },
-    { done: at >= 7, text: 'Sell it, or release it yourself', note: 'Distributors bid once critics have seen it.' },
-  ];
-  const now = steps.findIndex((x) => !x.done);
-  return (
-    <div className="nextup">
-      <div className="row between"><h2>{f ? 'Your first film' : 'Make your first film'}</h2>{f && <button type="button" className="link small" onClick={() => { try { localStorage.setItem(HIDE(career), '1'); } catch { /* hidden for this visit only */ } setGone(true); }}>Hide</button>}</div>
-      <ol className="steplist">{steps.map((x, i) => <li key={x.text} className={x.done ? 'done' : i === now ? 'now' : undefined}><span className="tick">{x.done ? <Icon name="check" size={14} /> : i + 1}</span><span><span className="strong">{x.text}</span>{i === now && <span className="small dim" style={{ display: 'block' }}>{x.note}</span>}</span></li>)}</ol>
-      {!f && <div className="actions"><LinkButton kind="primary" to={href('new')}>Create a film</LinkButton>{offers > 0 && <LinkButton to={href('projects', 'incoming')}>Read {plural(offers, 'incoming script')}</LinkButton>}<LinkButton kind="quiet" to={href('help')}>How the business works</LinkButton></div>}
-    </div>
-  );
-}
-const ORDER: Film['stage'][] = ['concept', 'writing', 'packaging', 'preproduction', 'shooting', 'post', 'finished', 'scheduled', 'released'];
 
 /** The next dates that matter: your openings and shoots, and awards nights. */
 function Ahead() {

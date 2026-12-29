@@ -4,6 +4,7 @@ import { fridayLabel, HOLIDAYS, SEASON_DEMAND, weekOfYear } from '../../engine/c
 import { activeFilms, sum } from '../../engine/core';
 import { reportedBudget } from '../../engine/insight/market';
 import { nextDates, SHOWS } from '../../engine/systems/awards';
+import { clashes, DATE_WINDOW, isTentpole } from '../../engine/systems/distribution';
 import { expectedShare, releasedBy, shareTable } from '../../engine/systems/shares';
 import type { Film, GameState, NewsKind, Studio } from '../../engine/types';
 import { Columns, LineChart } from '../components/charts';
@@ -14,9 +15,11 @@ import { href, swap } from '../router';
 import { useGame } from '../store';
 import { Market } from './industry/Market';
 import { YearbookScreen } from './industry/Yearbook';
+import { AwardsRace, Anticipated, Recap, Trending } from './industry/Trades';
+import { Rankings } from './industry/Rankings';
 import { NewsList } from '../components/NewsList';
 
-const TABS = [{ id: 'news', label: 'News' }, { id: 'boxoffice', label: 'Box office' }, { id: 'calendar', label: 'Calendar' }, { id: 'market', label: 'Market research' }, { id: 'studios', label: 'Studios' }, { id: 'yearbook', label: 'Yearbook' }];
+const TABS = [{ id: 'news', label: 'News' }, { id: 'boxoffice', label: 'Box office' }, { id: 'calendar', label: 'Calendar' }, { id: 'market', label: 'Market research' }, { id: 'rankings', label: 'Rankings' }, { id: 'awards', label: 'Awards race' }, { id: 'studios', label: 'Studios' }, { id: 'yearbook', label: 'Yearbook' }];
 export function Industry({ tab, sub }: { tab: string; sub: string }) {
   const at = TABS.some((t) => t.id === tab) ? tab : 'news';
   return (
@@ -25,15 +28,17 @@ export function Industry({ tab, sub }: { tab: string; sub: string }) {
       <SubTabs label="Industry" value={at} tabs={TABS} onChange={(t) => swap('industry', t)} />
       {at === 'news' && <News />}
       {at === 'boxoffice' && <BoxOffice sub={sub} />}
-      {at === 'calendar' && <Calendar />}
+      {at === 'calendar' && <CalendarTab sub={sub} />}
       {at === 'market' && <Market sub={sub} />}
+      {at === 'rankings' && <Rankings sub={sub} />}
+      {at === 'awards' && <AwardsRace />}
       {at === 'studios' && <Studios />}
       {at === 'yearbook' && <YearbookScreen sub={sub} />}
     </>
   );
 }
 const NEWS: { id: string; label: string; kinds: NewsKind[] | null }[] = [
-  { id: 'all', label: 'Everything', kinds: null }, { id: 'films', label: 'Hits and misses', kinds: ['hit', 'flop', 'record'] }, { id: 'releases', label: 'Release dates', kinds: ['release', 'delay'] }, { id: 'people', label: 'People', kinds: ['breakout', 'career', 'trouble', 'deal'] }, { id: 'trends', label: 'Trends', kinds: ['trend'] }, { id: 'business', label: 'Business', kinds: ['distress', 'studio', 'franchise', 'award'] },
+  { id: 'all', label: 'Everything', kinds: null }, { id: 'films', label: 'Hits and misses', kinds: ['hit', 'flop', 'record'] }, { id: 'releases', label: 'Release dates', kinds: ['release', 'delay', 'dates'] }, { id: 'people', label: 'People', kinds: ['breakout', 'career', 'trouble', 'deal'] }, { id: 'trends', label: 'Trends', kinds: ['trend'] }, { id: 'business', label: 'Business', kinds: ['distress', 'studio', 'franchise', 'award'] },
 ];
 function News() {
   const { s } = useGame();
@@ -52,7 +57,7 @@ function News() {
 
 // ---------------------------------------------------------------- Box Office Monitor
 
-const CHARTS = [{ id: 'week', label: 'This week' }, { id: 'daily', label: 'Daily' }, { id: 'year', label: 'By year' }, { id: 'share', label: 'Market share' }];
+const CHARTS = [{ id: 'week', label: 'This week' }, { id: 'recap', label: 'Recap' }, { id: 'trending', label: 'Trending' }, { id: 'daily', label: 'Daily' }, { id: 'year', label: 'By year' }, { id: 'share', label: 'Market share' }];
 const titleCol = (s: GameState): Column<Film> => ({ id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{s.studios[f.studioId]!.name}</div></> });
 const money = (id: string, label: string, get: (f: Film) => number, hide = false): Column<Film> => ({ id, label, key: get, show: (f) => (get(f) ? usd(get(f)) : ''), hide });
 function BoxOffice({ sub }: { sub: string }) {
@@ -61,6 +66,8 @@ function BoxOffice({ sub }: { sub: string }) {
     <div className="stack">
       <div className="chips" role="group" aria-label="Chart">{CHARTS.map((c) => <button key={c.id} type="button" className="chip" aria-pressed={c.id === at} onClick={() => swap('industry', 'boxoffice', c.id)}>{c.label}</button>)}</div>
       {at === 'week' && <ThisWeek />}
+      {at === 'recap' && <Recap />}
+      {at === 'trending' && <Trending />}
       {at === 'daily' && <Daily />}
       {at === 'year' && <ByYear />}
       {at === 'share' && <Share />}
@@ -145,6 +152,15 @@ function Share() {
 
 // ---------------------------------------------------------------- calendar
 
+function CalendarTab({ sub }: { sub: string }) {
+  const at = sub === 'anticipated' ? sub : 'dates';
+  return (
+    <div className="stack">
+      <div className="chips" role="group" aria-label="Calendar view">{[{ id: 'dates', label: 'Release dates' }, { id: 'anticipated', label: 'Most anticipated' }].map((c) => <button key={c.id} type="button" className="chip" aria-pressed={c.id === at} onClick={() => swap('industry', 'calendar', c.id === 'dates' ? '' : c.id)}>{c.label}</button>)}</div>
+      {at === 'dates' ? <Calendar /> : <Anticipated />}
+    </div>
+  );
+}
 function Calendar() {
   const { s } = useGame();
   const [n, setN] = useState(16);
@@ -152,6 +168,9 @@ function Calendar() {
   const byWeek = new Map<number, Film[]>();
   for (const f of activeFilms(s)) if (f.release && f.release.week >= s.week && f.stage === 'scheduled') byWeek.set(f.release.week, [...(byWeek.get(f.release.week) ?? []), f]);
   const plans = activeFilms(s).filter((f) => f.studioId === s.playerId && f.release && f.stage === 'finished');
+  // Your own dated films, and rivals after the same people close enough to matter.
+  const mine = activeFilms(s).filter((f) => f.studioId === s.playerId && f.release && f.release.week >= s.week && f.stage !== 'released');
+  const near = (f: Film, w: number) => (f.studioId === s.playerId ? undefined : mine.find((m) => Math.abs(m.release!.week - w) <= DATE_WINDOW && clashes(s, m, f)));
   return (
     <div className="stack">
       <p className="small dim">Announced openings. Dates move, and most films are dated only a few months ahead.</p>
@@ -167,7 +186,7 @@ function Calendar() {
                 {HOLIDAYS[woy] && <div className="small strong warn">{HOLIDAYS[woy]}</div>}
                 {COUNTRIES.flatMap((c) => c.holidays.filter((h) => h.from === woy).map((h) => <div key={c.id + h.name} className="small dim">{h.name} in {c.name}</div>))}
                 {honours.filter((h) => h.week === w).map((h) => <div key={h.show + h.what} className="small strong">{SHOWS[h.show].name}{h.what === 'nominations' ? ' nominations' : ''}</div>)}
-                {list.map((f) => <div key={f.id} className="row between"><span className="clip"><FilmLink f={f} /> <span className="small dim">{genreName(f)}</span></span><span className="row s6 small dim nowrap"><span className="hide-s">{distName(s, f)}</span><Mark st={s.studios[f.studioId]!} size={18} /></span></div>)}
+                {list.map((f) => <div key={f.id} className="row between"><span className="clip"><FilmLink f={f} /> <span className="small dim">{genreName(f)}</span>{isTentpole(s, f) && <span className="tag warn" style={{ marginLeft: 6 }}>Tentpole</span>}{near(f, w) && <span className="tag" style={{ marginLeft: 6 }}>Competes with {near(f, w)!.title}</span>}</span><span className="row s6 small dim nowrap"><span className="hide-s">{distName(s, f)}</span><Mark st={s.studios[f.studioId]!} size={18} /></span></div>)}
                 {plans.filter((f) => f.release!.week === w).map((f) => <div key={f.id}><FilmLink f={f} /> <span className="tag accent">Your plan</span></div>)}
                 {!list.length && <span className="small dimmer">Nothing announced</span>}
               </div>

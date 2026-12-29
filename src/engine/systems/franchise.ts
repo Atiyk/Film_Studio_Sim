@@ -3,7 +3,7 @@ import { STRUCTURES } from '../config/story';
 import { activeFilms, isPublic, news, newId, rngFor, sum } from '../core';
 import { type Concept, generateConcept, makeCharacter } from '../gen/concept';
 import { franchiseTitle } from '../gen/titles';
-import { synopsis } from '../gen/synopsis';
+import { rollSeed, synopsis } from '../gen/synopsis';
 import { clamp, type Rng } from '../rng';
 import type { Character, Film, Franchise, FranchiseMode, GameState } from '../types';
 
@@ -172,7 +172,7 @@ export function franchiseConcept(s: GameState, rng: Rng, fr: Franchise, mode: Fr
     genre: fr.genre,
     genre2: fr.genre2,
     theme: fr.theme,
-    theme2: mode === 'spinoff' || mode === 'standalone' ? undefined : fr.theme2,
+    theme2: mode === 'spinoff' || mode === 'standalone' ? null : fr.theme2,
     scope: last?.scope,
     format: last?.format,
     rating: last?.rating,
@@ -222,13 +222,15 @@ export function franchiseConcept(s: GameState, rng: Rng, fr: Franchise, mode: Fr
     ...base.relations.filter((r) => ids.has(r.a) && ids.has(r.b)),
   ];
   const lead = characters.find((c) => c.importance === 'lead')!;
+  const seed = rollSeed(rng, base.theme);
   for (const c of characters) if (c !== lead && !relations.some((r) => r.a === c.id || r.b === c.id)) relations.push({ a: lead.id, b: c.id, type: c.archetype === 'antagonist' ? 'enmity' : c.archetype === 'rival' ? 'rivalry' : 'alliance' });
   return {
     ...base,
     characters,
     relations,
     title: franchiseTitle(rng, fr.name, mode, fr.films.length, lead.name, s.usedTitles, base.genre),
-    synopsis: synopsis(rng, base.genre, base.theme, base.structure, characters),
+    synopsis: synopsis(rng, { ...base, characters, seed, mode }),
+    idea: seed,
   };
 }
 /** A sequel-worthy release that has no franchise yet. */

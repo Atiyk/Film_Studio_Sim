@@ -357,6 +357,8 @@ export interface Film {
   title: string;
   /** Mentions characters by id. Show it with synopsisText(). */
   synopsis: string;
+  /** The idea the title and premise came from, and what the player wrote or chose. Null for other studios and older films. */
+  idea: { idea: number; place: number; own: string[] } | null;
   studioId: number;
   stage: Stage;
   created: number;
@@ -739,6 +741,7 @@ export interface NewsItem {
 
 export type DecisionKind =
   | 'conflict'
+  | 'digital'
   | 'onset'
   | 'overrun'
   | 'testscreening'

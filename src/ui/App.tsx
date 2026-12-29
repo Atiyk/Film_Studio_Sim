@@ -132,7 +132,7 @@ function Screen({ page, arg, sub }: { page: string; arg: string; sub: string }) 
     case 'person': return s.talent[Number(arg)] ? <Person t={s.talent[Number(arg)]!} /> : <Lost />;
     case 'industry': return <Industry tab={arg} sub={sub} />;
     case 'rival': return s.studios[Number(arg)] ? <Rival st={s.studios[Number(arg)]!} /> : <Lost />;
-    case 'library': return <Library tab={arg} sub={sub} />;
+    case 'library': return arg === 'rankings' ? <Industry tab="rankings" sub={sub} /> : <Library tab={arg} />;
     case 'series': return s.franchises[Number(arg)] ? <FranchiseScreen fr={s.franchises[Number(arg)]!} /> : <Lost />;
     case 'finances': return <StudioScreen tab="cash" />;
     case 'settings': return <SettingsScreen />;

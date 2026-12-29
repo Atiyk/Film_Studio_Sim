@@ -136,7 +136,7 @@ export function ScriptTab({ f }: { f: Film }) {
             <Title f={f} />
             <Text label="Premise" area maxLength={600} value={synopsisText(f.synopsis, f.characters)} onChange={(text) => act((g) => editProject(g, f.id, { synopsis: linkNames(text, f.characters) }))} hint="Names stay in step with the characters below." />
             <div className="actions">
-              <Button small icon="dice" onClick={() => act((g) => rewritePremise(g, f.id))}>New premise</Button>
+              <Button small icon="dice" onClick={() => act((g) => rewritePremise(g, f.id))}>{open && f.idea && !f.idea.own.includes('title') ? 'New title and premise' : 'New premise'}</Button>
               {open && f.franchiseId === null && <Button small icon="talent" onClick={() => act((g) => recastStory(g, f.id))}>New characters</Button>}
             </div>
           </div>

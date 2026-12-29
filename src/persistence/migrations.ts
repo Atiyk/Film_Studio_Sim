@@ -179,6 +179,7 @@ const STEPS: Record<number, (s: Raw) => void> = {
     for (const f of each(s.films)) {
       f.digitalWhy ??= f.digitalOnly ? 'chosen' : null;
       f.auditions ??= [];
+      f.idea ??= null;
     }
     for (const n of each(s.negotiations)) n.rival ??= null;
   },

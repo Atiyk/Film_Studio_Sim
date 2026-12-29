@@ -12,6 +12,7 @@ export function createFilm(s: GameState, studioId: number, c: Concept): Film {
     id,
     title: c.title,
     synopsis: c.synopsis,
+    idea: studioId === s.playerId && c.idea ? { ...c.idea, own: c.own } : null,
     studioId,
     stage: 'concept',
     created: s.week,
@@ -73,7 +74,8 @@ export function createFilm(s: GameState, studioId: number, c: Concept): Film {
     awardPush: 0,
     purse: 0,
     expected: 0,
-    delegate: { writing: false, casting: false, production: false, marketing: false, release: false },
+    // A new film starts with the studio's own defaults, and can be set differently from there.
+    delegate: studioId === s.playerId ? { ...s.settings.delegate } : { writing: false, casting: false, production: false, marketing: false, release: false },
     castStrategy: 'balanced',
     releaseStyle: 'return',
     brief: { budget: null, objective: 'reach' },

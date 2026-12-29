@@ -18,10 +18,9 @@ import { href, swap } from '../router';
 import { act, useGame } from '../store';
 import { Awards } from './Awards';
 import { AllFilms } from './library/AllFilms';
-import { Rankings } from './library/Rankings';
 
-const TABS = [{ id: 'mine', label: 'My films' }, { id: 'all', label: 'All films' }, { id: 'rankings', label: 'Rankings' }, { id: 'series', label: 'Franchises' }, { id: 'awards', label: 'Awards' }];
-export function Library({ tab, sub }: { tab: string; sub: string }) {
+const TABS = [{ id: 'mine', label: 'My films' }, { id: 'all', label: 'All films' }, { id: 'series', label: 'Franchises' }, { id: 'awards', label: 'Awards' }];
+export function Library({ tab }: { tab: string }) {
   const at = TABS.some((t) => t.id === tab) ? tab : 'mine';
   return (
     <>
@@ -29,7 +28,6 @@ export function Library({ tab, sub }: { tab: string; sub: string }) {
       <SubTabs label="Library" value={at} tabs={TABS} onChange={(t) => swap('library', t)} />
       {at === 'mine' && <Mine />}
       {at === 'all' && <AllFilms />}
-      {at === 'rankings' && <Rankings sub={sub} />}
       {at === 'series' && <SeriesList />}
       {at === 'awards' && <Awards />}
     </>
@@ -39,7 +37,7 @@ const SORTS = { new: 'Newest', gross: 'Gross', profit: 'Profit', critics: 'Revie
 function Mine() {
   const { s } = useGame();
   const [by, setBy] = useState<keyof typeof SORTS>('new');
-  const key: Record<keyof typeof SORTS, (f: Film) => number> = { new: (f) => outWeek(f), gross: worldwide, profit: (f) => outlook(f).total, critics: (f) => f.reception?.critics ?? 0 };
+  const key: Record<keyof typeof SORTS, (f: Film) => number> = { new: (f) => outWeek(f), gross: worldwide, profit: (f) => outlook(f).now, critics: (f) => f.reception?.critics ?? 0 };
   const films = myCatalogue(s).sort((a, b) => key[by](b) - key[by](a));
   if (!films.length) return <div className="panel"><Empty title="Your first film goes here" action={<LinkButton kind="primary" to={myFilms(s).length ? href('projects') : href('new')}>{myFilms(s).length ? 'See your projects' : 'Create a film'}</LinkButton>}>Everything the studio releases stays in the library and keeps earning for years.</Empty></div>;
   return (
@@ -52,11 +50,11 @@ function Mine() {
             <Poster f={f} />
             <div className="strong clip">{f.title}</div>
             <div className="small dim num">{f.stage === 'shelved' ? 'Shelved' : `${f.digitalOnly ? 'Digital' : usd(worldwide(f))}, ${f.reception?.critics ?? 0}%`}</div>
-            {f.stage !== 'shelved' && <div className={`small num ${profitTone(outlook(f).total)}`}>{signed(outlook(f).total)}</div>}
+            {f.stage !== 'shelved' && <div className={`small num ${profitTone(outlook(f).now)}`}>{signed(outlook(f).now)}</div>}
           </a>
         ))}
       </div>
-      <p className="small dim">The last figure is profit, counting home income still to come.</p>
+      <p className="small dim">The last figure is profit so far. Home income keeps adding to it.</p>
     </div>
   );
 }

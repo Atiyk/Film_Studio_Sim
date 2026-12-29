@@ -7,7 +7,7 @@ import { CHANNEL_IDS } from './config/marketing';
 import { CHAINS_BY_REGION, REGIONS, type RegionVec } from './config/regions';
 import { ARCHETYPES, isDocStructure, type RelationType, STRUCTURES } from './config/story';
 import { backendShare, activeFilms, bumpRel, creditLimit, book, newId, news, player, receive, relValue, rngFor, spend, spendable, sum, vec } from './core';
-import { type Concept, type ConceptPrefs, generateConcept, makeCharacter, newFaces, newPremise, reshape } from './gen/concept';
+import { type Concept, type ConceptPrefs, followLead, followShape, generateConcept, makeCharacter, newFaces, reshape, restory } from './gen/concept';
 import { linkNames, relink } from './gen/synopsis';
 import { clamp, noise01 } from './rng';
 import { cancelFilm, goDigital } from './systems/ai';
@@ -54,13 +54,42 @@ const usd = (x: number) => (x >= 1e6 ? `$${(x / 1e6).toFixed(1).replace(/\.0$/, 
 // ---------------------------------------------------------------- projects
 
 /** Draws a concept from the player's preferences without creating a project yet. */
-export const draftConcept = (s: GameState, prefs: ConceptPrefs): Concept => generateConcept(s, rngFor(s, 'names'), prefs);
+export const draftConcept = (s: GameState, prefs: ConceptPrefs): Concept => {
+  const own = prefs.own ?? Object.keys(prefs).filter((k) => !['source', 'cast', 'blend', 'idea'].includes(k));
+  return generateConcept(s, rngFor(s, 'names'), { blend: !prefs.genre && !prefs.theme, ...prefs, own });
+};
+/** Another concept, with everything the player chose, wrote or cast left as it is. */
+export function redraftConcept(s: GameState, c: Concept): Concept {
+  const kept = Object.fromEntries(c.own.filter((k) => k in c && k !== 'characters').map((k) => [k, c[k as keyof Concept]])) as ConceptPrefs;
+  return draftConcept(s, { ...kept, own: c.own, source: c.source, ...(c.own.includes('characters') ? { structure: c.structure, cast: { characters: c.characters, relations: c.relations } } : {}) });
+}
+const claim = (own: string[], keys: string[]) => [...new Set([...own, ...keys])];
+/** Any change to a draft by hand. It becomes the player's own, and generated words around it follow. */
+export function editDraft(s: GameState, c: Concept, patch: Partial<Concept>): Concept {
+  const next = { ...c, ...patch, own: claim(c.own, Object.keys(patch)) };
+  return { ...next, ...followShape(rngFor(s, 'names'), c, next, s.usedTitles) };
+}
 
 /** Changes to a concept that is not a project yet. The premise always follows its characters. */
-export const reshapeDraft = (s: GameState, c: Concept, structure: string): Concept => ({ ...c, ...reshape(s, rngFor(s, 'names'), c, structure) });
-export const recastDraft = (s: GameState, c: Concept): Concept => ({ ...c, ...newFaces(s, rngFor(s, 'names'), c) });
-export const repremiseDraft = (s: GameState, c: Concept): Concept => ({ ...c, synopsis: newPremise(rngFor(s, 'names'), c) });
-export const editDraftCast = (c: Concept, characters: Character[], relations: Concept['relations']): Concept => ({ ...c, characters, relations, synopsis: relink(c.synopsis, c.characters, characters) });
+export const reshapeDraft = (s: GameState, c: Concept, structure: string): Concept => {
+  const next = { ...c, ...reshape(s, rngFor(s, 'names'), c, structure), own: claim(c.own, ['structure']) };
+  return { ...next, title: followLead(c, c.characters, next.characters), ...pick(followShape(rngFor(s, 'names'), c, next, s.usedTitles)) };
+};
+const pick = (x: Pick<Concept, 'title' | 'synopsis' | 'idea'>) => ({ synopsis: x.synopsis, idea: x.idea });
+export const recastDraft = (s: GameState, c: Concept): Concept => {
+  const next = { ...c, ...newFaces(s, rngFor(s, 'names'), c), own: c.own.filter((k) => k !== 'characters') };
+  return { ...next, title: followLead(c, c.characters, next.characters) };
+};
+export const repremiseDraft = (s: GameState, c: Concept): Concept => ({ ...c, own: c.own.filter((k) => k !== 'synopsis'), ...restory(rngFor(s, 'names'), c, s.usedTitles, true) });
+export const editDraftCast = (c: Concept, characters: Character[], relations: Concept['relations']): Concept => ({ ...c, characters, relations, own: claim(c.own, ['characters']), title: followLead(c, c.characters, characters), synopsis: relink(c.synopsis, c.characters, characters) });
+/** A project seen as a concept, so both follow the same rules. */
+const told = (f: Film) => ({ ...f, idea: f.idea ? { idea: f.idea.idea, place: f.idea.place } : null, own: f.idea?.own ?? ['title', 'synopsis'] });
+function retell(s: GameState, f: Film, x: Pick<Concept, 'title' | 'synopsis' | 'idea'>, own: string[]): void {
+  f.title = x.title;
+  s.usedTitles[x.title] = 1;
+  f.synopsis = x.synopsis;
+  f.idea = x.idea ? { idea: x.idea.idea, place: x.idea.place, own } : null;
+}
 
 /** `total`: the exact production budget. Left out, the film gets what its story calls for. */
 export function createProject(s: GameState, c: Concept, total?: number, preset: BudgetPreset = 'balanced'): Result<Film> {
@@ -73,6 +102,7 @@ export function createProject(s: GameState, c: Concept, total?: number, preset: 
   if (c.characters[0]) f.art = c.characters[0].id;
   applyBudget(f, allocate(total ?? usualBudget(s, f), f, preset));
   recalcPlan(s, f);
+  if (s.settings.guide.on && s.settings.guide.filmId === null) s.settings.guide.filmId = f.id;
   return ok(f);
 }
 export type ProjectPatch = Partial<Pick<Film, 'title' | 'synopsis' | 'genre' | 'genre2' | 'theme' | 'theme2' | 'tone' | 'structure' | 'runtime' | 'rating' | 'format' | 'scope'>>;
@@ -82,8 +112,11 @@ export function editProject(s: GameState, id: number, patch: ProjectPatch): Resu
   if (!['concept', 'writing', 'packaging'].includes(f.stage)) return no('The film is already in production.');
   if (f.stage !== 'concept' && SHAPE.some((k) => k in patch && patch[k] !== f[k])) return no('The screenplay is written around these choices now.');
   if (patch.title !== undefined && !patch.title.trim()) return no('Give the film a title.');
+  const before = told({ ...f });
   Object.assign(f, patch);
   if (patch.synopsis !== undefined) f.synopsis = linkNames(patch.synopsis, f.characters);
+  if (f.idea) f.idea.own = claim(f.idea.own, Object.keys(patch));
+  if (f.stage === 'concept' && f.idea) retell(s, f, followShape(rngFor(s, 'names'), before, told(f), s.usedTitles), f.idea.own);
   if (f.genre2 === f.genre) f.genre2 = null;
   if (f.theme2 === f.theme) f.theme2 = null;
   // The approved budget stays exactly as entered. The film page says when it no longer suits the story.
@@ -95,21 +128,27 @@ export function restructure(s: GameState, id: number, structure: string): Result
   const f = mine(s, id);
   if (f.stage !== 'concept') return no('The screenplay is written around this structure now.');
   if (!STRUCTURES[structure] || isDocStructure(structure) !== (f.genre === 'documentary')) return no('That structure does not suit this kind of film.');
+  const before = told({ ...f });
   Object.assign(f, reshape(s, rngFor(s, 'names'), f, structure));
+  f.title = followLead(before, before.characters, f.characters);
+  if (f.idea) f.synopsis = followShape(rngFor(s, 'names'), before, told(f), s.usedTitles).synopsis;
   return editProject(s, id, {});
 }
 /** New people in the same parts. The premise follows them. */
 export function recastStory(s: GameState, id: number): Result {
   const f = mine(s, id);
   if (f.stage !== 'concept') return no('The screenplay is written around these characters now.');
+  const before = told({ ...f });
   Object.assign(f, newFaces(s, rngFor(s, 'names'), f));
+  f.title = followLead(before, before.characters, f.characters);
   return fine;
 }
 /** A new premise about the same people. */
 export function rewritePremise(s: GameState, id: number): Result {
   const f = mine(s, id);
   if (f.stage !== 'concept') return no('The screenplay is written around this premise now.');
-  f.synopsis = newPremise(rngFor(s, 'names'), f);
+  const x = told(f);
+  retell(s, f, restory(rngFor(s, 'names'), x, s.usedTitles, true), x.own.filter((k) => k !== 'synopsis'));
   return fine;
 }
 export function addCharacter(s: GameState, id: number): Result<Character> {
@@ -129,7 +168,9 @@ export function editCharacter(s: GameState, id: number, characterId: number, pat
   if (c.actorId !== null && (patch.gender || patch.ageMin || patch.ageMax)) return no('This role is already cast.');
   if (patch.archetype && !(patch.archetype in ARCHETYPES)) return no('Unknown role type.');
   if (patch.importance && patch.importance !== 'lead' && c.importance === 'lead' && f.characters.filter((x) => x.importance === 'lead').length === 1) return no('The film needs at least one lead.');
+  const lead = f.characters.map((x) => ({ ...x }));
   Object.assign(c, patch);
+  if (f.stage === 'concept' && patch.name) f.title = followLead(told(f), lead, f.characters);
   if (c.ageMin > c.ageMax) [c.ageMin, c.ageMax] = [c.ageMax, c.ageMin];
   return fine;
 }

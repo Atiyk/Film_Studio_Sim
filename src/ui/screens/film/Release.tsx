@@ -50,7 +50,7 @@ function Planning({ f }: { f: Film }) {
     <div className="stack s28">
       <div className="stack s8">
         <Check label="Let my team arrange the release" note="They take the strongest deal or book it themselves, set the date and run the campaign." checked={f.delegate.release} onChange={(release) => act((g) => setDelegation(g, f.id, { release }))} />
-        {f.delegate.release && <div style={{ maxWidth: 420 }}><Select label="What they aim for" value={f.releaseStyle} onChange={(style: ReleaseStyle) => act((g) => setDelegation(g, f.id, {}, { style }))} options={(Object.keys(STYLES) as ReleaseStyle[]).map((k) => ({ id: k, label: STYLES[k].label }))} hint={STYLES[f.releaseStyle].note} /></div>}
+        {f.delegate.release && <div style={{ maxWidth: 420 }}><Select label="What they aim for" value={f.releaseStyle} onChange={(style: ReleaseStyle) => act((g) => setDelegation(g, f.id, {}, { style }))} options={(Object.keys(STYLES) as ReleaseStyle[]).map((k) => ({ id: k, label: STYLES[k].label }))} hint={STYLES[f.releaseStyle].note} /><MoneyInput label="Most to spend on advertising" value={f.brief.budget ?? 0} min={0} max={200e6} onChange={(x) => act((g) => setDelegation(g, f.id, {}, { brief: { ...f.brief, budget: x > 0 ? x : null } }))} hint={f.brief.budget === null ? 'At $0 they decide.' : 'They never spend more than this.'} /><p className="small dim">They ask before selling a film to digital.</p></div>}
       </div>
       {f.deals.length > 0 && <Deals f={f} />}
       {own.length > 0 && (

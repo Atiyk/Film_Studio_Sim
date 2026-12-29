@@ -9,6 +9,7 @@ import { canFound, MODE_LABEL } from '../../engine/systems/franchise';
 import { itemOf, STATUS_LABEL, statusOf } from '../../engine/systems/roadmap';
 import type { Film } from '../../engine/types';
 import { Back } from '../components/Back';
+import { Guide } from '../components/Guide';
 import { Icon } from '../components/Icon';
 import { Portrait } from '../components/Portrait';
 import { Poster } from '../components/Poster';
@@ -72,6 +73,7 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
           </div>
         </div>
       )}
+      {mine && <Guide compact film={f} />}
       <SubTabs label="Film" value={at} tabs={tabs} onChange={(t) => swap('film', f.id, t)} />
       {at === 'overview' && <Overview f={f} />}
       {at === 'script' && <ScriptTab f={f} />}

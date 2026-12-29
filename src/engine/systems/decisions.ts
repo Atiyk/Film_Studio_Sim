@@ -5,6 +5,7 @@ import type { ExhibitionOffer, Film, GameState } from '../types';
 import { BAL } from '../config/balance';
 import { bookingLeverage, extendRun, screensOpen } from './distribution';
 import { endPact, pactTerms, signPact } from './agreements';
+import { goDigital } from './ai';
 import { absorb } from './budget';
 import { answerCampaign } from './buzz';
 import { answerTalent } from './events';
@@ -24,6 +25,11 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
   switch (d.kind) {
     case 'conflict':
       return resolveConflict(s, f!, d.data.talentId!, choice);
+    case 'digital':
+      if (f!.stage !== 'finished') return;
+      if (choice === 'sell') goDigital(s, f!, d.data.unwanted ? 'unwanted' : 'paid');
+      else f!.delegate.release = false;
+      return;
     case 'onset':
       if (f!.stage === 'shooting') applyDispute(s, f!, d.data.a!, d.data.b!, choice);
       return;

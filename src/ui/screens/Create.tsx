@@ -1,20 +1,22 @@
 import { useState } from 'react';
-import { createFromChapter, createProject, draftChapter, draftConcept, draftFranchiseFilm, editDraftCast, MAX_BUDGET, recastDraft, repremiseDraft, reshapeDraft } from '../../engine/commands';
+import { createFromChapter, createProject, draftChapter, draftConcept, draftFranchiseFilm, editDraft, editDraftCast, MAX_BUDGET, recastDraft, redraftConcept, repremiseDraft, reshapeDraft } from '../../engine/commands';
 import { GENRES, GENRE_DEFS, type Genre } from '../../engine/config/genres';
 import { CONTENT_RATINGS, type ContentRating, type Format, isDocStructure, type Scope, SCOPE_DEFS, SCOPES, STRUCTURE_IDS, STRUCTURES, type Tone, TONE_DEFS, TONES } from '../../engine/config/story';
 import { GENRE_THEMES, THEME_DEFS, THEMES } from '../../engine/config/themes';
 import { player } from '../../engine/core';
 import type { Concept, ConceptPrefs } from '../../engine/gen/concept';
 import { linkNames, synopsisText } from '../../engine/gen/synopsis';
-import { intel, underserved } from '../../engine/insight/market';
+import { scan } from '../../engine/insight/intel';
+import { FILM_PRESETS } from '../../engine/config/presets';
 import { budgetNote, shapeNotes } from '../../engine/insight/script';
 import { allocate, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, MIN_BUDGET, PRESETS, usualBudget } from '../../engine/systems/budget';
 import type { FranchiseMode } from '../../engine/types';
 import { Back } from '../components/Back';
-import { DemandTag, MarketBrief } from '../components/MarketBrief';
+import { Guide, guided } from '../components/Guide';
+import { MarketBrief, Reading } from '../components/MarketBrief';
 import { Poster } from '../components/Poster';
 import { Button, KV, MoneyInput, Note, Section, Segmented, Select, Slider, Text } from '../components/ui';
-import { plural, usd, inText } from '../format';
+import { usd, inText } from '../format';
 import { go } from '../router';
 import { act, useGame } from '../store';
 import { CastEditor } from './film/Script';
@@ -44,31 +46,45 @@ function Brief({ start, onDraft }: { start: { genre: Genre; theme: string } | nu
   const [genre, setGenre] = useState<Genre | null>(start?.genre ?? null);
   const [theme, setTheme] = useState(start?.theme ?? '');
   const [scope, setScope] = useState<Scope>(player(s).cash < 25e6 ? 'contained' : 'moderate');
+  const [preset, setPreset] = useState<string | null>(null);
+  const [shape, setShape] = useState<ConceptPrefs>({});
   const draft = (own: boolean) => {
-    const prefs: ConceptPrefs = { scope, source: own ? 'original' : 'generated', ...(genre ? { genre } : {}), ...(theme ? { theme } : {}) };
-    const c = draftConcept(s, prefs);
-    onDraft(own ? { ...c, title: '', synopsis: '' } : c);
+    const c = draftConcept(s, { ...shape, scope, source: own ? 'original' : 'generated', ...(genre ? { genre } : {}), ...(theme ? { theme } : {}) });
+    onDraft(own ? { ...c, title: '', synopsis: '', idea: null, own: [...c.own, 'title', 'synopsis'] } : c);
   };
-  const gaps = underserved(s, 4);
+  const choose = (id: string) => {
+    if (preset === id) { setPreset(null); setShape({}); return; }
+    const all = FILM_PRESETS.find((p) => p.id === id)!.pick;
+    // Which version of the preset comes up is fixed for the week, so nothing is rolled by looking.
+    const { genre: g, theme: t, scope: z, ...rest } = all[s.week % all.length]!;
+    setPreset(id); setShape(rest); setGenre(g!); setTheme(t!); setScope(z!);
+  };
+  const own = (f: () => void) => { setPreset(null); setShape({}); f(); };
+  const gaps = scan(s, 'open', 0, 4).filter((x) => x.genre);
   return (
     <>
       <Back to="projects" title="New film" />
+      {!guided(s) && <Guide compact />}
       <div className="stack s28" style={{ maxWidth: 760 }}>
+        <Section title="Start from something familiar">
+          <div className="chips" role="group" aria-label="Kind of film">{FILM_PRESETS.map((p) => <button key={p.id} type="button" className="chip" aria-pressed={p.id === preset} onClick={() => choose(p.id)}>{p.label}</button>)}</div>
+          {preset && <p className="small dim" style={{ marginTop: 8 }}>{FILM_PRESETS.find((p) => p.id === preset)!.note}</p>}
+        </Section>
         <Section title="Genre">
-          <div className="chips" role="group" aria-label="Genre">{GENRES.map((g) => <button key={g} type="button" className="chip" aria-pressed={g === genre} onClick={() => setGenre(g === genre ? null : g)}>{GENRE_DEFS[g].label}</button>)}</div>
+          <div className="chips" role="group" aria-label="Genre">{GENRES.map((g) => <button key={g} type="button" className="chip" aria-pressed={g === genre} onClick={() => own(() => setGenre(g === genre ? null : g))}>{GENRE_DEFS[g].label}</button>)}</div>
         </Section>
         <div className="fields wide">
-          <Select label="Theme" value={theme} onChange={setTheme} options={[{ id: '', label: 'Surprise me' }, ...(genre ? themeOptions(genre) : [...THEMES].map((t) => ({ id: t.id as string, label: t.label })).sort((a, b) => a.label.localeCompare(b.label)))]} />
+          <Select label="Theme" value={theme} onChange={(t) => own(() => setTheme(t))} options={[{ id: '', label: 'Surprise me' }, ...(genre ? themeOptions(genre) : [...THEMES].map((t) => ({ id: t.id as string, label: t.label })).sort((a, b) => a.label.localeCompare(b.label)))]} />
           <div className="field"><span className="flabel">Scale</span><Segmented label="Scale" value={scope} onChange={setScope} options={SCOPES.map((x) => ({ id: x, label: SCOPE_DEFS[x].label }))} /></div>
         </div>
         {genre && theme ? (
           <Section title={`The market for ${inText(THEME_DEFS[theme]!.label)} ${GENRE_DEFS[genre].label.toLowerCase()}`} action={<a className="link small" href={`#/industry/market/${genre}-${theme}`}>Full research</a>}><div className="panel pad"><MarketBrief genre={genre} theme={theme} /></div></Section>
         ) : (
-          <Section title="Wanted, and rarely made" action={<a className="link small" href="#/industry/market">Market research</a>}>
+          <Section title="Room in the market" action={<a className="link small" href="#/industry/market">Market research</a>}>
             <div className="panel rows">
-              {gaps.map((o) => <button key={o.genre + o.theme} type="button" className="item" onClick={() => { setGenre(o.genre); setTheme(o.theme); }}><span className="grow"><span className="strong" style={{ display: 'block' }}>{GENRE_DEFS[o.genre].label}, {inText(THEME_DEFS[o.theme]!.label)}</span><span className="small dim">{o.rivals ? `${plural(o.rivals, 'rival film')} on the way` : 'Nobody has announced one'}</span></span><span className="num strong">{Math.round(o.index)}</span></button>)}
+              {gaps.map((o) => <button key={`${o.genre}${o.theme}`} type="button" className="item" onClick={() => own(() => { setGenre(o.genre); if (o.theme) setTheme(o.theme); })}><span className="grow strong">{GENRE_DEFS[o.genre!].label}{o.theme ? `, ${inText(THEME_DEFS[o.theme]!.label)}` : ''}</span><Reading of="outlook" value={o.outlook} /></button>)}
+              {!gaps.length && <p className="pad dim">Nothing stands out right now.</p>}
             </div>
-            <p className="small dim" style={{ marginTop: 8 }}>Demand index. An average film is 100.</p>
           </Section>
         )}
         <p className="small dim">{scope === 'contained' ? 'A contained film can be made well for $1M to $3M.' : scope === 'moderate' ? 'A moderate film usually needs $10M to $30M.' : 'An epic needs $70M or more, and a wide release to match.'}</p>
@@ -85,13 +101,14 @@ function Editor({ c, chapter, onChange, onReset }: { c: Concept; chapter: number
   const { s } = useGame();
   const [typed, setTyped] = useState<number | null>(null);
   const [preset, setPreset] = useState<BudgetPreset>('balanced');
-  const set = (p: Partial<Concept>) => onChange({ ...c, ...p });
+  const set = (p: Partial<Concept>) => onChange(editDraft(s, c, p));
   const series = !!c.franchiseId;
   const usual = usualBudget(s, c);
   const total = typed ?? usual;
   const parts = allocate(total, c, preset);
   const cash = player(s).cash;
-  const again = () => onChange(draftConcept(s, { scope: c.scope, genre: c.genre, theme: c.theme, source: 'generated' }));
+  const again = () => onChange(redraftConcept(s, c));
+  const kept = [c.own.includes('title') && c.title && 'title', c.own.includes('synopsis') && c.synopsis && 'premise', c.own.includes('characters') && 'characters'].filter(Boolean).join(', ');
   const create = () => {
     const r = act((g) => (chapter !== null ? createFromChapter(g, chapter, c, total, preset) : createProject(g, c, total, preset)), 'Added to your slate.');
     if (r) go('film', r.value.id, 'script');
@@ -105,10 +122,11 @@ function Editor({ c, chapter, onChange, onReset }: { c: Concept; chapter: number
             <Text label="Title" value={c.title} maxLength={60} placeholder="Untitled" onChange={(title) => set({ title })} />
             <Text label="Premise" area value={synopsisText(c.synopsis, c.characters)} maxLength={600} placeholder="Who wants what, and what stands in the way?" onChange={(text) => set({ synopsis: linkNames(text, c.characters) })} hint="Names stay in step with the characters below." />
             <div className="actions">
-              <Button small icon="dice" onClick={() => onChange(repremiseDraft(s, c))}>New premise</Button>
+              <Button small icon="dice" onClick={() => onChange(repremiseDraft(s, c))}>{c.own.includes('title') || series ? 'New premise' : 'New title and premise'}</Button>
               {!series && <Button small icon="talent" onClick={() => onChange(recastDraft(s, c))}>New characters</Button>}
               {!series && <Button small icon="swap" onClick={again}>New concept</Button>}
             </div>
+            {!series && <p className="small dim">A new concept keeps every choice you have made{kept ? `, including your ${kept}` : ''}.</p>}
           </div>
           <Section title="The film"><Shape c={c} set={set} restructure={(x) => onChange(reshapeDraft(s, c, x))} locked={series} /></Section>
           <Section title="Characters"><CastEditor characters={c.characters} relations={c.relations} doc={c.genre === 'documentary'} onChange={(characters, relations) => onChange(editDraftCast(c, characters, relations))} /></Section>
@@ -123,7 +141,7 @@ function Editor({ c, chapter, onChange, onReset }: { c: Concept; chapter: number
               {total > cash && <Note tone="warn">That is more than the {usd(cash)} you have. Investors can cover part of it once there is a script.</Note>}
             </div>
           </Section>
-          <Section title="The market" action={<DemandTag index={intel(s, c.genre, c.theme).index} />}><div className="panel pad"><MarketBrief genre={c.genre} theme={c.theme} /></div></Section>
+          <Section title="The market"><div className="panel pad"><MarketBrief genre={c.genre} theme={c.theme} /></div></Section>
           <Section title="The idea"><div className="row top" style={{ gap: 16 }}><Poster f={{ id: c.characters[0]?.id ?? 1, title: c.title || 'Untitled', genre: c.genre, theme: c.theme }} width={96} /><div className="grow"><Notes list={shapeNotes(c)} /></div></div></Section>
           <div className="stack s8">
             <Button kind="primary" full onClick={create}>Add to the slate</Button>

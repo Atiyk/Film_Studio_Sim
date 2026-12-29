@@ -6,6 +6,7 @@ import { Button, Check, Confirm, Empty, KV, Section, Segmented, Text } from '../
 import { act, closeGame, exportGame, getTheme, listSaves, manualSave, setTheme, toast, useApp, useGame } from '../store';
 import { DIFFICULTY, ImportButton, SaveList } from './Start';
 import { yearAt } from '../format';
+import { Delegation } from './studio/Delegation';
 import { TITLE } from '../title';
 
 export function SettingsScreen() {
@@ -39,9 +40,10 @@ export function SettingsScreen() {
           <Section title="Play">
             <div className="panel pad">
               <Check label="Autosave" note="Every four weeks, after anything important, and when you leave." checked={s.settings.autosave} onChange={(v) => act((g) => setSettings(g, { autosave: v }))} />
-              <Check label="Let producers settle problems on set" note="Disputes, injuries, overruns and test screenings are handled for you. You can also set this film by film." checked={s.settings.autoEvents} onChange={(v) => act((g) => setSettings(g, { autoEvents: v }))} />
+              <Check label="Show the first-film guide" note="Steps and advice for one film, on the Studio page and on that film." checked={s.settings.guide.on} onChange={(on) => act((g) => setSettings(g, { guide: { ...g.settings.guide, on } }))} />
             </div>
           </Section>
+          <Section title="Delegation"><Delegation /></Section>
           <Section title="This world"><div className="panel pad"><KV items={[['Difficulty', DIFFICULTY[s.difficulty].label], ['Your studio opened', yearAt(s, s.playerStart)], ['Game', TITLE]]} /></div></Section>
           <div><Button onClick={() => setLeave(true)}>Leave this game</Button></div>
         </div>
