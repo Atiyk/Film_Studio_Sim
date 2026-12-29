@@ -70,7 +70,7 @@ export function forecast(s: GameState, f: Film, week: number, opts: { awareness?
     const full = crowded(wants * s.market.hindsight);
     // Without a booking, assume about as many screens as a good week would fill. Circuits plan for the week they hope for, because an
     // empty seat costs them less than a queue sent home.
-    const ideal = Math.min(REGIONS[r]!.screens * BAL.exhibition.maxShare, crowded(wants) / 7 / BAL.exhibition.targetTickets);
+    const ideal = Math.min(REGIONS[r]!.screens * BAL.exhibition.maxShare, crowded(wants) / 7 / BAL.exhibition.openingTickets);
     const start = Math.min(opts.screens ? opts.screens[r]! : ideal, formatCap(f, r));
     const seats = start * 7 * BAL.exhibition.maxTicketsPerDay * 0.8;
     const o = Math.min(full * screenAccess(start, r), f.releaseType === 'wide' ? Infinity : seats);
@@ -200,7 +200,7 @@ export function allocateScreens(s: GameState, running: Film[]): void {
         const growth = (hot ? (f.reception!.audience >= E.growth.lovedFrom ? E.growth.loved : E.growth.full) : E.growth.base)[plan];
         const ideal = Math.min((daily / E.targetTickets) * share * circuitTaste(s, f, c), Math.max(12, rel.chainScreens[c]! * growth));
         extra = Math.max(0, Math.min(cap, ideal) - base);
-      } else if (f.releaseType === 'wide') extra = Math.min(cap - base, base * E.opening);
+      }
       want.push(extra);
       owed.push(base);
       owedTotal += base;

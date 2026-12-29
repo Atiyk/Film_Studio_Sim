@@ -165,13 +165,13 @@ export const BAL = {
     maxShare: 0.42,
     /** How far a playing film may spread into screens nobody else wants. */
     spread: 2.2,
-    /** Extra screens a circuit would like to give a wide opening beyond its contract, if they are free. */
-    opening: 0.12,
     /** Share of its screens a circuit never promises to films that have yet to open, so films already playing can stay. */
     holdover: 0.05,
     guaranteeFloor: 0.55,
     /** A circuit wants to clear this many tickets per screen per day before giving a film more room. */
     targetTickets: 105,
+    /** The same for an opening, booked before anyone knows. Circuits order a little generously, because a queue sent home does not come back. */
+    openingTickets: 86,
     dropTickets: 17,
     /**
      * Most a film's screens may multiply in a week. `base`: by release plan, ordinary weeks. `full`: when its seats are full. `loved`: when
