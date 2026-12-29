@@ -5,7 +5,7 @@ import type { AwardShow, Film, GameState } from '../types';
 export interface Honour { show: AwardShow; year: number; category: string; won: boolean; film: Film; talentId: number | null; /** Something to add about a win: a first, or how many times before. */ mark: string | null }
 /** Every nomination a set of films or one person has earned, newest first, from the films' own credits. Nothing is counted twice. */
 export function honoursOf(s: GameState, who: { talentId: number } | { studioId: number } | { filmId: number }): Honour[] {
-  const films = 'filmId' in who ? [s.films[who.filmId]!] : 'talentId' in who ? (s.talent[who.talentId]?.films ?? []).flatMap((id) => (s.films[id] ? [s.films[id]!] : [])) : Object.values(s.films).filter((f) => f.studioId === who.studioId);
+  const films = 'filmId' in who ? [s.films[who.filmId]!] : 'talentId' in who ? Object.values(s.films).filter((f) => f.awards.some((a) => a.talentId === who.talentId)) : Object.values(s.films).filter((f) => f.studioId === who.studioId);
   const list = films.flatMap((f) => f.awards.filter((a) => !('talentId' in who) || a.talentId === who.talentId).map((a) => ({ show: a.show, year: a.year, category: a.category, won: a.won, film: f, talentId: a.talentId, mark: null as string | null })));
   // The Meridians are given out before the Laurels of the same year.
   const order = (h: { year: number; show: AwardShow }) => h.year * 2 + (h.show === 'laurel' ? 1 : 0);

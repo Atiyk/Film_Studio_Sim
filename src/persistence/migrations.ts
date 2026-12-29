@@ -218,6 +218,12 @@ const STEPS: Record<number, (s: Raw) => void> = {
         f.release.joined ??= {};
         f.release.swell ??= [0, 0, 0, 0, 0, 0];
       }
+      // Films that were already finished when a game began were missing from their makers' lists.
+      if (!['finished', 'scheduled', 'released', 'library'].includes(f.stage)) continue;
+      for (const id of [...f.characters.map((c: Any) => c.actorId), f.directorId, f.script.writerId]) {
+        const t = id === null ? null : (s.talent as Record<string, Any>)[id];
+        if (t && !t.films.includes(f.id)) t.films.unshift(f.id);
+      }
     }
   },
 };

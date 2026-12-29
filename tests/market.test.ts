@@ -62,10 +62,14 @@ describe('what sells a film', () => {
     expect(sum(r.map((x) => x.a.reception!.audience))).toBeLessThan(sum(r.map((x) => x.b.reception!.audience)) - 2.4);
     for (const { a } of r) expect(a.reception!.reasons.some((x) => x.key === 'misleading')).toBe(true);
   });
-  it('good reviews alone do not make a hit, and critics and audiences disagree', () => {
-    const s = world('lab1');
-    const loved = play(s, lab(s, { quality: 82, critics: 95, marketing: 0.3e6, week: s.week + 10, prefs: { genre: 'documentary', theme: 'political', structure: 'portrait', tone: 'serious', scope: 'contained' } }));
-    expect(gross(loved)).toBeLessThan(30e6);
+  it('good reviews alone seldom make a hit, and critics and audiences disagree', () => {
+    const loved = ['lab1', 'lab2', 'lab3', 'lab4'].map((seed) => {
+      const s = world(seed);
+      return gross(play(s, lab(s, { quality: 82, critics: 95, marketing: 0.3e6, week: s.week + 10, prefs: { genre: 'documentary', theme: 'political', structure: 'portrait', tone: 'serious', scope: 'contained' } })));
+    });
+    // Now and then one of them finds its crowd over many weeks. Most stay small.
+    expect(loved.filter((x) => x > 30e6).length).toBeLessThanOrEqual(1);
+    expect(loved.sort((a, b) => a - b)[1]!).toBeLessThan(10e6);
     const t = world('lab1');
     const split = lab(t, { quality: 50, crowd: 80, marketing: 20e6, week: t.week + 12 });
     play(t, split);

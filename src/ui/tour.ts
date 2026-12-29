@@ -1,7 +1,7 @@
 import { uncovered } from '../engine/commands';
 import type { Film, GameState } from '../engine/types';
 import { missingRoles } from '../engine/systems/production';
-import { href } from './router';
+import { href } from './href';
 
 /** One thing to learn, at the moment the first film needs it. */
 export interface Lesson {
