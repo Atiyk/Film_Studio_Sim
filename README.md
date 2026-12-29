@@ -36,6 +36,7 @@ npm run sim -- --bots --years 6 --seeds alpha   # eight automated player strateg
 npx tsx scripts/research.ts                     # how often market research is right at each level
 npx tsx scripts/effects.ts pairs 6              # what one decision is worth, the same film twice
 npx tsx scripts/effects.ts years 10             # how often events happen when the industry runs itself
+npx tsx scripts/stories.ts 5                    # the unusual runs of one world, week by week
 npm run sim -- --bots --stage mini --runs 4     # the same from a richer start: established, mini or major
 ```
 

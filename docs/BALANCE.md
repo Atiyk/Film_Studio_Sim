@@ -206,7 +206,7 @@ Prices did not change. All six cost $2.9M a year at Basic, $8.6M at Established,
 - **Small films lose money more often than before,** 58% under $5M against 48%. The long tail pays for it on average, but a careful small studio will see more quiet failures. Raising what small films earn at home is the safe change if this proves harsh.
 - **Strong films lose more often too,** 27 to 40% against 21 to 33%. Good reviews and a well-run production are not enough without a crowd.
 - **Theatres are busier,** 82 to 85% full of bookings against about 65%, because loved films stay. It is stable over 30 years, but more films meet a crowded week.
-- **Billion-dollar films are common,** about six a year against three. Published records had nine in 2019 and fewer in most years.
+- **Billion-dollar films are common,** about six a year against three. In life nine films of 2019 did it, the most of any year.
 - **Rich starts are easy.** From a mini-major or major start nearly every plan makes money, and most make a great deal.
 - **Small companies hold on, no more.** Those outside the top eight hold 5 to 6% of the market against the 9% described, but they no longer fade over thirty years.
 - **Crownlight and Atlas** stay close to their described share in the average world, and one world in 32 can be up to seven points away.

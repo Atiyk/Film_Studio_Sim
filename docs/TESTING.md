@@ -5,7 +5,7 @@
 | Command | Covers | Last result |
 | --- | --- | --- |
 | `npm run typecheck`, `npm run lint` | Strict TypeScript, ESLint | Clean |
-| `npm test` | 242 engine and save tests in 17 files, about TIME | All pass |
+| `npm test` | 242 engine and save tests in 17 files, six to eight minutes | All pass |
 | `npm run e2e -- --trace off` | 34 scenarios in the production build, each at phone (390 x 844) and desktop (1280 x 860) | All 68 pass |
 
 `npm run e2e` reuses a server already running on port 4173. If one is running, rebuild first or it will test old code.
@@ -87,16 +87,16 @@ In nine automated careers, news about a rival's date near one of the player's fi
 
 ## Size and speed
 
-One world on the development machine with other work running, so these are on the slow side.
+One world on the development machine, with the whole test suite running beside it, so these are on the slow side.
 
 | | 10 years | 20 years | 30 years |
 | --- | --- | --- | --- |
-| One week, median / slowest | 47 / 102 ms | 50 / 214 ms | 50 / 316 ms |
-| State as text | 13.4 MB | 22.8 MB | 32.0 MB |
-| Saved file | 3.1 MB | 5.3 MB | 7.3 MB |
-| Packing / opening a save | 0.6 / 0.5 s | 0.9 / 0.8 s | 1.2 / 1.0 s |
+| One week, median / slowest | 62 / 165 ms | 74 / 215 ms | 77 / 237 ms |
+| State as text | 16.3 MB | 28.7 MB | 41.0 MB |
+| Saved file | 3.8 MB | 6.6 MB | 9.4 MB |
+| Packing / opening a save | 0.6 / 0.5 s | 1.0 / 0.7 s | 1.4 / 1.1 s |
 
-In the industry runs, with four going at once, the slowest single week was 460 ms. Saves are about a fifth larger than in 0.3, because no company closes and each keeps making films. A save now waits for a pause of up to ten seconds in a long career, so it does not interrupt a click.
+Saves are about a quarter larger than in 0.4, because there are more films, longer runs and more series. Weeks had slowed to about 170 ms in year twenty while the new rules were being built. Listing each studio's films once a week, and two similar changes, brought that to about 90 ms. Forty weeks from the same 20-year career gave byte-identical results before and after. A save waits for a pause of up to ten seconds in a long career, so it does not interrupt a click.
 
 ## Not covered
 
