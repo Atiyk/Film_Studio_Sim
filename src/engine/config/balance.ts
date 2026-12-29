@@ -196,7 +196,8 @@ export const BAL = {
    * `talk`, `keep`, `reach`, `screens`, `told`: what full talk adds to word of mouth, to how long interest lasts, to who might come, to how fast circuits add
    * screens, and to how far the news travels. It stops adding anything once `everyone`, a share of a region's moviegoers, has been. `cold` and `drop`: the same for a film people dislike.
    */
-  response: { idea: 0.62, night: 0.24, shield: 0.55, loved: 6.7, sourAt: 5.9, carry: 0.2, spread: 0.62, hungry: 0.45, sell: 0.6, most: 1.7, rate: 1.15, lasts: 16, talk: 0.75, keep: 0.05, reach: 0.4, screens: 0.6, told: 1, cold: 0.6, drop: 0.16, everyone: 0.19, hard: { horror: 0.45, documentary: 0.45, thriller: 0.25, drama: 0.2 } },
+  /** `scope`: how much further than usual a small film's fate can swing once people talk. `find`: how much readier people are to pass on something they found for themselves. */
+  response: { scope: { contained: 1.55, moderate: 1.25, epic: 1 }, find: { contained: 0.4, moderate: 0.2, epic: 0 }, idea: 0.62, night: 0.24, shield: 0.55, loved: 6.7, sourAt: 5.9, carry: 0.2, spread: 0.62, hungry: 0.45, sell: 0.6, most: 1.7, rate: 1.15, lasts: 16, talk: 0.75, keep: 0.05, reach: 0.4, screens: 0.6, told: 1, cold: 0.6, drop: 0.16, everyone: 0.19, hard: { horror: 0.45, documentary: 0.45, thriller: 0.25, drama: 0.2 } },
   boxOffice: {
     /** Log-odds that someone who knows about an ordinary film wants to see it, before anything about the film counts. */
     interest: -2.76,

@@ -1,20 +1,20 @@
 # Progress
 
-Version 0.4.0. The full loop is playable, from concept to library, with no placeholder screens. [SPRINT_3.md](SPRINT_3.md) maps the last production brief to the code.
+Version 0.5.0. The full loop is playable, from concept to library, with no placeholder screens. [SPRINT_4.md](SPRINT_4.md) maps the last production brief to the code.
 
 ## Done
 
 - **World:** one shared start in Year 1, Week 1. 21 rival studios, six more distributors, about 690 people and 228 films already in the works, so that something opens in week one. No invented history.
-- **Market:** demand for 8 genres, 41 themes and their pairs, worldwide and in 6 regions, that drifts over years. Six seasonal windows. Market research in words, as good as your Marketing department.
-- **Development:** original and generated concepts, characters with roles and relationships, reader reports, revisions, scripts and rights to buy. Ten presets, and a guide for the first film.
+- **Market:** demand for 8 genres, 41 themes and their pairs, worldwide and in 6 regions, that drifts over years. Six seasonal windows. Market research as one list in words, as good as your Marketing department.
+- **Development:** original and generated concepts, characters with roles and relationships, reader reports, revisions, scripts and rights to buy. Ten presets, and a tutorial that follows the first film. Six creative directions.
 - **People:** separate skill, fame and charisma, search and shortlist, three-offer talks, three kinds of long-term agreement, careers that rise and fade, chemistry from working together. Career phases, auditions, ways to search, and rivals who bid for the same people.
-- **Production:** budgets approved to the dollar, delivery dates, overruns that are paid from the reserve or cut from the film, injuries, disputes, one recut.
-- **Release:** wide, limited and platform openings, distributors with real capacity, a film market for finished films, self-release by region, exact screen contracts, campaigns by channel and message, six campaign moments, briefs for a team, tracking and dated forecasts. Release dates advised for each film, and a notice when a rival moves close.
-- **Results:** three ratings sites, reviews with reasons, daily box office, a postmortem that ranks what helped and hurt.
-- **Long game:** series and roadmaps, series rights bought and sold, two awards shows, creative partnerships, studio reputation, own distribution arm.
+- **Production:** budgets approved to the dollar, delivery dates, overruns that are paid from the reserve or cut from the film, injuries, creative disagreements, test screenings, one recut.
+- **Release:** wide, limited and platform openings, distributors with real capacity, a film market for finished films, self-release by region, exact screen contracts, campaigns by channel and message, six campaign moments, briefs for a team, tracking and dated forecasts. Release dates advised for each film, and a notice when a rival moves close. Bids for territories after a film has opened, and four digital services with different tastes, before theatres or after.
+- **Results:** an opening weekend shown once, three ratings sites, reviews with reasons, daily box office, a postmortem that ranks what helped and hurt.
+- **Long game:** series with appetite, returning characters, side stories and new starts, roadmaps, series rights bought and sold, two awards shows, creative partnerships, studio reputation, own distribution arm.
 - **Money:** one cash page, profit and loss for each film, bank loans, investors and profit shares. No running costs until a department opens.
 - **Studio:** identity earned from released films, business ties, six departments with five levels, history, and a logo that can be changed.
-- **Industry:** news from real events, trending and anticipated films, awards predictions, a weekly recap, charts, calendar, rankings and a yearbook every year. Rivals grow and shrink with their results.
+- **Industry:** news from real events, cultural moments, trending and anticipated films, awards predictions, a weekly recap, charts, calendar, rankings and a yearbook every year. Rivals grow and shrink with their results.
 - **Library:** every film with filters, franchises and awards, and a page for every studio, person, film and franchise.
 - **Saves:** autosave, several slots, export and import, checksum, a previous copy of each slot, migrations that keep the original.
 - **Interface:** phone and desktop layouts, light and dark themes, keyboard and screen reader names on controls, offline play.
@@ -26,6 +26,6 @@ Version 0.4.0. The full loop is playable, from concept to library, with no place
 - **Small companies lose ground.** None closes, but those outside the top eight fall from 9% of the market to about 3% in thirty years.
 - **Old careers save slowly.** Packing a 20-year game takes about 0.9 s on the development machine, and longer on a phone. The game waits for a pause to do it.
 - **Browser coverage.** Tested in Chromium at phone and desktop sizes. Not tested in Safari or Firefox, or on a physical phone.
-- **Templates.** Titles and premises no longer repeat. The last line of a premise and some news still do.
+- **Templates.** Titles, premises and news are written by rules. They fit the genre and the facts, and over a long career you will notice the patterns.
 - **Portraits and posters** are drawn in code. They are consistent and original, not photographic.
 - **No physical facilities,** by the owner's decision.

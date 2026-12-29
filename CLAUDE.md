@@ -10,6 +10,7 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - `npm run e2e -- --trace off` tests `dist/`, so build first
 - `npm run world` rebuilds `src/engine/data/world.json`, the world every new game starts from. `npm run world -- --compare 6` compares starts first
 - `npx tsx scripts/research.ts` measures how often market research is right at each Marketing level
+- `npx tsx scripts/effects.ts pairs 6` measures what one decision is worth on the same film. `years 10` counts how often things happen
 - `npm run sim -- --years 10 --seeds a,b` and `npm run sim -- --bots --years 6 --seeds a` (`--difficulty hard`, `--stage established|mini|major`)
 
 ## Layout
@@ -35,6 +36,7 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - Market screens speak in words. No cost, gross, return, chance or hidden score may appear on one, and the words come from `classify()` in `insight/intel.ts`.
 - Physical facilities are out of scope: no stages, buildings, construction or rent.
 - Unknown is not zero. Screens show a new studio's reputation as unknown until there is a record, and formulas use neutral values.
+- Luck is never one roll on the final gross. What the public makes of a film lives in `systems/response.ts`, week by week, and anything known in advance belongs in `knownPull()`.
 - Theatrical money moves only in `settle()` in `systems/boxoffice.ts`. All cash goes through the ledger helpers in `core.ts`.
 - State changes in place, so `useMemo` in the UI must depend on the store version `v`.
 - State must survive JSON: no `undefined`, `NaN`, `-0`, `Date`, `Map` or class instances.

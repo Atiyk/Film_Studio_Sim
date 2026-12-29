@@ -52,8 +52,8 @@ export function carry(s: GameState, f: Film): number {
   const loved = (aud - R.loved) / 1.1;
   if (loved <= 0) return 0;
   const best = Math.max(0, ...f.characters.filter((c) => c.importance !== 'minor').map((c) => c.perf ?? 0));
-  const x = (loved - 1) * 0.85 + clamp((f.script.originality - 52) / 28, -0.8, 1.2) * 0.45 + clamp((best - 72) / 16, -1, 1) * 0.35 + hungry(s, f) * R.hungry + (f.franchiseId !== null ? -0.15 : 0) + clamp(noiseN(s.seedNum, f.id, 51), -2.2, 2.6) * R.spread;
-  return clamp(R.carry * Math.exp(x), 0.02, R.most);
+  const x = (loved - 1) * 0.85 + clamp((f.script.originality - 52) / 28, -0.8, 1.2) * 0.45 + clamp((best - 72) / 16, -1, 1) * 0.35 + hungry(s, f) * R.hungry + (f.franchiseId !== null ? -0.15 : R.find[f.scope]) + clamp(noiseN(s.seedNum, f.id, 51), -2.2, 2.6) * R.spread * R.scope[f.scope];
+  return clamp(R.carry * Math.exp(x), 0.02, R.most * R.scope[f.scope]);
 }
 
 /**
@@ -92,7 +92,7 @@ export function stepResponse(s: GameState, running: Film[]): void {
         now = was + R.rate * liked * alive * (Math.max(0, was) + spark) * (1 - was / Math.max(0.05, top * tired));
         if (alive < 0.35) now -= was * 0.18;
       }
-      rel.swell[r] = r3(clamp(now, -1, R.most));
+      rel.swell[r] = r3(clamp(now, -1, R.most * R.scope[f.scope]));
     }
     report(s, f);
   }
