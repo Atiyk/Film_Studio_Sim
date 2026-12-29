@@ -28,7 +28,7 @@ No rule looks at a film's budget band, its genre's market share or who made it. 
 - Eight automated players, each with a fixed plan, for eight years on 32 worlds. Then 16 worlds each on Easy and Hard, and 8 worlds for six years from three richer starts.
 - Automated players use the same commands as a person. They do not adapt, read the calendar badly and never ask why a film failed.
 
-Two warnings. A changed number reshuffles every world, so the same seed does not hold the same films. And the measurements were taken just before the review fixes listed in [SPRINT_3.md](SPRINT_3.md). Those correct player commands, which rivals do not use, and close ways to be paid twice, which the automated players never tried.
+One warning. A changed number reshuffles every world, so the same seed does not hold the same films. The measurements were taken just before the review fixes listed in [SPRINT_3.md](SPRINT_3.md). Eight worlds of Normal careers were then run again on the final code, and all 64 gave identical results.
 
 ## Films by cost
 
@@ -108,7 +108,54 @@ The automated players had one flaw: short of cash, they stopped making films and
 
 So the return on a film rose mostly with the economy, and the growth in cash came mostly from the repair. Some smaller economy changes landed between the two runs, so the split is approximate.
 
-<!-- STARTS -->
+### Easy and Hard
+
+Eight years, 16 worlds each. Easy starts with $15M and Hard with $5M. All 256 studios stayed open and none needed rescuing.
+
+| Plan | Easy: median cash, 0.3 | 0.4 | Return on films, 0.3 | 0.4 | Hard: median cash, 0.3 | 0.4 | Return on films, 0.3 | 0.4 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Low-budget horror | 26.5 | 58.5 | 44% | 128% | 6.7 | 12.9 | 44% | 71% |
+| Feel-good romcoms | 21.8 | 13.2 | 46% | 58% | 3.0 | 4.2 | -8% | 42% |
+| Diversified indie | 41.5 | 45.6 | 62% | 107% | 3.5 | 1.6 | 2% | -3% |
+| Prestige dramas | 11.9 | 12.8 | 8% | 64% | 6.3 | 7.9 | 32% | 58% |
+| Talent discovery | 15.1 | 26.1 | 24% | 86% | 5.9 | 1.9 | 22% | 7% |
+| Franchise builder | 32.9 | 50.9 | 42% | 120% | 4.6 | 15.3 | 24% | 97% |
+| Bigger mainstream | 6.8 | 14.1 | 0% | 43% | 2.0 | 1.4 | -36% | -6% |
+| Self-releaser | 21.2 | 37.8 | 20% | 72% | 5.3 | 1.0 | 18% | -2% |
+
+Hard pulled apart. Horror, prestige and franchises do better than in 0.3. Diversified, talent discovery, mainstream and self-release mostly end below their $5M. In four worlds followed year by year, the ones that stalled had opened a team in the first year and paid it $1.7M to $2.8M in all, up to half of the starting cash, while releasing five films or fewer. They stay open but stuck. To test that, the same 16 worlds were run with a plan that waits for two finished films before opening a Development team:
+
+| Plan on Hard | Median cash, team at once | Team after two films |
+| --- | --- | --- |
+| Low-budget horror | 12.9 | 14.2 |
+| Feel-good romcoms | 4.2 | 10.1 |
+| Diversified indie | 1.6 | 2.9 |
+| Prestige dramas | 7.9 | 9.1 |
+| Talent discovery | 1.9 | 6.0 |
+| Franchise builder | 15.3 | 9.6 |
+| Bigger mainstream | 1.4 | 1.6 |
+| Self-releaser | 1.0 | 2.1 |
+
+So hiring early is part of it: five plans then end above their start and three do not. On Hard, make films first and hire later. The other tables keep the original plan.
+ On Easy, romcoms ended with less cash although their films returned more, because they paid for teams.
+
+### Bigger starts
+
+Six years, 8 worlds each. Cash and value in $M.
+
+| Plan | Established: cash / value, 0.3 | 0.4 | Mini-major, 0.3 | 0.4 | Major, 0.3 | 0.4 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Low-budget horror | 48 / 90 | 124 / 183 | 294 / 504 | 506 / 792 | 1,243 / 1,868 | 2,169 / 3,425 |
+| Feel-good romcoms | 41 / 61 | 68 / 107 | 279 / 376 | 543 / 798 | 846 / 1,097 | 1,714 / 2,248 |
+| Diversified indie | 85 / 159 | 58 / 127 | 600 / 986 | 672 / 1,161 | 1,949 / 2,749 | 3,003 / 4,440 |
+| Prestige dramas | 38 / 52 | 26 / 43 | 182 / 278 | 361 / 529 | 622 / 870 | 1,387 / 1,962 |
+| Talent discovery | 39 / 52 | 45 / 70 | 164 / 252 | 412 / 585 | 584 / 801 | 1,350 / 1,954 |
+| Franchise builder | 58 / 84 | 186 / 356 | 453 / 903 | 501 / 908 | 1,161 / 1,997 | 2,203 / 4,166 |
+| Bigger mainstream | 49 / 101 | 73 / 140 | 210 / 339 | 283 / 502 | 626 / 1,106 | 819 / 1,409 |
+| Self-releaser | 60 / 89 | 47 / 68 | 401 / 554 | 849 / 1,095 | 1,832 / 2,305 | 4,017 / 4,978 |
+
+Major studios gain most, and return 49 to 160% on films. A large studio run by a fixed plan is now hard to lose with. Eight worlds show direction, not exact ranking.
+
 ## Market research
 
 How often each level gives the same word as the market, over six careers of three years, counting the weeks when a survey has gone old: `npx tsx scripts/research.ts 6 3`.
@@ -146,12 +193,13 @@ A new studio has $10M, so even Basic teams in everything would eat it in under f
 | Big films keep the largest upside, small ones the best return for the money | Partly. Big films keep it. Exceptional small films return most, but most films under $5M still lose money |
 | Rivals last, and failure still counts | Met. None closed in 16 runs, and weak companies shrink |
 | Screens no longer crowd out good films | Met |
-| Several viable plans | Met. No plan ends below the start in a median world. Franchises lead, and star-led mainstream films are still the riskiest |
+| Several viable plans | Met on Normal, where every plan is worth more than it started with in a median world. Not on Hard, where four of eight stall |
 | Market shares start where they were described and then move | Met at the start, within about three points |
 
 ## Still short
 
 - **The game is easier than 0.3.** Seven of eight plans now grow in at least three worlds out of four. That follows from good films doing better. If it proves too kind in play, starting cash and interest are the safe things to change.
+- **Hard has fewer ways to win.** Four of eight plans run short of money for new films, partly from hiring too early. **Big studios have it easy** at the other end.
 - **Good films still flop.** About one strong film in twelve does very badly.
 - **Small companies lose ground.** Those outside the top eight fall from 9% of the market to 4.5% after ten years and 2.7% after thirty. That is better than 3.5% and 1.4% in 0.3, but still a slow fade.
 - **Two companies gain.** Atlas ends four to six points above its described share, and Crownlight releases about 20 films a year, more than its described 13 to 19.

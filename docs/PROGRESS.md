@@ -22,7 +22,7 @@ Version 0.4.0. The full loop is playable, from concept to library, with no place
 ## Known limitations
 
 - **Good films still flop.** About 8 to 9% of strong films do very badly against a target of 3%.
-- **It may be too easy.** Automated players do clearly better than in 0.3. Starting cash and interest are the safe things to change.
+- **Difficulty is uneven.** On Normal and as a major studio, automated players do clearly better than in 0.3. On Hard, four of eight plans stall. Starting cash and interest are the safe things to change.
 - **Small companies lose ground.** None closes, but those outside the top eight fall from 9% of the market to about 3% in thirty years.
 - **Old careers save slowly.** Packing a 20-year game takes about 0.9 s on the development machine, and longer on a phone. The game waits for a pause to do it.
 - **Browser coverage.** Tested in Chromium at phone and desktop sizes. Not tested in Safari or Firefox, or on a physical phone.
