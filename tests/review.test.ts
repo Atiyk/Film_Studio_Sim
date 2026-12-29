@@ -109,17 +109,20 @@ describe('money', () => {
     expect(outlook(s).payroll - before).toBeCloseTo(extra, -2);
   });
   it('an advertising limit shapes the plan of your own releasing team', () => {
-    const s = world('review', 0);
-    setLevel(s, 'distribution', 3);
-    const f = lab(s, { marketing: 5e6, week: s.week + 20, quality: 70 });
-    Object.assign(f, { stage: 'finished', deals: [], release: null, campaign: null, releaseType: 'wide' });
-    f.brief.budget = 300e3;
-    const how = autoRelease(s, player(s), f, rngFor(s, 'ai'));
-    expect(how).not.toBe('digital');
-    if (how === 'dated') {
-      expect(f.campaign!.budget).toBeLessThan(300e3 + 1);
-      expect(f.releaseType).not.toBe('wide');
-    }
+    const plan = (budget: number | null) => {
+      const s = world('review', 0);
+      setLevel(s, 'distribution', 3);
+      const f = lab(s, { marketing: 5e6, week: s.week + 20, quality: 74, prefs: { genre: 'horror', theme: 'supernatural' } });
+      Object.assign(f, { stage: 'finished', deals: [], release: null, campaign: null, releaseType: 'wide' });
+      f.brief.budget = budget;
+      return { how: autoRelease(s, player(s), f, rngFor(s, 'ai')), f };
+    };
+    const free = plan(null);
+    const tight = plan(300e3);
+    // The money to build a platform run is not there, so the team opens it another way.
+    expect([free.how, free.f.releaseType]).toEqual(['dated', 'platform']);
+    expect([tight.how, tight.f.releaseType]).toEqual(['dated', 'limited']);
+    expect(tight.f.campaign!.budget).toBeLessThan(300e3 + 1);
   });
 });
 
