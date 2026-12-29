@@ -8,14 +8,15 @@ async function pickDate(g: Game, opener: string | RegExp, n: number) {
   const weeks = g.dialog.locator('button.item');
   await weeks.nth(n + 2).click();
   await expect(g.dialog).toContainText('Theatre attendance');
-  await expect(g.dialog).toContainText('First week, worldwide');
+  // Advice is in words. Nobody can say what a week will take.
+  expect(await g.dialog.innerText()).not.toMatch(/\$\d/);
   await weeks.nth(n).click();
   await g.fits();
   await g.dialog.getByRole('button', { name: /^(Open |Keep this date)/ }).click();
   await expect(g.page.getByRole('dialog')).toHaveCount(0);
 }
-/** A film whose run is over belongs to the library, which phones keep under More. */
-const finished = (g: Game) => async () => (await g.text()).includes('Studio net so far') || (!(await g.text()).includes('of 10') && (await g.page.locator('nav [aria-current=page]').filter({ visible: true, hasText: /Library|More/ }).count()) > 0);
+/** A film whose run is over belongs to the library. */
+const finished = (g: Game) => async () => (!(await g.text()).includes('of 10') && (await g.page.locator('nav [aria-current=page]').filter({ visible: true, hasText: 'Library' }).count()) > 0);
 
 test('A: a first romantic comedy, from a blank page to the analysis, saved and reopened', async ({ page }) => {
   const g = new Game(page);
@@ -25,7 +26,7 @@ test('A: a first romantic comedy, from a blank page to the analysis, saved and r
     await g.open('new');
     await g.button('Comedy').click();
     await page.getByLabel('Theme', { exact: true }).selectOption({ label: 'Romance' });
-    await expect(g.main).toContainText('Demand index');
+    await expect(g.main).toContainText('Competition');
     await g.button('Generate a concept').click();
     await page.getByLabel('Title', { exact: true }).fill('Second Hand Hearts');
     await g.main.locator('button.item').first().click();
@@ -115,8 +116,8 @@ test('A: a first romantic comedy, from a blank page to the analysis, saved and r
     await g.tab('Analysis');
     for (const x of ['Against the forecast', 'Why it did what it did', 'Screenplay', 'Direction', 'Pacing']) await expect(g.main).toContainText(x);
     await g.fits();
-    await g.tab('Money');
-    await expect(g.main).toContainText('Studio net so far');
+    await g.tab('Profit and loss');
+    await expect(g.main).toContainText('Costs paid by the studio');
     await g.fits();
   });
   await test.step('the people involved remember it', async () => {
@@ -137,12 +138,12 @@ test('A: a first romantic comedy, from a blank page to the analysis, saved and r
     await page.getByLabel('Name this save').fill('After the first film');
     await g.button('Save game').click();
     await expect(g.main).toContainText('After the first film');
-    await g.open('finances');
-    const cash = await g.main.locator('dl, .facts').first().innerText();
+    await g.open('studio/cash');
+    const cash = await g.main.innerText();
     await page.reload();
     await g.button('Continue Low Tide Pictures').click();
-    await g.open('finances');
-    expect(await g.main.locator('dl, .facts').first().innerText()).toBe(cash);
+    await g.open('studio/cash');
+    expect(await g.main.innerText()).toBe(cash);
     await g.open('library/mine');
     await expect(g.main).toContainText('Second Hand Hearts');
     await g.button('Next week').first().click();
@@ -212,8 +213,8 @@ test('B: a self-released film: exact campaign, compared dates, bargained theatre
     await g.tab('Overview');
     await g.until('the end of the run', finished(g), 60, (x) => (/wants? (more|to keep)/.test(x) ? 'Accept' : undefined));
     await g.open(`film/${f.id}/money`);
-    await expect(g.main).toContainText('Studio net so far');
-    await g.open('finances');
+    await expect(g.main).toContainText('Costs paid by the studio');
+    await g.open('studio/cash');
     await expect(g.main).toContainText('Theatrical receipts');
     await g.fits();
   });
@@ -301,7 +302,7 @@ test('D: scout, shortlist, compare, and sign someone for the long term', async (
   await expect(g.main).toContainText('agreement with you');
   await g.open('talent/agreements');
   await expect(g.main).toContainText(unknown.name);
-  await g.open('finances/cash');
+  await g.open('studio/cash');
   await expect(g.main).toContainText(`Agreement with ${unknown.name}`);
   expect(g.errors).toEqual([]);
 });
@@ -326,7 +327,7 @@ test('E: the industry moves on: fast-forward, awards, records, rivals and changi
   expect(await when.innerText()).not.toBe(before);
   await g.open('library/awards');
   await expect(g.main).toContainText('Best Picture');
-  await g.open('library/rankings');
+  await g.open('industry/rankings');
   await expect(g.main).toContainText('Year 1');
   await g.open('industry/boxoffice/share');
   await expect(g.main).toContainText('Crownlight');
@@ -375,7 +376,7 @@ test('second route: delegated casting, a negotiated distribution deal, and a ful
     const pick = g.button('Pick a date');
     if (await pick.count()) {
       await pick.click();
-      await g.dialog.locator('button.item').filter({ hasText: 'Strong' }).first().click();
+      await g.dialog.locator('button.item').filter({ hasText: /Recommended|Favorable/ }).first().click();
       await g.dialog.getByRole('button', { name: /^Open / }).click();
       await g.button('Confirm the release').click();
     }
@@ -384,7 +385,8 @@ test('second route: delegated casting, a negotiated distribution deal, and a ful
   await g.until('an opening', async () => / opened /.test(await g.text()), 90);
   await g.tab('Box office');
   await g.until('several weeks in theatres', async () => (await g.main.getByRole('region', { name: 'Weekly results' }).locator('tbody tr').count()) >= 3, 8);
-  await g.tab('Money');
+  await g.tab('Profit and loss');
+  await g.button('Show detail').click();
   await expect(g.main).toContainText('Kept by theatres');
   await g.fits();
   expect(g.errors).toEqual([]);

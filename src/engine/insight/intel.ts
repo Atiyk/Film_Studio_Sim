@@ -140,7 +140,7 @@ export function assessment(s: GameState, r: Read): string {
 
 export type Lens = 'open' | 'growing' | 'strong' | 'crowded' | 'regional';
 export const LENSES: Record<Lens, { label: string; note: string }> = {
-  open: { label: 'Openings', note: 'People want these and few are on the way.' },
+  open: { label: 'Openings', note: 'People want these and there is still room for one more.' },
   growing: { label: 'Growing', note: 'Interest is building.' },
   strong: { label: 'Popular', note: 'Wanted now, whoever else is making them.' },
   crowded: { label: 'Crowded', note: 'Many alike, or many lately. Wait, or make something different.' },

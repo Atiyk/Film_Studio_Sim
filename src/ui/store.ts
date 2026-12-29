@@ -60,6 +60,7 @@ export function act<T>(run: (s: GameState) => Result<T>, done?: string | ((value
     return null;
   }
   dirty = true;
+  rest();
   if (done) toast(typeof done === 'function' ? done(r.value) : done, 'good');
   else set({});
   return { value: r.value };
@@ -67,6 +68,7 @@ export function act<T>(run: (s: GameState) => Result<T>, done?: string | ((value
 /** For small direct edits that have no command, such as text being typed. */
 export const touch = () => {
   dirty = true;
+  rest();
   set({});
 };
 
@@ -94,6 +96,20 @@ function saveSoon(s: GameState): void {
   }, 120);
 }
 let lastAuto = 0;
+let resting: ReturnType<typeof setTimeout> | undefined;
+/** Milliseconds the last save took. */
+let took = 0;
+/**
+ * A pause after a decision is a good moment to save, so closing the tab in the middle of a week loses nothing. A career long enough
+ * to be slow to write waits for the usual moments instead.
+ */
+function rest(): void {
+  clearTimeout(resting);
+  if (took > 300) return;
+  resting = setTimeout(() => {
+    if (dirty && app.game?.settings.autosave && app.saving !== 'failed') void autosave();
+  }, 2500);
+}
 let writing: Promise<unknown> = Promise.resolve();
 export const autoId = (career: string) => `auto-${career}`;
 export function autosave(): Promise<boolean> {
@@ -109,7 +125,11 @@ export async function save(slot: Pick<SlotMeta, 'id' | 'career' | 'kind' | 'labe
   if (!s) return false;
   set({ saving: 'saving' });
   // Writes queue behind each other so an older state can never land last.
-  const mine = writing.then(() => writeSave(s, slot));
+  const mine = writing.then(async () => {
+    const from = performance.now();
+    await writeSave(s, slot);
+    took = performance.now() - from;
+  });
   writing = mine.catch(() => undefined);
   try {
     await mine;

@@ -15,7 +15,7 @@ import { Portrait } from '../components/Portrait';
 import { Poster } from '../components/Poster';
 import { Button, Confirm, KV, LinkButton, Note, Section, SubTabs } from '../components/ui';
 import { date, dateShort, num, STAGE_LABEL, usd, yearText } from '../format';
-import { genreName, isDoc, isMine, isOut, isPublic, nextStep, StageBar, StudioLink, TalentLink, themeName, worldwide } from '../lib';
+import { genreName, isDoc, isMine, isOut, isPublic, nextStep, reviewsOf, StageBar, StudioLink, TalentLink, themeName, worldwide } from '../lib';
 import { criticQuotes, reasonLabel } from '../reviews';
 import { go, href, swap } from '../router';
 import { act, useGame } from '../store';
@@ -37,7 +37,7 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
   const step = mine && !out && f.stage !== 'abandoned' ? nextStep(s, f) : null;
   if (!mine && !isPublic(f)) return <><Back to="industry" title="In development" /><p className="dim">{s.studios[f.studioId]!.name} has not announced this film.</p></>;
   const tabs = !mine
-    ? [{ id: 'overview', label: 'Overview' }, ...(f.reception ? [{ id: 'ratings', label: 'Ratings' }] : []), ...(f.release?.weeks.length ? [{ id: 'results', label: 'Box office' }] : [])]
+    ? [{ id: 'overview', label: 'Overview' }, ...(reviewsOf(s, f) ? [{ id: 'ratings', label: 'Ratings' }] : []), ...(f.release?.weeks.length ? [{ id: 'results', label: 'Box office' }] : [])]
     : [
         { id: 'overview', label: 'Overview' },
         ...(out || f.stage === 'abandoned' ? [] : [{ id: 'script', label: 'Script' }, { id: 'cast', label: 'Cast' }, { id: 'budget', label: ['concept', 'writing', 'packaging'].includes(f.stage) ? 'Budget and dates' : 'Production' }]),
@@ -107,7 +107,7 @@ function FilmMenu({ f }: { f: Film }) {
 function Overview({ f }: { f: Film }) {
   const { s } = useGame();
   const mine = isMine(s, f);
-  const rec = f.reception;
+  const rec = reviewsOf(s, f);
   const writer = f.script.writerId !== null ? s.talent[f.script.writerId] : null;
   const director = f.directorId !== null ? s.talent[f.directorId] : null;
   const cast = f.characters.filter((c) => c.actorId !== null);

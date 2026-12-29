@@ -19,7 +19,7 @@ import { Icon } from '../components/Icon';
 import { Portrait } from '../components/Portrait';
 import { Button, Empty, Facts, KV, Meter, Note, Section, Table } from '../components/ui';
 import { date, dateShort, short, usd, yearAt, yearText } from '../format';
-import { FilmLink, isOut, isPublic, relationWord, TalentItem, waitingFilms, worldwide } from '../lib';
+import { FilmLink, isOut, isPublic, relationWord, reviewsOf, TalentItem, waitingFilms, worldwide } from '../lib';
 import { href } from '../router';
 import { useGame } from '../store';
 import { KIND_NAME, SKILLS } from '../talentTools';
@@ -77,7 +77,7 @@ export function Person({ t }: { t: Talent }) {
                 <Table label="Filmography" rows={films} step={20} go={(f) => href('film', f.id)} id={(f) => f.id} columns={[
                   { id: 'y', label: 'Year', left: true, key: (f) => f.release?.week ?? 1e9, show: (f) => (isOut(f) ? yearAt(s, outWeek(f)) : 'Coming') },
                   { id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{roleIn(f)}</div></> },
-                  { id: 'c', label: 'Critics', key: (f) => f.reception?.critics ?? -1, show: (f) => (f.reception ? `${f.reception.critics}%` : '') },
+                  { id: 'c', label: 'Critics', key: (f) => reviewsOf(s, f)?.critics ?? -1, show: (f) => (reviewsOf(s, f) ? `${reviewsOf(s, f)!.critics}%` : '') },
                   ...(t.kind === 'actor' ? [{ id: 'p', label: 'Performance', hide: true, key: (f: Film) => perfOf(f) ?? -1, show: (f: Film) => (isOut(f) && perfOf(f) ? Math.round(perfOf(f)!) : '') }] : []),
                   { id: 'g', label: 'Worldwide', key: worldwide, show: (f) => (worldwide(f) ? usd(worldwide(f)) : '') },
                 ]} />

@@ -39,7 +39,7 @@ export function SettingsScreen() {
           <Section title="Appearance"><Segmented label="Theme" value={getTheme()} onChange={setTheme} options={[{ id: 'system', label: 'Match device' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }]} /></Section>
           <Section title="Play">
             <div className="panel pad">
-              <Check label="Autosave" note="Every four weeks, after anything important, and when you leave." checked={s.settings.autosave} onChange={(v) => act((g) => setSettings(g, { autosave: v }))} />
+              <Check label="Autosave" note="Every four weeks, after anything important, and when you pause or leave." checked={s.settings.autosave} onChange={(v) => act((g) => setSettings(g, { autosave: v }))} />
               <Check label="Show the first-film guide" note="Steps and advice for one film, on the Studio page and on that film." checked={s.settings.guide.on} onChange={(on) => act((g) => setSettings(g, { guide: { ...g.settings.guide, on } }))} />
             </div>
           </Section>

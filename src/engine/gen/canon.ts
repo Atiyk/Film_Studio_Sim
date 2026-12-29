@@ -12,6 +12,12 @@ import { emptyState, seedWorld } from './world';
 
 /** The people and companies stay the same when the world is rebuilt. Only the pipeline before Year 1 is worked out again. */
 export const CANON_SEED = 'above-the-line/world/1';
+/**
+ * Which run-up to Year 1 is kept. The films in the pipeline decide who has a good first year, and one unlucky slate can leave the biggest
+ * company in second place. `npm run world -- --compare 8` measures run-ups and this names the one whose first year sits closest to how the industry is
+ * described. It is chosen once, offline. Nothing in play knows about it.
+ */
+export const RUN_UP = 4;
 
 /**
  * Builds the starting world that every standard game shares. Studios spend the weeks before Year 1
@@ -19,9 +25,10 @@ export const CANON_SEED = 'above-the-line/world/1';
  * opening pipeline is consistent by construction. No film opens before week 0, so there is no past:
  * no credits, charts, awards or accounts. The result is stored in data/world.json by `npm run world`.
  */
-export function buildCanon(): GameState {
+export function buildCanon(runUp: number = RUN_UP): GameState {
   const s = emptyState({ seed: CANON_SEED, difficulty: 'normal' });
   seedWorld(s);
+  s.rng = makeStreams(`${CANON_SEED}/run-up/${runUp}`);
   const opening = Object.fromEntries(Object.values(s.studios).map((st) => [st.id, st.cash]));
   const talents = JSON.parse(JSON.stringify(Object.fromEntries(Object.values(s.talent).map((t) => [t.id, [t.skills, t.prof, t.fame, t.reputation]])))) as Record<number, [number[], number[], number, number]>;
   // Weeks before Year 1 are negative, so nobody may count as away until week 0.

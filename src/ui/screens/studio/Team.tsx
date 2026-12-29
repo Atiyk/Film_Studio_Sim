@@ -4,7 +4,7 @@ import { DEPARTMENT_IDS, DEPARTMENTS, EFFECT, LEVEL_NAMES, RESEARCH, TOP_LEVEL }
 import { player } from '../../../engine/core';
 import { capacity, inProduction, lowerLevel, nextLevel, payOf, yearlyPayroll } from '../../../engine/systems/departments';
 import type { DepartmentId } from '../../../engine/types';
-import { Button, Confirm, Facts, KV, Meter, Note, Section } from '../../components/ui';
+import { Button, Confirm, Facts, KV, Note, Section } from '../../components/ui';
 import { dateShort, plural, usd, weeks } from '../../format';
 import { act, useGame } from '../../store';
 
@@ -67,7 +67,6 @@ export function Team() {
         </div>
       </Section>
       {now > cap && <Note tone="warn">{plural(now - cap, 'film')} more in production than the studio can look after. Every set runs a little rougher until one finishes.</Note>}
-      {now <= cap && now > 0 && <div className="narrow"><Meter label="Films in production, against what the studio can look after" value={now} max={cap} show={`${now} of ${cap}`} /></div>}
       {grow && up && (
         <Confirm title={`${s.departments[grow].level ? 'Expand' : 'Open'} ${DEPARTMENTS[grow].label}?`} yes={`Pay ${usd(up.fee)}`} onClose={() => setGrow(null)} onYes={() => act((g) => expandDepartment(g, grow), `${DEPARTMENTS[grow].label} will be ${LEVEL_NAMES[up.to]} in ${weeks(up.weeks)}.`)}>
           <div className="stack"><p>{benefit(grow, up.to)}</p><KV items={[['Setup, paid today', usd(up.fee)], ['Ready in', weeks(up.weeks)], ['Yearly cost after that', usd(up.yearly)], ['Change in yearly cost', `${up.more >= 0 ? '+' : ''}${usd(up.more)}`]]} /><p className="small dim">You pay the yearly cost whether or not a film is in work.</p></div>

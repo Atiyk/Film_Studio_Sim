@@ -30,7 +30,7 @@ test('buying a finished script and the rights to a book', async ({ page }) => {
   // A book still needs somebody to write the film.
   await expect(page.getByRole('heading', { level: 1 })).toContainText(book.title);
   await expect(g.button(/Find a writer|Hire a writer/).first()).toBeVisible();
-  await g.open('finances/cash');
+  await g.open('studio/cash');
   await expect(g.main).toContainText(book.title);
   expect(g.errors).toEqual([]);
 });
@@ -103,8 +103,8 @@ test('a career of many years opens, advances, saves and comes back', async ({ pa
   const years = await page.getByLabel('Yearbook').locator('option').allInnerTexts();
   expect(new Set(years).size).toBe(years.length);
   expect(years.length).toBeGreaterThanOrEqual(11);
-  await g.open('finances/income');
-  await expect(g.main).toContainText('Cost of films');
+  await g.open('studio/cash');
+  await expect(g.main).toContainText('Cash in the bank');
   await g.fits();
   await page.waitForTimeout(4000);
   const after = await when();

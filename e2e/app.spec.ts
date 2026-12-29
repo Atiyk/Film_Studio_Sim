@@ -4,7 +4,7 @@ import { act, POLICIES } from '../src/sim/bot';
 import { run, world } from '../tests/helpers';
 import { Game } from './game';
 
-const SCREENS = ['studio', 'studio/identity', 'studio/relationships', 'studio/team', 'studio/history', 'projects', 'projects/development', 'projects/incoming', 'projects/schedule', 'projects/releases', 'new', 'new/comedy-romance', 'talent', 'talent/shortlist', 'talent/agreements', 'talent/relationships', 'industry', 'industry/boxoffice', 'industry/boxoffice/daily', 'industry/boxoffice/year', 'industry/boxoffice/share', 'industry/calendar', 'industry/market', 'industry/market/comedy-romance', 'industry/studios', 'industry/yearbook', 'library', 'library/all', 'library/rankings', 'library/series', 'library/awards', 'finances', 'finances/income', 'finances/cash', 'finances/films', 'finances/forecast', 'finances/financing', 'finances/assets', 'settings', 'help', 'nowhere'];
+const SCREENS = ['studio', 'studio/cash', 'studio/identity', 'studio/relationships', 'studio/team', 'studio/history', 'projects', 'projects/development', 'projects/incoming', 'projects/schedule', 'projects/releases', 'new', 'new/comedy-romance', 'talent', 'talent/shortlist', 'talent/agreements', 'talent/relationships', 'industry', 'industry/boxoffice', 'industry/boxoffice/recap', 'industry/boxoffice/trending', 'industry/boxoffice/daily', 'industry/boxoffice/year', 'industry/boxoffice/share', 'industry/calendar', 'industry/calendar/anticipated', 'industry/awards', 'industry/rankings', 'industry/rankings/people', 'industry/rankings/studios', 'industry/market', 'industry/market/comedy-romance', 'industry/studios', 'industry/yearbook', 'library', 'library/all', 'library/series', 'library/awards', 'settings', 'help', 'nowhere'];
 
 test('every screen opens, fits, and names its controls', async ({ page }) => {
   const g = new Game(page);
@@ -38,7 +38,7 @@ test('every screen holds up with years of films, awards and series in it', async
     await g.fits();
   }
   // Records, awards and charts are full of real results by now.
-  await g.open('library/rankings');
+  await g.open('industry/rankings');
   expect(await g.main.locator('tbody tr').count()).toBeGreaterThan(20);
   await g.open('library/awards');
   await expect(g.main).toContainText('Best');
@@ -58,31 +58,28 @@ for (const [difficulty, cash] of [['Easy', '$15M'], ['Normal', '$10M'], ['Hard',
     await expect(g.main).toContainText('Unestablished');
     await g.open('library/awards');
     await expect(g.main).not.toContainText('Before Year 1');
-    await g.open('finances/financing');
+    await g.open('studio/cash');
     await g.fits();
     expect(g.errors).toEqual([]);
   });
 }
 
-test('six places on a desktop, five on a phone, everything within reach', async ({ page, isMobile }) => {
+test('five places on every screen, and old finance links still land on cash', async ({ page }) => {
   const g = new Game(page);
   await g.found('nav');
-  const names = ['Studio', 'Projects', 'Talent', 'Industry', 'Library', 'Finances'];
+  const names = ['Studio', 'Projects', 'Talent', 'Industry', 'Library'];
   for (const n of names) {
-    const link = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true }).getByRole('link', { name: n, exact: true });
-    if (await link.count()) await link.click();
-    else {
-      expect(isMobile).toBe(true);
-      await g.button('More').click();
-      await g.dialog.getByRole('link', { name: n }).click();
-    }
+    await page.getByRole('navigation', { name: 'Main' }).filter({ visible: true }).getByRole('link', { name: n, exact: true }).click();
     await expect(g.main.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(n.toLowerCase()));
     await expect(g.button('Next week').first()).toBeVisible();
   }
+  await expect(page.getByRole('link', { name: 'Finances', exact: true })).toHaveCount(0);
+  await g.open('finances/income');
+  await expect(g.main).toContainText('Cash in the bank');
   await g.open('library/all');
   await page.goBack();
-  await expect(page).toHaveURL(/finances|studio/);
+  await expect(page).toHaveURL(/finances/);
   expect(g.errors).toEqual([]);
 });
 

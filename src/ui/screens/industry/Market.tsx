@@ -5,7 +5,7 @@ import { GENRE_DEFS, type Genre, GENRES } from '../../../engine/config/genres';
 import { REGIONS } from '../../../engine/config/regions';
 import { THEME_DEFS, THEMES } from '../../../engine/config/themes';
 import { sum } from '../../../engine/core';
-import { kindName, type Lens, LENSES, type Read, readMarket, research, scan } from '../../../engine/insight/intel';
+import { kindName, type Lens, LENSES, type Read, readMarket, research, scan, WORD } from '../../../engine/insight/intel';
 import { reportedBudget } from '../../../engine/insight/market';
 import { Back } from '../../components/Back';
 import { MarketFacts, Reading, Source } from '../../components/MarketBrief';
@@ -49,10 +49,12 @@ function Overview() {
     </div>
   );
 }
+/** The two columns a phone has no room for, in a line under the name. */
+const Also = ({ r }: { r: Read }) => <div className="small dim only-s">{[r.trend && r.trend !== 'steady' && WORD.trend[r.trend], r.competition && (r.competition === 'crowded' ? 'Crowded' : `${WORD.competition[r.competition]} competition`)].filter((x): x is string => !!x).map((x, i) => (i ? x.toLowerCase() : x)).join(', ')}</div>;
 const words: Column<Read>[] = [
   { id: 'o', label: 'Opportunity', key: (r) => rank(r.outlook), show: (r) => <Reading of="outlook" value={r.outlook} /> },
   { id: 'd', label: 'Demand', key: (r) => rank(r.demand), show: (r) => <Reading of="demand" value={r.demand} /> },
-  { id: 't', label: 'Trend', key: (r) => rank(r.trend), show: (r) => <Reading of="trend" value={r.trend} /> },
+  { id: 't', label: 'Trend', hide: true, key: (r) => rank(r.trend), show: (r) => <Reading of="trend" value={r.trend} /> },
   { id: 'c', label: 'Competition', hide: true, key: (r) => rank(r.competition), show: (r) => <Reading of="competition" value={r.competition} /> },
 ];
 function Opportunities() {
@@ -71,7 +73,7 @@ function Opportunities() {
           {lens === 'regional' && <div style={{ width: 190 }}><Select label="Region" value={area} onChange={setArea} options={REGIONS.map((r, i) => ({ id: i, label: r.name }))} /></div>}
         </div>
         <div className="panel">
-          {rows.length ? <Table key={lens} label={LENSES[lens].label} rows={rows} id={slug} go={(r) => href('industry', 'market', slug(r))} columns={[{ id: 'n', label: 'Kind of film', left: true, main: true, show: (r) => <a className="strong" href={href('industry', 'market', slug(r))}>{nameOf(r)}</a> }, ...words.map((c) => ({ ...c, key: undefined }) as Column<Read>)]} /> : <Empty title="Nothing stands out right now" />}
+          {rows.length ? <Table key={lens} label={LENSES[lens].label} rows={rows} id={slug} go={(r) => href('industry', 'market', slug(r))} columns={[{ id: 'n', label: 'Kind of film', left: true, main: true, show: (r) => <><a className="strong" href={href('industry', 'market', slug(r))}>{nameOf(r)}</a><Also r={r} /></> }, ...words.map((c) => ({ ...c, key: undefined }) as Column<Read>)]} /> : <Empty title="Nothing stands out right now" />}
         </div>
       </div>
     </Section>
@@ -94,7 +96,7 @@ function Demand() {
         </div>
         <div className="panel">
           <Table key={view} label="Demand" rows={list} sort="o" id={slug} go={(r) => href('industry', 'market', slug(r))} step={12} columns={[
-            { id: 'n', label: view === 'genre' ? 'Genre' : 'Theme', left: true, up: true, key: (r) => nameOf(r), show: (r) => <a className="strong" href={href('industry', 'market', slug(r))}>{view === 'genre' ? GENRE_DEFS[r.genre!].label : THEME_DEFS[r.theme!]!.label}</a> },
+            { id: 'n', label: view === 'genre' ? 'Genre' : 'Theme', left: true, up: true, key: (r) => nameOf(r), show: (r) => <><a className="strong" href={href('industry', 'market', slug(r))}>{view === 'genre' ? GENRE_DEFS[r.genre!].label : THEME_DEFS[r.theme!]!.label}</a><Also r={r} /></> },
             ...words,
             ...(area >= 0 ? [{ id: 'r', label: REGIONS[area]!.short, key: (r: Read) => rank(r.regions[area]!), show: (r: Read) => <Reading of="lean" value={r.regions[area]!} /> }] : []),
           ]} />

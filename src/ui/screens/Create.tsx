@@ -87,7 +87,7 @@ function Brief({ start, onDraft }: { start: { genre: Genre; theme: string } | nu
             </div>
           </Section>
         )}
-        <p className="small dim">{scope === 'contained' ? 'A contained film can be made well for $1M to $3M.' : scope === 'moderate' ? 'A moderate film usually needs $10M to $30M.' : 'An epic needs $70M or more, and a wide release to match.'}</p>
+        <p className="small dim">{scope === 'contained' ? 'Few people and few places. The cheapest kind of film to make well.' : scope === 'moderate' ? 'Several locations and a full cast. It needs real money and a proper release.' : 'Spectacle on every page. It needs a very large budget, and a wide release to match.'}</p>
         <div className="actions">
           <Button kind="primary" icon="dice" onClick={() => draft(false)}>Generate a concept</Button>
           <Button icon="edit" disabled={!genre} why="Pick a genre first" onClick={() => draft(true)}>Write my own</Button>
@@ -134,7 +134,7 @@ function Editor({ c, chapter, onChange, onReset }: { c: Concept; chapter: number
         <div className="stack s28">
           <Section title="Budget">
             <div className="panel pad stack">
-              <MoneyInput label="Production budget" value={total} min={MIN_BUDGET} max={MAX_BUDGET} onChange={setTyped} hint={`A film like this usually costs about ${usd(usual)}. Marketing is separate.`} />
+              <MoneyInput label="Production budget" value={total} min={MIN_BUDGET} max={MAX_BUDGET} onChange={setTyped} hint={typed !== null && typed !== usual ? 'Marketing is separate.' : 'Set to suit this story. Marketing is separate.'} />
               <Select label="How to divide it" value={preset} onChange={setPreset} options={(Object.keys(PRESETS) as BudgetPreset[]).map((p) => ({ id: p, label: PRESETS[p].label }))} hint={PRESETS[preset].note} />
               <KV items={BUDGET_KEYS.map((k) => [BUDGET_LABEL[k], usd(parts[k])])} />
               <Notes list={[budgetNote(c, total)]} />
