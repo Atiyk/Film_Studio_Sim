@@ -24,7 +24,12 @@ interface Found {
   text: string;
   film?: Film;
   talent?: Talent;
+  /** When it happened, for things that may already be long past the first time anybody asks. */
+  when?: number;
 }
+/** Weeks after which something is history rather than news. */
+const STALE = 6;
+const lastSeen = (s: GameState, f: Film) => (f.stage === 'released' ? s.week : (f.release?.weeks.at(-1)?.week ?? outWeek(f)));
 /** Everything that is true now and not yet written down. */
 function reached(s: GameState, have: Set<string>): Found[] {
   const out: Found[] = [];
@@ -57,17 +62,17 @@ function reached(s: GameState, have: Set<string>): Found[] {
     if (entries.length < 2) continue;
     for (const mark of GROSS_MARKS) {
       const f = entries.find((x) => total(x) >= mark);
-      if (f) add({ key: `entry:${fr.id}:${mark}`, text: `${f.title} is the first ${fr.name} film to pass ${label(mark)} worldwide.`, film: f });
+      if (f) add({ key: `entry:${fr.id}:${mark}`, text: `${f.title} is the first ${fr.name} film to pass ${label(mark)} worldwide.`, film: f, when: lastSeen(s, f) });
     }
     const prize = entries.find((f) => f.awards.some((a) => a.won));
-    if (prize) add({ key: `prize:${fr.id}`, text: `${prize.title} brings the ${fr.name} series its first award.`, film: prize });
+    if (prize) add({ key: `prize:${fr.id}`, text: `${prize.title} brings the ${fr.name} series its first award.`, film: prize, when: Math.max(...s.awards.filter((a) => a.week <= s.week && a.categories.some((c) => c.nominees[c.winner]?.filmId === prize.id)).map((a) => a.week), outWeek(prize)) });
     // Which chapter is the best is settled when its run is over, against at least two others whose runs are too.
     const last = films.at(-1);
     if (last && films.length >= 3 && last.stage === 'library') {
       const past = films.slice(0, -1);
       const top = past.every((x) => total(x) < total(last));
       const loved = past.every((x) => (x.reception?.audience ?? 0) < (last.reception?.audience ?? 0));
-      if (top || loved) add({ key: `best:${fr.id}:${last.id}`, text: `${last.title} is the ${top && loved ? 'highest-grossing and best-liked' : top ? 'highest-grossing' : 'best-liked'} ${fr.name} film so far.`, film: last });
+      if (top || loved) add({ key: `best:${fr.id}:${last.id}`, text: `${last.title} is the ${top && loved ? 'highest-grossing and best-liked' : top ? 'highest-grossing' : 'best-liked'} ${fr.name} film so far.`, film: last, when: lastSeen(s, last) });
     }
     if (films.length < 2) continue;
     const all = sum(films.map(total));
@@ -117,12 +122,13 @@ export function stepFeats(s: GameState): Feat[] {
   // An older save: what it had already done is noted without a word.
   const quiet = s.feats === null;
   const list = (s.feats ??= []);
-  const fresh = reached(s, new Set(list.map((x) => x.key))).map((x): Feat => ({ key: x.key, week: s.week, text: x.text, filmId: x.film?.id ?? null, talentId: x.talent?.id ?? null, ...(quiet ? { old: true as const } : {}) }));
+  const fresh = reached(s, new Set(list.map((x) => x.key))).map((x): Feat => ({ key: x.key, week: s.week, text: x.text, filmId: x.film?.id ?? null, talentId: x.talent?.id ?? null, ...(quiet || (x.when !== undefined && s.week - x.when > STALE) ? { old: true as const } : {}) }));
   list.push(...fresh);
   if (quiet) return [];
   // One film that reaches several things in one week is one piece of news. Each is still written down.
   const told: Feat[] = [];
   for (const x of fresh) {
+    if (x.old) continue;
     const same = x.filmId !== null && x.talentId === null ? told.find((y) => y.filmId === x.filmId && y.talentId === null) : undefined;
     if (same) same.text += ` ${x.text}`;
     else told.push({ ...x });

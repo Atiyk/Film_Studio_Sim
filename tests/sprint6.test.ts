@@ -436,13 +436,45 @@ describe('milestones of a series', () => {
     s.feats = [];
     const a = past(s, { gross: 60e6 });
     const fr = foundFranchise(s, a);
-    const b = past(s, { gross: 400e6, audience: 8.4 });
+    const b = past(s, { gross: 400e6, audience: 8.4, week: s.week - 2 });
     b.franchiseId = fr.id;
     fr.films.push(b.id);
     const told = stepFeats(s).filter((x) => x.filmId === b.id);
     expect(told).toHaveLength(1);
     expect(s.feats.some((x) => x.key.startsWith(`entry:${fr.id}`))).toBe(true);
     expect(stepFeats(s)).toEqual([]);
+  });
+  it('are not announced years later, when an older save is opened or an old film becomes a series', () => {
+    const s = world('test');
+    s.feats = [];
+    const a = past(s, { gross: 300e6, week: s.week - 200 });
+    const fr = foundFranchise(s, a);
+    const b = past(s, { gross: 400e6, week: s.week - 100 });
+    b.franchiseId = fr.id;
+    fr.films.push(b.id);
+    const told = stepFeats(s);
+    expect(told.some((x) => x.text.includes(`first ${fr.name} film`))).toBe(false);
+    expect(s.feats.filter((x) => x.key.startsWith(`entry:${fr.id}`)).every((x) => x.old)).toBe(true);
+  });
+  it('and its record starts with whoever is ahead, and is never taken from itself', () => {
+    const s = world('test');
+    s.records = null;
+    const series = (gross: number, studioId: number) => {
+      const a = past(s, { gross, studioId });
+      const fr = foundFranchise(s, a);
+      const b = past(s, { gross, studioId });
+      b.franchiseId = fr.id;
+      fr.films.push(b.id);
+      return { fr, b };
+    };
+    const rival = Object.values(s.studios).find((x) => !x.isPlayer)!.id;
+    const small = series(6e9, s.playerId);
+    const big = series(9e9, rival);
+    const n = s.news.length;
+    s.week = Math.max(s.week, 200);
+    recordNotices(s, stepRecords(s, [small.b, big.b], []));
+    expect(s.records!.filter((x) => x.key === 'series').map((x) => x.franchiseId)).toEqual([big.fr.id]);
+    expect(s.news.slice(n).some((x) => x.text.includes('films hold'))).toBe(false);
   });
 });
 

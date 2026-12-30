@@ -1,6 +1,6 @@
 import { A_GENRE_FILM, type Genre } from '../config/genres';
 import { activeFilms, domestic, news, sum } from '../core';
-import type { Film, GameState, RecordHeld } from '../types';
+import type { Film, Franchise, GameState, RecordHeld } from '../types';
 
 /**
  * The industry's own record book. Each line is written in the week it really happened, and the one it replaced stays above it, so a record that has
@@ -42,6 +42,8 @@ function weigh(s: GameState, f: Film, week: number, over: boolean): string[] {
   if (claim(s, `genre:${f.genre}`, wide(f), week, who, true)) out.push(`genre:${f.genre}`);
   return out;
 }
+/** Everything released under a series' name that has sold a ticket. */
+const chapters = (s: GameState, id: number): Film[] => [...new Set([...(s.franchises[id]?.films ?? []).map((x) => s.films[x]).filter((f): f is Film => !!f), ...activeFilms(s).filter((f) => f.franchiseId === id || f.crossId === id)])].filter((f) => f.release && wide(f) > 0);
 /**
  * Once a week, after the box office. `over`: films whose runs have just ended. Returns what changed hands, by film.
  */
@@ -56,6 +58,11 @@ export function stepRecords(s: GameState, running: Film[], over: Film[]): Map<nu
       if (best) s.records.push({ key: k.key, week: best.release!.week, value: k.read(best), filmId: best.id, franchiseId: null, studioId: best.studioId });
     }
   }
+  if (!s.records.some((x) => x.key === 'series')) {
+    // The first series to be counted is not taking the record from anybody, so whoever is ahead today simply holds it.
+    const best = Object.values(s.franchises).map((fr) => ({ fr, films: chapters(s, fr.id) })).filter((x) => x.films.length > 1).map((x) => ({ fr: x.fr, all: sum(x.films.map(wide)) })).reduce<{ fr: Franchise; all: number } | null>((a, x) => (x.all > (a?.all ?? 0) ? x : a), null);
+    if (best) claim(s, 'series', best.all, Math.min(s.week, best.fr.lastRelease), { filmId: null, franchiseId: best.fr.id, studioId: best.fr.ownerId }, true);
+  }
   const add = (f: Film, over: boolean) => {
     const won = weigh(s, f, s.week, over);
     if (won.length) out.set(f.id, [...(out.get(f.id) ?? []), ...won]);
@@ -67,7 +74,7 @@ export function stepRecords(s: GameState, running: Film[], over: Film[]): Map<nu
   for (const id of touched) {
     const fr = s.franchises[id];
     if (!fr) continue;
-    const films = [...new Set([...fr.films.map((x) => s.films[x]).filter((f): f is Film => !!f), ...activeFilms(s).filter((f) => f.franchiseId === id || f.crossId === id)])].filter((f) => f.release && wide(f) > 0);
+    const films = chapters(s, id);
     if (films.length < 2) continue;
     if (claim(s, 'series', sum(films.map(wide)), s.week, { filmId: null, franchiseId: id, studioId: fr.ownerId }, true)) out.set(-id, ['series']);
   }
@@ -83,7 +90,8 @@ export function recordNotices(s: GameState, taken: Map<number, string[]>): void 
     const fr = id < 0 ? s.franchises[-id] : undefined;
     const f = id > 0 ? s.films[id] : undefined;
     if ((fr ? fr.ownerId : f?.studioId) !== s.playerId) continue;
-    const told = keys.filter((k) => k !== 'world' && succession(s, k).length > 1 && !(k.startsWith('genre:') && keys.includes('world')));
+    // Two films can pass the same mark in one week. Only the one that ended it in front has the record.
+    const told = keys.filter((k) => k !== 'world' && (fr ? holderOf(s, k)?.franchiseId === fr.id : holderOf(s, k)?.filmId === id) && succession(s, k).length > 1 && !(k.startsWith('genre:') && keys.includes('world')));
     if (!told.length) continue;
     const names = told.map((k) => recordLabel(k).toLowerCase().replace('north america', 'North America'));
     const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]!;

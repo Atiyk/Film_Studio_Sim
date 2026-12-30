@@ -71,3 +71,5 @@ The count did not fall. The stop on opening weekend and the end of the run cost 
 | Timing a year-20 career | A week took a third longer than in 0.6 | Lists that were rebuilt for every campaign and actor are built once a week |
 | Reading screens | Two headings repeated the button beside them, and ranks did not say whether they were domestic | Reworded |
 | Old saves | A save from 0.6 opened with no hiring priority | The migration fills in Balanced |
+| Opening a 20-year 0.6 career | Two dozen series milestones from past years were announced as news in one week | What happened long ago is written down without a word |
+| The same | A series could be told it took a record from itself | The series ahead on the first day holds the record, and only a change of hands is news |
