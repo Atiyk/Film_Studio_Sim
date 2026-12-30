@@ -50,7 +50,7 @@ describe('how much a score is worth', () => {
     expect(first).toBeGreaterThan(second);
   });
   it('is what circuits read when they judge how a film will hold', () => {
-    const f = (a: number) => ({ ...scored(a), release: { swell: [0] } }) as unknown as Film;
+    const f = (a: number) => ({ ...scored(a), release: { swell: [0], weeks: [] } }) as unknown as Film;
     expect(holdOf(f(8), 0)).toBeGreaterThan(holdOf(f(5), 0));
   });
 });
