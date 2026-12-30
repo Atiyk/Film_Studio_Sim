@@ -94,6 +94,9 @@ test('3. offers are compared term by term, one is countered, one signed, and onl
   const g = new Game(page);
   await g.import(s);
   await g.open(`film/${id}`);
+  // The page opens on the offers, because that is what is waiting. From anywhere else in it, one button goes back to them.
+  await expect(g.main).toContainText('Distribution offers');
+  await g.tab('Overview');
   await g.main.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Compare offers' }).click();
   await g.settled();
   await g.fits();

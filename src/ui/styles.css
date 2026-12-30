@@ -530,7 +530,7 @@ body:has(.coach:not(.small)) main { padding-bottom: 330px; }
 .bids tr:last-child th, .bids tr:last-child td { border-bottom: 0; padding-bottom: 14px; }
 .past { display: grid; gap: 3px; }
 
-.then .read { font-weight: 500; opacity: 0.86; } .then .read::before { width: 6px; height: 6px; }
+.then .read { font-weight: 500; } .then .read::before { width: 6px; height: 6px; }
 
 /* ---- records ---- */
 .record { display: grid; gap: 4px 16px; padding: 12px 16px; } .record-name { font-weight: 600; } .record-head { display: none; } .record .link { justify-self: start; min-height: 24px; } .record-past { display: grid; gap: 4px; }

@@ -70,7 +70,7 @@ test('every choice about a story is still there, one press away, and survives be
   await g.fits();
   await g.button('Add to the slate').click();
   await expect(page.getByRole('heading', { name: 'Two Left Shoes', level: 1 })).toBeVisible();
-  await g.open(`${(await page.evaluate(() => location.hash)).replace(/^#\/|\/script$/g, '')}`);
+  await g.tab('Overview');
   // Told what it could make, never a season it cannot.
   await expect(g.main).toContainText(/From about \w+/);
   expect(g.errors).toEqual([]);
@@ -127,13 +127,13 @@ test('milestones are kept in the history once each, and a reload does not repeat
   const g = new Game(page);
   await g.import(s);
   await g.open('studio/history');
-  await expect(g.main.getByText(told.text)).toHaveCount(1);
+  await expect(g.main.locator('.timeline').getByText(told.text)).toHaveCount(1);
   await page.waitForTimeout(4500);
   await page.reload();
   await g.button(/^Continue/).first().click();
   await g.clear();
   await g.open('studio/history');
-  await expect(g.main.getByText(told.text)).toHaveCount(1);
+  await expect(g.main.locator('.timeline').getByText(told.text)).toHaveCount(1);
   expect(g.errors).toEqual([]);
 });
 
