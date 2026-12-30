@@ -4,14 +4,15 @@ import { listingOf, seriesValue } from '../../engine/systems/rights';
 import { ARCHETYPES, RELATION_TYPES } from '../../engine/config/story';
 import { outWeek } from '../../engine/core';
 import { MODE_LABEL, modesFor, rebootBlock } from '../../engine/systems/franchise';
-import { seriesStatus } from '../../engine/systems/series';
-import type { Film, Franchise, FranchiseMode } from '../../engine/types';
+import { characterWord, eras, partnersFor, sharedWith } from '../../engine/insight/lineage';
+import { partOf, seriesStatus } from '../../engine/systems/series';
+import type { Film, Franchise, FranchiseCharacter, FranchiseMode } from '../../engine/types';
 import { Back } from '../components/Back';
 import { Icon } from '../components/Icon';
 import { Poster } from '../components/Poster';
 import { Portrait } from '../components/Portrait';
 import { MODE_NOTE, Roadmap } from '../components/Roadmap';
-import { Button, Confirm, Empty, Facts, LinkButton, MoneyInput, Section, SubTabs, Table } from '../components/ui';
+import { Button, Confirm, Empty, Facts, LinkButton, MoneyInput, Section, Sheet, SubTabs, Table } from '../components/ui';
 import { dateShort, exact, plural, signed, usd, yearAt } from '../format';
 import { FilmLink, genreName, isOut, isPublic, myCatalogue, myFilms, outlook, profitTone, reviewsOf, StudioLink, TalentLink, worldwide } from '../lib';
 import { href, swap } from '../router';
@@ -80,12 +81,10 @@ export function FranchiseScreen({ fr }: { fr: Franchise }) {
   const [buy, setBuy] = useState(false);
   const mine = fr.ownerId === s.playerId;
   const films = fr.films.map((id) => s.films[id]!).filter(Boolean);
-  const making = Object.values(s.films).filter((f) => f.franchiseId === fr.id && !isOut(f) && f.stage !== 'abandoned' && (mine || isPublic(f)));
+  const making = Object.values(s.films).filter((f) => partOf(f, fr.id) && !isOut(f) && f.stage !== 'abandoned' && (mine || isPublic(f)));
   const price = mine ? null : franchisePrice(s, fr);
   const listing = listingOf(s, fr.id);
   const won = films.reduce((a, f) => a + f.awards.filter((x) => x.won).length, 0);
-  // How many people have played each character, for continuity.
-  const cast = new Map(fr.characters.map((c) => [c.id, new Set(films.flatMap((f) => f.characters.filter((x) => (x.originId ?? x.id) === c.id && x.actorId !== null).map((x) => x.actorId))).size]));
   const who = (id: number) => fr.characters.find((c) => c.id === id)?.name ?? '';
   return (
     <>
@@ -98,10 +97,20 @@ export function FranchiseScreen({ fr }: { fr: Franchise }) {
           {mine && <NextFilm fr={fr} />}
           <Roadmap fr={fr} />
           {making.length > 0 && <Section title="In the works"><div className="panel rows">{making.map((f) => <a key={f.id} className="item" href={href('film', f.id)}><Poster f={f} width={40} /><span className="grow strong">{f.title}</span><span className="small dim">{f.mode && MODE_LABEL[f.mode]}</span></a>)}</div></Section>}
-          <Section title="Films"><div className="panel"><Table label="Films in the franchise" rows={films} id={(f) => f.id} go={(f) => href('film', f.id)} columns={[{ id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{f.mode ? MODE_LABEL[f.mode] : 'Original'}</div></> }, { id: 'y', label: 'Year', show: (f) => (f.release ? yearAt(s, f.release.week) : '') }, { id: 'c', label: 'Critics', show: (f) => (reviewsOf(s, f) ? `${reviewsOf(s, f)!.critics}%` : '') }, { id: 'w', label: 'Worldwide', show: (f) => usd(worldwide(f)) }]} /></div></Section>
+          {eras(s, fr).map((e, _, list) => (
+            <Section key={e.films[0]!.id} title={list.length > 1 ? e.title : 'Films'}>
+              <div className="stack s8">
+                {e.note && <p className="small dim">{e.note}</p>}
+                <div className="panel"><Table label={`${fr.name}: ${e.title}`} rows={e.films} id={(f) => f.id} go={(f) => href('film', f.id)} columns={[
+                  { id: 't', label: 'Film', left: true, main: true, show: (f) => { const o = sharedWith(s, f, fr); return <><FilmLink f={f} /><div className="small dim">{f.mode && f.franchiseId === fr.id ? MODE_LABEL[f.mode] : f.crossId !== null ? 'Crossover' : 'Original'}{o && `, shared with ${o.name}`}</div></>; } },
+                  { id: 'y', label: 'Year', show: (f) => (f.release ? yearAt(s, f.release.week) : '') }, { id: 'c', label: 'Critics', show: (f) => (reviewsOf(s, f) ? `${reviewsOf(s, f)!.critics}%` : '') }, { id: 'a', label: 'Audience', hide: true, show: (f) => reviewsOf(s, f)?.audience.toFixed(1) ?? '' }, { id: 'w', label: 'Worldwide', show: (f) => usd(worldwide(f)) },
+                ]} /></div>
+              </div>
+            </Section>
+          ))}
           <Section title="Characters">
             <div className="panel rows">
-              {[...fr.characters].sort((a, b) => b.popularity - a.popularity).map((c) => { const t = c.actorId !== null ? s.talent[c.actorId] : null; return <div key={c.id} className="item">{t && <Portrait s={s} t={t} size={40} />}<div className="grow"><div className="strong">{c.name}</div><div className="small dim">{ARCHETYPES[c.archetype].label}{t && <>, played by <TalentLink t={t} /></>}{c.appearances > 1 && `, ${plural(c.appearances, 'film')}`}{cast.get(c.id)! > 1 && `, ${plural(cast.get(c.id)!, 'actor')} so far`}</div></div><span className={`tag ${c.status === 'dead' ? 'bad' : c.status === 'unresolved' ? 'warn' : ''}`}>{c.status === 'dead' ? 'Dead' : c.status === 'unresolved' ? 'Fate unknown' : 'Alive'}</span></div>; })}
+              {[...fr.characters].sort((a, b) => b.generation - a.generation || b.popularity - a.popularity).map((c) => <Role key={c.id} fr={fr} c={c} />)}
               {!fr.characters.length && <p className="pad dim">No continuing characters.</p>}
             </div>
           </Section>
@@ -117,18 +126,37 @@ export function FranchiseScreen({ fr }: { fr: Franchise }) {
     </>
   );
 }
+/** One character: what audiences make of them, and everyone who has played them. */
+function Role({ fr, c }: { fr: Franchise; c: FranchiseCharacter }) {
+  const { s } = useGame();
+  const t = c.actorId !== null ? s.talent[c.actorId] : null;
+  const word = characterWord(c);
+  const faces = [...c.faces].sort((a, b) => a.last - b.last).filter((x) => s.talent[x.actorId]);
+  return (
+    <div className="item">
+      {t && <Portrait s={s} t={t} size={40} />}
+      <div className="grow">
+        <div className="row s6 wrap"><span className="strong">{c.name}</span><span className={`tag ${word.tone}`}>{word.word}</span>{c.generation < fr.generation && <span className="small dimmer">Earlier version</span>}</div>
+        <div className="small dim">{ARCHETYPES[c.archetype].label}{c.appearances > 1 && `, ${plural(c.appearances, 'film')}`}</div>
+        {faces.length > 0 && <div className="small dim">{faces.map((x, i) => <span key={x.actorId}>{i ? ', then ' : 'Played by '}<TalentLink t={s.talent[x.actorId]!} />{faces.length > 1 && x.films.length > 0 && ` (${x.films.length})`}</span>)}</div>}
+      </div>
+      {c.status !== 'alive' && <span className={`tag ${c.status === 'dead' ? 'bad' : 'warn'}`}>{c.status === 'dead' ? 'Dead' : 'Fate unknown'}</span>}
+    </div>
+  );
+}
 /** How people feel about the series now, in the words the trade would use. Earned from the films already out. */
 function Standing({ fr }: { fr: Franchise }) {
   const { s } = useGame();
   const x = seriesStatus(s, fr);
   return <div className="panel pad stack s8"><p className={`strong ${x.tone}`} style={{ fontSize: 18 }}>{x.word}</p><p className="dim">{x.note}</p></div>;
 }
-const LEADS: FranchiseMode[] = ['sequel', 'prequel', 'standalone', 'spinoff', 'crossover', 'reboot', 'finale'];
+const LEADS: FranchiseMode[] = ['sequel', 'prequel', 'standalone', 'spinoff', 'crossover', 'generation', 'reboot', 'finale'];
 /** The way into the next film. A sequel is one press; everything else sits beside it. */
 function NextFilm({ fr }: { fr: Franchise }) {
   const { s } = useGame();
   const [open, setOpen] = useState(false);
-  const busy = Object.values(s.films).some((f) => f.franchiseId === fr.id && !isOut(f) && f.stage !== 'abandoned');
+  const [cross, setCross] = useState(false);
+  const busy = Object.values(s.films).some((f) => partOf(f, fr.id) && !isOut(f) && f.stage !== 'abandoned');
   const modes = modesFor(s, fr);
   const list = LEADS.filter((m) => modes.includes(m));
   if (!list.length) return null;
@@ -138,7 +166,15 @@ function NextFilm({ fr }: { fr: Franchise }) {
       <h2>The next film</h2>
       <p className="dim">{busy ? 'One is in the works already. You can still start another.' : 'You choose the story, the people and the budget, as with any film. People who loved the last one will want its cast back.'}</p>
       <div className="actions"><LinkButton kind={busy ? '' : 'primary'} to={href('new', `${fr.id}-${first}`)}>Create {/^[aeiou]/i.test(MODE_LABEL[first]) ? 'an' : 'a'} {MODE_LABEL[first].toLowerCase()}</LinkButton>{list.length > 1 && <Button onClick={() => setOpen(!open)}>{open ? 'Fewer choices' : 'Another kind of film'}</Button>}</div>
-      {open && <div className="panel rows">{list.slice(1).map((m) => <a key={m} className="item" href={href('new', `${fr.id}-${m}`)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{MODE_LABEL[m]}</span><span className="small dim">{MODE_NOTE[m]}</span></span><Icon name="right" size={16} /></a>)}</div>}
+      {open && <div className="panel rows">{list.slice(1).map((m) => m === 'crossover' ? <button key={m} type="button" className="item" onClick={() => setCross(true)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{MODE_LABEL[m]}</span><span className="small dim">{MODE_NOTE[m]}</span></span><Icon name="right" size={16} /></button> : <a key={m} className="item" href={href('new', `${fr.id}-${m}`)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{MODE_LABEL[m]}</span><span className="small dim">{MODE_NOTE[m]}</span></span><Icon name="right" size={16} /></a>)}</div>}
+      {cross && (
+        <Sheet title="Who do they meet?" onClose={() => setCross(false)}>
+          <div className="stack">
+            <p className="dim">Both casts need real parts. The film counts as a chapter of both franchises, and tires both a little.</p>
+            <div className="panel rows">{partnersFor(s, fr).map((p) => <a key={p.fr.id} className="item" href={href('new', `${fr.id}-crossover-${p.fr.id}`)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{p.fr.name}</span><span className="small dim">{genreName(p.fr)}. {p.note}</span></span><span className={`tag ${p.tone}`}>{p.word}</span><Icon name="right" size={16} /></a>)}</div>
+          </div>
+        </Sheet>
+      )}
       {open && rebootBlock(s, fr) && <p className="small dim">No reboot yet. {rebootBlock(s, fr)}</p>}
     </div>
   );

@@ -253,6 +253,7 @@ const STEPS: Record<number, (s: Raw) => void> = {
     // Read from the films the next time a week passes. Beliefs nobody wrote down stay unknown.
     s.records ??= null;
     s.views ??= [];
+    (s.settings as Any).strategy ??= 'balanced';
     // Who has played each part, put together from the credits. Only the present actor's standing was ever written down.
     for (const fr of each(s.franchises)) {
       const films = (fr.films as number[]).map((id) => (s.films as Record<number, Any>)[id]).filter((f): f is Any => !!f);

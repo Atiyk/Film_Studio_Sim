@@ -9,8 +9,9 @@ import { dateShort, pct, signed, usd, yearShort, yearText } from '../../format';
 import { FilmLink, isOut, profitTone } from '../../lib';
 import { href } from '../../router';
 import { useGame } from '../../store';
+import { YearInReview } from './Review';
 
-export function History() {
+export function History({ year }: { year: number }) {
   const { s } = useGame();
   const st = player(s);
   const years = st.yearly;
@@ -21,6 +22,7 @@ export function History() {
   const awards = Object.values(s.films).filter((f) => f.studioId === st.id && isOut(f)).flatMap((f) => f.awards.map((a) => ({ a, f }))).sort((x, y) => Number(y.a.won) - Number(x.a.won) || y.a.year - x.a.year);
   return (
     <div className="stack s28">
+      <YearInReview year={year} />
       <div className="two">
         <div className="stack s28">
           <Section title="Year by year">
@@ -34,7 +36,7 @@ export function History() {
           {years.filter((y) => y.gross > 0).length > 1 && <Section title="Worldwide gross"><div className="panel pad"><Columns label="Worldwide gross by year" show={usd} labels={years.map((y) => yearShort(y.year))} series={[{ name: 'Worldwide gross', color: 'var(--c0)', points: years.map((y) => y.gross) }]} /></div></Section>}
         </div>
         <div className="stack s28">
-          <Section title="Milestones">
+          <Section title="Milestones" action={<a className="link small" href={href('industry', 'rankings', 'records')}>Records</a>}>
             <ol className="timeline">{list.map((m, i) => <li key={i}><span className="small dim num">{dateShort(s, m.week)}</span><span>{m.talentId !== undefined ? <a href={href('person', m.talentId)}>{m.text}</a> : m.filmId !== undefined ? <a href={href('film', m.filmId)}>{m.text}</a> : m.text}</span></li>)}</ol>
           </Section>
           <Section title="Awards">

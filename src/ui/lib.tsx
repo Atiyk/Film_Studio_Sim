@@ -13,7 +13,7 @@ import { STAGE_LABEL } from './format';
 import { href } from './router';
 import { nextStep, progressOf } from './steps';
 
-export { nextStep, progressOf, type Step } from './steps';
+export { type Act, nextStep, primaryStep, progressOf, type Step } from './steps';
 
 export const genreName = (f: { genre: string; genre2: string | null }) => [f.genre, f.genre2].filter(Boolean).map((g) => GENRE_DEFS[g as keyof typeof GENRE_DEFS].label).join(' / ');
 export const themeName = (f: { theme: string; theme2: string | null }) => [f.theme, f.theme2].filter(Boolean).map((t) => THEME_DEFS[t!]!.label).join(' and ');

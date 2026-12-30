@@ -1,6 +1,7 @@
 import type { Goal } from '../engine/advance';
 import { greenlightProblems, uncovered } from '../engine/commands';
 import { sum } from '../engine/core';
+import { canFound } from '../engine/systems/franchise';
 import { missingRoles } from '../engine/systems/production';
 import type { Film, GameState } from '../engine/types';
 import { dateShort, inWeeks, STAGE_LABEL, usd } from './format';
@@ -63,6 +64,36 @@ export function nextStep(s: GameState, f: Film): Step {
     default:
       return wait(STAGE_LABEL[f.stage], '', null);
   }
+}
+/**
+ * The one thing to do about a film now. It is the next step, unless something more pressing is waiting: an open question, talks that have begun,
+ * or a buyer for a film already playing. The film page and every list of films ask this, so they always agree.
+ */
+export interface Act extends Step {
+  /** `decide` opens the question itself, `new` starts the follow-up. */
+  does: 'tab' | 'run' | 'decide' | 'new' | null;
+}
+export function primaryStep(s: GameState, f: Film): Act {
+  const step = nextStep(s, f);
+  const go = (title: string, detail: string, tab: string, cta: string, mine = true): Act => ({ title, detail, tab, cta, mine, run: null, does: 'tab' });
+  const asked = s.decisions.find((d) => d.filmId === f.id);
+  if (asked) return { title: asked.title, detail: asked.expires > s.week ? `An answer is needed by ${dateShort(s, asked.expires)}.` : 'An answer is needed this week.', tab: null, cta: 'Answer it', mine: true, run: null, does: 'decide' };
+  if (f.stage === 'concept' || f.stage === 'packaging') {
+    const talks = f.stage === 'concept' && f.delegate.writing || f.stage === 'packaging' && f.delegate.casting ? undefined : Object.values(s.negotiations).find((n) => n.filmId === f.id && n.status === 'open' && n.attempts > 0 && s.talent[n.talentId]);
+    if (talks) return go(`In talks with ${s.talent[talks.talentId]!.name}`, `${3 - talks.attempts === 1 ? 'One offer' : `${3 - talks.attempts} offers`} left before they walk away.`, f.stage === 'concept' ? 'script' : 'cast', 'Finish the talks');
+  }
+  if (f.stage === 'released' || f.stage === 'library') {
+    const buyers = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final')).length;
+    if (buyers) return go(`${buyers} new distribution offer${buyers === 1 ? '' : 's'}`, 'For territories you have not sold.', 'results', 'Compare offers');
+    if (s.digitalOffers.some((o) => o.filmId === f.id && o.status === 'open')) return go('A digital service wants it next', 'One exclusive window, sold once.', 'results', 'See the offer');
+  }
+  if (f.stage === 'released') return { ...step, cta: 'View results', does: 'tab' };
+  if (f.stage === 'library' && !f.digitalOnly) {
+    const fresh = f.release?.weeks.length ? s.week - f.release.weeks.at(-1)!.week : 999;
+    if (canFound(s, f) && f.reception!.audience >= 6.8 && fresh < 104) return { title: 'Its run is over', detail: 'Audiences liked it. The story could go on.', tab: null, cta: 'Develop a follow-up', mine: false, run: null, does: 'new' };
+    return go('Its run is over', '', 'money', 'View final result', false);
+  }
+  return { ...step, does: step.cta ? 'tab' : step.run ? 'run' : null };
 }
 /** Where a film stands inside its stage, in a few words. */
 export function progressOf(s: GameState, f: Film): string {

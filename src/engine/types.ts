@@ -1093,6 +1093,8 @@ export interface Settings {
   autosave: boolean;
   /** What the studio's people handle on every new film unless the film says otherwise. */
   delegate: FilmDelegation;
+  /** What the team looks for in people on a new film. Changing it touches no film already under way. */
+  strategy: CastStrategy;
   /** The first-film tutorial. `offer` until the player picks. `seen` lists the notes already read. */
   tour: { state: 'offer' | 'on' | 'off' | 'done'; filmId: number | null; seen: string[] };
 }

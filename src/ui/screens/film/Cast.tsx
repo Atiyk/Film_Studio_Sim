@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react';
 import { callPromised, dismiss, promisedTo } from '../../../engine/commands';
 import { shootWindow, talentCommitments } from '../../../engine/systems/casting';
-import type { Film, Talent } from '../../../engine/types';
+import { partContext, returning } from '../../../engine/insight/lineage';
+import type { Character, Film, Talent } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { Negotiate } from '../../components/Negotiate';
 import { Portrait } from '../../components/Portrait';
 import { TalentBrowser } from '../../components/TalentBrowser';
 import { Button, Confirm, KV, Note, Section, Sheet } from '../../components/ui';
 import { dateShort, usd } from '../../format';
+import { TalentLink } from '../../lib';
 import { href } from '../../router';
 import { act, toast, useGame } from '../../store';
 import { type Job, ensemble, planFor, KIND_NAME, type Lens, lensesFor, type Row, through } from '../../talentTools';
@@ -25,6 +27,7 @@ export function Hire({ job, onClose }: { job: Job; onClose: () => void }) {
       <Sheet title={title} wide onClose={onClose}>
         <div className="stack s20">
           {job.role && <p className="dim">{roleLine(job.role)}.</p>}
+          {job.role && <Heritage f={job.film} c={job.role} />}
           <div className="stack s8">
             <h3>Recommended</h3>
             <div className="chips" role="group" aria-label="Look for">{lensesFor(job).map((l) => <button key={l.id} type="button" className="chip" aria-pressed={lens === l.id} onClick={() => setLens(l.id)}>{l.label}</button>)}</div>
@@ -33,7 +36,7 @@ export function Hire({ job, onClose }: { job: Job; onClose: () => void }) {
                 {best.map(({ row, why }) => (
                   <button key={row.t.id} type="button" className="item" onClick={() => setWho(row.t)}>
                     <Portrait s={s} t={row.t} size={48} />
-                    <span className="grow"><span className="strong clip" style={{ display: 'block' }}>{row.t.name}</span><span className="small dim">{why}</span><Fits row={row} job={job} /></span>
+                    <span className="grow"><span className="strong clip" style={{ display: 'block' }}>{row.t.name}</span><span className="small dim">{(job.role && returning(s, job.film, job.role, row.t)) ?? why}</span><Fits row={row} job={job} /></span>
                     <span style={{ textAlign: 'right' }} className="num"><span className="strong" style={{ display: 'block' }}>Fit {Math.round(row.fit!)}</span><span className="small dim">{usd(row.ask)}</span></span>
                   </button>
                 ))}
@@ -49,6 +52,18 @@ export function Hire({ job, onClose }: { job: Job; onClose: () => void }) {
       </Sheet>
       {who && <Negotiate t={who} job={job} onClose={() => setWho(null)} onSigned={() => { toast(job.kind === 'writer' ? `${who.name} starts writing.` : `${who.name} is on board.`, 'good'); setWho(null); onClose(); }} />}
     </>
+  );
+}
+/** Who has played this character before. Only for parts with a past. */
+function Heritage({ f, c }: { f: Film; c: Character }) {
+  const { s } = useGame();
+  const x = partContext(s, f, c);
+  if (!x) return null;
+  return (
+    <div className="panel pad stack s8">
+      <div className="row s6 wrap"><span className="strong">{x.o.name}</span><span className="tag">{x.word}</span>{f.crossId !== null && <span className="small dim">From {x.from}</span>}</div>
+      {x.faces.length > 0 ? <ul className="stack s4 small">{x.faces.map((p) => <li key={p.who.id}><TalentLink t={p.who} /> <span className="dim">{p.films === 0 ? 'in the part before records began' : p.films === 1 ? 'one film' : `${p.films} films`}{p.who.retired !== null && ', retired'}{x.known?.id === p.who.id && x.faces.length > 1 && ', the one audiences think of'}</span></li>)}</ul> : <p className="small dim">Nobody has played this part on screen.</p>}
+    </div>
   );
 }
 /** Says plainly whether a suggestion fits the plan, the dates and their wishes. A good name is not the same as an affordable one. */
@@ -72,6 +87,8 @@ export function CastTab({ f }: { f: Film }) {
   const [a, b] = shootWindow(f);
   const left = f.people.director + f.people.cast - talentCommitments(f);
   const promised = promisedTo(s, f);
+  // Returning parts say so, with who is known for them.
+  const past = (c: Character) => { const x = partContext(s, f, c); if (!x) return ''; const own = c.actorId !== null ? returning(s, f, c, s.talent[c.actorId]!) : null; return `. ${x.word}${own ? `. ${own}` : x.faces[0] ? `, last played by ${x.faces[0].who.name}` : ''}`; };
   const seat = (key: string | number, t: Talent | null, title: string, line: string, fee: number, onCast: () => void, id: number | null, minor = false) => (
     <div key={key} className="item">
       {t ? <Portrait s={s} t={t} size={44} /> : <span className="portrait" style={{ width: 44, height: 44, display: 'grid', placeItems: 'center', background: 'var(--sunken)', color: 'var(--ink-3)' }}><Icon name="talent" /></span>}
@@ -101,7 +118,7 @@ export function CastTab({ f }: { f: Film }) {
         )}
         <div className="panel rows">
           {seat('d', director, 'Director', director ? '' : 'Not hired', f.directorFee, () => setJob({ film: f, kind: 'director', role: null }), null)}
-          {f.characters.map((c) => seat(c.id, c.actorId !== null ? s.talent[c.actorId]! : null, c.name, c.actorId === null && c.importance === 'minor' ? `${roleLine(c)}. Filled by a day player if left open` : roleLine(c), c.salary, () => setJob({ film: f, kind: 'actor', role: c }), c.id, c.importance === 'minor'))}
+          {f.characters.map((c) => seat(c.id, c.actorId !== null ? s.talent[c.actorId]! : null, c.name, c.actorId === null && c.importance === 'minor' ? `${roleLine(c)}. Filled by a day player if left open` : `${roleLine(c)}${past(c)}`, c.salary, () => setJob({ film: f, kind: 'actor', role: c }), c.id, c.importance === 'minor'))}
         </div>
       </Section>
       <div className="stack s28">

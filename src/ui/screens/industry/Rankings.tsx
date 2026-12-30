@@ -11,9 +11,10 @@ import { num, usd, yearAt, yearOf, yearText } from '../../format';
 import { FilmLink, isOut, Mark, StudioLink, TalentLink, worldwide } from '../../lib';
 import { href, swap } from '../../router';
 import { useGame } from '../../store';
+import { RecordBook } from './Records';
 import { KIND_NAME } from '../../talentTools';
 
-const GROUPS = [{ id: 'films', label: 'Films' }, { id: 'people', label: 'People' }, { id: 'studios', label: 'Studios' }, { id: 'series', label: 'Franchises' }];
+const GROUPS = [{ id: 'films', label: 'Films' }, { id: 'people', label: 'People' }, { id: 'studios', label: 'Studios' }, { id: 'series', label: 'Franchises' }, { id: 'records', label: 'Records' }];
 export function Rankings({ sub }: { sub: string }) {
   const at = GROUPS.some((g) => g.id === sub) ? sub : 'films';
   return (
@@ -23,6 +24,7 @@ export function Rankings({ sub }: { sub: string }) {
       {at === 'people' && <People />}
       {at === 'studios' && <StudioRecords />}
       {at === 'series' && <SeriesRecords />}
+      {at === 'records' && <RecordBook />}
     </div>
   );
 }

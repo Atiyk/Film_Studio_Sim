@@ -1,6 +1,7 @@
 import { setSettings } from '../../../engine/commands';
 import type { FilmDelegation } from '../../../engine/types';
-import { Check } from '../../components/ui';
+import { PRIORITIES } from '../../components/Priority';
+import { Check, Select } from '../../components/ui';
 import { act, useGame } from '../../store';
 
 export const HANDS: { id: keyof FilmDelegation; label: string; note: string }[] = [
@@ -17,6 +18,7 @@ export function Delegation() {
     <div className="panel pad">
       <p className="dim" style={{ marginBottom: 6 }}>For new films. Change it on any film. Your team works without departments, and better ones make it better. They never greenlight, borrow, or sell a film or its rights.</p>
       {HANDS.map((h) => <Check key={h.id} label={h.label} note={h.note} checked={s.settings.delegate[h.id]} onChange={(v) => act((g) => setSettings(g, { delegate: { ...g.settings.delegate, [h.id]: v } }))} />)}
+      <div className="narrow" style={{ padding: '6px 0 10px' }}><Select label="What they look for in people" value={s.settings.strategy} onChange={(strategy) => act((g) => setSettings(g, { strategy }))} options={PRIORITIES} hint={PRIORITIES.find((p) => p.id === s.settings.strategy)!.note} /></div>
       <Check label="Problems on every film, including current ones" note="Overrides the choice on each film." checked={s.settings.autoEvents} onChange={(v) => act((g) => setSettings(g, { autoEvents: v }))} />
     </div>
   );

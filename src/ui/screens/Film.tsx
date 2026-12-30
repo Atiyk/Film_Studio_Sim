@@ -13,13 +13,13 @@ import type { Film } from '../../engine/types';
 import { Back } from '../components/Back';
 import { handOf, Handoff } from '../components/Handoff';
 import { Icon } from '../components/Icon';
-import { SkipButton } from '../components/Skip';
+import { StepButton } from '../components/Slate';
 import { SeasonNote } from '../components/MarketBrief';
 import { Portrait } from '../components/Portrait';
 import { Poster } from '../components/Poster';
 import { Button, Confirm, cx, KV, LinkButton, Note, Section, SubTabs } from '../components/ui';
 import { date, dateShort, monthYear, num, STAGE_LABEL, usd, yearText } from '../format';
-import { genreName, isDoc, isMine, isOut, isPublic, nextStep, reviewsOf, StageBar, StudioLink, TalentLink, themeName, worldwide } from '../lib';
+import { genreName, isDoc, isMine, isOut, isPublic, primaryStep, reviewsOf, StageBar, StudioLink, TalentLink, themeName, worldwide } from '../lib';
 import { criticQuotes, reasonLabel } from '../reviews';
 import { go, href, swap } from '../router';
 import { act, useGame } from '../store';
@@ -38,7 +38,7 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
   const { s } = useGame();
   const mine = isMine(s, f);
   const out = isOut(f);
-  const step = mine && !out && f.stage !== 'abandoned' ? nextStep(s, f) : null;
+  const step = mine && f.stage !== 'abandoned' ? primaryStep(s, f) : null;
   if (!mine && !isPublic(f)) return <><Back to="industry" title="In development" /><p className="dim">{s.studios[f.studioId]!.name} has not announced this film.</p></>;
   const tabs = !mine
     ? [{ id: 'overview', label: 'Overview' }, ...(reviewsOf(s, f) ? [{ id: 'ratings', label: 'Ratings' }] : []), ...(f.release?.weeks.length ? [{ id: 'results', label: 'Box office' }] : [])]
@@ -72,9 +72,8 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
       {step && (
         <section className={cx('work', step.mine && 'mine')} aria-label="Next">
           <div className="row wrap">
-            <div className="grow" style={{ minWidth: 200 }}><h2>{step.title}</h2><p className="dim">{step.detail}</p></div>
-            {!step.mine && !s.decisions.length && <SkipButton kind="primary" tour="skip" {...(step.run ?? {})} />}
-            {step.cta && at !== step.tab && <Button kind="primary" onClick={() => swap('film', f.id, step.tab ?? '')}>{step.cta}</Button>}
+            <div className="grow" style={{ minWidth: 200 }}><h2>{step.title}</h2>{step.detail && <p className="dim">{step.detail}</p>}</div>
+            <StepButton f={f} step={step} at={at} tour="skip" />
           </div>
           {handOf(f) && <Handoff f={f} />}
         </section>

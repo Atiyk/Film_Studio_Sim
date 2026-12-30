@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { approach, holdAudition, offer, setBackend, setShootDate } from '../../engine/commands';
 import { backendShare, player, relValue, spendable } from '../../engine/core';
 import { pactFee } from '../../engine/systems/agreements';
+import { returning } from '../../engine/insight/lineage';
 import { careerPhase } from '../../engine/insight/careers';
 import { AUDITION_FAME, auditionCost, backendPct, MAX_BACKEND, knownChemistry, compatibility, shootWindow } from '../../engine/systems/casting';
 import { genreIndex, GENRE_DEFS } from '../../engine/config/genres';
@@ -60,6 +61,7 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
           <div className="grow">
             <Facts items={[[t.kind === 'actor' ? 'Role fit' : 'Suits this film', row.fit ? Math.round(row.fit) : 'None'], ['Fame', Math.round(t.fame)], ['Age', row.age]]} />
             <p className="small dim">{phase.label}. {phase.why}</p>
+            {role && returning(s, f, role, t) && <p className="small strong">{returning(s, f, role, t)}.</p>}
             <a className="link small" href={href('person', t.id)}>Full profile</a>
           </div>
           <StarButton id={t.id} name={t.name} />
