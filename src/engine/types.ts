@@ -381,6 +381,16 @@ export interface Release {
   told?: number;
   /** Regions that opened after the first week, with the week they did. */
   joined: Record<number, number>;
+  /** What was known when the first week closed. Null for other studios' films, and for openings from before this was written down. */
+  opening: OpeningNote | null;
+}
+/** The parts of an opening that would read differently later: the scores of the day, and who else was there. The figures are in `weeks[0]`. */
+export interface OpeningNote {
+  critics: number;
+  audience: number;
+  votes: number;
+  marks: string[];
+  against: { id: number; gross: number }[];
 }
 
 export interface ProductionPlan {

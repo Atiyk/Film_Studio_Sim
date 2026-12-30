@@ -73,7 +73,7 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
         <section className={cx('work', step.mine && 'mine')} aria-label="Next">
           <div className="row wrap">
             <div className="grow" style={{ minWidth: 200 }}><h2>{step.title}</h2><p className="dim">{step.detail}</p></div>
-            {!step.mine && !s.decisions.length && <SkipButton tour="skip" />}
+            {!step.mine && !s.decisions.length && <SkipButton kind="primary" tour="skip" {...(step.run ?? {})} />}
             {step.cta && at !== step.tab && <Button kind="primary" onClick={() => swap('film', f.id, step.tab ?? '')}>{step.cta}</Button>}
           </div>
           {handOf(f) && <Handoff f={f} />}

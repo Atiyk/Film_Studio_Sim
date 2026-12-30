@@ -375,7 +375,7 @@ export function announce(s: GameState, f: Film, week: number): Release {
     f.release.week = week;
     // Only a date the trade has been told about counts as moved.
     if (f.stage === 'scheduled') f.release.moves++;
-  } else f.release = { week, announced: s.week, moves: 0, bookings: [], chainScreens: new Array<number>(17).fill(0), promised: new Array<number>(17).fill(0), weeks: [], daily: [], openingDay: 0, openingWeekend: 0, pool: [], unserved: 0, selfReleased: [], late: 0, joined: {}, swell: vec() };
+  } else f.release = { week, announced: s.week, moves: 0, bookings: [], chainScreens: new Array<number>(17).fill(0), promised: new Array<number>(17).fill(0), weeks: [], daily: [], openingDay: 0, openingWeekend: 0, pool: [], unserved: 0, selfReleased: [], late: 0, joined: {}, swell: vec(), opening: null };
   return f.release;
 }
 

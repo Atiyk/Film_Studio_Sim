@@ -1,7 +1,7 @@
 import { REGIONS } from '../config/regions';
 import { isOut, sum } from '../core';
 import { talkWord } from '../systems/response';
-import type { Film, GameState } from '../types';
+import type { Film, GameState, OpeningNote } from '../types';
 import { milestones } from './studio';
 
 /**
@@ -74,13 +74,22 @@ export interface OpeningReport {
   marks: string[];
   /** Studio firsts and records reached in the opening week. */
   feats: string[];
+  /** The scores as they stood that week. Null when nobody wrote them down. */
+  critics: number | null;
+  audience: number | null;
+}
+/** What would read differently later, written down as the first week closes. */
+export function noteOpening(s: GameState, f: Film): OpeningNote {
+  const r = openingReport(s, f)!;
+  return { critics: f.reception!.critics, audience: f.reception!.audience, votes: f.reception!.votes, marks: r.marks, against: r.against.map((a) => ({ id: a.film.id, gross: a.gross })) };
 }
 /** How a film opened, once its first week is in the books. Null before that, and for films that never played in a theatre. */
 export function openingReport(s: GameState, f: Film): OpeningReport | null {
   const rel = f.release;
   const w = rel?.weeks[0];
   if (!rel || !w || f.digitalOnly) return null;
-  const all = Object.values(s.films);
+  const note = rel.opening;
+  const all = note ? [] : Object.values(s.films);
   const home = w.screens[0] > 0;
   const total = sum(w.gross);
   const past = all.filter((g) => g.id !== f.id && isOut(g) && g.release && g.release.weeks.length > 0 && g.release.week <= rel.week);
@@ -95,6 +104,8 @@ export function openingReport(s: GameState, f: Film): OpeningReport | null {
   const feats = f.studioId === s.playerId ? (s.feats ?? []).filter((x) => x.filmId === f.id && x.talentId === null && !x.old && x.week === w.week) : [];
   if (w.rank === 1 && !feats.some((x) => x.key === 'first')) marks.push('Number one in the world this week.');
   if (rel.unserved > sum(w.tickets) * 0.2) marks.push('Showings sold out. People were turned away.');
+  // The first point on the record is the week it opened. Anything later is not what people knew that weekend.
+  const day = f.reception?.history.filter((h) => h.week <= w.week).at(-1);
   const x = f.expected > 0 ? total / f.expected : 1;
   return {
     film: f,
@@ -107,10 +118,12 @@ export function openingReport(s: GameState, f: Film): OpeningReport | null {
     screens: sum(w.screens),
     perScreen: home ? rel.openingWeekend / w.screens[0] : null,
     rank: w.rank,
-    against: past.filter((g) => g.release!.weeks[0]!.week === w.week).map((g) => ({ film: g, gross: first(g) })).sort((a, b) => b.gross - a.gross).slice(0, 4),
+    against: note ? note.against.flatMap((a) => (s.films[a.id] ? [{ film: s.films[a.id]!, gross: a.gross }] : [])) : past.filter((g) => g.release!.weeks[0]!.week === w.week).map((g) => ({ film: g, gross: first(g) })).sort((a, b) => b.gross - a.gross).slice(0, 4),
     result: x >= 1.6 ? 'huge' : x >= 1.12 ? 'strong' : x >= 0.85 ? 'steady' : x >= 0.55 ? 'soft' : 'poor',
-    marks: marks.slice(0, 3),
+    marks: note ? note.marks : marks.slice(0, 3),
     feats: feats.map((x) => x.text),
+    critics: note ? note.critics : (day?.critics ?? null),
+    audience: note ? (note.votes ? note.audience : null) : day && f.reception!.votes ? day.audience : null,
   };
 }
 

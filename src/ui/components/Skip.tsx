@@ -10,7 +10,7 @@ export function SkipButton({ goal = { kind: 'decision' }, label = 'Go to the nex
   const { s } = useGame();
   if (s.gameOver) return null;
   const due = s.decisions.some((d) => d.expires <= s.week);
-  return <Button kind={kind} icon="next" tour={tour} disabled={due} why="A decision needs an answer this week" {...(small ? { small } : {})} onClick={() => advance(goal)}>{label}</Button>;
+  return <Button kind={kind} icon="next" tour={tour} disabled={due} why="A decision needs an answer this week" {...(small ? { small } : {})} onClick={() => advance(goal)} once>{label}</Button>;
 }
 /** The soonest thing any film in work will bring, for a studio with nothing to do until then. */
 export function comingUp(s: GameState): { film: Film; text: string } | null {

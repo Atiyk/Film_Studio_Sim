@@ -1,0 +1,81 @@
+import type { Goal } from '../engine/advance';
+import { greenlightProblems, uncovered } from '../engine/commands';
+import { sum } from '../engine/core';
+import { missingRoles } from '../engine/systems/production';
+import type { Film, GameState } from '../engine/types';
+import { dateShort, inWeeks, STAGE_LABEL, usd } from './format';
+
+const worldwide = (f: Film) => sum(f.gross);
+
+export interface Step {
+  title: string;
+  detail: string;
+  /** Part of the film page that handles it. */
+  tab: string | null;
+  cta: string | null;
+  /** Waiting on the player, as opposed to on time. */
+  mine: boolean;
+  /** For a film waiting on time: how far to let it run, and what to call that. */
+  run: { goal: Goal; label: string } | null;
+}
+export function nextStep(s: GameState, f: Film): Step {
+  const go = (title: string, detail: string, tab: string, cta: string): Step => ({ title, detail, tab, cta, mine: true, run: null });
+  const wait = (title: string, detail: string, tab: string | null = null, label?: string): Step => ({ title, detail, tab, cta: null, mine: false, run: label ? { goal: { kind: f.stage === 'scheduled' ? 'opening' : 'milestone', filmId: f.id }, label } : null });
+  const writer = f.script.writerId !== null ? s.talent[f.script.writerId]! : null;
+  switch (f.stage) {
+    case 'concept':
+      if (f.delegate.writing) return wait('Your team is hiring a writer', 'They keep trying each week.', 'script', 'Advance until they do');
+      return go('Hire a writer', 'Shape the idea and its characters first. They are fixed once writing begins.', 'script', 'Find a writer');
+    case 'writing':
+      return wait(f.revision ? 'The screenplay is being revised' : 'The screenplay is being written', `${writer?.name ?? 'The writer'} delivers ${inWeeks(f.weeksLeft)}.`, 'script', f.revision ? 'Advance to the new draft' : 'Advance to the finished script');
+    case 'packaging': {
+      const roles = missingRoles(f);
+      if (f.delegate.casting && (roles.length || f.directorId === null)) return wait('Your casting team is working', `${f.directorId === null ? 'A director and ' : ''}${roles.length} role${roles.length === 1 ? '' : 's'} still to fill. They keep trying each week.`, 'cast', 'Advance until they are done');
+      if (f.directorId === null) return go('Hire a director', 'The script is ready. A director first makes casting easier.', 'cast', 'Find a director');
+      if (roles.length) return go(`Cast ${roles.length === 1 ? roles[0]!.name : `${roles.length} more roles`}`, 'Roles marked minor fill themselves with day players.', 'cast', 'Open casting');
+      const p = greenlightProblems(s, f);
+      return p.length ? go('Almost ready to greenlight', p[0]!, 'budget', 'Review the package') : go('Ready to greenlight', 'The package is complete. Check the budget and dates, then commit.', 'budget', 'Review and greenlight');
+    }
+    case 'preproduction': {
+      const roles = missingRoles(f);
+      if (f.directorId === null) return go('The film has lost its director', 'Shooting cannot start without one.', 'cast', 'Find a director');
+      if (roles.length) return go(`${roles[0]!.name} needs an actor`, 'Shooting cannot start with a role open.', 'cast', 'Recast');
+      return wait('Preparing to shoot', `Cameras roll ${inWeeks(f.plan.start - s.week)}, ${dateShort(s, f.plan.start)}.`, 'budget', 'Advance to the shoot');
+    }
+    case 'shooting':
+      return wait('Shooting', `About ${f.weeksLeft} week${f.weeksLeft === 1 ? '' : 's'} of photography left.`, 'budget', 'Advance to the end of the shoot');
+    case 'post':
+      return wait('In the edit', `A finished film ${inWeeks(f.weeksLeft)}. Critics see it first.`, 'budget', 'Advance to the finished film');
+    case 'finished': {
+      if (f.screened === null) return wait('Finished', 'Critics see it next week.', null, 'Advance to the first reviews');
+      if (f.delegate.release) return wait('Your team is arranging the release', 'They will pick the best route they can find.', 'release', 'Advance until they are done');
+      const live = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final'));
+      if (f.deals.length && uncovered(f).length === 0) return go('Set the release date', 'Every territory is sold. Pick a date and confirm.', 'release', 'Plan the release');
+      if (live.length) return go(`${live.length} distribution offer${live.length === 1 ? '' : 's'}`, `Good until ${dateShort(s, Math.min(...live.map((o) => o.expires)))}. You can also release it yourself.`, 'release', 'Compare offers');
+      return go('Plan the release', f.deals.length ? 'Some territories are still unsold.' : 'No distributor is bidding. Release it yourself or sell it to digital.', 'release', 'Plan the release');
+    }
+    case 'scheduled':
+      return wait(`Opens ${dateShort(s, f.release!.week)}`, f.campaign && f.release!.selfReleased.length ? `Campaign running, ${usd(f.campaign.spent)} of ${usd(f.campaign.budget)} spent.` : 'Your distributor is running the campaign.', 'release', 'Advance to opening weekend');
+    case 'released':
+      return wait('In theatres', `Week ${f.release!.weeks.length + 1} begins now. ${usd(worldwide(f))} so far.`, 'results');
+    case 'shelved':
+      return go('On the shelf', 'You can bring it back or sell it to a digital service.', 'release', 'Decide its future');
+    default:
+      return wait(STAGE_LABEL[f.stage], '', null);
+  }
+}
+/** Where a film stands inside its stage, in a few words. */
+export function progressOf(s: GameState, f: Film): string {
+  switch (f.stage) {
+    case 'concept': return f.delegate.writing ? 'Your team is looking for a writer' : 'No writer yet';
+    case 'writing': return `${f.revision ? 'Next draft' : 'Draft'} due ${inWeeks(f.weeksLeft)}`;
+    case 'packaging': { const jobs = f.characters.filter((c) => c.importance !== 'minor').length + 1; const open = missingRoles(f).length + (f.directorId === null ? 1 : 0); return `${jobs - Math.min(jobs, open)} of ${jobs} jobs filled`; }
+    case 'preproduction': return `Cameras roll ${inWeeks(f.plan.start - s.week)}`;
+    case 'shooting': { const all = Math.max(f.plan.shootWeeks, s.week - f.plan.start + f.weeksLeft); return `Week ${Math.max(1, Math.min(all, all - f.weeksLeft + 1))} of ${all}`; }
+    case 'post': return `Finished ${inWeeks(f.weeksLeft)}`;
+    case 'finished': { const n = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final')).length; return f.screened === null ? 'Critics see it next week' : n ? `${n} offer${n === 1 ? '' : 's'}` : f.deals.length ? 'Sold, not dated' : 'No distributor yet'; }
+    case 'scheduled': return `Opens ${dateShort(s, f.release!.week)}`;
+    case 'released': return f.release!.weeks.length ? `Week ${f.release!.weeks.length}, ${usd(worldwide(f))}` : 'Opens this week';
+    default: return '';
+  }
+}

@@ -1,6 +1,7 @@
 import { line } from './config/lines';
 import { carried } from './insight/accounts';
 import { knownFor } from './insight/studio';
+import { noteOpening } from './insight/weekly';
 import { BAL } from './config/balance';
 import { weekOfYear } from './config/calendar';
 import { GENRE_DEFS, NG } from './config/genres';
@@ -166,6 +167,7 @@ function runWeek(s: GameState): TickReport {
     if (rec && me && rec.categories.some((c) => c.nominees.some((n) => s.films[n.filmId]!.studioId === me.id))) stop({ kind: 'awards', text: w === D.ceremony ? `The ${D.name} have been handed out.` : `You have ${D.name} nominations.` });
   }
   for (const x of stepFeats(s)) stop({ kind: 'milestone', text: x.text, ...(x.filmId !== null ? { filmId: x.filmId } : {}) });
+  for (const f of running) if (f.studioId === s.playerId && f.release!.weeks.length === 1) f.release!.opening = noteOpening(s, f);
   for (const o of s.distributionOffers) if ((o.status === 'open' || o.status === 'final') && o.expires < s.week) o.status = 'withdrawn';
   for (const o of s.exhibitionOffers) refreshOffer(s, o);
   if (w % 13 === 0) fadeBrands(s);

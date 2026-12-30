@@ -17,26 +17,33 @@ export type Goal =
 
 const WAITING: Stop['kind'][] = ['decision', 'offers', 'talent', 'expiring', 'over', 'money'];
 const LONGEST = 104;
+/** Jumps of a chosen length. The player asked to pass over whatever is routine on the way, openings included. */
+const DELIBERATE: Goal['kind'][] = ['weeks', 'date'];
 
 /**
  * Runs week after week until the goal is met. Decisions, money trouble and distribution offers always
- * stop it, because they expire. Routine reports are collected and never stop a dated or counted jump.
+ * stop it, because they expire. So does one of the studio's own films opening, or failing to open, unless the player chose how
+ * far to jump: the first weekend is when there is something to see and something to do about it.
  */
 export function advanceTo(s: GameState, goal: Goal): TickReport[] {
   const out: TickReport[] = [];
   const film = 'filmId' in goal ? s.films[goal.filmId] : undefined;
   const mark = film ? stageKey(film) : '';
   const stuck = new Set(stalled(s));
+  const unread = s.openings.length;
+  const chosen = DELIBERATE.includes(goal.kind);
   const limit = goal.kind === 'weeks' ? goal.n : goal.kind === 'date' ? Math.min(LONGEST, goal.week - s.week) : goal.kind === 'news' || goal.kind === 'decision' ? 52 : LONGEST;
   for (let i = 0; i < limit; i++) {
     const r = advanceWeek(s);
     out.push(r);
     if (s.gameOver || r.stops.some((x) => WAITING.includes(x.kind))) break;
+    // A film a team sold straight to a service has no opening night, and is told the same way.
+    if (!chosen && (s.openings.length > unread || r.stops.some((x) => x.kind === 'release'))) break;
     if (goal.kind === 'news' && r.stops.length) break;
     // A film that was already waiting is not news. One that has just started to is.
-    if (goal.kind === 'decision' && stalled(s).some((k) => !stuck.has(k))) break;
+    if (!chosen && stalled(s).some((k) => !stuck.has(k))) break;
     if (goal.kind === 'milestone' && stageKey(film!) !== mark) break;
-    if (goal.kind === 'opening' && (film!.release?.weeks.length || ['library', 'abandoned', 'shelved'].includes(film!.stage))) break;
+    if (goal.kind === 'opening' && (film!.release?.weeks.length || !film!.release || ['library', 'abandoned', 'shelved'].includes(film!.stage))) break;
   }
   return out;
 }

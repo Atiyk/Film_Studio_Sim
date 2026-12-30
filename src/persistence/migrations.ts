@@ -237,6 +237,15 @@ const STEPS: Record<number, (s: Raw) => void> = {
     // Nobody wrote down how well known people were back then, so nothing is claimed about it.
     s.found ??= {};
   },
+  // 7 -> 8: opening reports kept as they stood.
+  7: (s) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const each = (x: unknown) => Object.values((x ?? {}) as Record<string, Any>);
+    for (const f of each(s.films)) {
+      // Nobody kept the report of an opening that is already past. The screen shows what the weekly record can still prove.
+      if (f.release) f.release.opening ??= null;
+    }
+  },
 };
 
 export class SaveError extends Error {}
