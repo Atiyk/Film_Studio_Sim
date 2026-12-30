@@ -45,6 +45,24 @@ describe('seeded randomness', () => {
       openingAsk(s, t, f, player(s), null);
     }
     forecast(s, f, s.week + 10);
+    const { slateWatch, commitments } = await import('../src/engine/insight/slate');
+    const { recordBook } = await import('../src/engine/insight/records');
+    const { collaborations } = await import('../src/engine/insight/partnerships');
+    const { comparables, tagsFor } = await import('../src/engine/insight/offers');
+    const { eras, partnersFor, characterWord } = await import('../src/engine/insight/lineage');
+    const { primaryStep } = await import('../src/ui/steps');
+    slateWatch(s);
+    commitments(s);
+    for (const g of [null, 'drama', 'action'] as const) recordBook(s, g);
+    for (const t of Object.values(s.talent).slice(0, 40)) collaborations(s, t);
+    for (const o of s.distributionOffers) tagsFor(s, s.films[o.filmId]!, o, s.distributionOffers);
+    for (const d of s.distributors.slice(0, 5)) comparables(s, d.id, f);
+    for (const fr of Object.values(s.franchises).slice(0, 10)) {
+      eras(s, fr);
+      partnersFor(s, fr);
+      fr.characters.forEach(characterWord);
+    }
+    for (const x of Object.values(s.films).slice(-60)) primaryStep(s, x);
     expect(JSON.stringify(s)).toBe(before);
   });
 });

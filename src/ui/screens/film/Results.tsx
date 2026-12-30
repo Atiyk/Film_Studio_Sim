@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { OpeningEvent } from '../../components/Opening';
 import { sinceOpening } from '../../../engine/insight/weekly';
+import { receptionNote } from '../../../engine/systems/audience';
 import { talkWord } from '../../../engine/systems/response';
 import { CampaignLog, Forecasts, range, TrackingCharts } from './Forecasts';
 import { Notes } from './Notes';
@@ -33,6 +34,7 @@ export function RunTab({ f }: { f: Film }) {
   const last = w[w.length - 1];
   const talk = talkWord(f);
   const turns = sinceOpening(f);
+  const crowd = receptionNote(f);
   const [event, setEvent] = useState(false);
   return (
     <div className="stack s28">
@@ -42,8 +44,9 @@ export function RunTab({ f }: { f: Film }) {
         <Section title="Since it opened" action={mine && w.length > 0 ? <Button small onClick={() => setEvent(true)}>Opening weekend</Button> : undefined}>
           <div className="panel pad stack s8">
             {talk && <p><span className={`strong ${talk.good ? 'good' : 'bad'}`}>{talk.word}.</span> {talk.note}</p>}
+            {crowd && <p className="row s6"><span className={crowd.good ? 'good' : 'warn'}><Icon name={crowd.good ? 'up' : 'down'} size={16} /></span>{crowd.text}</p>}
             {turns.map((x) => <p key={x.text} className="row s6"><span className={x.good ? 'good' : 'warn'}><Icon name={x.good ? 'up' : 'down'} size={16} /></span>{x.text}</p>)}
-            {!talk && !turns.length && <p className="dim">{w.length < 2 ? 'The second week will say more than the first.' : 'An ordinary run. No surprises either way.'}</p>}
+            {!talk && !crowd && !turns.length && <p className="dim">{w.length < 2 ? 'The second week will say more than the first.' : 'An ordinary run. No surprises either way.'}</p>}
           </div>
         </Section>
       )}
