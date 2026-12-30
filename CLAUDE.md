@@ -11,8 +11,8 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - `npm run world` rebuilds `src/engine/data/world.json`, the world every new game starts from. `npm run world -- --compare 6` compares starts first. `npm run world -- --keep` updates people and the file's shape and leaves companies, films, contracts and dates alone. `npm run world -- --shape` changes no person or company and only adds fields a new `SCHEMA` needs
 - `npx tsx scripts/research.ts` measures how often market research is right at each Marketing level
 - `npx tsx scripts/effects.ts pairs 6` measures what one decision is worth on the same film. `years 10` counts how often things happen
-- `npm run sim -- --years 10 --seeds a,b` and `npm run sim -- --bots --years 6 --seeds a` (`--difficulty hard`, `--stage established|mini|major`, `--learners` for plans that change with what they learn)
-- `npx tsx scripts/outcomes.ts films.csv` turns a `--csv` run into tables by budget, package and kind. `npx tsx scripts/effects.ts ratings 6` measures what a tenth of a point is worth
+- `npm run sim -- --years 10 --seeds a,b` and `npm run sim -- --bots --years 6 --seeds a` (`--difficulty hard`, `--stage established|mini|major`, `--learners` for plans that change with what they learn, `--stress` for plans that make one kind of film)
+- `npx tsx scripts/outcomes.ts films.csv` turns a `--csv` run into tables by budget, package and kind. `npx tsx scripts/effects.ts ratings 6` measures what a tenth of a point is worth. `npx tsx scripts/spend.ts 4` measures what more money does for a film of each size
 
 ## Layout
 
