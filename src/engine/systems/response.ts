@@ -6,6 +6,7 @@ import { money } from './production';
 import { clamp, noiseN } from '../rng';
 import type { Film, GameState } from '../types';
 import { breadthOf } from './audience';
+import { holderOf } from './records';
 import { roomFor } from './room';
 
 /**
@@ -153,7 +154,9 @@ function report(s: GameState, f: Film): void {
 /** Says so when a film passes everything released before it. Nothing is a record until there is a history to beat. */
 export function recordNews(s: GameState, running: Film[]): void {
   if (s.week < 78) return;
-  const big = running.filter((f) => sum(f.gross) > 4e8);
+  // Whatever holds the record now is the least a film has to pass. Older saves have no record book until their first week is over.
+  const held = s.records?.length ? holderOf(s, 'world') : undefined;
+  const big = running.filter((f) => sum(f.gross) > 4e8 && !(held && held.filmId !== f.id && sum(f.gross) <= held.value));
   if (!big.length) return;
   const all = Object.values(s.films).map((f) => ({ f, gross: sum(f.gross) }));
   for (const f of big) {

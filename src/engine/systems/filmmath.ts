@@ -46,7 +46,7 @@ export const genreIdx = (g: string) => ORDER.indexOf(g);
  * Results that cannot change while a week is being processed are remembered for that week only.
  * The memo is off outside advanceWeek, so player commands and a reloaded save see identical numbers.
  */
-export const weekMemo = { on: false, seg: new Map<number, number[]>(), channel: new Map<string, number>(), room: new Map<string, number>(), served: null as unknown, recent: null as Film[] | null, ahead: null as number[] | null, houses: null as unknown, hits: null as unknown };
+export const weekMemo = { on: false, seg: new Map<number, number[]>(), channel: new Map<string, number>(), room: new Map<string, number>(), served: null as unknown, recent: null as Film[] | null, echoes: null as unknown, working: null as Talent[] | null, ahead: null as number[] | null, houses: null as unknown, hits: null as unknown };
 export function memoWeek<T>(run: () => T): T {
   weekMemo.on = filmsMemo.on = true;
   filmsMemo.by = null;
@@ -55,6 +55,8 @@ export function memoWeek<T>(run: () => T): T {
   weekMemo.room.clear();
   weekMemo.served = null;
   weekMemo.recent = null;
+  weekMemo.echoes = null;
+  weekMemo.working = null;
   weekMemo.ahead = null;
   weekMemo.houses = null;
   weekMemo.hits = null;

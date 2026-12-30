@@ -41,10 +41,12 @@ test('a first film from a starter idea, made with a team, reaches the end in a f
     if (await g.button('Got it').count()) await press(g.button('Got it').first());
     else if ((await mine.count()) && (await mine.isEnabled())) await press(mine);
     else if (await g.button('Take me there').count()) await press(g.button('Take me there').first());
-    else if (await g.button('Go to the next decision').count()) await press(g.button('Go to the next decision').first());
+    // The film's own button names what comes next, and moves time when that is all there is to do.
+    else if (await page.locator('main [data-tour="skip"]').filter({ visible: true }).count()) await press(page.locator('main [data-tour="skip"]').filter({ visible: true }).first());
     else await press(page.locator('.handoff').getByText('My team').first());
   }
   await expect(coach).toContainText('That is the whole business');
+  test.info().annotations.push({ type: 'presses', description: String(presses) });
   expect(presses).toBeLessThan(60);
   expect(g.errors).toEqual([]);
 });

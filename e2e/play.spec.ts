@@ -361,6 +361,7 @@ test('second route: delegated casting, a negotiated distribution deal, and a ful
   await test.step('the casting team fills every job within the budget it was given', async () => {
     await g.tab('Cast');
     await g.button('My team').click();
+    await g.dialog.getByRole('button', { name: 'Start looking' }).click();
     await g.until('a full cast', async () => /(Ready|Almost ready) to greenlight/.test(await g.text()), 20);
   });
   await g.greenlight();
