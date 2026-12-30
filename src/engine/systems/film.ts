@@ -68,6 +68,7 @@ export function createFilm(s: GameState, studioId: number, c: Concept): Film {
     digitalOnly: false,
     digitalWhy: null,
     franchiseId: c.franchiseId ?? null,
+    crossId: c.mode === 'crossover' ? (c.crossId ?? null) : null,
     mode: c.mode ?? null,
     baseTitle: c.baseTitle ?? null,
     awards: [],
@@ -76,7 +77,7 @@ export function createFilm(s: GameState, studioId: number, c: Concept): Film {
     expected: 0,
     // A new film starts with the studio's own defaults, and can be set differently from there.
     delegate: studioId === s.playerId ? { ...s.settings.delegate } : { writing: false, casting: false, production: false, marketing: false, release: false },
-    castStrategy: 'balanced',
+    castStrategy: studioId === s.playerId ? s.settings.strategy : 'balanced',
     releaseStyle: 'return',
     brief: { budget: null, objective: 'reach' },
     origin: c.origin ?? s.studios[studioId]?.home ?? 0,

@@ -46,7 +46,7 @@ export const genreIdx = (g: string) => ORDER.indexOf(g);
  * Results that cannot change while a week is being processed are remembered for that week only.
  * The memo is off outside advanceWeek, so player commands and a reloaded save see identical numbers.
  */
-export const weekMemo = { on: false, seg: new Map<number, number[]>(), channel: new Map<string, number>(), room: new Map<string, number>(), served: null as unknown, recent: null as Film[] | null, ahead: null as number[] | null };
+export const weekMemo = { on: false, seg: new Map<number, number[]>(), channel: new Map<string, number>(), room: new Map<string, number>(), served: null as unknown, recent: null as Film[] | null, echoes: null as unknown, working: null as Talent[] | null, ahead: null as number[] | null, houses: null as unknown, hits: null as unknown };
 export function memoWeek<T>(run: () => T): T {
   weekMemo.on = filmsMemo.on = true;
   filmsMemo.by = null;
@@ -55,7 +55,11 @@ export function memoWeek<T>(run: () => T): T {
   weekMemo.room.clear();
   weekMemo.served = null;
   weekMemo.recent = null;
+  weekMemo.echoes = null;
+  weekMemo.working = null;
   weekMemo.ahead = null;
+  weekMemo.houses = null;
+  weekMemo.hits = null;
   try {
     return run();
   } finally {
@@ -167,6 +171,35 @@ export function productionNeeds(f: Pick<FilmShape, 'genre' | 'genre2' | 'theme' 
   const postShare = (f.scope === 'epic' ? 0.42 : f.scope === 'moderate' ? 0.28 : 0.2) * (f.genre === 'scifi' || f.genre === 'documentary' ? 1.3 : 1) * (f.format === 'animation' ? 1.4 : 1);
   return { physical: Math.round(base), post: Math.round(base * postShare) };
 }
+/**
+ * How much a story can do with money beyond doing it properly, 0 to 1. Sets, places, crowds of characters, songs and effects can all use more.
+ * Two people in a kitchen cannot, whatever is spent on the kitchen.
+ */
+export function ambitionOf(f: Parameters<typeof productionNeeds>[0]): number {
+  let roles = 0;
+  for (const c of f.characters) roles += IMPORTANCE[c.importance].complexity;
+  const theme = Math.max(THEME_DEFS[f.theme]!.cost ?? 1, f.theme2 ? (THEME_DEFS[f.theme2]!.cost ?? 1) : 1);
+  const genre = f.genre2 ? Math.max(GENRE_DEFS[f.genre].cost, GENRE_DEFS[f.genre2].cost) : GENRE_DEFS[f.genre].cost;
+  const x = 0.12 + clamp((genre - 0.7) / 0.65, 0, 1) * 0.38 + clamp((theme - 0.95) / 0.55, 0, 1) * 0.3 + clamp((roles - 3) / 4, 0, 1) * 0.25 + clamp((f.runtime - 105) / 60, 0, 1) * 0.1 + (f.format === 'animation' ? 0.2 : 0);
+  return clamp(x, 0, 1) * (f.scope === 'contained' ? 0.25 : 1);
+}
+/** The most of a film's money that can reach the screen. Anything past it is waste. */
+export const usable = (f: Parameters<typeof productionNeeds>[0]): number => {
+  const n = productionNeeds(f);
+  return (n.physical + n.post) * (1.1 + ambitionOf(f) * 1.1);
+};
+/**
+ * How far money well used carries a film past its own size, 0 to 1. It grows with every dollar a story can use, the first ones most, and is
+ * nothing for a film made to its basic needs.
+ */
+export function scaleOf(f: Parameters<typeof productionNeeds>[0] & Pick<Film, 'budget'>): number {
+  const n = productionNeeds(f);
+  const need = n.physical + n.post;
+  const extra = Math.max(0, Math.min(f.budget.physical + f.budget.post, usable(f)) / need - 1);
+  return 1 - Math.exp(-extra * 1.5);
+}
+/** The same as audiences will meet it: only as good as the work on the screen, and worth less to a film that is already as big as films get. */
+export const reachOf = (f: Parameters<typeof scaleOf>[0] & Pick<Film, 'craft'>): number => scaleOf(f) * BAL.marketing.scale.size[f.scope] * (f.craft ? clamp((f.craft.production - 52) / 22, 0, 1.15) : 0.8);
 /** Diminishing returns: half the need is rough, the full need is solid, double barely helps. */
 export const adequacy = (spent: number, need: number) => 92 * (1 - Math.exp((-1.5 * spent) / Math.max(1, need)));
 

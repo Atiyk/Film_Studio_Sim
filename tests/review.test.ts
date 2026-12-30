@@ -113,7 +113,7 @@ describe('money', () => {
     const plan = (budget: number | null) => {
       const s = world('review', 0);
       setLevel(s, 'distribution', 3);
-      const f = lab(s, { marketing: 5e6, week: s.week + 20, quality: 74, prefs: { genre: 'horror', theme: 'supernatural' } });
+      const f = lab(s, { marketing: 5e6, week: s.week + 20, quality: 80, critics: 88, prefs: { genre: 'horror', theme: 'supernatural' } });
       Object.assign(f, { stage: 'finished', deals: [], release: null, campaign: null, releaseType: 'wide' });
       f.brief.budget = budget;
       return { how: autoRelease(s, player(s), f, rngFor(s, 'ai')), f };

@@ -1,4 +1,5 @@
 import { spread } from '../../../engine/insight/ratings';
+import { receptionNote } from '../../../engine/systems/audience';
 import { unsettled } from '../../../engine/systems/reception';
 import type { Film, Reception } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
@@ -13,6 +14,7 @@ export function RatingsTab({ f }: { f: Film }) {
   const { s } = useGame();
   const r = f.reception!;
   const open = r.votes > 0;
+  const note = receptionNote(f);
   const moving = open && f.stage === 'released' && unsettled(f, s.week) > 0;
   return (
     <div className="stack s28">
@@ -23,6 +25,7 @@ export function RatingsTab({ f }: { f: Film }) {
       </div>
       {open && r.critics >= 65 && r.audience < 6 && <p className="prose dim">Critics liked it far more than the public did.</p>}
       {open && r.critics < 50 && r.audience >= 7 && <p className="prose dim">The public liked it far more than critics did.</p>}
+      {note && <p className="prose row s6"><span className={note.good ? 'good' : 'warn'}><Icon name={note.good ? 'up' : 'down'} size={16} /></span>{note.text}</p>}
       {r.reasons.length > 0 && (
         <Section title="What people point to">
           <div className="chips">{[...r.reasons].sort((a, b) => b.weight - a.weight).map((x, i) => <span key={i} className={`tag ${x.good ? 'good' : 'bad'}`}><Icon name={x.good ? 'up' : 'down'} size={13} />{reasonLabel(s, x)}</span>)}</div>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { createFromChapter, createProject, setDelegation, draftChapter, draftConcept, draftFranchiseFilm, editDraft, editDraftCast, MAX_BUDGET, recastDraft, redraftConcept, repremiseDraft, reshapeDraft } from '../../engine/commands';
+import { createFromChapter, createProject, setDelegation, setSettings, draftChapter, draftConcept, draftFranchiseFilm, editDraft, editDraftCast, MAX_BUDGET, recastDraft, redraftConcept, repremiseDraft, reshapeDraft } from '../../engine/commands';
 import { GENRES, GENRE_DEFS, type Genre } from '../../engine/config/genres';
 import { CONTENT_RATINGS, type ContentRating, type Format, isDocStructure, type Scope, SCOPE_DEFS, SCOPES, STRUCTURE_IDS, STRUCTURES, type Tone, TONE_DEFS, TONES } from '../../engine/config/story';
 import { GENRE_THEMES, THEME_DEFS, THEMES } from '../../engine/config/themes';
@@ -14,6 +14,7 @@ import type { FranchiseMode } from '../../engine/types';
 import { Back } from '../components/Back';
 import { MarketBrief } from '../components/MarketBrief';
 import { Poster } from '../components/Poster';
+import { Priority } from '../components/Priority';
 import { Button, Fold, KV, MoneyInput, Note, Section, Segmented, Select, Slider, Text } from '../components/ui';
 import { usd } from '../format';
 import { go } from '../router';
@@ -28,13 +29,13 @@ export const themeOptions = (genre: string) => {
 /** Two ways in: shape everything by hand, or ask for a concept and then change whatever you like. */
 export function Create({ mode }: { mode: string }) {
   const { s } = useGame();
-  // From a series page: #/new/chapter-<id>, or #/new/<series>-<kind of film>. From market research: #/new/<genre>-<theme>.
+  // From a series page: #/new/chapter-<id>, or #/new/<series>-<kind of film>, with -<other series> for a crossover. From market research: #/new/<genre>-<theme>.
   const chapter = /^chapter-(\d+)$/.exec(mode);
-  const next = /^(\d+)-(\w+)$/.exec(mode);
+  const next = /^(\d+)-([a-z]+)(?:-(\d+))?$/.exec(mode);
   const pair = /^([a-z]+)-(\w+)$/.exec(mode);
   const wanted = !chapter && pair && (GENRES as readonly string[]).includes(pair[1]!) && THEME_DEFS[pair[2]!] ? { genre: pair[1] as Genre, theme: pair[2]! } : null;
   const [c, setC] = useState<Concept | null>(() => {
-    const r = chapter ? draftChapter(s, Number(chapter[1])) : next ? draftFranchiseFilm(s, Number(next[1]), next[2] as FranchiseMode) : null;
+    const r = chapter ? draftChapter(s, Number(chapter[1])) : next ? draftFranchiseFilm(s, Number(next[1]), next[2] as FranchiseMode, next[3] ? Number(next[3]) : null) : null;
     return r?.ok ? r.value : null;
   });
   const [total, setTotal] = useState<number | null>(null);
@@ -108,6 +109,7 @@ function Editor({ c, budget, chapter, onChange, onReset }: { c: Concept; budget:
   const [typed, setTyped] = useState<number | null>(budget);
   const [preset, setPreset] = useState<BudgetPreset>('balanced');
   const [hire, setHire] = useState<'me' | 'team'>(s.settings.delegate.writing && s.settings.delegate.casting ? 'team' : 'me');
+  const [strategy, setStrategy] = useState(s.settings.strategy);
   const set = (p: Partial<Concept>) => onChange(editDraft(s, c, p));
   const series = !!c.franchiseId;
   const usual = usualBudget(s, c);
@@ -121,12 +123,13 @@ function Editor({ c, budget, chapter, onChange, onReset }: { c: Concept; budget:
     if (!r) return;
     // Only what was changed here. The studio's own settings already apply to a new film.
     const team = hire === 'team';
-    if (r.value.delegate.writing !== team || r.value.delegate.casting !== team) act((g) => setDelegation(g, r.value.id, { writing: team, casting: team }));
-    go('film', r.value.id, 'script');
+    if (r.value.delegate.writing !== team || r.value.delegate.casting !== team || (team && r.value.castStrategy !== strategy)) act((g) => { if (team) setSettings(g, { strategy }); return setDelegation(g, r.value.id, { writing: team, casting: team }, team ? { strategy } : {}); });
+    go('film', r.value.id);
   };
   return (
     <>
       <Back to="projects" title={series ? 'The next chapter' : 'Shape the film'} />
+      {c.crossId != null && s.franchises[c.crossId] && <p className="dim" style={{ marginBottom: 16 }}>{s.franchises[c.franchiseId!]!.name} meets {s.franchises[c.crossId]!.name}. Keep a real part for somebody from each.</p>}
       <div className="two">
         <div className="stack s28">
           <div className="stack">
@@ -164,7 +167,8 @@ function Editor({ c, budget, chapter, onChange, onReset }: { c: Concept; budget:
           <Section title="Who does the hiring">
             <div className="panel pad stack s8">
               <Segmented label="Who does the hiring" value={hire} onChange={setHire} options={[{ id: 'me', label: 'I do' }, { id: 'team', label: 'My team' }]} />
-              <p className="small dim">{hire === 'team' ? 'Your team finds the writer, director and cast inside this budget, at the same prices you would get. You still greenlight, and can take over at any point.' : 'You meet each person and make the offers. You can hand over any part of it later.'}</p>
+              <p className="small dim">{hire === 'team' ? 'Your team finds the writer, director and cast inside this budget, at the same prices you would get. The story, the greenlight and the release stay with you, and you can take over at any point.' : 'You meet each person and make the offers. You can hand over any part of it later.'}</p>
+              {hire === 'team' && <><h3>What should they look for?</h3><Priority value={strategy} onChange={setStrategy} /></>}
             </div>
           </Section>
           <Section title="What audiences want"><div className="panel pad"><MarketBrief genre={c.genre} theme={c.theme} earliest={earliestNew(s, c, parts)} /></div></Section>

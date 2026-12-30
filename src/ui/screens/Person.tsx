@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { careerPhase, highlights } from '../../engine/insight/careers';
 import { honoursOf } from '../../engine/insight/records';
+import { collaborations } from '../../engine/insight/partnerships';
 import { career } from '../../engine/insight/people';
 import { PACT_DEFS, pactOf } from '../../engine/systems/agreements';
 import { showName } from '../../engine/systems/awards';
@@ -85,6 +86,7 @@ export function Person({ t }: { t: Talent }) {
               ) : <Empty title="No credits yet">Everyone starts somewhere.</Empty>}
             </div>
           </Section>
+          <Partnerships t={t} />
           {t.log.length > 0 && <Section title="Career"><ul className="panel rows">{[...t.log].reverse().slice(0, 12).map((x, i) => <li key={i} className="pad" style={{ paddingBlock: 9 }}><span className="dim small num">{date(s, x.week)}</span><div>{x.text}</div></li>)}</ul></Section>}
         </div>
         <div className="stack s28">
@@ -128,5 +130,43 @@ export function Person({ t }: { t: Talent }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** The people they keep making films with, and what those films did. Every line comes from released credits. */
+function Partnerships({ t }: { t: Talent }) {
+  const { s } = useGame();
+  const [open, setOpen] = useState<number | null>(null);
+  const [all, setAll] = useState(false);
+  const list = collaborations(s, t);
+  if (!list.length) return null;
+  return (
+    <Section title="Creative partnerships">
+      <div className="panel rows">
+        {list.slice(0, all ? undefined : 4).map((x) => (
+          <div key={x.other.id}>
+            <button type="button" className="item" aria-expanded={open === x.other.id} onClick={() => setOpen(open === x.other.id ? null : x.other.id)}>
+              <Portrait s={s} t={x.other} size={40} />
+              <span className="grow"><span className="strong" style={{ display: 'block' }}>{x.other.name}</span><span className="small dim">{KIND_NAME[x.other.kind][0]}. {x.films.length} films, {usd(x.gross)}{x.nominated > 0 && `, ${x.won ? `${x.won} award${x.won === 1 ? '' : 's'}` : `${x.nominated} nomination${x.nominated === 1 ? '' : 's'}`}`}</span></span>
+              {x.team && <span className="tag good">Regular team</span>}
+              <Icon name={open === x.other.id ? 'up' : 'down'} size={16} />
+            </button>
+            {open === x.other.id && (
+              <div className="pad stack" style={{ paddingTop: 0 }}>
+                <ul className="stack s8">
+                  {x.films.map(({ film, mine, theirs }) => {
+                    const r = reviewsOf(s, film);
+                    const won = film.awards.filter((a) => a.won).length;
+                    return <li key={film.id} className="row between top"><span className="grow"><FilmLink f={film} /><span className="small dim" style={{ display: 'block' }}>{yearAt(s, outWeek(film))}. {t.name.split(' ')[0]}: {mine}. {x.other.name.split(' ')[0]}: {theirs}</span></span><span className="small dim num" style={{ textAlign: 'right' }}>{worldwide(film) ? usd(worldwide(film)) : 'Digital'}{r && <span style={{ display: 'block' }}>{r.critics}%, {r.audience.toFixed(1)}{won > 0 && `, ${won} won`}</span>}</span></li>;
+                  })}
+                </ul>
+                <div className="row between wrap"><span className="small dim">{x.free === null ? 'No longer both working.' : x.free <= s.week ? 'Both free now.' : `Both free from ${dateShort(s, x.free)}.`}</span><a className="link small" href={href('person', x.other.id)}>{x.other.name}</a></div>
+              </div>
+            )}
+          </div>
+        ))}
+        {list.length > 4 && <div className="center" style={{ padding: 8 }}><Button kind="quiet" small onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${list.length}`}</Button></div>}
+      </div>
+    </Section>
   );
 }

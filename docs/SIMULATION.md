@@ -86,6 +86,8 @@ Three things decide a gross, and the code keeps them apart.
 
 **One place turns a score into behavior.** `satisfaction()` maps the audience score to a number from -1 to 1. It is steepest between a fair film and a good one and flattens at both ends, so a tenth of a point never crosses a cliff and a 9.4 is not worth many times an 8.5. How long people stay interested, how much they talk, how circuits expect a film to hold and what late buyers will pay all read that one number, so a score is not counted twice.
 
+**Who came decides the score.** Eight kinds of moviegoer see each film, and each likes it as much as it suits them. The audience score is the average of the people who bought tickets, so a film loved by its own crowd and sold to everybody ends lower than one that found the right people. `systems/audience.ts` counts each ticket once, in one group. The same kind of person is never counted a second time for liking two things about a film. Liking a film, wanting to see it and paying for it are three separate numbers: a film can be adored and small, or huge and quickly forgotten. How far the love for a film can travel depends on how many people it has something for.
+
 There is no roll on the final gross. Response has four parts, each with a cause:
 
 1. **Whether the idea caught on** while the film was being sold. Sound work takes most of the damage off a bad draw and nothing off a good one.
@@ -109,12 +111,14 @@ Seventeen circuits share 50,000 domestic and 100,000 international screens. The 
 
 **Forecasts learn.** Rivals, distributors, circuits and the player's team all use one forecast. Each opening moves it slightly toward what really happened, inside fixed limits. It allows for the competition an ordinary week brings.
 
+**Offers from distributors.** A company bids on what it expects to earn, on its taste, and on what it has really done with films of that kind (`systems/houses.ts`). Only finished runs count, for ten years, and each one once. Companies after the same territories know about each other and open closer to their own limit (`compete()`). Nobody goes past it, so what competition wins is no longer there to be bargained for. A company knows its own trade better: a specialist's marketing finds the audience for that genre more cheaply.
+
 ### Three ways to open
 
 | | Theatres | Advertising | Then |
 | --- | --- | --- | --- |
 | Wide | As many as will take it | Bought everywhere | Falls each week, slower when people like it |
-| Limited | Up to 1.2% of a region's screens | Bought only where it plays, for about an eighth of the price | Holds longer, with a low ceiling |
+| Limited | Up to 1.2% of a region's screens for a small film, 2.7% for a middle-sized one, 4.5% for an epic | Bought only where it plays. A small film pays a tenth of the usual price, a middle-sized one a fifth, an epic a third | Holds longer, with a low ceiling |
 | Platform | A handful | As limited, with 40% held back | Grows up to five times a week while rooms are full. If they are not, it stays put and the unspent money is saved |
 
 ### Campaigns
@@ -165,6 +169,18 @@ Setting up a level costs half of what it adds to the yearly cost. Shrinking take
 
 **Series.** A direct chapter inherits all of the name, a side story what its own lead has earned, a new start part of the memory. Each release spends appetite, which comes back by about half in a year and a half. Bringing loved characters back with the same faces helps, and recasting or leaving them out costs more than that. Attachment comes from how a part was played, not from how famous the actor is. Recasting is judged by how much of the series that part carried, so a supporting role costs little and a loved lead a lot. A run of films people liked builds loyalty that makes the next opening surer. A series people had given up on is forgiven when a chapter is clearly better than the last.
 
+## Characters and series
+
+A character is known apart from the actor (`systems/series.ts`). How well a part was played, how much people liked the film and how many saw it decide how popular the character becomes. The actor's fame has no part in it, so a small role can become a favorite.
+
+Every actor who has played a part is remembered with how people took to them. Recasting costs what the audience had invested in the last one, and a better performance can win it back. A new generation hands the story to new leads with some familiar faces. It is fresh because the people are, not because of what it is called: the same cast under that name gains nothing.
+
+A crossover needs two series the studio owns and a real part for someone from each. People who follow both are counted once. Two that belong together gain, two that clash lose, and the film appears in both histories as one film.
+
+## Records and the year
+
+`systems/records.ts` keeps who held each record and when it passed on. Scores count only once a run is over and enough people have judged it. `systems/yearbook.ts` writes one page about the studio on the last night of each year, from the films, awards and box office of that year. `keepView()` stores what research said that night, word for word, and nothing changes it later.
+
 ## Rivals
 
 Rivals pick projects from their taste, budget and reading of the market, develop and shoot them, hire through the same calendar, book the same screens and pay from their own cash. Companies without distribution sell finished films to those that have it, within each distributor's yearly capacity. A film counts once toward domestic share, for the company that released it. The same chart can count films by who made them instead.
@@ -174,6 +190,8 @@ Rivals pick projects from their taste, budget and reading of the market, develop
 `config/studios.ts` gives each company a plan, a budget range, a yearly slate and an expected share. The share is shown before anybody has opened a film. Nothing reads it to steer a result. Difficulty does not touch rivals at all.
 
 A company judges itself by its films and not by all its income, because income from an old library would hide a bad slate. Rivals also go back to their own hits: a popular franchise with rested fans is usually their next big film. They let a tired one wait. They try kinds of film nobody is making when it suits their taste, lean toward what has worked for them, and spend more or less on campaigns as results come in. When one of the player's people breaks out, rivals notice and offer them work. A company that runs out of money is refinanced, on terms that hurt.
+
+**Following a hit.** A film that takes many times what such films cost is noticed by everybody (`systems/follow.ts`). From two months to two years afterward other companies want one like it, each in its own way: some chase, some avoid the crowd. They see gross and an outside guess at the cost, never what the owner kept. They still need most of a year to have a film ready, so a gap closes slowly.
 
 **Growing and shrinking.** At each year end a company compares the return on three years of films with an ordinary one, and blends the answer with what it thought last year. Long success brings more and bigger films, up to 25% more and 35% bigger than it set out to be. Long failure brings fewer and cheaper ones, down to 60% of the slate and half the budget. Without a pull either way it settles back. Refinancing costs standing with audiences and talent, and each time buys less. The public sees the direction in words, never the money.
 

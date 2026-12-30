@@ -44,7 +44,7 @@ export function currentForecast(s: GameState, f: Film, kind: Forecast['kind'], w
     const c = f.campaign ?? makeCampaign(s, f, marketing, regions, 0);
     const mix = f.campaign ? c.mix : autoMix(s, f, marketing);
     const weeks = leadWeeks(marketing);
-    awareness = REGIONS.map((reg, r) => Math.max(f.awareness[r]!, combineAwareness(baseAwareness(s, f, r), awarenessFrom(effectiveSpend(s, f, mix, (marketing * (1 - c.holdback) * c.regions[r]!) / reg.mediaCost / weeks) * weeks * reg.mediaCost, r, f.releaseType))));
+    awareness = REGIONS.map((reg, r) => Math.max(f.awareness[r]!, combineAwareness(baseAwareness(s, f, r), awarenessFrom(effectiveSpend(s, f, mix, (marketing * (1 - c.holdback) * c.regions[r]!) / reg.mediaCost / weeks) * weeks * reg.mediaCost, r, f))));
     interest = REGIONS.map((_, r) => interestFor(s, f, r, { ...c, mix }));
   }
   if ((kind === 'booked' || kind === 'final') && booked.length) {

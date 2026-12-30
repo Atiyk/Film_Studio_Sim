@@ -237,9 +237,57 @@ const STEPS: Record<number, (s: Raw) => void> = {
     // Nobody wrote down how well known people were back then, so nothing is claimed about it.
     s.found ??= {};
   },
+  // 7 -> 8: opening reports kept as they stood.
+  7: (s) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const each = (x: unknown) => Object.values((x ?? {}) as Record<string, Any>);
+    for (const f of each(s.films)) {
+      // Nobody kept the report of an opening that is already past. The screen shows what the weekly record can still prove.
+      if (f.release) f.release.opening ??= null;
+      // Nor of who bought the tickets. Films already playing go on as they were, on their public score.
+      if (f.reception) f.reception.crowd ??= null;
+      f.crossId ??= null;
+    }
+    // Yearbooks from before the studio had pages of its own keep what they had.
+    for (const y of each(s.yearbooks)) y.studio ??= null;
+    // Read from the films the next time a week passes. Beliefs nobody wrote down stay unknown.
+    s.records ??= null;
+    s.views ??= [];
+    (s.settings as Any).strategy ??= 'balanced';
+    // Who has played each part, put together from the credits. Only the present actor's standing was ever written down.
+    for (const fr of each(s.franchises)) {
+      const films = (fr.films as number[]).map((id) => (s.films as Record<number, Any>)[id]).filter((f): f is Any => !!f);
+      for (const c of fr.characters) {
+        if (c.faces) continue;
+        c.faces = [];
+        for (const f of films) {
+          const part = f.characters.find((x: Any) => x.originId === c.id && x.actorId !== null);
+          if (!part) continue;
+          let face = c.faces.find((x: Any) => x.actorId === part.actorId);
+          if (!face) c.faces.push((face = { actorId: part.actorId, films: [], love: null, last: 0 }));
+          face.films.push(f.id);
+          face.last = f.release?.week ?? fr.lastRelease;
+        }
+        if (c.actorId === null) continue;
+        let now = c.faces.find((x: Any) => x.actorId === c.actorId);
+        if (!now) c.faces.push((now = { actorId: c.actorId, films: [], love: null, last: fr.lastRelease }));
+        now.love = c.popularity;
+      }
+    }
+  },
 };
 
 export class SaveError extends Error {}
+
+/** Runs every step between the shape something was written in and today's. */
+export function upgrade(s: Raw): void {
+  while ((s.schema as number) < SCHEMA) {
+    const step = STEPS[s.schema as number];
+    if (!step) throw new SaveError('This save is too old to open.');
+    step(s);
+    s.schema = (s.schema as number) + 1;
+  }
+}
 
 /** Brings a parsed save up to date, or explains why it cannot be used. */
 export function migrate(raw: unknown): GameState {
@@ -247,12 +295,7 @@ export function migrate(raw: unknown): GameState {
   const s = raw as Raw;
   if (typeof s.schema !== 'number') throw new SaveError('This file does not contain a saved game.');
   if (s.schema > SCHEMA) throw new SaveError('This save comes from a newer version of the game.');
-  while ((s.schema as number) < SCHEMA) {
-    const step = STEPS[s.schema as number];
-    if (!step) throw new SaveError('This save is too old to open.');
-    step(s);
-    s.schema = (s.schema as number) + 1;
-  }
+  upgrade(s);
   const g = s as unknown as GameState;
   const shape = g.talent && g.studios && g.films && g.rng && g.market && Array.isArray(g.active) && Number.isFinite(g.week) && g.studios[g.playerId];
   if (!shape) throw new SaveError('This save is missing part of its data.');

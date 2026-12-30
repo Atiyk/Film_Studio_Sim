@@ -10,6 +10,7 @@ import { genreIdx, overlap, roundMoney, seasonBoost, segmentAppeal } from './fil
 import { awarenessFrom, baseAwareness, combineAwareness, dealFor, effectiveSpend, autoMix, interestFor, leadWeeks, makeCampaign, partnerEdge, SERIOUS } from './marketing';
 
 import { effect } from './departments';
+import { provenAt } from './houses';
 import { holdOf } from './response';
 
 const ALL = REGIONS.map((_, i) => i);
@@ -22,7 +23,7 @@ export interface Plan {
   opening: number[];
   total: number[];
 }
-/** Best marketing spend and expected receipts in a set of territories, by trying a ladder of budgets. */
+/** Best marketing spend and expected receipts in a set of territories, by trying a ladder of budgets. Stops where another dollar no longer earns its keep. */
 export function planRelease(s: GameState, f: Film, regions: number[], maxMarketing: number, optimism = 1, week = s.week + 12, edge?: (r: number) => number): Plan {
   let best: Plan = { marketing: 0, receipts: 0, opening: vec(), total: vec() };
   let bestNet = -Infinity;
@@ -36,12 +37,12 @@ export function planRelease(s: GameState, f: Film, regions: number[], maxMarketi
     const aware = REGIONS.map((reg, r) => {
       if (!regions.includes(r)) return 0;
       const per = (m * 0.88 * w[r]!) / reg.mediaCost;
-      return combineAwareness(base[r]!, awarenessFrom(effectiveSpend(s, f, mix, per / weeks) * weeks * reg.mediaCost * (1 + (edge?.(r) ?? 0)), r, f.releaseType));
+      return combineAwareness(base[r]!, awarenessFrom(effectiveSpend(s, f, mix, per / weeks) * weeks * reg.mediaCost * (1 + (edge?.(r) ?? 0)), r, f));
     });
     const fc = forecast(s, f, week, { awareness: aware, interest });
     let receipts = 0;
     for (const r of regions) receipts += fc.total[r]! * REGIONS[r]!.ticketPrice * REGIONS[r]!.distributorShare * optimism;
-    const net = receipts - m;
+    const net = receipts * BAL.planning.keep - m;
     if (net > bestNet) {
       bestNet = net;
       best = { marketing: roundMoney(m), receipts, opening: fc.opening, total: fc.total };
@@ -63,14 +64,14 @@ export function bestFormat(s: GameState, f: Film, regions: number[], maxMarketin
     f.releaseType = t;
     const p = planRelease(s, f, regions, maxMarketing);
     // A slow build is worth something to a serious film: awards voters and critics keep talking about it.
-    const x = (p.receipts - p.marketing) * (t === 'platform' ? 0.9 + clamp((cr - 75) / 100, 0, 0.2) : 1);
+    const x = (p.receipts * BAL.planning.keep - p.marketing) * (t === 'platform' ? 0.9 + clamp((cr - 75) / 100, 0, 0.2) : 1);
     if (x > v) [v, best] = [x, t];
   }
   f.releaseType = was;
   return best;
 }
 /** Screens that would comfortably hold the expected opening. */
-export function idealScreens(opening: number, r: number, leverage: number, f?: Pick<Film, 'releaseType'>): number {
+export function idealScreens(opening: number, r: number, leverage: number, f?: Pick<Film, 'releaseType' | 'scope'>): number {
   const need = opening / 7 / (BAL.exhibition.targetTickets * 1.05);
   return Math.round(clamp(need * (0.75 + leverage * 0.5), BAL.exhibition.minScreens, Math.min(REGIONS[r]!.screens * BAL.exhibition.maxShare * 0.95, f ? formatCap(f, r) : Infinity)));
 }
@@ -114,6 +115,7 @@ export function dealings(s: GameState, d: Pick<Distributor, 'id'>, studioId: num
 /** `late`: territories opening while the film already plays elsewhere, and how far it has beaten what was expected of it. */
 export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: number[]; proof: number }): DistributionOffer[] {
   const out: DistributionOffer[] = [];
+  const keen = new Map<number, number>();
   const rec = f.reception!;
   const studio = s.studios[f.studioId]!;
   const deal = effect(s, studio.id, 'distribution', 'fee');
@@ -134,14 +136,15 @@ export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: numbe
     // Each buyer misjudges a film in its own way, consistently.
     const past = dealings(s, d, studio.id, f);
     // Someone who has sold this studio's films before misreads the next one by less.
-    const read = Math.exp(noiseN(s.seedNum, d.id, f.id, 7) * 0.3 * (1 - past.known * 0.45));
+    const proven = provenAt(s, d, f.genre);
+    const read = Math.exp(noiseN(s.seedNum, d.id, f.id, 7) * 0.3 * (1 - past.known * 0.45) * (1 - proven.proof * 0.25));
     const taste = 1 + d.genreBias[genreIdx(f.genre)]! * 0.25 + d.prestigeTaste * clamp((rec.critics - 60) / 40, -0.6, 1) * 0.5;
     const rel = relValue(s, d.id, studio.id);
     const most = Math.min(d.maxMarketing, Math.max(1e6, d.cash * 0.35 + 2e6));
     let format = f.deals.length ? own : plans.get(d.kind);
     if (!format) plans.set(d.kind, (format = d.kind === 'major' ? 'wide' : bestFormat(s, f, regions, most)));
     f.releaseType = format;
-    const plan = planRelease(s, f, regions, most, read * taste * 0.92 * (late?.proof ?? 1), late ? s.week + 3 : undefined, (r) => partnerEdge(d, f, r));
+    const plan = planRelease(s, f, regions, most, read * taste * 0.92 * (late?.proof ?? 1), late ? s.week + 3 : undefined, (r) => partnerEdge(s, d, f, r));
     f.releaseType = own;
     const need = d.kind === 'major' ? 22e6 / (1 + d.acquire * 0.4) : d.kind === 'specialty' ? 1.3e6 : d.kind === 'boutique' ? 0.12e6 : 0.05e6;
     if (plan.receipts < need * (1 - rel / 260) * (1 - access) * (1 - past.trust * 0.35)) continue;
@@ -149,7 +152,7 @@ export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: numbe
     if (d.acquire < 1) continue;
     const margin = plan.receipts / Math.max(1, plan.marketing);
     if (margin < 1.05) continue;
-    const appetite = clamp(0.25 + Math.log(plan.receipts / need) * 0.3 + rel / 200 + (taste - 1) * 0.6 + access * 0.35 + past.trust * 0.25, 0, 0.95);
+    const appetite = clamp(0.25 + Math.log(plan.receipts / need) * 0.3 + rel / 200 + (taste - 1) * 0.6 + access * 0.35 + past.trust * 0.25 + (proven.proof - 0.3) * 0.12, 0, 0.95);
     if (!rng.chance(appetite)) continue;
     const risk = clamp(1.7 - margin * 0.35, 0, 1) * 0.07;
     const limitFee = clamp(d.fee + risk - rel / 900 - studio.commercial / 1600 - past.trust * 0.02 - clamp(margin - 3, 0, 4) * 0.008 - deal, 0.1, 0.4);
@@ -162,7 +165,7 @@ export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: numbe
     const limitMg = Math.min(cap, net * clamp(hot + 0.15, 0, 0.6));
     const mg = roundMoney(Math.min(cap * 0.7, net * hot * rng.range(0.45, 0.85)));
     const reach = vec();
-    for (const r of regions) reach[r] = idealScreens(plan.opening[r]!, r, d.leverage, { releaseType: format });
+    for (const r of regions) reach[r] = idealScreens(plan.opening[r]!, r, d.leverage, { releaseType: format, scope: f.scope });
     const terms: DealTerms = {
       regions,
       feePct: Math.round(feePct * 200) / 200,
@@ -174,9 +177,24 @@ export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: numbe
       format,
       rightsYears: d.kind === 'major' ? 15 : d.kind === 'specialty' ? 12 : 7,
     };
+    keen.set(d.id, hot);
     out.push({ id: newId(s), filmId: f.id, distributorId: d.id, terms, limitFee, limitMarketing, limitMg, countered: false, status: 'open', expires: s.week + BAL.distribution.offerWeeks, note: '' });
   }
+  for (const o of out) compete(o, out, keen);
   return out;
+}
+/**
+ * Companies after the same territories know about each other and open closer to the most they would pay. How much closer depends on how many of them
+ * there are and on how much each one wants the film. Nobody goes past its own limit, so what is won here is no longer there to be bargained for.
+ */
+function compete(o: DistributionOffer, all: DistributionOffer[], keen: Map<number, number>): void {
+  const others = all.filter((x) => x !== o && x.terms.regions.some((r) => o.terms.regions.includes(r)));
+  const k = Math.min(0.7, others.length * 0.18) * clamp(sum([o, ...others].map((x) => keen.get(x.distributorId) ?? 0)) / (others.length + 1) / 0.35, 0, 1);
+  if (k < 0.03) return;
+  const t = o.terms;
+  t.feePct = Math.round((t.feePct + (Math.max(0.12, o.limitFee) - t.feePct) * k) * 200) / 200;
+  const mg = roundMoney(t.minimumGuarantee + Math.max(0, o.limitMg - t.minimumGuarantee) * k);
+  if (mg >= 50_000) t.minimumGuarantee = Math.max(t.minimumGuarantee, mg);
 }
 
 /** What the producer would expect to bank from an offer. Used to compare offers and by the AI. */
@@ -193,7 +211,7 @@ function producerNet(s: GameState, f: Film, t: DealTerms): { gross: number; rece
   const mix = autoMix(s, f, t.marketing);
   const c = makeCampaign(s, f, t.marketing, t.regions, 0);
   const weeks = leadWeeks(t.marketing);
-  const aware = REGIONS.map((reg, r) => (t.regions.includes(r) ? combineAwareness(baseAwareness(s, f, r), awarenessFrom(effectiveSpend(s, f, mix, (t.marketing * 0.88 * c.regions[r]!) / reg.mediaCost / weeks) * weeks * reg.mediaCost, r, f.releaseType)) : 0));
+  const aware = REGIONS.map((reg, r) => (t.regions.includes(r) ? combineAwareness(baseAwareness(s, f, r), awarenessFrom(effectiveSpend(s, f, mix, (t.marketing * 0.88 * c.regions[r]!) / reg.mediaCost / weeks) * weeks * reg.mediaCost, r, f)) : 0));
   const interest = REGIONS.map((_, r) => interestFor(s, f, r, c));
   const fc = forecast(s, f, f.release?.week ?? s.week + 12, { awareness: aware, interest });
   let gross = 0;
@@ -375,7 +393,7 @@ export function announce(s: GameState, f: Film, week: number): Release {
     f.release.week = week;
     // Only a date the trade has been told about counts as moved.
     if (f.stage === 'scheduled') f.release.moves++;
-  } else f.release = { week, announced: s.week, moves: 0, bookings: [], chainScreens: new Array<number>(17).fill(0), promised: new Array<number>(17).fill(0), weeks: [], daily: [], openingDay: 0, openingWeekend: 0, pool: [], unserved: 0, selfReleased: [], late: 0, joined: {}, swell: vec() };
+  } else f.release = { week, announced: s.week, moves: 0, bookings: [], chainScreens: new Array<number>(17).fill(0), promised: new Array<number>(17).fill(0), weeks: [], daily: [], openingDay: 0, openingWeekend: 0, pool: [], unserved: 0, selfReleased: [], late: 0, joined: {}, swell: vec(), opening: null };
   return f.release;
 }
 

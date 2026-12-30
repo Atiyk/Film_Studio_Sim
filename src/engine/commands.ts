@@ -30,7 +30,8 @@ import { announceChapter, cancelChapter, linkChapter, planChapter } from './syst
 import { noteForecast } from './systems/tracking';
 import { createFilm } from './systems/film';
 import { castFame, roundMoney } from './systems/filmmath';
-import { canFound, foundFranchise, franchiseConcept, modesFor } from './systems/franchise';
+import { canFound, crossWith, foundFranchise, franchiseConcept, modesFor } from './systems/franchise';
+import { crossBlock, partOf } from './systems/series';
 import { angleMismatch, autoMix, dealFor, leadWeeks, jointCampaign, refreshInterest } from './systems/marketing';
 import { beginPreproduction, missingRoles, moveShoot, recalcPlan, revisionCost, startRevision, startWriting, writingWeeks } from './systems/production';
 import { developProperty, OPTION_WEEKS, optionPrice } from './systems/properties';
@@ -104,6 +105,8 @@ export function createProject(s: GameState, c: Concept, total?: number, preset: 
   if (!c.characters.length) return no('Add at least one character.');
   if (!c.characters.some((x) => x.importance === 'lead')) return no('At least one character must be a lead.');
   if (total !== undefined && !(total >= MIN_BUDGET && total <= MAX_BUDGET)) return no(`Enter a budget between ${usd(MIN_BUDGET)} and ${usd(MAX_BUDGET)}.`);
+  const cross = crossBlock(s, { mode: c.mode ?? null, characters: c.characters, franchiseId: c.franchiseId ?? null, crossId: c.crossId ?? null }, s.playerId);
+  if (cross) return no(cross);
   const f = createFilm(s, s.playerId, { ...c, title: c.title.trim() });
   s.usedTitles[f.title] = 1;
   if (c.characters[0]) f.art = c.characters[0].id;
@@ -469,6 +472,8 @@ export function greenlightProblems(s: GameState, f: Film): string[] {
   if (f.directorId === null) out.push('No director.');
   for (const c of missingRoles(f)) out.push(`${c.name} is not cast.`);
   if (f.conflicts.length) out.push('A scheduling conflict is unresolved.');
+  const cross = crossBlock(s, f, f.studioId);
+  if (cross) out.push(cross);
   if (f.plan.start < s.week + f.plan.preWeeks) out.push(`The shoot must start at least ${f.plan.preWeeks} weeks from now.`);
   const over = overBudget(f);
   if (over > 0) out.push(`The package costs ${usd(over)} more than the ${usd(f.authorized!)} you approved. Raise the budget or trim it.`);
@@ -951,18 +956,19 @@ export function startFranchise(s: GameState, filmId: number): Result<Franchise> 
   if (!canFound(s, f)) return no('Only a released, scripted film can start a franchise.');
   return ok(foundFranchise(s, f));
 }
-export function draftFranchiseFilm(s: GameState, franchiseId: number, mode: FranchiseMode): Result<Concept> {
+export function draftFranchiseFilm(s: GameState, franchiseId: number, mode: FranchiseMode, crossId: number | null = null): Result<Concept> {
   const fr = s.franchises[franchiseId];
   if (!fr || fr.ownerId !== s.playerId) return no('You do not own this franchise.');
   if (!modesFor(s, fr).includes(mode)) return no('The story so far does not allow that.');
-  return ok(franchiseConcept(s, rngFor(s, 'names'), fr, mode));
+  if (crossId !== null && !crossWith(s, fr).some((x) => x.id === crossId)) return no('You need the rights to both franchises.');
+  return ok(franchiseConcept(s, rngFor(s, 'names'), fr, mode, crossId));
 }
 export { franchisePrice };
 export function buyFranchise(s: GameState, franchiseId: number): Result {
   const fr = s.franchises[franchiseId]!;
   const price = franchisePrice(s, fr);
   if (price === null) return no('The owner will not sell.');
-  if (activeFilms(s).some((f) => f.franchiseId === fr.id)) return no('The owner has a new chapter in the works.');
+  if (activeFilms(s).some((f) => partOf(f, fr.id))) return no('The owner has a new chapter in the works.');
   if (relValue(s, fr.ownerId, s.playerId) < -40) return no('The owner will not deal with you.');
   if (!affordable(s, price)) return broke(s, price);
   transfer(s, fr, player(s), price);
@@ -980,7 +986,7 @@ export function listFranchise(s: GameState, franchiseId: number, ask: number): R
   const fr = s.franchises[franchiseId];
   if (!fr || fr.ownerId !== s.playerId) return no('You do not own this franchise.');
   if (listingOf(s, fr.id)) return no('This franchise is already on the market.');
-  if (activeFilms(s).some((f) => f.franchiseId === fr.id)) return no('Finish the chapter you are making first.');
+  if (activeFilms(s).some((f) => partOf(f, fr.id))) return no('Finish the chapter you are making first.');
   if (!(ask > 0)) return no('Enter an asking price.');
   if (ask > seriesValue(fr) * 6) return no('Nobody will call at that price.');
   list(s, fr, ask, `${player(s).name} is open to offers.`);

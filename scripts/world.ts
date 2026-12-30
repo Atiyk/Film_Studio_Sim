@@ -1,6 +1,7 @@
 /**
  * Rebuilds the shared starting world. Run it only together with a new WORLD_VERSION.
  * `--keep` leaves every company, film, contract and date as they are, and only brings the people nobody knows and the shape of the file up to date.
+ * `--shape` leaves the people as they are too, and only adds what a new version of the file needs.
  * `--compare 8` writes nothing. It plays the first year of eight run-ups on four seeds each and prints how far the shares land from the
  * described industry, in points, so a fair one can be named in RUN_UP.
  */
@@ -12,6 +13,7 @@ import { shareTable } from '../src/engine/systems/shares';
 import { hideTalent } from '../src/engine/systems/talent';
 import { advanceWeek } from '../src/engine/tick';
 import type { GameState } from '../src/engine/types';
+import { upgrade } from '../src/persistence/migrations';
 import { violations } from '../src/sim/invariants';
 
 const at = process.argv.indexOf('--compare');
@@ -29,9 +31,19 @@ if (at > 0) {
   }
   process.exit(0);
 }
-const s = process.argv.includes('--keep') ? keep() : buildCanon();
+const read = () => JSON.parse(readFileSync(new URL('../src/engine/data/world.json', import.meta.url), 'utf8')) as GameState;
+const s = process.argv.includes('--shape') ? shape() : process.argv.includes('--keep') ? keep() : buildCanon();
+function shape(): GameState {
+  const w = read();
+  upgrade(w as unknown as Record<string, unknown>);
+  // Nothing has been released before the first week, so there is nothing to look back on.
+  w.records = [];
+  return w;
+}
 function keep(): GameState {
-  const w = JSON.parse(readFileSync(new URL('../src/engine/data/world.json', import.meta.url), 'utf8')) as GameState;
+  const w = read();
+  upgrade(w as unknown as Record<string, unknown>);
+  w.records = [];
   hideTalent(w, rngFor(w, 'world'), HIDDEN);
   for (const a of Object.values(w.agreements)) a.role ??= null;
   return Object.assign(w, { schema: SCHEMA, worldVersion: WORLD_VERSION, feats: [], found: {} });

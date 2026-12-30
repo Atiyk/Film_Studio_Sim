@@ -2,6 +2,7 @@ import { BAL } from '../config/balance';
 import { activeFilms, sum } from '../core';
 import { clamp } from '../rng';
 import type { Film, GameState } from '../types';
+import { latent } from './boxoffice';
 import { genreIdx, overlap, sameness, segmentAppeal, weekMemo } from './filmmath';
 
 interface Seen {
@@ -46,7 +47,8 @@ function recentFilms(s: GameState, weeks: number): Film[] {
 /**
  * The advantage of filling a gap: 1 when people have plenty like this already, more when they have been left wanting. Judged on the
  * film's main genre and theme and on the people it appeals to, against everything they were offered, so a borrowed second theme earns
- * nothing and one audience is counted once. Small films gain most. An event for everybody is not serving a niche.
+ * nothing and one audience is counted once. What they would like to see sets how much is enough, so an empty corner nobody cares for is no
+ * opportunity, and a kind of film people love can be short of supply with several in theatres. An event for everybody is not serving a niche.
  */
 export function roomFor(s: GameState, f: Film, r: number, seg = segmentAppeal(f)): number {
   const R = BAL.boxOffice.room;
@@ -61,10 +63,19 @@ export function roomFor(s: GameState, f: Film, r: number, seg = segmentAppeal(f)
     const o = clamp((overlap(me, g.tag) - 0.45) / 0.5, 0, 1);
     if (o > 0) supply += o * o * g.weight;
   }
-  const usual = R.usual[genreIdx(f.genre)]!;
-  const v = 1 + R.gain[f.scope] * clamp(1 - supply / usual, 0, 1) ** 1.3;
+  const enough = R.usual[genreIdx(f.genre)]! * clamp(latent(s, f, r), 0.3, 1.7) ** R.want;
+  const v = 1 + R.gain[f.scope] * clamp(1 - supply / enough, 0, 1) ** 1.3;
   if (weekMemo.on) weekMemo.room.set(key, v);
   return v;
+}
+interface Echo { film: Film; seg: number[]; seen: number; fresh: number }
+/** The films of the last few years with how widely each was seen and how fresh it still is. Asked for by every film with a campaign, so it is worked out once a week. */
+function echoes(s: GameState): Echo[] {
+  if (weekMemo.on && weekMemo.echoes) return weekMemo.echoes as Echo[];
+  const E = BAL.marketing.echo;
+  const out = recentFilms(s, E.memory * 4).map((film) => ({ film, seg: segmentAppeal(film), seen: clamp(Math.log10(Math.max(1, sum(film.gross)) / 1.5e6) / 2.2, 0, 1), fresh: Math.exp(-(s.week - film.release!.week) / E.memory) }));
+  if (weekMemo.on) weekMemo.echoes = out;
+  return out;
 }
 /**
  * How much audiences have lately had of this very film: near-copies of it, by anyone, weighed by how recent they were and how many people
@@ -78,14 +89,13 @@ export function sated(s: GameState, f: Film): number {
   if (kept !== undefined) return kept;
   const seg = segmentAppeal(f);
   let n = 0;
-  for (const g of recentFilms(s, E.memory * 4)) {
+  for (const { film: g, seg: other, seen, fresh } of echoes(s)) {
     // A series spends its own appetite. It is not counted twice.
     if (g.id === f.id || (f.franchiseId !== null && g.franchiseId === f.franchiseId)) continue;
     if (g.genre !== f.genre && g.theme !== f.theme && g.genre2 !== f.genre && g.genre !== f.genre2) continue;
-    const near = clamp((sameness(f, g, seg, segmentAppeal(g)) - E.from) / (1 - E.from), 0, 1);
+    const near = clamp((sameness(f, g, seg, other) - E.from) / (1 - E.from), 0, 1);
     if (near <= 0) continue;
-    const seen = clamp(Math.log10(Math.max(1, sum(g.gross)) / 1.5e6) / 2.2, 0, 1);
-    n += near ** 1.4 * Math.max(seen, g.studioId === f.studioId ? E.own : 0) * Math.exp(-(s.week - g.release!.week) / E.memory);
+    n += near ** 1.4 * Math.max(seen, g.studioId === f.studioId ? E.own : 0) * fresh;
   }
   if (weekMemo.on) weekMemo.room.set(key, n);
   return n;

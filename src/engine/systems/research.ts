@@ -2,6 +2,10 @@ import { RESEARCH } from '../config/departments';
 import { NG } from '../config/genres';
 import { NR } from '../config/regions';
 import { noiseN } from '../rng';
+import { calendarYear } from '../core';
+import { GENRES } from '../config/genres';
+import { GENRE_THEMES, THEME_IDS } from '../config/themes';
+import { classify, research } from '../insight/intel';
 import type { GameState, Research } from '../types';
 import { levelOf } from './departments';
 
@@ -36,4 +40,14 @@ export function stepResearch(s: GameState): void {
   const r = s.research;
   if (r && r.level === level && s.week - r.week < RESEARCH.refresh[level]!) return;
   s.research = survey(s);
+}
+
+/** Every kind of film a survey can cover, in the order an archived view lists them. */
+export const KINDS: [genre: (typeof GENRES)[number] | null, theme: string | null][] = [...GENRES.map((g): [typeof g, null] => [g, null]), ...THEME_IDS.map((t): [null, string] => [null, t]), ...GENRES.flatMap((g) => GENRE_THEMES[g]!.map((t): [typeof g, string] => [g, t]))];
+/** Year end: files away what the studio believed that day, right or wrong. No new survey is made for it. */
+export function keepView(s: GameState): void {
+  if (!s.studios[s.playerId] || (!s.research && levelOf(s, s.playerId, 'marketing') < 5)) return;
+  const d = research(s);
+  const level = Math.min(d.level, levelOf(s, s.playerId, 'marketing'));
+  s.views.push({ year: calendarYear(s), week: d.week, level, tiers: [null, ...Array.from({ length: NR }, (_, r) => r)].map((place) => KINDS.map(([g, t]) => classify(d, g, t, place, level) ?? 0).join('')) });
 }

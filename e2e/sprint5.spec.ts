@@ -28,7 +28,7 @@ test('a first film from a starter idea, made with a team, reaches the end in a f
   await expect(page.getByLabel('Title', { exact: true })).not.toHaveValue('');
   await g.fits();
   await press(page.getByRole('radio', { name: 'My team' }).or(g.button('My team')).first());
-  await expect(g.main).toContainText('You still greenlight');
+  await expect(g.main).toContainText('the greenlight and the release stay with you');
   await press(g.button('Add to the slate'));
   for (let i = 0; i < 90 && !(await coach.innerText().catch(() => '')).includes('whole business'); i++) {
     if (await page.getByRole('dialog').count()) {
@@ -41,10 +41,12 @@ test('a first film from a starter idea, made with a team, reaches the end in a f
     if (await g.button('Got it').count()) await press(g.button('Got it').first());
     else if ((await mine.count()) && (await mine.isEnabled())) await press(mine);
     else if (await g.button('Take me there').count()) await press(g.button('Take me there').first());
-    else if (await g.button('Go to the next decision').count()) await press(g.button('Go to the next decision').first());
+    // The film's own button names what comes next, and moves time when that is all there is to do.
+    else if (await page.locator('main [data-tour="skip"]').filter({ visible: true }).count()) await press(page.locator('main [data-tour="skip"]').filter({ visible: true }).first());
     else await press(page.locator('.handoff').getByText('My team').first());
   }
   await expect(coach).toContainText('That is the whole business');
+  test.info().annotations.push({ type: 'presses', description: String(presses) });
   expect(presses).toBeLessThan(60);
   expect(g.errors).toEqual([]);
 });
@@ -68,7 +70,7 @@ test('every choice about a story is still there, one press away, and survives be
   await g.fits();
   await g.button('Add to the slate').click();
   await expect(page.getByRole('heading', { name: 'Two Left Shoes', level: 1 })).toBeVisible();
-  await g.open(`${(await page.evaluate(() => location.hash)).replace(/^#\/|\/script$/g, '')}`);
+  await g.tab('Overview');
   // Told what it could make, never a season it cannot.
   await expect(g.main).toContainText(/From about \w+/);
   expect(g.errors).toEqual([]);
@@ -125,13 +127,13 @@ test('milestones are kept in the history once each, and a reload does not repeat
   const g = new Game(page);
   await g.import(s);
   await g.open('studio/history');
-  await expect(g.main.getByText(told.text)).toHaveCount(1);
+  await expect(g.main.locator('.timeline').getByText(told.text)).toHaveCount(1);
   await page.waitForTimeout(4500);
   await page.reload();
   await g.button(/^Continue/).first().click();
   await g.clear();
   await g.open('studio/history');
-  await expect(g.main.getByText(told.text)).toHaveCount(1);
+  await expect(g.main.locator('.timeline').getByText(told.text)).toHaveCount(1);
   expect(g.errors).toEqual([]);
 });
 

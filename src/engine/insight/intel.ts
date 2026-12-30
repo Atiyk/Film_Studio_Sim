@@ -11,7 +11,7 @@ import { GENRE_THEMES, THEME_DEFS, THEME_IDS, themeIndex } from '../config/theme
 import { activeFilms, isPublic, sum } from '../core';
 import { levelOf } from '../systems/departments';
 import { genreIdx } from '../systems/filmmath';
-import { survey, truth } from '../systems/research';
+import { KINDS, survey, truth } from '../systems/research';
 import type { Film, GameState, Research } from '../types';
 
 /** Weakest first. The order is the only thing a list may sort by. */
@@ -108,3 +108,15 @@ export function viewOf(s: GameState, genre: Genre, theme: string): { read: Read;
   if (pair.tier !== null) return { read: pair, of: kindName(genre, theme), partial: false };
   return { read: readMarket(s, genre, null), of: kindName(genre, null), partial: true };
 }
+
+/** What the studio had on file about one kind of film at the end of an earlier year. Null when it had not studied it, or kept nothing. */
+export function pastTier(s: GameState, year: number, genre: Genre | null, theme: string | null, place: Place = null): Tier | null {
+  const line = s.views.find((x) => x.year === year)?.tiers[place === null ? 0 : place + 1];
+  // A file from a time when there were other kinds of film to ask about cannot be read by today's list.
+  if (!line || line.length !== KINDS.length) return null;
+  const i = KINDS.findIndex(([g, t]) => g === genre && t === theme);
+  const n = i < 0 ? 0 : Number(line[i]);
+  return n ? (n as Tier) : null;
+}
+/** The years with something on file, newest first. */
+export const pastYears = (s: GameState): number[] => s.views.map((x) => x.year).reverse();

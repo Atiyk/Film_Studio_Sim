@@ -4,26 +4,32 @@ import { rngFor } from '../core';
 import { clamp } from '../rng';
 import type { Film, GameState, ReviewReason } from '../types';
 import { castChemistry } from './casting';
-import { attachment } from './series';
+import { NS } from '../config/genres';
+import { averageLiked, likedBy } from './audience';
+import { openPool } from './boxoffice';
+import { REGIONS } from '../config/regions';
+import { blend, bond, favourite, novelty, originOf, seriesOf } from './series';
 import { crowding } from './filmmath';
 import { promiseKept } from './marketing';
 
 const phi = (z: number) => 1 / (1 + Math.exp(-1.702 * z));
 
 export function fatiguePenalty(s: GameState, f: Film): number {
-  if (!f.franchiseId) return 0;
-  const fr = s.franchises[f.franchiseId];
-  return fr ? Math.max(0, fr.fatigue - 45) * 0.07 : 0;
+  const both = seriesOf(s, f);
+  // Two worlds that do not belong together leave everybody a little lost.
+  const clash = f.mode === 'crossover' && both.length > 1 ? Math.max(0, 0.6 - blend(s, f)) * 7 : 0;
+  return Math.max(0, ...both.map((fr) => (fr.fatigue - 45) * 0.07 * (1 - novelty(s, f, fr) * BAL.franchise.fresh))) + clash;
 }
 /** Points lost because a loved character has a new face. */
 export function recastPenalty(s: GameState, f: Film): number {
   if (!f.franchiseId || f.mode === 'reboot') return 0;
-  const fr = s.franchises[f.franchiseId];
   let p = 0;
   for (const c of f.characters) {
-    if (c.originId === null) continue;
-    const o = fr?.characters.find((x) => x.id === c.originId);
-    if (o && o.actorId !== null && o.actorId !== c.actorId) p += attachment(o) * (c.importance === 'lead' ? 4 : c.importance === 'supporting' ? 1.6 : 0.3) * clamp(1 - ((c.perf ?? 55) - 60) / 25, 0.1, 1) * (fr!.concluded || s.talent[o.actorId]!.retired !== null ? 0.5 : 1);
+    const x = originOf(s, f, c.originId);
+    const best = x && favourite(x.o);
+    if (!x || !best || c.actorId === null || best.actorId === c.actorId) continue;
+    const gap = Math.max(0, bond(best) - bond(x.o.faces.find((y) => y.actorId === c.actorId)));
+    p += gap * (c.importance === 'lead' ? 4 : c.importance === 'supporting' ? 1.6 : 0.3) * clamp(1 - ((c.perf ?? 55) - 60) / 25, 0.1, 1) * (x.fr.concluded || f.mode === 'generation' || s.talent[best.actorId]?.retired !== null ? 0.5 : 1);
   }
   // Part of it is only suspicion. A new face who is good in the part wins nearly all of it back.
   return 5 * (1 - Math.exp(-p / 5));
@@ -38,7 +44,7 @@ export function criticsScreening(s: GameState, f: Film): void {
   const critics = clamp(Math.round(100 * phi((view - Q.criticMid - (s.market.standard.craft - 63) * Q.standardPull) / Q.criticWidth)), 1, 99);
   const reviews = Math.round((f.scope === 'epic' ? 240 : f.scope === 'moderate' ? 150 : 62) * rng.range(0.75, 1.25));
   f.screened = s.week;
-  f.reception = { critics, reviews, audience: 0, votes: 0, fans: 0, fanVotes: 0, history: [], reasons: reasonsFor(s, f) };
+  f.reception = { critics, reviews, audience: 0, votes: 0, fans: 0, fanVotes: 0, history: [], reasons: reasonsFor(s, f), crowd: null };
 }
 
 function reasonsFor(s: GameState, f: Film): ReviewReason[] {
@@ -67,7 +73,7 @@ function reasonsFor(s: GameState, f: Film): ReviewReason[] {
   const chem = castChemistry(s, f);
   if (chem.best && chem.value > 0.3) push('chemistry', chem.value * 18, { talentId: chem.best[0], talentId2: chem.best[1] });
   if (chem.worst && chem.value < -0.2) push('chemistry', chem.value * 18, { talentId: chem.worst[0], talentId2: chem.worst[1] });
-  push('fatigue', -fatiguePenalty(s, f) * 2);
+  push(blend(s, f) < 0.45 ? 'clash' : 'fatigue', -fatiguePenalty(s, f) * 2);
   push('recast', -recastPenalty(s, f) * 1.5);
   return out.sort((a, b) => b.weight - a.weight).slice(0, 7);
 }
@@ -81,7 +87,12 @@ export function audienceVerdict(s: GameState, f: Film): void {
   const craftBar = (std.craft - 63) * BAL.quality.standardPull;
   const crowdBar = BAL.quality.crowdMid + (std.crowd - 64) * BAL.quality.standardPull;
   const view = f.craft!.crowd - mismatch * 11 + (f.campaign ? promiseKept(f, f.campaign.angle) * 2 : 0) - fatiguePenalty(s, f) * 0.8 - recastPenalty(s, f) + rng.normal(0, 2.4);
-  rec.audience = Math.round(clamp(6.35 + (view - crowdBar) / 8.4, 1.2, 9.4) * 10) / 10;
+  const score = clamp(6.35 + (view - crowdBar) / 8.4, 1.2, 9.4);
+  rec.audience = Math.round(score * 10) / 10;
+  // The people holding tickets for opening night, over every territory that opens.
+  const came = new Array<number>(NS).fill(0);
+  REGIONS.forEach((_, r) => { if (f.release?.bookings.some((b) => b.region === r)) openPool(s, f, r).forEach((x, g) => (came[g]! += x)); });
+  rec.crowd = { liked: likedBy(s, f, score, came), saw: new Array<number>(NS).fill(0), core: 0 };
   const fan = f.craft!.total * 0.55 + view * 0.35 + f.script.originality * 0.1;
   rec.fans = Math.round(clamp(3.05 + (fan - craftBar - 62) / 12, 0.6, 4.8) * 10) / 10;
   noteRatings(s, f);
@@ -107,7 +118,10 @@ export function driftRatings(s: GameState, f: Film, age: number, rng: ReturnType
   if (age <= 0 || age > SETTLE_WEEKS || r.history.length === 0) return;
   const k = 1 - age / (SETTLE_WEEKS + 1);
   const r1 = (x: number) => Math.round(x * 10) / 10;
-  r.audience = r1(clamp(r.audience + rng.normal(f.franchiseId ? -0.03 : 0, 0.07) * k, 1.2, 9.5));
+  // The score is whoever has been and voted. A few early votes can be a little off, and a different crowd in week five says different things.
+  const real = r.crowd ? averageLiked(r.crowd) : null;
+  const odd = rng.normal(0, 0.07) * k;
+  r.audience = r1(clamp((real ?? r.audience) + odd, 1.2, 9.5));
   r.fans = r1(clamp(r.fans + rng.normal(0, 0.05) * k, 0.5, 4.8));
   // Late reviews come from smaller outlets and pull the number toward the middle a little.
   if (age <= 4) {

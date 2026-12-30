@@ -26,6 +26,9 @@ export function checkInvariants(s: GameState): string[] {
       const r = f.reception;
       say(r.critics >= 1 && r.critics <= 99 && r.audience >= 0 && r.audience <= 10 && r.fans >= 0 && r.fans <= 5, `${f.title} has a rating out of range`);
     }
+    const crowd = f.reception?.crowd;
+    if (crowd && f.release) say(Math.abs(sum(crowd.saw) - f.tickets) <= 1, `${f.title} counted ${sum(crowd.saw)} people for ${f.tickets} tickets`);
+    say(f.crossId === null || f.crossId !== f.franchiseId, `${f.title} crosses over with its own series`);
     say(Object.values(f.costs).every((x) => x >= 0), `${f.title} has a negative cost`);
     say(f.characters.every((c, i) => c.actorId === null || f.characters.findIndex((x) => x.actorId === c.actorId) === i), `${f.title} has one actor in two roles`);
     if (!f.archival) say(f.receipts === f.theatrical + f.ancillary, `${f.title} receipts do not add up`);
@@ -64,6 +67,23 @@ export function checkInvariants(s: GameState): string[] {
   for (const x of s.roadmap) say(s.franchises[x.franchiseId] !== undefined, `chapter ${x.title} has no series`);
   for (const l of s.listings) say(s.franchises[l.franchiseId]?.ownerId === l.sellerId, `listing ${l.id} is not by the owner`);
   for (const y of s.years) say(sum(Object.values(y.distGross)) <= y.gross[0] + 1, `year ${y.year} credits more North American gross than was taken`);
+  for (const y of s.years) say(Math.abs(sum(Object.values(y.studioGross)) - sum(y.gross)) <= Math.max(2, sum(y.gross) * 1e-6), `year ${y.year} does not add up by studio`);
+  // A record only ever changes hands for a better one, in the order it happened.
+  const last = new Map<string, { value: number; week: number }>();
+  for (const r of s.records ?? []) {
+    const was = last.get(r.key);
+    say(!was || (r.value > was.value && r.week >= was.week), `record ${r.key} went to a lesser figure`);
+    last.set(r.key, r);
+  }
+  for (const fr of Object.values(s.franchises)) {
+    say(new Set(fr.films).size === fr.films.length, `${fr.name} counts a film twice`);
+    for (const c of fr.characters) {
+      say(new Set(c.faces.map((x) => x.actorId)).size === c.faces.length, `${c.name} lists an actor twice`);
+      const seen = c.faces.flatMap((x) => x.films);
+      say(new Set(seen).size === seen.length, `${c.name} counts a film twice`);
+    }
+  }
+  say(new Set(s.yearbooks.map((y) => y.year)).size === s.yearbooks.length && new Set(s.views.map((x) => x.year)).size === s.views.length, 'a year was written up twice');
   for (const id of s.active) say(!['library', 'abandoned', 'shelved'].includes(s.films[id]?.stage ?? 'abandoned'), `film ${id} is active but finished`);
   return bad;
 }

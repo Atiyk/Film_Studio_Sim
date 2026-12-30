@@ -2,19 +2,20 @@ import { debtRoom } from '../../engine/commands';
 import { player } from '../../engine/core';
 import { periods, statement } from '../../engine/insight/accounts';
 import { outlook as project, trouble } from '../../engine/insight/finance';
+import { commitments } from '../../engine/insight/slate';
 import { milestones, regard } from '../../engine/insight/studio';
 import { nextDates, SHOWS } from '../../engine/systems/awards';
 import { weeklyPayroll, yearlyPayroll } from '../../engine/systems/departments';
 import { Icon } from '../components/Icon';
 import { Recap } from '../components/Recap';
 import { Quiet } from '../components/Skip';
+import { SlateList, slateRows, Stretched } from '../components/Slate';
 import { NewsList } from '../components/NewsList';
-import { useState } from 'react';
 import type { Film } from '../../engine/types';
 import { identityOf } from '../../engine/systems/brand';
 import { cx, Facts, LinkButton, Meter, Note, Section, SubTabs } from '../components/ui';
-import { dateShort, plural, signed, STAGE_LABEL, usd } from '../format';
-import { Mark, MiniPoster, myCatalogue, myFilms, nextStep, profitTone, progressOf, STAGES, type Step, Track } from '../lib';
+import { dateShort, plural, signed, usd } from '../format';
+import { Mark, myCatalogue, myFilms, profitTone } from '../lib';
 import { href, swap } from '../router';
 import { useGame } from '../store';
 import { Cash, owedTotal } from './studio/Cash';
@@ -24,7 +25,7 @@ import { Relationships } from './studio/Relationships';
 import { Team } from './studio/Team';
 
 const TABS = [{ id: 'overview', label: 'Overview' }, { id: 'cash', label: 'Cash' }, { id: 'team', label: 'Departments' }, { id: 'identity', label: 'Identity' }, { id: 'relationships', label: 'Relationships' }, { id: 'history', label: 'History' }];
-export function StudioScreen({ tab }: { tab: string }) {
+export function StudioScreen({ tab, sub = '' }: { tab: string; sub?: string }) {
   const { s } = useGame();
   const st = player(s);
   const at = TABS.some((t) => t.id === tab) ? tab : 'overview';
@@ -42,7 +43,7 @@ export function StudioScreen({ tab }: { tab: string }) {
       {at === 'identity' && <Identity />}
       {at === 'relationships' && <Relationships />}
       {at === 'team' && <Team />}
-      {at === 'history' && <History />}
+      {at === 'history' && <History year={Number(sub)} />}
     </>
   );
 }
@@ -108,32 +109,15 @@ function Known() {
   const reach = x.reach === 'Unknown' ? 'Not widely known yet' : x.reach;
   return <p className="small dim clip">{x.main ? `${x.main}${x.second ? `, ${x.second.toLowerCase()}` : ''}. ${reach}` : x.films ? `${reach}. ${plural(x.films, 'film')} so far` : 'A new name nobody knows yet'}</p>;
 }
-const VIEWS = { all: 'Everything', mine: 'Needs you' } as const;
-/** Every film in work: where it is, how far along, and what happens next. What waits for the player comes first. */
+/** Every film in work: where it is, how far along, and the one thing to do about it. */
 function Pipeline({ films }: { films: Film[] }) {
   const { s } = useGame();
-  const [view, setView] = useState<keyof typeof VIEWS>('all');
-  const asked = (f: Film) => s.decisions.some((d) => d.filmId === f.id);
-  const rows = films.map((f): { f: Film; step: Step; urgent: boolean } => ({ f, step: nextStep(s, f), urgent: nextStep(s, f).mine || asked(f) })).sort((a, b) => Number(b.urgent) - Number(a.urgent) || STAGES.findIndex((x) => x.id === b.f.stage) - STAGES.findIndex((x) => x.id === a.f.stage));
-  const need = rows.filter((r) => r.urgent).length;
-  const list = view === 'mine' ? rows.filter((r) => r.urgent) : rows;
+  const rows = slateRows(s, films);
+  // A long slate shows what is pressing here. The rest is one press away.
+  const top = rows.length > 6 ? rows.slice(0, 6) : rows;
   return (
-    <Section title="Films in work" action={<a className="link small" href={href('projects')}>All projects</a>}>
-      <div className="stack">
-        {films.length > 3 && <div className="chips" role="group" aria-label="Show">{(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map((k) => <button key={k} type="button" className="chip" aria-pressed={view === k} onClick={() => setView(k)}>{VIEWS[k]} ({k === 'all' ? rows.length : need})</button>)}</div>}
-        <div className="panel rows">
-          {list.map(({ f, step, urgent }) => (
-            <a key={f.id} className="pipe" href={href('film', f.id, step.tab ?? '')}>
-              <MiniPoster f={f} />
-              <span style={{ minWidth: 0 }}><span className="strong clip" style={{ display: 'block' }}>{f.title}</span><span className="small dim">{STAGE_LABEL[f.stage]}</span></span>
-              <span className="small dim num pipe-at">{progressOf(s, f)}<Track f={f} /></span>
-              <span className={cx('small do', urgent && 'mine')}>{asked(f) ? 'Decision waiting' : step.cta ?? (f.stage === 'released' ? 'View results' : step.title.startsWith('Your team') ? 'With your team' : 'On its way')}</span>
-              <Icon name="right" size={18} />
-            </a>
-          ))}
-          {!list.length && <p className="pad dim">Nothing needs you right now.</p>}
-        </div>
-      </div>
+    <Section title="Films in work" action={<a className="link small" href={href('projects')}>{rows.length > top.length ? `All ${rows.length} projects` : 'All projects'}</a>}>
+      <div className="stack"><Stretched /><SlateList rows={top} tools={false} /></div>
     </Section>
   );
 }
@@ -146,6 +130,7 @@ function Ahead() {
     if (f.stage === 'preproduction') rows.push({ week: f.plan.start, text: `${f.title} starts shooting`, to: href('film', f.id, 'budget') });
     else if (['writing', 'shooting', 'post'].includes(f.stage)) rows.push({ week: s.week + Math.max(1, f.weeksLeft), text: `${f.title}: ${f.stage === 'writing' ? 'script due' : f.stage === 'shooting' ? 'shoot wraps' : 'finished film'}`, to: href('film', f.id) });
   }
+  for (const c of commitments(s)) if (c.soon) rows.push({ week: c.until, text: `${c.who}: ${c.kind === 'option' ? 'option ends' : 'agreement ends'}`, to: href(c.to[0], c.to[1]) });
   for (const i of s.roadmap) if (i.status === 'planned' && s.franchises[i.franchiseId]?.ownerId === s.playerId && i.target - s.week < 70) rows.push({ week: i.target, text: `${i.title} is due. It needs to start soon`, to: href('series', i.franchiseId) });
   const won = s.years.some((y) => y.films > 0);
   if (won) for (const d of nextDates(s.week).slice(0, 2)) if (d.week - s.week <= 26) rows.push({ week: d.week, text: `${SHOWS[d.show].name}${d.what === 'nominations' ? ' nominations' : ''}`, to: href('library', 'awards') });

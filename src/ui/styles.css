@@ -508,3 +508,30 @@ body:has(.sheet) .coach { display: none; }
 /* The coach sits where messages appear, so messages move out of its way and the page can scroll clear of it. */
 body:has(.coach:not(.small)) .toasts { inset: calc(14px + env(safe-area-inset-top)) 12px auto; justify-items: center; }
 body:has(.coach:not(.small)) main { padding-bottom: 330px; }
+
+/* ---- the slate ---- */
+.slate { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 14px; padding: 12px 16px; align-items: center; }
+.slate-film { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; align-items: center; min-width: 0; } .slate-film:hover .strong { text-decoration: underline; text-underline-offset: 3px; }
+.slate .stagebar { height: 3px; } .slate .stagebar span { height: 3px; }
+.slate-date, .slate-act, .slate-watch { padding-left: 46px; }
+.slate-act:empty { display: none; }
+.slate-watch { display: grid; gap: 4px; } .slate-watch a:hover { text-decoration: underline; }
+.prio { min-height: 44px; padding: 7px 0; }
+.check input[type='radio'] { border-radius: 50%; } .check input[type='radio']:checked { background: var(--surface); border: 6px solid var(--accent); }
+@media (min-width: 640px) {
+  .slate { grid-template-columns: minmax(0, 1fr) 104px auto; } .slate-date, .slate-act { padding-left: 0; } .slate-date .dimmer:first-child { display: block; } .slate-act { justify-self: end; } .slate-watch { grid-column: 1 / -1; }
+}
+
+/* ---- offers side by side ---- */
+.bids { table-layout: auto; }
+.bids thead td, .bids thead th { border-bottom: 1px solid var(--line-strong); vertical-align: top; text-align: left; white-space: normal; min-width: 170px; padding-block: 14px; color: var(--ink); }
+.bids th[scope='row'] { text-align: left; white-space: normal; width: 190px; min-width: 170px; position: sticky; left: 0; background: var(--surface); border-bottom: 1px solid var(--line); vertical-align: top; } .bids th[scope='row'] span:not(.sr) { display: block; font-weight: 400; font-size: 12.5px; }
+.bids tbody td { text-align: left; white-space: normal; vertical-align: top; }
+.bids tr:last-child th, .bids tr:last-child td { border-bottom: 0; padding-bottom: 14px; }
+.past { display: grid; gap: 3px; }
+
+.then .read { font-weight: 500; } .then .read::before { width: 6px; height: 6px; }
+
+/* ---- records ---- */
+.record { display: grid; gap: 4px 16px; padding: 12px 16px; } .record-name { font-weight: 600; } .record-head { display: none; } .record .link { justify-self: start; min-height: 24px; } .record-past { display: grid; gap: 4px; }
+@media (min-width: 640px) { .record { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, 1.2fr) 84px; } .record-head { display: grid; padding-block: 8px; } .record-past { grid-column: 2 / -1; } }

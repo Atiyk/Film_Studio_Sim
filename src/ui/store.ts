@@ -29,8 +29,10 @@ interface AppState {
   saving: 'idle' | 'saving' | 'saved' | 'failed';
   savedAt: number | null;
   saveError: string | null;
+  /** The list of open decisions is on screen. */
+  asking: boolean;
 }
-let app: AppState = { v: 0, game: null, career: '', toasts: [], digest: null, building: false, saving: 'idle', savedAt: null, saveError: null };
+let app: AppState = { v: 0, game: null, career: '', toasts: [], digest: null, building: false, saving: 'idle', savedAt: null, saveError: null, asking: false };
 const subs = new Set<() => void>();
 const set = (patch: Partial<AppState>) => {
   app = { ...app, ...patch, v: app.v + 1 };
@@ -50,6 +52,7 @@ export function toast(text: string, tone: Toast['tone'] = 'plain'): void {
   set({ toasts: [t] }); // one at a time: a stack would hide the page underneath
   setTimeout(() => dismissToast(t.id), tone === 'bad' ? 6500 : 4200);
 }
+export const ask = (asking = true) => set({ asking });
 export const dismissToast = (id: number) => set({ toasts: app.toasts.filter((t) => t.id !== id) });
 
 /** Runs an engine command, re-renders, and explains a refusal. Returns the value, or null when refused. */

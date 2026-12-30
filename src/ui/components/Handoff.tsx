@@ -1,11 +1,12 @@
-import { setDelegation } from '../../engine/commands';
+import { useState } from 'react';
+import { setDelegation, setSettings } from '../../engine/commands';
 import { STYLES } from '../../engine/systems/ai';
-import type { CastStrategy, Film, FilmDelegation, ReleaseStyle } from '../../engine/types';
+import type { Film, FilmDelegation, ReleaseStyle } from '../../engine/types';
 import { usd } from '../format';
 import { act, useGame } from '../store';
-import { MoneyInput, Segmented, Select } from './ui';
+import { Priority, PRIORITIES } from './Priority';
+import { Button, MoneyInput, Segmented, Select, Sheet } from './ui';
 
-const STRATEGY: { id: CastStrategy; label: string }[] = [{ id: 'balanced', label: 'Balanced' }, { id: 'craft', label: 'Best performances' }, { id: 'stars', label: 'Recognizable names' }, { id: 'discovery', label: 'New faces' }, { id: 'thrift', label: 'Strictly on budget' }];
 /** The part of the work a film is at, when it is something a team could take over. */
 export function handOf(f: Film): keyof FilmDelegation | null {
   if (f.stage === 'concept' || f.stage === 'writing') return 'writing';
@@ -15,13 +16,17 @@ export function handOf(f: Film): keyof FilmDelegation | null {
   if ((f.stage === 'scheduled' || f.stage === 'released') && f.release?.selfReleased.length) return 'marketing';
   return null;
 }
-const JOB: Record<keyof FilmDelegation, string> = { writing: 'Hiring the writer', casting: 'Hiring the director and cast', production: 'Problems on the production', release: 'Arranging the release', marketing: 'Running the campaign' };
+export const JOB: Record<keyof FilmDelegation, string> = { writing: 'Hiring the writer', casting: 'Hiring the director and cast', production: 'Problems on the production', release: 'Arranging the release', marketing: 'Running the campaign' };
 /** Who does the job in front of this film: the player, or the team inside limits the player sets. It never covers the greenlight. */
 export function Handoff({ f }: { f: Film }) {
   const { s } = useGame();
+  const [brief, setBrief] = useState(false);
   const k = handOf(f);
   if (!k) return null;
   const on = f.delegate[k];
+  const hires = k === 'writing' || k === 'casting';
+  // A team that signs people is told what to look for first. Nobody is approached until then.
+  const pass = (team: boolean) => (team && hires ? setBrief(true) : act((g) => setDelegation(g, f.id, { [k]: team })));
   const limit: Record<keyof FilmDelegation, string> = {
     writing: `They stay inside the ${usd(f.people.development)} script budget and ask for another draft if the first is weak.`,
     casting: `They stay inside ${usd(f.people.director)} for the director and ${usd(f.people.cast)} for the cast. Same people, offers and dates as you. You still greenlight.`,
@@ -33,10 +38,11 @@ export function Handoff({ f }: { f: Film }) {
     <div className="handoff">
       <div className="row between wrap">
         <span className="small dim grow" style={{ minWidth: 150 }}>{JOB[k]}</span>
-        <Segmented label={JOB[k]} value={on ? 'team' : 'me'} onChange={(x) => act((g) => setDelegation(g, f.id, { [k]: x === 'team' }))} options={[{ id: 'me', label: 'I decide' }, { id: 'team', label: 'My team' }]} />
+        <Segmented label={JOB[k]} value={on ? 'team' : 'me'} onChange={(x) => pass(x === 'team')} options={[{ id: 'me', label: 'I decide' }, { id: 'team', label: 'My team' }]} />
       </div>
       {on && <p className="small dim">{limit[k]}</p>}
-      {on && k === 'casting' && <div className="narrow"><Select label="What they look for" value={f.castStrategy} onChange={(strategy) => act((g) => setDelegation(g, f.id, {}, { strategy }))} options={STRATEGY} /></div>}
+      {on && hires && <div className="narrow"><Select label="What they look for" value={f.castStrategy} onChange={(strategy) => act((g) => setDelegation(g, f.id, {}, { strategy }))} options={PRIORITIES} hint="A change applies to the people still to be hired." /></div>}
+      {brief && <BriefSheet f={f} k={k} limit={limit[k]} onClose={() => setBrief(false)} />}
       {on && k === 'release' && (
         <div className="fields">
           <Select label="What they aim for" value={f.releaseStyle} onChange={(style: ReleaseStyle) => act((g) => setDelegation(g, f.id, {}, { style }))} options={(Object.keys(STYLES) as ReleaseStyle[]).map((x) => ({ id: x, label: STYLES[x].label }))} hint={STYLES[f.releaseStyle].note} />
@@ -44,5 +50,22 @@ export function Handoff({ f }: { f: Film }) {
         </div>
       )}
     </div>
+  );
+}
+/** What the team should look for, settled before it talks to anybody. */
+function BriefSheet({ f, k, limit, onClose }: { f: Film; k: keyof FilmDelegation; limit: string; onClose: () => void }) {
+  const [strategy, setStrategy] = useState(f.castStrategy);
+  const start = () => {
+    act((g) => { setSettings(g, { strategy }); return setDelegation(g, f.id, { [k]: true }, { strategy }); }, 'Your team has started looking.');
+    onClose();
+  };
+  return (
+    <Sheet title="What should they look for?" onClose={onClose} footer={<div className="actions"><Button kind="primary" onClick={start}>Start looking</Button><Button onClick={onClose}>Cancel</Button></div>}>
+      <div className="stack">
+        <p className="dim">{limit}</p>
+        <Priority value={strategy} onChange={setStrategy} />
+        <p className="small dim">Your next film starts from the same choice.</p>
+      </div>
+    </Sheet>
   );
 }

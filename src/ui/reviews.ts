@@ -55,6 +55,7 @@ const CRITIC: Record<ReviewReason['key'], { good: Line[]; bad: Line[] }> = {
   },
   misleading: { good: [], bad: [() => 'The trailers sold a different movie. This is not it.', () => 'Nothing like what was advertised.'] },
   recast: { good: [], bad: [() => 'The new face in a familiar role is a distraction the film never gets past.', () => 'Recasting a beloved part was a gamble, and it did not pay.'] },
+  clash: { good: [], bad: [() => 'Two series share the screen and never the same story.', () => 'These worlds have nothing to say to each other, and the film keeps introducing them.'] },
   fatigue: { good: [], bad: [() => 'The franchise is running on habit.', () => 'It may be time to let this story rest.'] },
   tone: { good: [(x) => `Finds a ${x.tone} register and holds it.`], bad: [(x) => `The ${x.tone} tone wobbles from scene to scene.`] },
 };
@@ -76,6 +77,7 @@ const PUBLIC: Partial<Record<ReviewReason['key'], { good: Line[]; bad: Line[] }>
   crowded: { good: [], bad: [() => 'could not tell you who half those people were'] },
   misleading: { good: [], bad: [() => 'trailer lied to me'] },
   recast: { good: [], bad: [() => 'not the same without the original actor'] },
+  clash: { good: [], bad: [() => 'felt like two movies fighting each other'] },
   fatigue: { good: [], bad: [() => 'ok i think i am done with this franchise'] },
   originality: { good: [() => 'have not seen anything like it in ages'], bad: [() => 'seen it before, title was different'] },
 };
@@ -115,7 +117,7 @@ function write(s: GameState, f: Film, kind: 'critic' | 'public', approve: number
 export const criticQuotes = (s: GameState, f: Film, n = 5) => write(s, f, 'critic', (f.reception?.critics ?? 0) / 100, n);
 export const publicQuotes = (s: GameState, f: Film, n = 3) => (f.reception?.votes ? write(s, f, 'public', Math.max(0.05, Math.min(0.95, (f.reception.fans - 1) / 3.4)), n) : []);
 const REASON: Record<ReviewReason['key'], [string, string]> = {
-  script: ['Screenplay', 'Screenplay'], direction: ['Direction', 'Direction'], cast: ['Ensemble', 'Ensemble'], performance: ['Performance', 'Performance'], chemistry: ['Chemistry', 'Chemistry'], production: ['Production', 'Production'], post: ['Editing and effects', 'Editing and effects'], crowded: ['', 'Overcrowded story'], originality: ['Fresh idea', 'Familiar idea'], misleading: ['', 'Misleading campaign'], recast: ['', 'Recast role'], fatigue: ['', 'Franchise fatigue'], tone: ['Tone', 'Tone'],
+  script: ['Screenplay', 'Screenplay'], direction: ['Direction', 'Direction'], cast: ['Ensemble', 'Ensemble'], performance: ['Performance', 'Performance'], chemistry: ['Chemistry', 'Chemistry'], production: ['Production', 'Production'], post: ['Editing and effects', 'Editing and effects'], crowded: ['', 'Overcrowded story'], originality: ['Fresh idea', 'Familiar idea'], misleading: ['', 'Misleading campaign'], recast: ['', 'Recast role'], clash: ['The crossover', 'The crossover'], fatigue: ['', 'Franchise fatigue'], tone: ['Tone', 'Tone'],
 };
 export function reasonLabel(s: GameState, r: ReviewReason): string {
   const names = [r.talentId, r.talentId2].filter((x): x is number => x !== undefined).map((id) => s.talent[id]?.name ?? '');

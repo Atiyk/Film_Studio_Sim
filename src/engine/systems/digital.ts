@@ -3,6 +3,7 @@ import { DIGITAL_BUYERS } from '../config/digital';
 import { newId, news, receive, sum } from '../core';
 import { clamp, noiseN } from '../rng';
 import type { DigitalOffer, Film, GameState } from '../types';
+import { legs } from './response';
 import { castFame, genreIdx, productionNeeds } from './filmmath';
 
 export interface PremiereOffer {
@@ -43,12 +44,14 @@ const W = BAL.ancillary.window;
 export function offerWindow(s: GameState, f: Film): void {
   if (f.window || !f.library || f.library.sold || sum(f.gross) < W.gross || f.reception!.audience < W.audience) return;
   const mine = f.studioId === s.playerId;
+  // A film people were still going to in its sixth week is one they will look for at home.
+  const held = 1 + clamp((legs(f) - 3) / 40, 0, 0.15);
   const offers: DigitalOffer[] = [];
   DIGITAL_BUYERS.forEach((_, i) => {
     const like = liking(s, f, i);
     if (!wants(f, i) || like < 0.92) return;
     const share = Math.round(clamp(W.share + noiseN(s.seedNum, f.id, 1210, i) * 0.05, 0.2, 0.5) * 100) / 100;
-    const price = Math.round((f.library!.total * share * clamp(like * W.premium, 0.75, 1.3)) / 10_000) * 10_000;
+    const price = Math.round((f.library!.total * share * clamp(like * W.premium, 0.75, 1.3) * held) / 10_000) * 10_000;
     if (price > 0) offers.push({ id: 0, filmId: f.id, buyer: i, kind: 'window', price, years: 2 + (i % 2), share, expires: s.week + W.weeks, status: 'open' });
   });
   if (!offers.length) return;

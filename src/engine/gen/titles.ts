@@ -110,7 +110,7 @@ const LIGHT_PREQUEL = ['The Early Years', 'How It Started', 'Before We Met', 'Th
 const LIGHT_FINALE = ['Last Call', 'Happy Endings', 'One Last Time', 'The Final Bow', 'Farewell', 'The Last Weekend'];
 const LIGHT: readonly Genre[] = ['comedy', 'musical'];
 
-export function franchiseTitle(rng: Rng, base: string, mode: string, count: number, lead: string, used: Record<string, 1>, genre: Genre): string {
+export function franchiseTitle(rng: Rng, base: string, mode: string, count: number, lead: string, used: Record<string, 1>, genre: Genre, other?: string): string {
   const light = LIGHT.includes(genre);
   const opts: string[] = [];
   // A series named after a subtitled film builds on the part before the colon.
@@ -131,7 +131,8 @@ export function franchiseTitle(rng: Rng, base: string, mode: string, count: numb
   else if (mode === 'finale') opts.push(...(noun ? [`The Last ${noun}`] : []), ...(light ? LIGHT_FINALE : FINALE).map((s) => `${clean}: ${s}`));
   else if (mode === 'reboot') opts.push(...(noun ? [`The New ${noun}`] : []), `${clean} Returns`, `${clean}: Rebirth`, `${clean}: A New Beginning`, `${clean}: Reborn`, `${clean}: Year One`);
   else if (mode === 'spinoff') opts.push(...(noun ? [`${lead}: ${article(noun)} Story`] : []), `${lead}`, `${lead}: Alone`, `The Ballad of ${lead}`, `Being ${lead}`, `${lead}'s Way`.replace("'", '\u2019'));
-  else if (mode === 'crossover') opts.push(`${clean}: Collision`, `${clean}: United`, `${clean}: Worlds Apart`, `${clean}: Alliance`, `${clean}: Showdown`, `${clean} vs. the World`);
+  else if (mode === 'generation') opts.push(...(noun ? [`The Next ${noun}`] : []), `${clean}: The Children`, `${clean}: Inheritance`, `${clean}: After Us`, `${clean}: New Blood`, `${clean}: What We Leave`);
+  else if (mode === 'crossover') opts.push(...(other ? [`${clean} vs. ${other.split(':')[0]}`, `${clean} and ${other.split(':')[0]}`, `${clean} Meets ${other.split(':')[0]}`] : []), `${clean}: Collision`, `${clean}: United`, `${clean}: Worlds Apart`, `${clean}: Alliance`, `${clean}: Showdown`, `${clean} vs. the World`);
   else opts.push(`${clean} Stories`, `${clean}: Another Story`, `${clean}: Untold`, `${clean}: Elsewhere`);
   const free = opts.filter((o) => !used[o]);
   let title = free.length ? (mode === 'sequel' && counts && count < 5 && rng.chance(0.4) ? free[0]! : rng.pick(free)) : `${clean} ${count + 1}`;

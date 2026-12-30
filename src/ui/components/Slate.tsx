@@ -1,0 +1,123 @@
+import { useMemo, useState } from 'react';
+import { setDelegation } from '../../engine/commands';
+import { modesFor } from '../../engine/systems/franchise';
+import { startFranchise } from '../../engine/commands';
+import { slateWatch, stretched, type Watch } from '../../engine/insight/slate';
+import type { Film, FilmDelegation, GameState } from '../../engine/types';
+import { dateShort, STAGE_LABEL } from '../format';
+import { type Act, MiniPoster, primaryStep, progressOf, STAGES, Track } from '../lib';
+import { go, href, swap } from '../router';
+import { act, ask, useGame } from '../store';
+import { handOf, JOB } from './Handoff';
+import { Icon } from './Icon';
+import { SkipButton } from './Skip';
+import { Button, Check, Confirm, Note, Select, Sheet } from './ui';
+
+/** The one button for a film. Wherever it appears it does the same thing. */
+export function StepButton({ f, step, at, small, tour }: { f: Film; step: Act; at?: string; small?: boolean; tour?: string }) {
+  const { s } = useGame();
+  const [sure, setSure] = useState(false);
+  const size = small ? { small } : {};
+  if (step.does === 'run') return s.decisions.length ? null : <SkipButton {...size} {...(tour ? { tour } : {})} kind={small ? '' : 'primary'} {...(step.run ?? {})} />;
+  if (step.does === 'decide') return <Button {...size} kind="primary" onClick={() => ask()}>{step.cta}</Button>;
+  if (step.does === 'new') return (
+    <>
+      <Button {...size} onClick={() => setSure(true)}>{step.cta}</Button>
+      {sure && <Confirm title={`Make ${f.title} a franchise?`} yes="Start the sequel" onClose={() => setSure(false)} onYes={() => { const r = act((g) => startFranchise(g, f.id), 'The franchise is yours to build.'); if (r) go('new', `${r.value.id}-${modesFor(s, r.value).includes('sequel') ? 'sequel' : 'standalone'}`); }}><p>Its characters carry over, with their fates and the actors who played them. Audiences bring their feelings about this film to the next one.</p></Confirm>}
+    </>
+  );
+  if (step.does === 'tab' && at !== step.tab) return <Button {...size} kind={step.mine ? 'primary' : ''} onClick={() => (at === undefined ? go('film', f.id, step.tab ?? '') : swap('film', f.id, step.tab ?? ''))}>{step.cta}</Button>;
+  // Already looking at it, so the only thing left is to let it run.
+  if (step.does === 'tab' && step.run && !s.decisions.length) return <SkipButton {...size} {...(tour ? { tour } : {})} {...step.run} />;
+  return null;
+}
+export interface SlateRow { f: Film; step: Act; watch: Watch[] }
+/** Everything in work with what it needs, most pressing first: open questions and deadlines, then trouble, then work that waits on the player. */
+export function slateRows(s: GameState, films: Film[]): SlateRow[] {
+  const watch = slateWatch(s);
+  const rows = films.map((f) => ({ f, step: primaryStep(s, f), watch: watch.get(f.id) ?? [] }));
+  const heat = (r: SlateRow) => (r.step.does === 'decide' ? 1000 : 0) + (r.watch.some((w) => w.tone === 'bad') ? 500 : 0) + (r.step.mine ? 300 : 0) + (r.watch.length ? 120 : 0) + Math.max(0, 40 - ((r.watch[0]?.week ?? s.week + 40) - s.week)) + STAGES.findIndex((x) => x.id === r.f.stage);
+  return rows.sort((a, b) => heat(b) - heat(a) || a.f.id - b.f.id);
+}
+const SHOW = { all: 'Everything', mine: 'Needs you', watch: 'Watch' } as const;
+type Order = 'urgent' | 'release' | 'stage' | 'title';
+/** Where a film's release stands, in a few words. */
+const opens = (s: GameState, f: Film) => (f.stage === 'released' ? 'In theatres' : f.release ? dateShort(s, f.release.week) : 'No date yet');
+
+export function SlateList({ rows, tools = rows.length > 3 }: { rows: SlateRow[]; tools?: boolean }) {
+  const { s } = useGame();
+  const [show, setShow] = useState<keyof typeof SHOW>('all');
+  const [order, setOrder] = useState<Order>('urgent');
+  const counts = { all: rows.length, mine: rows.filter((r) => r.step.mine).length, watch: rows.filter((r) => r.watch.length).length };
+  const pick = tools ? show : 'all';
+  const stage = (f: Film) => STAGES.findIndex((x) => x.id === f.stage);
+  const list = rows.filter((r) => pick === 'all' || (pick === 'mine' ? r.step.mine : r.watch.length > 0));
+  if (tools && order !== 'urgent') list.sort((a, b) => (order === 'title' ? a.f.title.localeCompare(b.f.title) : order === 'stage' ? stage(b.f) - stage(a.f) : (a.f.release?.week ?? 1e9) - (b.f.release?.week ?? 1e9)) || a.f.id - b.f.id);
+  const groups: [string | null, SlateRow[]][] = order === 'stage' && tools ? [...new Set(list.map((r) => r.f.stage))].map((k) => [STAGE_LABEL[k], list.filter((r) => r.f.stage === k)]) : [[null, list]];
+  return (
+    <div className="stack">
+      {tools && (
+        <div className="row between wrap">
+          <div className="chips" role="group" aria-label="Show">{(Object.keys(SHOW) as (keyof typeof SHOW)[]).filter((k) => k === 'all' || counts[k] > 0 || show === k).map((k) => <button key={k} type="button" className="chip" aria-pressed={pick === k} onClick={() => setShow(k)}>{SHOW[k]} ({counts[k]})</button>)}</div>
+          <div style={{ width: 170 }}><Select label="Order" hideLabel value={order} onChange={setOrder} options={[{ id: 'urgent', label: 'Most pressing' }, { id: 'release', label: 'Release date' }, { id: 'stage', label: 'By stage' }, { id: 'title', label: 'Title' }]} /></div>
+        </div>
+      )}
+      {groups.map(([name, of]) => (
+        <div key={name ?? 'all'} className="stack s8">
+          {name && <h3>{name}</h3>}
+          <div className="panel rows">
+            {of.map(({ f, step, watch }) => (
+              <div key={f.id} className="slate">
+                <a className="slate-film" href={href('film', f.id, step.does === 'tab' ? (step.tab ?? '') : '')}>
+                  <MiniPoster f={f} />
+                  <span className="stack s4"><span className="strong clip">{f.title}</span><span className="small dim">{STAGE_LABEL[f.stage]}. {progressOf(s, f)}</span><Track f={f} /></span>
+                </a>
+                <div className="slate-date small"><span className="dimmer">Opens </span><span className={f.release ? 'num' : 'dimmer'}>{opens(s, f)}</span></div>
+                <div className="slate-act"><StepButton f={f} step={step} small /></div>
+                {watch.length > 0 && <ul className="slate-watch small">{watch.slice(0, 2).map((w) => <li key={w.key}><a href={href('film', f.id, w.tab)} className="row s6"><span className={w.tone}><Icon name="alert" size={15} /></span><span>{w.text}.</span></a></li>)}</ul>}
+              </div>
+            ))}
+            {!of.length && <p className="pad dim">Nothing here right now.</p>}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+/** One line about the studio as a whole, when several films together are more than it can look after. */
+export function Stretched() {
+  const { s } = useGame();
+  const over = stretched(s);
+  return over ? <Note tone="warn">{over === 1 ? 'One film' : `${over} films`} more in production than the studio can look after. Problems on set are likelier until one finishes. <a className="link" href={href('studio', 'team')}>Departments</a></Note> : null;
+}
+/** Jobs that can be handed over for several films at once. Never the greenlight, a release or a sale. */
+const ROUTINE: (keyof FilmDelegation)[] = ['writing', 'casting', 'production'];
+const routine = (films: Film[]) => films.flatMap((f) => { const k = handOf(f); return k && ROUTINE.includes(k) && !f.delegate[k] ? [{ f, k }] : []; });
+export function HandOver({ films }: { films: Film[] }) {
+  const { s, v } = useGame();
+  const [open, setOpen] = useState(false);
+  const [on, setOn] = useState<number[]>([]);
+  const list = useMemo(() => routine(films), [films, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (list.length < 2) return null;
+  const chosen = list.filter((x) => on.includes(x.f.id));
+  const give = () => {
+    act((g) => { for (const { f, k } of chosen) { const r = setDelegation(g, f.id, { [k]: true }); if (!r.ok) return r; } return { ok: true as const, value: undefined }; }, `Your team has ${chosen.length === 1 ? 'one job' : `${chosen.length} jobs`} to get on with.`);
+    setOpen(false);
+    setOn([]);
+  };
+  return (
+    <>
+      <Button small onClick={() => setOpen(true)}>Hand work to my team</Button>
+      {open && (
+        <Sheet title="Hand work to my team" onClose={() => setOpen(false)} footer={<div className="actions"><Button kind="primary" disabled={!chosen.length} why="Pick at least one film" onClick={give}>{chosen.length ? `Hand over ${chosen.length}` : 'Hand over'}</Button><Button onClick={() => setOpen(false)}>Cancel</Button></div>}>
+          <div className="stack">
+            <p className="dim">They work inside each film's own budget and priority. You still greenlight every film and sign every release.</p>
+            <div className="panel pad">{list.map(({ f, k }) => <Check key={f.id} label={f.title} note={`${JOB[k]}.${k === 'casting' || k === 'writing' ? ' They sign people as soon as terms are agreed.' : ''}`} checked={on.includes(f.id)} onChange={(x) => setOn(x ? [...on, f.id] : on.filter((id) => id !== f.id))} />)}</div>
+            {list.length > 3 && <div><Button small onClick={() => setOn(on.length === list.length ? [] : list.map((x) => x.f.id))}>{on.length === list.length ? 'Choose none' : 'Choose all'}</Button></div>}
+            {s.decisions.length > 0 && <p className="small dim">Decisions already waiting stay with you.</p>}
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}

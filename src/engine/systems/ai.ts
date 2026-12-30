@@ -15,9 +15,11 @@ import { autoHire, release, shootPeople, shootWindow, sign } from './casting';
 import { pickDirection } from './direction';
 import { createFilm, deactivate } from './film';
 import { supplyGap, trackRecord } from './brand';
-import { genreIdx, productionNeeds, roundMoney } from './filmmath';
+import { genreIdx, productionNeeds, roundMoney, usable } from './filmmath';
 import { bidAsOffer, closeListing, showToPlayer } from './filmMarket';
-import { franchiseConcept, modesFor } from './franchise';
+import { franchiseConcept, modesFor, tiring } from './franchise';
+import { envy } from './follow';
+import { partOf } from './series';
 import { linkChapter, nextChapter } from './roadmap';
 import { noteRatings } from './reception';
 import { effect } from './departments';
@@ -41,11 +43,11 @@ function chooseGenre(s: GameState, st: Studio, rng: Rng): Genre {
     // Identity first, then a noisy reading of the market. Chasing a trend is how trends get crowded.
     const read = s.market.genre[i]! + rng.normal(0, 0.12 * (1.3 - ai.skill));
     // What it has done well with, and whether the calendar already has plenty of the same. Better-run companies look harder at both.
-    return ai.genreBias[i]! * Math.exp((read - 1) * 3.4 + supplyGap(s, i) * (0.25 + ai.skill * 0.35) + trackRecord(s, st, i) * 0.45) * (0.75 + st.identity.genre[i]! * 0.6);
+    return ai.genreBias[i]! * Math.exp((read - 1) * 3.4 + supplyGap(s, i) * (0.25 + ai.skill * 0.35) + trackRecord(s, st, i) * 0.45 + envy(s, st, g, null) * 0.45) * (0.75 + st.identity.genre[i]! * 0.6);
   });
 }
 function chooseTheme(s: GameState, g: Genre, st: Studio, rng: Rng): string {
-  return rng.weighted(GENRE_THEMES[g]!, (t) => Math.exp((s.market.theme[themeIndex[t]!]! - 1) * 2.6 + (s.market.comboHeat[`${g}|${t}`] ?? 0) * 5 - (s.market.comboLoad[`${g}|${t}`] ?? 0) * 0.35) * (1 + (st.identity.theme[t] ?? 0)) * (st.ai!.themes.includes(t) ? 2.4 : 1) * (THEME_DEMAND[t] ?? 1));
+  return rng.weighted(GENRE_THEMES[g]!, (t) => Math.exp((s.market.theme[themeIndex[t]!]! - 1) * 2.6 + (s.market.comboHeat[`${g}|${t}`] ?? 0) * 5 - (s.market.comboLoad[`${g}|${t}`] ?? 0) * 0.35 + envy(s, st, g, t) * 1.1) * (1 + (st.identity.theme[t] ?? 0)) * (st.ai!.themes.includes(t) ? 2.4 : 1) * (THEME_DEMAND[t] ?? 1));
 }
 
 export function originate(s: GameState, st: Studio): Film | null {
@@ -56,7 +58,7 @@ export function originate(s: GameState, st: Studio): Film | null {
   total = Math.min(clamp(total, ai.range[0], ai.range[1]), purse * (0.14 + ai.risk * 0.22));
   if (total < 0.6e6) return null;
   let f: Film;
-  const mine = Object.values(s.franchises).filter((x) => x.ownerId === st.id && !x.films.some((id) => s.active.includes(id)) && !activeFilms(s).some((y) => y.franchiseId === x.id));
+  const mine = Object.values(s.franchises).filter((x) => x.ownerId === st.id && !x.films.some((id) => s.active.includes(id)) && !activeFilms(s).some((y) => partOf(y, x.id)));
   const ripe = mine.filter((x) => s.week - x.lastRelease > 40 && (x.popularity > 30 || x.fatigue < 15));
   // A well-run company lets a series rest until people want it again.
   const ready = (x: Franchise) => clamp(0.4 + (x.hunger - 30) / 45, 0.3, 1.15) ** (ai.skill * 1.2);
@@ -68,7 +70,7 @@ export function originate(s: GameState, st: Studio): Film | null {
   if (pick && total > 2e6 && (planned || rng.chance(appetite * (0.75 + ai.series)))) {
     const series = pick;
     const options = modesFor(s, series);
-    const mode = planned && options.includes(planned.mode) ? planned.mode : rng.weighted(options, (m) => ({ sequel: series.concluded ? 0.2 : 6, prequel: 0.8, spinoff: 1.4, crossover: series.popularity > 65 ? 0.8 : 0, reboot: series.fatigue > 55 || s.week - series.lastRelease > 52 * 6 ? 4 : 0.05, finale: series.fatigue > 45 ? 1.6 : 0.1, standalone: 0.4 })[m]);
+    const mode = planned && options.includes(planned.mode) ? planned.mode : rng.weighted(options, (m) => ({ sequel: series.concluded ? 0.2 : 6, prequel: 0.8, spinoff: 1.4, crossover: series.popularity > 65 ? 0.8 : 0, generation: tiring(s, series) ? 1.6 : 0.15, reboot: series.fatigue > 55 || s.week - series.lastRelease > 52 * 6 ? 4 : 0.05, finale: series.fatigue > 45 ? 1.6 : 0.1, standalone: 0.4 })[m]);
     const c = franchiseConcept(s, rng, series, mode);
     total = Math.max(total, Math.min(purse * 0.35, ai.range[1] * 1.1, Math.exp(ai.budgetMu) * (0.6 + series.popularity / 60)));
     c.scope = scopeFor(total / screenCost(c.genre), rng);
@@ -93,7 +95,7 @@ export function originate(s: GameState, st: Studio): Film | null {
     need = productionNeeds(f);
   }
   const short = (need.physical + need.post) * 0.85;
-  const k = clamp((below < short ? Math.min(short, below * 1.3) : below) / (need.physical + need.post), 0.45, 1.7);
+  const k = clamp((below < short ? Math.min(short, below * 1.3) : below) / (need.physical + need.post), 0.45, usable(f) / (need.physical + need.post));
   f.direction = pickDirection(st, f, rng);
   f.budget = { physical: roundMoney(need.physical * k), post: roundMoney(need.post * k), contingency: roundMoney((need.physical + need.post) * k * 0.08) };
   f.castStrategy = rng.weighted(['balanced', 'craft', 'stars', 'discovery'] as const, (x) => ({ balanced: 4, craft: 1 + ai.taste * 4, stars: 3 * (1 - ai.taste) + (total > 60e6 ? 1.5 : 0), discovery: total < 12e6 ? 2 : 0.4 })[x]);

@@ -2,6 +2,7 @@ import { uncovered } from '../engine/commands';
 import type { Film, GameState } from '../engine/types';
 import { missingRoles } from '../engine/systems/production';
 import { href } from './href';
+import { nextStep } from './steps';
 
 /** One thing to learn, at the moment the first film needs it. */
 export interface Lesson {
@@ -36,7 +37,7 @@ export function lessons(s: GameState): Lesson[] {
   const placed = !!f && (f.digitalOnly || (f.deals.length > 0 && uncovered(f).length === 0) || (f.release?.selfReleased.length ?? 0) > 0);
   const out = !!f && (f.digitalOnly || (f.release?.weeks.length ?? 0) > 0);
   const next = [{ mark: 'skip' }, { mark: 'advance', say: 'Open the arrow beside Next week and choose Until I have to decide. Time runs until something needs you.' }];
-  const move = 'Press Go to the next decision. Time runs until something needs you.';
+  const move = `Press ${(f && nextStep(s, f).run?.label) || 'Go to the next decision'}. Time stops sooner if something needs you.`;
   const casting = !!f && missingRoles(f).length === 0;
   return [
     {
@@ -71,7 +72,7 @@ export function lessons(s: GameState): Lesson[] {
       say: f?.delegate.release ? `Your team is arranging the release. ${move}` : offers ? 'A distributor pays for the campaign, keeps a fee and recovers its costs first. Releasing it yourself keeps more and risks your own money. Selling to a digital service is certain and small.' : 'Nobody is bidding. Release it yourself in a few theatres, or sell it to a digital service.',
     },
     { id: 'date', title: 'Set the date and the campaign', done: at >= 7 || (!!f?.digitalOnly), to: go('release'), at: [{ mark: 'confirm' }, { mark: 'date' }], say: 'Look for a week that suits the film with nothing like it nearby. If you release it yourself, plan a campaign and book theatres too. Then confirm.' },
-    { id: 'open', title: 'Opening day', done: out, to: go('release'), at: next, say: `Tickets go on sale on the date you set. ${move}` },
+    { id: 'open', title: 'Opening day', done: out, to: go('release'), at: next, say: `Time stops when the first weekend is in. ${move}` },
     { id: 'results', title: 'See how it went', read: true, done: seen('results') || (!!f?.digitalOnly && at >= 9), to: go('results'), at: [{ mark: 'results' }], say: 'The opening shows how well it was sold. The weeks after show whether people liked it. Some films take weeks to find their crowd.' },
     { id: 'money', title: 'Follow the money', read: true, done: seen('money'), to: go('money'), at: [{ mark: 'pnl' }], say: f?.digitalOnly ? 'This page is what the film cost and what the service paid. The rights come back to you when the license ends.' : 'Box office is what tickets took. This page is what reached you, after theatres, fees and investors. Home income keeps arriving for years.' },
   ];

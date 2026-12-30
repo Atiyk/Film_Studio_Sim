@@ -4,9 +4,9 @@ import { Icon } from './Icon';
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
-export function Button({ children, onClick, kind = '', disabled, why, full, small, icon, tour, type = 'button' }: { children: ReactNode; tour?: string | undefined; onClick?: () => void; kind?: '' | 'primary' | 'quiet' | 'danger'; disabled?: boolean | undefined; why?: string | undefined; full?: boolean; small?: boolean; icon?: string; type?: 'button' | 'submit' }) {
+export function Button({ children, onClick, kind = '', disabled, why, full, small, icon, tour, once, type = 'button' }: { children: ReactNode; /** The second press of a double click does nothing, for buttons whose job cannot be taken back. */ once?: boolean; tour?: string | undefined; onClick?: () => void; kind?: '' | 'primary' | 'quiet' | 'danger'; disabled?: boolean | undefined; why?: string | undefined; full?: boolean; small?: boolean; icon?: string; type?: 'button' | 'submit' }) {
   return (
-    <button type={type} className={cx('btn', kind, full && 'full', small && 'sm')} onClick={onClick} disabled={disabled} title={disabled ? why : undefined} data-tour={tour}>
+    <button type={type} className={cx('btn', kind, full && 'full', small && 'sm')} onClick={once && onClick ? (e) => { if (e.detail < 2) onClick(); } : onClick} disabled={disabled} title={disabled ? why : undefined} data-tour={tour}>
       {icon && <Icon name={icon} size={18} />}
       {children}
     </button>

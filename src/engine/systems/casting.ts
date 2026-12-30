@@ -6,9 +6,10 @@ import { ageOf, backendShare, bumpRel, filmProfit, libraryLeft, news, relOf, rel
 import { clamp, noise01, noiseN } from '../rng';
 import type { Character, Film, GameState, Negotiation, Studio, Talent, TalentKind } from '../types';
 import { dropPactUse, heldElsewhere, pactFee, pactOf, pactPull, pactRate, usePact } from './agreements';
-import { genreIdx, genreProf, productionNeeds } from './filmmath';
+import { genreIdx, genreProf, productionNeeds, weekMemo } from './filmmath';
 import { directionPull } from './direction';
 import { isPartnership } from './partners';
+import { favourite, originOf } from './series';
 
 // ---------------------------------------------------------------- calendars
 
@@ -39,7 +40,7 @@ export const shootPeople = (s: GameState, f: Film): { t: Talent; characterId: nu
 // ---------------------------------------------------------------- fit
 
 /** Ability in this role, 0-100, before the randomness of the day. Fame is deliberately absent. */
-export function roleFit(s: GameState, t: Talent, c: Character, f: Pick<Film, 'genre' | 'genre2' | 'format'> & { franchiseId?: number | null }): number {
+export function roleFit(s: GameState, t: Talent, c: Character, f: Pick<Film, 'genre' | 'genre2' | 'format'> & { franchiseId?: number | null; crossId?: number | null }): number {
   if (c.gender !== 'any' && c.gender !== t.gender) return 0;
   let agePenalty = 0;
   if (f.format !== 'animation') {
@@ -58,9 +59,10 @@ export function roleFit(s: GameState, t: Talent, c: Character, f: Pick<Film, 'ge
   const original = isOriginalActor(s, t, c, f) ? 4 : 0;
   return clamp(base + taste + original - agePenalty, 1, 99);
 }
-export function isOriginalActor(s: GameState, t: Talent, c: Character, f: { franchiseId?: number | null }): boolean {
+export function isOriginalActor(s: GameState, t: Talent, c: Character, f: { franchiseId?: number | null; crossId?: number | null }): boolean {
   if (c.originId === null || !f.franchiseId) return false;
-  return s.franchises[f.franchiseId]?.characters.find((x) => x.id === c.originId)?.actorId === t.id;
+  const o = originOf(s, { franchiseId: f.franchiseId, crossId: f.crossId ?? null }, c.originId)?.o;
+  return o !== undefined && (o.actorId === t.id || favourite(o)?.actorId === t.id);
 }
 
 /** Spark between two performers, -1..1: part fixed, part history. */
@@ -358,6 +360,13 @@ export const traitNote = (t: Talent) => t.traits.map((x) => TRAITS[x].label).joi
  * The delegated and AI caster. Same people, same calendars, same three attempts, same prices.
  * Returns the person signed, or null if nobody suitable could be agreed.
  */
+/** Everyone still in the business. A long game has thousands who are not, so a week's hiring looks them over once. */
+function working(s: GameState): Talent[] {
+  if (weekMemo.on && weekMemo.working) return weekMemo.working;
+  const out = Object.values(s.talent).filter((t) => t.retired === null);
+  if (weekMemo.on) weekMemo.working = out;
+  return out;
+}
 export function autoHire(
   s: GameState,
   f: Film,
@@ -374,7 +383,7 @@ export function autoHire(
   // Everybody reads the same reviews. Whoever has just been wonderful in something is on every list for a while.
   const talked = (t: Talent) => (t.log.some((l) => (l.kind === 'breakout' || l.kind === 'acclaim') && s.week - l.week < 78) ? 9 : 0);
   const scored: { t: Talent; v: number }[] = [];
-  for (const t of opts.pool ?? Object.values(s.talent)) {
+  for (const t of opts.pool ?? working(s)) {
     if (t.kind !== kind || t.retired !== null || opts.avoid?.has(t.id)) continue;
     if (!isFree(t, a, b) || heldElsewhere(s, t, studio.id)) continue;
     if (s.negotiations[negKey(f.id, t.id)]?.status === 'dead') continue;

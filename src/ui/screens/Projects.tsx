@@ -4,14 +4,14 @@ import { KIND_LABEL, optionPrice } from '../../engine/systems/properties';
 import { synopsisText } from '../../engine/gen/synopsis';
 import { SCOPE_DEFS, TONE_DEFS } from '../../engine/config/story';
 import { fridayLabel } from '../../engine/config/calendar';
-import { REGIONS } from '../../engine/config/regions';
 import { capacity, inProduction } from '../../engine/systems/departments';
 import type { Film, GameState, Property, PropertyOffer, RoadmapItem } from '../../engine/types';
 import { Icon } from '../components/Icon';
 import { Poster } from '../components/Poster';
-import { Button, Confirm, Empty, LinkButton, Meter, MoneyInput, Note, Section, Sheet, SubTabs, Table } from '../components/ui';
-import { dateShort, pct, STAGE_LABEL, usd } from '../format';
-import { filmCost, genreName, myCatalogue, myFilms, nextStep, STAGES, type Step, themeName } from '../lib';
+import { HandOver, SlateList, slateRows, Stretched } from '../components/Slate';
+import { Button, Confirm, Empty, LinkButton, Meter, MoneyInput, Note, Section, Sheet, SubTabs } from '../components/ui';
+import { dateShort, usd } from '../format';
+import { genreName, myCatalogue, myFilms, nextStep, themeName } from '../lib';
 import { go, href, swap } from '../router';
 import { act, useGame } from '../store';
 import { Acquisitions } from './projects/Acquisitions';
@@ -39,27 +39,10 @@ export function Projects({ tab }: { tab: string }) {
     </>
   );
 }
-const mineFirst = (s: GameState, films: Film[]) => films.map((f) => ({ f, step: nextStep(s, f) })).sort((a, b) => Number(b.step.mine) - Number(a.step.mine));
-/** One film, where it stands, and what happens next. */
-function ProjectRow({ f, step }: { f: Film; step: Step }) {
-  const at = STAGES.findIndex((x) => x.id === f.stage);
-  return (
-    <a className="item" href={href('film', f.id, step.tab ?? '')}>
-      <Poster f={f} width={48} />
-      <div className="grow stack s4">
-        <div className="row s6"><span className="strong clip">{f.title}</span><span className="tag">{STAGE_LABEL[f.stage]}</span></div>
-        {at >= 0 && <div className="stagebar thin" aria-hidden="true">{STAGES.map((x, i) => <span key={x.id}>{i <= at && <i />}</span>)}</div>}
-        <div>{step.title !== STAGE_LABEL[f.stage] && <span style={step.mine ? { color: 'var(--accent)', fontWeight: 600 } : undefined}>{step.title}. </span>}<span className="small dim">{step.detail}</span></div>
-      </div>
-      {f.costs.physical + f.costs.talent > 0 && <div className="num small dim hide-s" style={{ textAlign: 'right' }}>{usd(filmCost(f))}<div className="dimmer">spent</div></div>}
-      <Icon name="right" size={18} />
-    </a>
-  );
-}
 function Active({ films, early }: { films: Film[]; early: number }) {
   const { s } = useGame();
   if (!films.length) return <div className="panel"><Empty title="Nothing in production" action={early ? <LinkButton kind="primary" to={href('projects', 'development')}>Films in development</LinkButton> : <LinkButton kind="primary" to={href('new')}>Create a film</LinkButton>}>{early ? 'Films show up here once you greenlight them.' : 'Write something of your own, or look through what agents have sent you.'}</Empty></div>;
-  return <div className="panel rows">{mineFirst(s, films).map((x) => <ProjectRow key={x.f.id} {...x} />)}</div>;
+  return <div className="stack"><Stretched /><SlateList rows={slateRows(s, films)} /><div><HandOver films={films} /></div></div>;
 }
 function Development({ films }: { films: Film[] }) {
   const { s } = useGame();
@@ -68,13 +51,12 @@ function Development({ films }: { films: Film[] }) {
   const held = optionsHeld(s);
   return (
     <div className="stack s28">
-      <div className="panel rows">
-        {mineFirst(s, films).map((x) => <ProjectRow key={x.f.id} {...x} />)}
-        {!films.length && <Empty title="No films in development" action={<LinkButton kind="primary" to={href('new')}>Create a film</LinkButton>}>Developing a script is cheap. Greenlighting is where the money goes.</Empty>}
-      </div>
+      {films.length ? <div className="stack"><SlateList rows={slateRows(s, films)} /><div><HandOver films={films} /></div></div> : <div className="panel">
+        <Empty title="No films in development" action={<LinkButton kind="primary" to={href('new')}>Create a film</LinkButton>}>Developing a script is cheap. Greenlighting is where the money goes.</Empty>
+      </div>}
       {held.length > 0 && <Options held={held} />}
       {plans.length > 0 && <Section title="Planned franchise films"><div className="panel rows">{plans.map((p) => <a key={p.id} className="item" href={href('series', p.franchiseId)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{p.title}</span><span className="small dim">{s.franchises[p.franchiseId]!.name}</span></span><span className="small dim nowrap">Aiming for {dateShort(s, p.target)}</span><Icon name="right" size={16} /></a>)}</div></Section>}
-      {shelved.length > 0 && <Section title="On the shelf"><div className="panel rows">{shelved.map((f) => <ProjectRow key={f.id} f={f} step={nextStep(s, f)} />)}</div></Section>}
+      {shelved.length > 0 && <Section title="On the shelf"><SlateList rows={slateRows(s, shelved)} tools={false} /></Section>}
     </div>
   );
 }
@@ -102,28 +84,11 @@ function Releases() {
     <div className="stack s28">
       {ready.length > 0 && (
         <Section title="Ready to release">
-          <div className="stack">
-            {ready.map((f) => {
-              const live = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final'));
-              const step = nextStep(s, f);
-              return (
-                <div key={f.id} className="panel">
-                  <div className="rows"><ProjectRow f={f} step={step} /></div>
-                  {live.length > 0 && <Table label={`Offers for ${f.title}`} rows={live} id={(o) => o.id} go={() => href('film', f.id, 'release')} columns={[
-                    { id: 'd', label: 'Distributor', left: true, main: true, show: (o) => <><span className="strong">{s.distributors[o.distributorId]!.name}</span><div className="small dim">{o.terms.regions.length === REGIONS.length ? 'Worldwide' : o.terms.regions.map((r) => REGIONS[r]!.name).join(', ')}</div></> },
-                    { id: 'g', label: 'Guarantee', show: (o) => (o.terms.minimumGuarantee ? usd(o.terms.minimumGuarantee) : 'None') },
-                    { id: 'm', label: 'Marketing', hide: true, show: (o) => usd(o.terms.marketing) },
-                    { id: 'f', label: 'Fee', show: (o) => pct(o.terms.feePct, 1) },
-                    { id: 'e', label: 'Until', hide: true, show: (o) => dateShort(s, o.expires) },
-                  ]} />}
-                </div>
-              );
-            })}
-          </div>
+          <SlateList rows={slateRows(s, ready)} tools={false} />
         </Section>
       )}
-      {dated.length > 0 && <Section title="Dated"><div className="panel rows">{dated.map((f) => <ProjectRow key={f.id} f={f} step={nextStep(s, f)} />)}</div></Section>}
-      {running.length > 0 && <Section title="In theatres"><div className="panel rows">{running.map((f) => <ProjectRow key={f.id} f={f} step={nextStep(s, f)} />)}</div></Section>}
+      {dated.length > 0 && <Section title="Dated"><SlateList rows={slateRows(s, dated)} tools={false} /></Section>}
+      {running.length > 0 && <Section title="In theatres"><SlateList rows={slateRows(s, running)} tools={false} /></Section>}
       {!ready.length && !dated.length && !running.length && <div className="panel"><Empty title="No releases coming up">Distributors make offers once a film is finished and critics have seen it.</Empty></div>}
       <p className="small dim">Everyone's dates are on the <a className="link" href={href('industry', 'calendar')}>release calendar</a>.</p>
     </div>

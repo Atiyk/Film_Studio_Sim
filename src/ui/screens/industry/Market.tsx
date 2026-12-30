@@ -5,12 +5,12 @@ import { GENRE_DEFS, type Genre, GENRES } from '../../../engine/config/genres';
 import { REGIONS } from '../../../engine/config/regions';
 import { THEME_DEFS } from '../../../engine/config/themes';
 import { sum } from '../../../engine/core';
-import { comparable, kindName, marketList, needs, type Read, readMarket, type Scope } from '../../../engine/insight/intel';
+import { comparable, kindName, marketList, needs, pastTier, pastYears, type Read, readMarket, type Scope } from '../../../engine/insight/intel';
 import { reportedBudget } from '../../../engine/insight/market';
 import { Back } from '../../components/Back';
 import { SeasonNote, Source, TierWord } from '../../components/MarketBrief';
 import { Button, Empty, Field, LinkButton, Section, Segmented, Select, Table } from '../../components/ui';
-import { dateShort, inText, inWeeks, usd } from '../../format';
+import { dateShort, inText, inWeeks, usd, yearText } from '../../format';
 import { FilmLink, isOut, worldwide } from '../../lib';
 import { href } from '../../router';
 import { useGame } from '../../store';
@@ -43,6 +43,9 @@ function Overview() {
   const all = useMemo(() => marketList(s, scope, at), [s, v, scope, at]); // eslint-disable-line react-hooks/exhaustive-deps
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const rows = all.filter((r) => { const text = `${nameOf(r)} ${r.genre ? GENRE_DEFS[r.genre].label : ''} ${r.theme ? THEME_DEFS[r.theme]!.label : ''}`.toLowerCase(); return words.every((w) => text.includes(w)); });
+  const years = pastYears(s);
+  const [then, setThen] = useState(0);
+  const year = years.includes(then) ? then : (years[0] ?? 0);
   const unread = all.every((r) => r.tier === null);
   const level = needs(all[0]!.genre, all[0]!.theme, at);
   return (
@@ -52,6 +55,7 @@ function Overview() {
           <Source />
           <div className="narrow"><Segmented label="Show" value={scope} onChange={(x) => set({ scope: x })} options={SCOPES} /></div>
           <div className="fields">
+            {years.length > 1 && <Select label="Compare with" value={year} onChange={setThen} options={years.map((y) => ({ id: y, label: yearText(y) }))} />}
             <Select label="Where" value={place} onChange={(x) => set({ place: x })} options={PLACES} />
             <Field label="Search"><input className="input" type="search" value={q} placeholder={scope === 'genre' ? 'Horror' : scope === 'theme' ? 'Heist' : 'Heist thriller'} aria-label="Search" onChange={(e) => setQ(e.target.value)} /></Field>
           </div>
@@ -61,16 +65,20 @@ function Overview() {
             ) : rows.length ? (
               <Table key={scope} label="Audience demand" rows={rows} sort="d" step={30} id={slug} go={(r) => href('industry', 'market', slug(r))} columns={[
                 { id: 'n', label: 'Kind of film', left: true, main: true, up: true, key: (r) => nameOf(r), show: (r) => <a className="strong" href={href('industry', 'market', slug(r))}>{nameOf(r)}</a> },
-                { id: 'd', label: 'Demand', key: (r) => r.tier ?? 0, show: (r) => <TierWord tier={r.tier} /> },
+                { id: 'd', label: year ? 'Now' : 'Demand', key: (r) => r.tier ?? 0, show: (r) => <TierWord tier={r.tier} /> },
+                ...(year ? [{ id: 'p', label: yearText(year), key: (r: Read) => pastTier(s, year, r.genre, r.theme, at) ?? 0, show: (r: Read) => <Then tier={pastTier(s, year, r.genre, r.theme, at)} /> }] : []),
               ]} />
             ) : <Empty title="Nothing matches" action={<Button onClick={() => setQ('')}>Clear the search</Button>} />}
           </div>
+          {year > 0 && <p className="small dim">{yearText(year)} is what your research said at the end of that year. It is kept as it was, right or wrong.</p>}
         </div>
       </Section>
       <Seasons />
     </div>
   );
 }
+/** An old reading in the same words, set back a little from today's. */
+const Then = ({ tier }: { tier: Read['tier'] }) => (tier === null ? <span className="small dimmer">Not studied</span> : <span className="then"><TierWord tier={tier} /></span>);
 const article = (x: string) => `${/^[AEIOU]/.test(x) ? 'An' : 'A'} ${x}`;
 function Seasons() {
   const { s } = useGame();
@@ -103,6 +111,7 @@ function Kind({ genre, theme }: { genre: Genre | null; theme: string | null }) {
         <Section title="Demand"><div className="panel pad stack">
           <div className="row between base"><span>Worldwide</span><TierWord tier={r.tier} /></div>
           {r.tier === null && <p className="small dim">Your studio has not studied this. {article(LEVEL_NAMES[needs(genre, theme, null)]!)} Marketing department does.</p>}
+          {pastYears(s).length > 0 && <div className="stack s4"><h3>What you thought before</h3>{pastYears(s).slice(0, 6).map((y) => <div key={y} className="row between base"><span className="dim">{yearText(y)}</span><Then tier={pastTier(s, y, genre, theme)} /></div>)}</div>}
           <SeasonNote genre={genre} theme={theme} />
           <Source />
         </div></Section>

@@ -2,12 +2,15 @@ import { useMemo, useState } from 'react';
 import { borrow, debtRoom, payOff } from '../../../engine/commands';
 import { player, sum } from '../../../engine/core';
 import { periods } from '../../../engine/insight/accounts';
+import { commitments } from '../../../engine/insight/slate';
 import { outlook } from '../../../engine/insight/finance';
 import { loanTerms } from '../../../engine/systems/loans';
 import type { LedgerEntry } from '../../../engine/types';
 import { LineChart } from '../../components/charts';
+import { Icon } from '../../components/Icon';
 import { Button, Check, Empty, KV, More, MoneyInput, Section, Sheet, Table } from '../../components/ui';
 import { dateShort, signed, usd, yearShort } from '../../format';
+import { href } from '../../router';
 import { act, useGame } from '../../store';
 
 /** Money in the bank, what is already promised, and borrowing. Each film's own results are on the film's page. */
@@ -23,9 +26,29 @@ export function Cash() {
           <div className="panel pad">{due > 0 ? <KV items={[h.production > 0 && ['Films in production', usd(h.production)], h.marketing > 0 && ['Campaigns', usd(h.marketing)], h.payroll > 0 && ['Departments', usd(h.payroll)], h.retainers > 0 && ['Talent agreements', usd(h.retainers)], h.loans > 0 && ['Loan payments', usd(h.loans)], ['Total', usd(due), 'total'], h.penalties > 0 && ['Owed if promised films are never made', usd(h.penalties)]]} /> : <p className="dim">Nothing. The studio owes nobody and has no running costs.</p>}</div>
         </Section>
       </div>
+      <Promises />
       <Borrowing />
       <Ledger />
     </div>
+  );
+}
+/** Agreements and options, soonest to end first. Each one links to where it is kept or used. */
+function Promises() {
+  const { s, v } = useGame();
+  const list = useMemo(() => commitments(s), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!list.length) return null;
+  return (
+    <Section title="Promises and options">
+      <div className="panel rows">
+        {list.map((c) => (
+          <a key={c.key} className="item" href={href(c.to[0], c.to[1])}>
+            <span className="grow"><span className="strong" style={{ display: 'block' }}>{c.who}</span><span className="small dim">{c.text}. {c.kind === 'option' ? 'Ends' : 'Until'} {dateShort(s, c.until)}</span></span>
+            {c.amount > 0 && <span className="small" style={{ textAlign: 'right' }}><span className="num strong" style={{ display: 'block' }}>{usd(c.amount)}</span><span className="dim">{c.kind === 'option' ? 'to buy it' : 'if unused'}</span></span>}
+            <Icon name="right" size={16} />
+          </a>
+        ))}
+      </div>
+    </Section>
   );
 }
 function Borrowing() {

@@ -11,7 +11,7 @@ import { date, dateShort, STAGE_LABEL, usd, weekNo } from './format';
 import { Mark, myFilms, nextStep, waitingFilms } from './lib';
 import { href, useRoute } from './router';
 import { DecisionsSheet, ReportSheet, worthReporting } from './screens/Report';
-import { advance, dismissToast, useApp, useGame } from './store';
+import { advance, ask, dismissToast, useApp, useGame } from './store';
 import { Start } from './screens/Start';
 import { StudioScreen } from './screens/Studio';
 import { SettingsScreen } from './screens/Settings';
@@ -52,10 +52,9 @@ export function App() {
 
 function Game() {
   const { s } = useGame();
-  const { digest, career } = useApp();
+  const { digest, career, asking } = useApp();
   const route = useRoute();
   const [page = 'studio', arg = '', sub = ''] = route;
-  const [ask, setAsk] = useState(false);
   const [find, setFind] = useState(false);
   useShortcut(() => setFind(true));
   const [seen, setSeen] = useState(digest);
@@ -86,8 +85,8 @@ function Game() {
         <button type="button" className="sidebtn" onClick={() => setInbox(true)}><Icon name="bell" size={20} /><span className="grow">Notices</span>{fresh > 0 && <span className="count">{fresh > 99 ? '99+' : fresh}</span>}</button>
         <div className="stack s8" style={{ marginTop: 'auto' }}>
           <When />
-          <Needs onOpen={() => setAsk(true)} />
-          <Advance onAsk={() => setAsk(true)} />
+          <Needs onOpen={() => ask()} />
+          <Advance onAsk={() => ask()} />
         </div>
       </aside>
       <main className="main" key={page + arg}>
@@ -95,18 +94,18 @@ function Game() {
       </main>
       <div className="dock">
         <div className="timebar">
-          <div className="grow"><When cash /><Needs onOpen={() => setAsk(true)} /></div>
+          <div className="grow"><When cash /><Needs onOpen={() => ask()} /></div>
           <button type="button" className="iconbtn" aria-label="Search" onClick={() => setFind(true)}><Icon name="search" /></button>
           <button type="button" className="iconbtn" aria-label={fresh ? `Notices, ${fresh} new` : 'Notices'} onClick={() => setInbox(true)}><Icon name="bell" />{fresh > 0 && <span className="dot" />}</button>
-          <Advance onAsk={() => setAsk(true)} />
+          <Advance onAsk={() => ask()} />
         </div>
         <nav className="tabs5" aria-label="Main">
           {nav(TABS, 22)}
         </nav>
       </div>
-      {showReport && <ReportSheet digest={digest} onClose={() => setSeen(digest)} onDecide={() => { setSeen(digest); setAsk(true); }} />}
+      {showReport && <ReportSheet digest={digest} onClose={() => setSeen(digest)} onDecide={() => { setSeen(digest); ask(); }} />}
       {opening && <Openings />}
-      {ask && !showReport && !opening && <DecisionsSheet onClose={() => setAsk(false)} />}
+      {asking && !showReport && !opening && <DecisionsSheet onClose={() => ask(false)} />}
       {find && !showReport && <SearchSheet onClose={() => setFind(false)} />}
       {inbox && !showReport && <Inbox onClose={() => setInbox(false)} />}
       <Tour />
@@ -144,7 +143,7 @@ function Screen({ page, arg, sub }: { page: string; arg: string; sub: string }) 
     case 'finances': return <StudioScreen tab="cash" />;
     case 'settings': return <SettingsScreen />;
     case 'help': return <Help />;
-    default: return <StudioScreen tab={arg} />;
+    default: return <StudioScreen tab={arg} sub={sub} />;
   }
 }
 const Lost = () => (

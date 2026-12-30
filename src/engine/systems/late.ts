@@ -57,7 +57,7 @@ export function openLate(s: GameState, f: Film, o: DistributionOffer, from: numb
   const word = Math.max(...f.awareness) * 0.12;
   for (const r of deal.regions) {
     const reg = REGIONS[r]!;
-    const bought = awarenessFrom(effectiveSpend(s, f, mix, (deal.marketing * share[r]!) / reg.mediaCost / weeks) * weeks * reg.mediaCost, r, f.releaseType);
+    const bought = awarenessFrom(effectiveSpend(s, f, mix, (deal.marketing * share[r]!) / reg.mediaCost / weeks) * weeks * reg.mediaCost, r, f);
     f.awareness[r] = Math.max(f.awareness[r]!, combineAwareness(Math.max(word, baseAwareness(s, f, r)), bought));
     f.interest[r] = interestFor(s, f, r);
     if (f.campaign) f.campaign.momentum[r] = Math.max(f.campaign.momentum[r]!, Math.round(Math.max(...f.campaign.momentum) * 700) / 1000);

@@ -75,8 +75,8 @@ export function OpeningEvent({ film, onClose, more = 0 }: { film: Film; onClose:
           {r.rank > 0 && <div><dt>Worldwide chart</dt><dd>No. {r.rank}</dd></div>}
           <div><dt>Screens</dt><dd>{num(r.screens)}</dd></div>
           {r.perScreen !== null && <div><dt>Weekend, per domestic screen</dt><dd>{usd(r.perScreen)}</dd></div>}
-          {film.reception && <div><dt>Critics</dt><dd>{film.reception.critics}%</dd></div>}
-          {film.reception && film.reception.votes > 0 && <div><dt>Audience</dt><dd>{film.reception.audience.toFixed(1)}<small className="dim">/10</small></dd></div>}
+          {r.critics !== null && <div><dt>Critics</dt><dd>{r.critics}%</dd></div>}
+          {r.audience !== null && <div><dt>Audience</dt><dd>{r.audience.toFixed(1)}<small className="dim">/10</small></dd></div>}
         </dl>
         {r.marks.length > 0 && <ul className="stack s4">{r.marks.map((m) => <li key={m} className="row s6"><span className="warn"><Icon name="star" size={18} /></span><span className="strong">{m}</span></li>)}</ul>}
         {away.length > 0 && <p className="small dim">Outside North America it opened in {away.map((p) => `${REGIONS[p.region]!.name} (${usd(p.gross)})`).join(', ')}.</p>}

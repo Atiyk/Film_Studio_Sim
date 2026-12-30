@@ -2,7 +2,7 @@ import { calendarYear, news, newId, rngFor, yearName } from '../core';
 import { franchiseTitle } from '../gen/titles';
 import { clamp, type Rng } from '../rng';
 import type { Film, Franchise, FranchiseMode, GameState, NewsItem, RoadmapItem } from '../types';
-import { MODE_LABEL, modesFor } from './franchise';
+import { MODE_LABEL, modesFor, tiring } from './franchise';
 
 export type RoadmapStatus = 'proposed' | 'development' | 'greenlit' | 'production' | 'announced' | 'released' | 'cancelled';
 export const STATUS_LABEL: Record<RoadmapStatus, string> = { proposed: 'Proposed', development: 'In development', greenlit: 'Greenlit', production: 'In production', announced: 'Announced', released: 'Released', cancelled: 'Cancelled' };
@@ -68,7 +68,7 @@ export function stepRoadmaps(s: GameState): void {
     if (planned.length || fr.popularity < 48 || fr.fatigue > 45 || !rng.chance(0.25 + st.ai.series * 0.6)) continue;
     const n = fr.popularity > 70 ? 2 : 1;
     for (let k = 0; k < n; k++) {
-      const mode = rng.weighted(modesFor(s, fr), (m) => ({ sequel: fr.concluded ? 0.2 : 6, prequel: 0.8, spinoff: k ? 3 : 1, crossover: 0.5, reboot: 0.05, finale: 0.1, standalone: 0.3 })[m]);
+      const mode = rng.weighted(modesFor(s, fr), (m) => ({ sequel: fr.concluded ? 0.2 : 6, prequel: 0.8, spinoff: k ? 3 : 1, crossover: 0.5, generation: tiring(s, fr) ? 1.2 : 0.1, reboot: 0.05, finale: 0.1, standalone: 0.3 })[m]);
       const i = planChapter(s, rng, fr, mode, s.week + 80 + k * 70 + rng.int(0, 26));
       if (fr.popularity > 58) announceChapter(s, i);
     }

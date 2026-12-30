@@ -1,6 +1,7 @@
 import { line } from './config/lines';
 import { carried } from './insight/accounts';
 import { knownFor } from './insight/studio';
+import { noteOpening } from './insight/weekly';
 import { BAL } from './config/balance';
 import { weekOfYear } from './config/calendar';
 import { GENRE_DEFS, NG } from './config/genres';
@@ -40,6 +41,9 @@ import { catalogueLift, closeRun, libraryValue, openingNews, stepLibrary } from 
 import { reviewCapacity, screensIn } from './systems/screens';
 import { adaptRivals } from './systems/rivals';
 import { stepRights } from './systems/rights';
+import { nicheNews } from './systems/follow';
+import { recordNotices, stepRecords } from './systems/records';
+import { keepView } from './systems/research';
 import { stepRoadmaps } from './systems/roadmap';
 import { releasedBy } from './systems/shares';
 import { yearlyTalent } from './systems/talent';
@@ -149,6 +153,7 @@ function runWeek(s: GameState): TickReport {
     if (wanted) stop({ kind: 'offers', text: `${wanted === 1 ? 'A digital service wants' : `${wanted} digital services want`} ${f.title} for its first years at home.`, filmId: f.id });
   }
   recordWeek(s, running);
+  recordNotices(s, stepRecords(s, running, done));
 
   // 6. Everything on a slower clock.
   stepLibrary(s);
@@ -156,6 +161,7 @@ function runWeek(s: GameState): TickReport {
   stepFranchises(s);
   stepProperties(s, BAL.world.properties);
   stepRoadmaps(s);
+  nicheNews(s);
   stepRights(s);
   s.filmMarket = s.filmMarket.filter((m) => s.films[m.filmId]?.stage === 'finished');
   stepDepartments(s);
@@ -165,7 +171,9 @@ function runWeek(s: GameState): TickReport {
     const rec = w === D.nominations ? nominate(s, show) : w === D.ceremony ? ceremony(s, show) : null;
     if (rec && me && rec.categories.some((c) => c.nominees.some((n) => s.films[n.filmId]!.studioId === me.id))) stop({ kind: 'awards', text: w === D.ceremony ? `The ${D.name} have been handed out.` : `You have ${D.name} nominations.` });
   }
+  // Several milestones reached by one film in one week are one piece of news.
   for (const x of stepFeats(s)) stop({ kind: 'milestone', text: x.text, ...(x.filmId !== null ? { filmId: x.filmId } : {}) });
+  for (const f of running) if (f.studioId === s.playerId && f.release!.weeks.length === 1) f.release!.opening = noteOpening(s, f);
   for (const o of s.distributionOffers) if ((o.status === 'open' || o.status === 'final') && o.expires < s.week) o.status = 'withdrawn';
   for (const o of s.exhibitionOffers) refreshOffer(s, o);
   if (w % 13 === 0) fadeBrands(s);
@@ -334,6 +342,7 @@ function distress(s: GameState, st: Studio): void {
 
 /** Year end: people age, studios rise, fail and arrive, and old records are trimmed. */
 function endYear(s: GameState): void {
+  keepView(s);
   writeYearbook(s);
   const me = s.studios[s.playerId];
   const mine = me?.yearly.find((y) => y.year === calendarYear(s));
@@ -393,6 +402,7 @@ function prune(s: GameState): void {
       f.awareness = vec();
       f.interest = vec();
       f.relations = [];
+      if (f.reception) f.reception.crowd = null;
     }
     // Minor old releases keep their totals and lose their week-by-week detail.
     if (old > 52 * 4 && f.studioId !== s.playerId && !f.archival && sum(f.gross) < 250e6) {

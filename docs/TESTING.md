@@ -5,8 +5,8 @@
 | Command | Covers | Last result |
 | --- | --- | --- |
 | `npm run typecheck`, `npm run lint` | Strict TypeScript, ESLint | Clean |
-| `npm test` | 265 engine and save tests in 18 files, eight to ten minutes with nothing else running | All pass |
-| `npm run e2e -- --trace off` | 41 scenarios in the production build, each at phone (390 x 844) and desktop (1280 x 860) | All 82 pass |
+| `npm test` | 304 engine and save tests in 20 files, about ten minutes with nothing else running | All pass |
+| `npm run e2e -- --trace off` | 47 scenarios in the production build, each at phone (390 x 844) and desktop (1280 x 860) | All 94 pass |
 
 `npm run e2e` reuses a server already running on port 4173. If one is running, rebuild first or it will test old code.
 
@@ -16,75 +16,81 @@ The newest engine tests cover the spread of results for the same film, runs that
 
 Since 0.6 they also cover what a tenth of a point is worth, near-copies against films that only share a genre, contracts that bring an actor back in a named part, a long series and a recast one, distributors who remember, milestones written once and kept after a reload, readiness and dates, starter films, passing time until a decision, and a real save from 0.5 opened and played on.
 
+Since 0.7 they cover the first film through the default button to the exact week it opens (`tests/release.test.ts`), what does and does not stop time around an opening, and an opening report that stays as it was. `tests/sprint6.test.ts` covers a real save from 0.6, every ticket counted in one crowd, characters played by several actors, new generations, two series in one film counted once in every total, offers compared on the same ground, team priorities that change who is hired, warnings on a full slate, records that keep who held them before, the yearly review, partnerships from the credits, old research kept word for word, rivals who follow public hits, and what more money does for a mid-size film.
+
 The browser tests play whole workflows: a first romantic comedy from a blank page to its analysis, saved and reopened; a self-released film with an exact campaign and bargained theatres; a series with a roadmap; scouting and signing people; years of industry news, awards and changing demand; a delegated film with a distributor; a clash resolved by moving the shoot; and a run extension. The newest cover the start screen after a first game, the tutorial through a stop and a reload, a creative direction and a private test screening, a digital offer and an opening weekend that is shown once. Others cover market research that shows words and no money, opening and canceling a department, the date picker, a film's profit and loss, and the trades in an empty and a busy industry. The rest cover export and import, a damaged save, a full disk, offline play, and the fit and control names of every screen in a new game and a later one.
 
 The 0.6 scenarios are a first film made with a team from a starter idea, every story choice still reachable and kept, openings told once each with reduced motion, a digital-only film, milestones after a reload, a series contract used in the next film, and past films filtered by size. Some start from a prepared save, such as the one with two openings in one week. The two first-film stories are played from a new game.
 
+The 0.7 scenarios are a first film with a priority chosen before anybody is hired, a 0.6 save that stops at its opening weekend, offers compared, countered and signed, a sequel, a new generation and a crossover, a full slate sorted, filtered and handed over, and the year in review, records, partnerships and old research with their empty states. The first and second start from a new game and a real old save. The other four start from states built by the engine's own commands for the test, not from natural play.
+
+An automated accessibility check (axe, WCAG 2.1 A and AA) on nine new or changed screens, light and dark, at both sizes, found one contrast fault, now fixed. It is not part of the suite.
+
 ## Invariants
 
-`src/sim/invariants.ts` runs inside the long simulations and the bots. It checks for double-booked people, oversold screens or seats, ratings out of range, gross that does not match its weeks, receipts that do not add up, overpaid contracts or investors, and any `NaN` or `undefined`.
+`src/sim/invariants.ts` runs inside the long simulations and the bots. It checks for double-booked people, oversold screens or seats, ratings out of range, gross that does not match its weeks, receipts that do not add up, overpaid contracts or investors, and any `NaN` or `undefined`. Since 0.7 also yearly and studio totals that do not add up, crowds that do not match tickets, a shared film counted twice, and records out of order.
 
 ## Industry runs
 
-No player, final economy. Invariants hold in all 40 runs. Each pair compares version 0.5 with 0.6 on the same seeds. A changed number reshuffles every world, so compare the averages and not single films.
+No player, final economy. Invariants hold in all 36 runs on each side. Each pair compares version 0.6 with 0.7 on the same seeds. A changed number reshuffles every world, so compare the averages and not single films.
 
-| | 8 years, 0.5 | 0.6 | 20 years, 0.5 | 0.6 | 30 years, 0.5 | 0.6 |
-| --- | --- | --- | --- | --- | --- | --- |
-| Seeds | 32 | 32 | 4 | 4 | 4 | 4 |
-| Domestic box office, mean, $B | 12.8 | 12.2 | 13.4 | 12.9 | 13.5 | 13.2 |
-| Worldwide, low / mean / high, $B | 27.1 / 32.4 / 36.6 | 26.0 / 31.2 / 35.7 | 28.4 / 34.1 / 36.4 | 27.3 / 32.9 / 36.8 | 28.4 / 34.5 / 37.2 | 27.3 / 33.6 / 36.8 |
-| Films a year | 140 to 190 | 145 to 197 | 136 to 198 | 147 to 196 | 132 to 198 | 147 to 196 |
-| Median return on a film | -6% | -2% | 4% | 4% | 1% | 4% |
-| Hits / losses | 18% / 53% | 19% / 51% | 19% / 48% | 19% / 48% | 18% / 50% | 18% / 48% |
-| Median run, multiple, second-week drop | 12 weeks, 4.32, 45% | 12 weeks, 4.23, 44% | 13 weeks, 4.10, 48% | 12 weeks, 4.00, 48% | 12 weeks, 3.93, 50% | 12 weeks, 3.90, 49% |
-| Critics, audience, mean / spread | 58 / 20, 6.88 / 0.90 | 60 / 19, 6.94 / 0.88 | 60 / 19, 6.97 / 0.88 | 61 / 19, 7.02 / 0.85 | 58 / 19, 6.91 / 0.90 | 60 / 19, 7.01 / 0.87 |
-| Studios open / closed | 21 / 0 | 21 / 0 | 21 / 0 | 21 / 0 | 21 / 0 | 21 / 0 |
-| Series running | 58 | 56 | 107 | 106 | 143 | 134 |
-| Screens in use | 85% | 80% | 82% | 81% | 81% | 79% |
-| Films straight to digital | 36% | 37% | 43% | 45% | 43% | 46% |
-| Average acting skill | 57.6 | 58.5 | 58.1 | 59.1 | 57.6 | 58.9 |
-| Craft, first / middle / last year | 65.9 / 68.7 / 69.3 | 66.3 / 69.7 / 70.2 | 65.8 / 70.0 / 70.5 | 66.5 / 71.1 / 70.8 | 65.8 / 70.4 / 70.1 | 66.5 / 71.1 / 70.8 |
+| | 8 years, 0.6 | 0.7 | 30 years, 0.6 | 0.7 |
+| --- | --- | --- | --- | --- |
+| Seeds | 32 | 32 | 4 | 4 |
+| Domestic box office, mean, $B | 12.3 | 12.0 | 13.3 | 13.0 |
+| Worldwide, low / mean / high, $B | 26.0 / 31.3 / 35.1 | 26.3 / 31.0 / 35.3 | 27.1 / 34.0 / 37.0 | 27.4 / 33.3 / 36.3 |
+| Films a year | 142 to 200 | 145 to 208 | 147 to 198 | 145 to 206 |
+| Median return on a film | -1% | 10% | 7% | 11% |
+| Hits / losses | 19% / 50% | 22% / 46% | 18% / 47% | 20% / 45% |
+| Median run, multiple, second-week drop | 12 weeks, 4.26, 44% | 11 weeks, 4.10, 45% | 12 weeks, 3.92, 48% | 11 weeks, 3.69, 50% |
+| Critics, audience, mean / spread | 60 / 19, 6.95 / 0.88 | 59 / 20, 6.90 / 0.90 | 60 / 19, 6.99 / 0.86 | 60 / 19, 6.98 / 0.86 |
+| Studios open / closed | 21 / 0 | 21 / 0 | 21 / 0 | 21 / 0 |
+| Series running | 53 | 59 | 136 | 149 |
+| Screens in use | 80% | 79% | 81% | 80% |
+| Films straight to digital | 37% | 37% | 46% | 45% |
+| Average acting skill | 58.4 | 58.7 | 58.7 | 58.7 |
+| Craft, first / middle / last year | 66.2 / 69.9 / 70.4 | 66.2 / 69.4 / 69.8 | 66.1 / 70.9 / 70.7 | 66.1 / 70.5 / 70.7 |
 
-Craft settles by year ten and does not climb after it. The industry is about the same size as in 0.5 and as steady.
+Craft settles by the middle of a 30-year run and does not climb after it.
 
-Commands: `npm run sim -- --years 8 --runs 32 --from 1100`, then `--years 20` and `--years 30` with `--runs 4 --from 600`. Add `--csv films.csv` for one line per film, and `npx tsx scripts/outcomes.ts films.csv` for the tables in BALANCE.md.
+Commands: `npm run sim -- --years 8 --runs 32 --from 3000 --csv films.csv`, then `--years 30 --runs 4 --from 2200`. `npx tsx scripts/outcomes.ts films.csv` prints the tables in BALANCE.md. For the "before" side, check out commit `cd81307` and run the same line there. An 8-year run took 60 to 75 seconds for each world and a 30-year run about seven minutes, four at a time on four cores.
 
 ### Share of domestic distribution
 
-| Company | Expected | First year | 8 years, 0.5 | 8 years | Lowest and highest seed | 20 years | 30 years | Films a year |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Crownlight Entertainment | 26.0% | 26.3% | 27.0% | 25.5% | 21.9 to 30.0% | 25.9% | 25.4% | 20.2 |
-| Atlas Motion Pictures | 20.0% | 15.2% | 20.3% | 20.7% | 15.2 to 24.5% | 20.4% | 20.6% | 22.8 |
-| Meridian Entertainment | 11.4% | 10.7% | 11.8% | 11.4% | 8.3 to 14.7% | 10.4% | 9.9% | 7.8 |
-| Redwood Studios | 10.4% | 11.5% | 12.3% | 11.1% | 7.2 to 13.2% | 10.8% | 11.2% | 16.4 |
-| Stillwater Pictures | 7.0% | 8.5% | 7.6% | 8.3% | 5.3 to 11.1% | 9.1% | 9.2% | 15.8 |
-| Summit Crest Pictures | 6.7% | 3.6% | 6.1% | 6.0% | 3.9 to 8.0% | 5.0% | 5.1% | 10.0 |
-| Silvergate Entertainment | 5.7% | 11.6% | 6.2% | 7.0% | 4.8 to 9.6% | 7.9% | 7.6% | 11.8 |
-| Horizon Pictures | 3.9% | 3.9% | 3.0% | 3.5% | 1.8 to 5.3% | 3.2% | 3.3% | 12.0 |
-| Other companies | 9.0% | 8.7% | 5.8% | 6.5% | 4.5 to 8.2% | 7.4% | 7.8% | 45.2 |
+| Company | Expected | 8 years, 0.6 | 8 years | Lowest and highest seed | 30 years, 0.6 | 30 years | Films a year |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Crownlight Entertainment | 26.0% | 26.2% | 26.3% | 21.6 to 31.7% | 27.0% | 26.8% | 20.3 |
+| Atlas Motion Pictures | 20.0% | 20.8% | 19.5% | 15.9 to 23.1% | 19.3% | 17.9% | 23.0 |
+| Meridian Entertainment | 11.4% | 10.9% | 10.5% | 8.6 to 13.3% | 10.4% | 7.3% | 7.8 |
+| Redwood Studios | 10.4% | 11.8% | 11.3% | 9.7 to 14.0% | 12.1% | 12.1% | 16.6 |
+| Stillwater Pictures | 7.0% | 7.9% | 8.4% | 6.8 to 10.5% | 7.8% | 7.9% | 15.8 |
+| Summit Crest Pictures | 6.7% | 5.7% | 6.6% | 5.1 to 8.7% | 6.8% | 7.4% | 10.3 |
+| Silvergate Entertainment | 5.7% | 7.2% | 7.0% | 4.2 to 9.4% | 7.4% | 7.8% | 12.0 |
+| Horizon Pictures | 3.9% | 3.1% | 3.8% | 2.5 to 5.6% | 2.6% | 4.2% | 12.2 |
+| Other companies | 9.0% | 6.3% | 6.7% | 5.2 to 8.8% | 6.7% | 8.5% | 46.8 |
 
-The first year follows the films already in the works, which are the same for everybody. That is why Silvergate starts high and Atlas low.
+Smaller companies now gain ground over the decades, and Meridian, which makes few and large films, loses some.
 
 ### Genres
 
 Share of domestic gross, and the median return on a film.
 
-| Genre | Reference | 8 years, 0.5 | 8 years | 20 years | 30 years | Median return, 0.5 | 0.6 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Drama | 9% | 10.6% | 12.5% | 12.5% | 12.4% | -15% | -4% |
-| Comedy | 12% | 13.9% | 13.7% | 15.0% | 15.6% | -11% | -5% |
-| Action | 35% | 28.6% | 29.2% | 29.9% | 28.4% | 2% | 2% |
-| Science fiction | 15% | 15.9% | 15.2% | 14.9% | 15.4% | 7% | 7% |
-| Thriller | 7% | 8.3% | 8.5% | 7.4% | 7.7% | -24% | -9% |
-| Horror | 13% | 12.5% | 11.6% | 13.8% | 14.1% | 12% | 7% |
-| Musical | 8% | 9.8% | 9.0% | 6.1% | 6.1% | 13% | 19% |
-| Documentary | 1% | 0.3% | 0.4% | 0.3% | 0.3% | 20% | 32% |
+| Genre | Reference | 8 years, 0.6 | 8 years | 30 years | Median return, 0.6 | 0.7 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Drama | 9% | 12.0% | 10.9% | 13.8% | -2% | 12% |
+| Comedy | 12% | 13.4% | 12.3% | 11.3% | -1% | 11% |
+| Action | 35% | 28.4% | 32.0% | 32.1% | 2% | 12% |
+| Science fiction | 15% | 14.5% | 15.9% | 14.4% | 11% | 23% |
+| Thriller | 7% | 10.3% | 8.2% | 7.9% | -14% | -3% |
+| Horror | 13% | 11.6% | 10.7% | 12.5% | 5% | 13% |
+| Musical | 8% | 9.4% | 9.7% | 7.9% | 12% | 34% |
+| Documentary | 1% | 0.4% | 0.3% | 0.2% | 38% | 60% |
 
 Percentiles by budget, execution and kind of film, and what falls short, are in [BALANCE.md](BALANCE.md).
 
 ## Player strategies
 
-Eight fixed plans: `npm run sim -- --bots --years 6 --runs 12 --from 500`. Players who learn, and three who differ only in variety: the same with `--learners`. By difficulty: `--years 5 --runs 6 --from 520 --difficulty easy` or `hard`. Long careers: `--learners --plans "Learner, careful/Learner, ambitious" --years 15 --runs 4 --from 700`. Market research: `npx tsx scripts/research.ts 6 3`. One decision at a time: `npx tsx scripts/effects.ts pairs 6`. What a score is worth: `npx tsx scripts/effects.ts ratings 8`. Runs worth reading: `npx tsx scripts/stories.ts 5 stories`. Results are in [BALANCE.md](BALANCE.md).
+Eight fixed plans: `npm run sim -- --bots --years 6 --runs 12 --from 2100`. One kind of film only: `--bots --stress --years 6 --runs 6 --from 2500`. By difficulty: `--bots --years 5 --runs 4 --from 2400 --difficulty easy` or `hard`. Long careers: `--bots --learners --plans "Learner, careful/Learner, ambitious" --years 15 --runs 4 --from 2300`. One decision at a time: `npx tsx scripts/effects.ts pairs 6`. What a score is worth: `npx tsx scripts/effects.ts ratings 6`. What more money does: `npx tsx scripts/spend.ts 4`. Runs worth reading: `npx tsx scripts/stories.ts 4 sprint6a`. Market research, not measured again in 0.7: `npx tsx scripts/research.ts 6 3`. Results are in [BALANCE.md](BALANCE.md).
 
 ## Notices
 
@@ -92,16 +98,17 @@ In nine automated careers, news about a rival's date near one of the player's fi
 
 ## Size and speed
 
-One world on the development machine, with a lint and type check running beside the new code.
+One career of the careful learner in each version, on the development machine, played for 30 years by the program.
 
-| | 10 years, 0.5 | 10 years, 0.6 | 20 years, 0.5 | 20 years, 0.6 |
-| --- | --- | --- | --- | --- |
-| One week, median / slowest | 59 / 113 ms | 68 / 118 ms | 68 / 182 ms | 90 / 165 ms |
-| State as text | 16.5 MB | 16.5 MB | 29.0 MB | 29.4 MB |
-| Saved file | 3.9 MB | 3.8 MB | 6.6 MB | 6.7 MB |
-| Packing / opening a save | 0.5 / 0.4 s | 0.5 / 0.4 s | 0.8 / 0.7 s | 0.8 / 0.8 s |
+| Year | State as text, 0.6 | 0.7 | Saved file, 0.6 | 0.7 | One week, median, 0.6 | 0.7 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 3.5 MB | 3.6 MB | 0.83 MB | 0.85 MB | 72 ms | 85 ms |
+| 5 | 10.1 MB | 10.1 MB | 2.4 MB | 2.4 MB | not timed | not timed |
+| 10 | 17.7 MB | 17.8 MB | 4.1 MB | 4.1 MB | 123 ms | 116 ms |
+| 20 | 32.5 MB | 33.3 MB | 7.4 MB | 7.5 MB | 145 ms | 133 ms |
+| 30 | 47.9 MB | 49.5 MB | 10.9 MB | 11.1 MB | 155 ms | 140 ms |
 
-Saves did not grow. A week costs more because audiences now remember what they have seen, and campaigns look for near-copies. That had reached 153 ms in year twenty, because every campaign searched every film ever made. Setting aside long-forgotten films once a week brought it to 90 ms. Two worlds of eleven years were byte-identical before and after that change. A save waits for a pause of up to ten seconds in a long career, so it does not interrupt a click.
+Times are the average of two runs of 26 weeks in each version, taken in turn with nothing else running. They move by about 15% between runs, so read them as no slower than 0.6. Early versions of this sprint were a third slower, until three lists that were rebuilt for every campaign and actor were built once a week. A 30-year save is 2 to 3% larger than in 0.6: who came to each film, who played each part, the record book and one page a year.
 
 ## Not covered
 

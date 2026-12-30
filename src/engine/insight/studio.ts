@@ -103,6 +103,6 @@ export function milestones(s: GameState): Milestone[] {
   const series = Object.values(s.franchises).filter((x) => x.ownerId === s.playerId).sort((a, b) => a.created - b.created)[0];
   if (series) out.push({ week: series.created, text: `First franchise: ${series.name}.` });
   // The rest were written down in the week they happened. The ones worked out above are left out, so nothing is told twice.
-  for (const x of s.feats ?? []) if (!x.old && /^(profit|record|series|laurel|star|team)/.test(x.key)) out.push({ week: x.week, text: x.text, ...(x.filmId !== null ? { filmId: x.filmId } : {}), ...(x.talentId !== null ? { talentId: x.talentId } : {}) });
+  for (const x of s.feats ?? []) if (!x.old && /^(profit|record|series|entry|prize|best|laurel|star|team)/.test(x.key)) out.push({ week: x.week, text: x.text, ...(x.filmId !== null ? { filmId: x.filmId } : {}), ...(x.talentId !== null ? { talentId: x.talentId } : {}) });
   return out.sort((a, b) => b.week - a.week);
 }

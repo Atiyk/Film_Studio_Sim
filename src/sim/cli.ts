@@ -25,7 +25,7 @@ import { debt } from '../engine/systems/loans';
 import { noiseN } from '../engine/rng';
 import { resonance } from '../engine/systems/response';
 import type { Difficulty, Film, GameState } from '../engine/types';
-import { act, LEARNERS, POLICIES } from './bot';
+import { act, LEARNERS, POLICIES, STRESS } from './bot';
 import { checkInvariants } from './invariants';
 import { bandOf, craftOfYear, type IndustryReport, measure, outcomeOf, totalCost } from './metrics';
 
@@ -92,8 +92,8 @@ if (jobs > 1) {
   if (!bots && arg('csv', '')) writeFileSync(arg('csv', ''), parts.map((x, i) => readFileSync(`${x.out}.csv`, 'utf8').split('\n').slice(i ? 1 : 0).join('\n')).join('\n'));
 } else if (bots) {
   const names = arg('plans', '');
-  const from = process.argv.includes('--learners') ? LEARNERS : POLICIES;
-  const plans = names ? [...POLICIES, ...LEARNERS].filter((p) => names.split('/').includes(p.name)) : from;
+  const from = process.argv.includes('--stress') ? STRESS : process.argv.includes('--learners') ? LEARNERS : POLICIES;
+  const plans = names ? [...POLICIES, ...LEARNERS, ...STRESS].filter((p) => names.split('/').includes(p.name)) : from;
   const rows: Row[] = [];
   for (const seed of seeds) {
     const fresh = newGame({ seed, studioName: 'Test Pictures', color: '#2f43c4', mark: 0, difficulty });
