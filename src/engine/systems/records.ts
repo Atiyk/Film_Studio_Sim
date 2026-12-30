@@ -1,4 +1,4 @@
-import { GENRE_FILMS, type Genre } from '../config/genres';
+import { A_GENRE_FILM, type Genre } from '../config/genres';
 import { activeFilms, domestic, news, sum } from '../core';
 import type { Film, GameState, RecordHeld } from '../types';
 
@@ -73,7 +73,7 @@ export function stepRecords(s: GameState, running: Film[], over: Film[]): Map<nu
   }
   return out;
 }
-export const recordLabel = (key: string): string => RECORDS.find((x) => x.key === key)?.label ?? (key === 'series' ? 'Highest-grossing franchise, all films together' : `Highest-grossing ${GENRE_FILMS[key.slice(6) as Genre].replace(/s$/, '')}`);
+export const recordLabel = (key: string): string => RECORDS.find((x) => x.key === key)?.label ?? (key === 'series' ? 'Highest-grossing franchise, all films together' : `Highest-grossing ${A_GENRE_FILM[key.slice(6) as Genre].replace(/^an? /, '')}`);
 /** A year and a half of releases before a record is worth talking about. */
 const NEWS_FROM = 78;
 /** Tells the player, in one line for each film, what one of their own has just taken from somebody else. The worldwide record is always news and is told by the trade itself. */

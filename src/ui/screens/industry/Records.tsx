@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { awardRecords, recordBook, type RecordRow } from '../../../engine/insight/records';
-import { outWeek } from '../../../engine/core';
+import { outWeek, player } from '../../../engine/core';
 import { succession } from '../../../engine/systems/records';
 import { Icon } from '../../components/Icon';
 import { Empty, Section, Select } from '../../components/ui';
@@ -25,6 +25,7 @@ export function RecordBook() {
       <div className="stack">
         <div className="narrow"><Select label="Films released in" value={year} onChange={setYear} options={[{ id: 0, label: 'All time' }, ...years.map((y) => ({ id: y, label: yearText(y) }))]} /></div>
         <div className="panel rows">
+          <div className="record record-head small dim" aria-hidden="true"><span>Record</span><span>Industry</span><span>{player(s).name}</span></div>
           {rows.map((r) => (
             <div key={r.key} className="record">
               <div className="record-name">{r.label}</div>

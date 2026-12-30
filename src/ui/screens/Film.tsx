@@ -72,7 +72,7 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
       {step && (
         <section className={cx('work', step.mine && 'mine')} aria-label="Next">
           <div className="row wrap">
-            <div className="grow" style={{ minWidth: 200 }}><h2>{step.title}</h2>{step.detail && <p className="dim">{step.detail}</p>}</div>
+            <div className="grow" style={{ minWidth: 200 }}>{step.title !== step.cta && <h2>{step.title}</h2>}{step.detail && <p className="dim">{step.detail}</p>}</div>
             <StepButton f={f} step={step} at={at} tour="skip" />
           </div>
           {handOf(f) && <Handoff f={f} />}

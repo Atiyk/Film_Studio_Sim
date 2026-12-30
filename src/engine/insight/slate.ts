@@ -1,7 +1,8 @@
 import { greenlightProblems } from '../commands';
-import { activeFilms, sum } from '../core';
+import { activeFilms } from '../core';
 import { shootPeople } from '../systems/casting';
 import { capacity, inProduction } from '../systems/departments';
+import { pactPenalty } from '../systems/agreements';
 import { missingRoles } from '../systems/production';
 import type { Film, GameState } from '../types';
 
@@ -75,7 +76,7 @@ export interface Commitment {
   who: string;
   /** What is owed or held, in one line. */
   text: string;
-  /** Money still to be paid because of it, when that is known. */
+  /** What it still costs to do nothing more with it: retainers to the end, and the fee for films never made. For an option, the price of the story. */
   amount: number;
   /** When it ends, and whether that is close enough to act on. */
   until: number;
@@ -85,7 +86,7 @@ export interface Commitment {
 export function commitments(s: GameState): Commitment[] {
   const out: Commitment[] = [];
   for (const a of Object.values(s.agreements)) {
-    if (a.studioId !== s.playerId || a.end <= s.week) continue;
+    if (a.studioId !== s.playerId || a.status !== 'active' || a.end <= s.week) continue;
     const t = s.talent[a.talentId]!;
     const left = a.kind === 'multi' ? Math.max(0, a.films - a.used.length) : 0;
     const fr = a.franchiseId !== null ? s.franchises[a.franchiseId] : undefined;
@@ -93,7 +94,7 @@ export function commitments(s: GameState): Commitment[] {
     out.push({
       key: `pact:${a.id}`, kind: 'pact', who: t.name,
       text: a.kind === 'multi' ? `${left ? `${left} promised film${left === 1 ? '' : 's'} left to make` : 'Every promised film is made or under way'}${fr ? `, for ${fr.name}${part ? ` as ${part}` : ''}` : ''}` : a.kind === 'exclusive' ? 'Works only for you' : 'You see their next project first',
-      amount: Math.round((left ? left * a.penalty : 0) + a.retainer * Math.max(0, Math.ceil((a.end - s.week) / 4))),
+      amount: pactPenalty(a) + Math.round(a.retainer * Math.max(0, Math.ceil((a.end - s.week) / 4))),
       until: a.end, soon: (left > 0 && a.end - s.week < 78) || a.end - s.week < 13, to: ['person', t.id],
     });
   }
@@ -103,4 +104,3 @@ export function commitments(s: GameState): Commitment[] {
   }
   return out.sort((a, b) => Number(b.soon) - Number(a.soon) || a.until - b.until);
 }
-export const promisedTotal = (list: Commitment[]) => sum(list.filter((x) => x.kind === 'pact').map((x) => x.amount));

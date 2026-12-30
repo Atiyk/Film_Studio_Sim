@@ -27,7 +27,7 @@ export function YearInReview({ year }: { year: number }) {
   const quiet = !opened.length && !digital.length;
   const lines: [string, ReactNode][] = [
     ...(up ? [['Best return', <><FilmLink key="u" f={up} /> made back the most for what it cost</>] as [string, ReactNode]] : []),
-    ...(down ? [['Hardest lesson', <><FilmLink key="d" f={down} /> fell furthest short</>] as [string, ReactNode]] : []),
+    ...(down ? [['Biggest miss', <><FilmLink key="d" f={down} /> fell furthest short</>] as [string, ReactNode]] : []),
     ...(y.records.length ? [['Industry records', y.records.map((k) => recordLabel(k)).join('. ')] as [string, ReactNode]] : []),
     ...y.teams.slice(0, 3).flatMap(([a, c]) => (s.talent[a] && s.talent[c] ? [['A new team', <><TalentLink key="a" t={s.talent[a]!} /> and <TalentLink key="c" t={s.talent[c]!} /></>] as [string, ReactNode]] : [])),
   ];
@@ -44,7 +44,7 @@ export function YearInReview({ year }: { year: number }) {
         {(y.gross > 0 || !quiet) && (
           <Facts items={[
             ['In theatres that year', <>{usd(y.gross)}{was && was.gross > 0 && <span className="small dim"> from {usd(was.gross)}</span>}</>],
-            ...(y.rank !== null ? [['Rank', <>{y.rank}<span className="small dim"> of {y.companies}{was?.rank ? `, from ${was.rank}` : ''}</span></>] as [string, ReactNode], ['Share of box office', y.share >= 0.001 ? pct(y.share, 1) : 'Under 0.1%'] as [string, ReactNode]] : []),
+            ...(y.rank !== null ? [['Worldwide rank', <>{y.rank}<span className="small dim"> of {y.companies}{was?.rank ? `, from ${was.rank}` : ''}</span></>] as [string, ReactNode], ['Worldwide share', y.share >= 0.001 ? pct(y.share, 1) : 'Under 0.1%'] as [string, ReactNode]] : []),
             ['Releases', opened.length + digital.length],
             ['In the works at year end', y.making],
             ...(y.nominations ? [['Awards', `${y.wins.length} of ${y.nominations}`] as [string, ReactNode]] : []),
@@ -55,8 +55,7 @@ export function YearInReview({ year }: { year: number }) {
             {(opened.length > 1 || digital.length > 0) && <li className="pad"><div className="small dim">Released</div><Titles films={[...opened, ...digital]} /></li>}
             {lines.map(([k, v], i) => <li key={i} className="pad"><div className="small dim">{k}</div><div>{v}</div></li>)}
             {y.wins.map((w, i) => { const f = film(w.filmId); return f && <li key={`w${i}`} className="item" style={{ minHeight: 44 }}><span className="warn"><Icon name="award" size={18} /></span><span className="grow">{w.category}, {showName(w.show)}<span className="small dim" style={{ display: 'block' }}>{w.talentId !== null && s.talent[w.talentId] ? `${s.talent[w.talentId]!.name}, ${f.title}` : f.title}</span></span></li>; })}
-            {feats.slice(0, 5).map((x) => <li key={x.key} className="pad"><div className="small dim">Milestone</div><div>{x.filmId !== null ? <a href={href('film', x.filmId)}>{x.text}</a> : x.text}</div></li>)}
-            {feats.length > 5 && <li className="pad small dim">And {feats.length - 5} more milestones, listed below.</li>}
+            {feats.length > 0 && <li className="pad"><div className="small dim">{feats.length === 1 ? 'Milestone' : 'Milestones'}</div>{feats.slice(0, 5).map((x) => <div key={x.key}>{x.filmId !== null ? <a href={href('film', x.filmId)}>{x.text}</a> : x.text}</div>)}{feats.length > 5 && <div className="small dim">And {feats.length - 5} more, listed below.</div>}</li>}
           </ul>
         )}
       </div>
