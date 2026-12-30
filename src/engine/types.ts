@@ -104,7 +104,7 @@ export type Source = 'original' | 'generated' | 'screenplay' | 'pitch' | 'book' 
 export type ReleaseType = 'wide' | 'limited' | 'platform';
 /** What a film is trying to be first. An intention: whether it comes off depends on the people and the money behind it. */
 export type Direction = 'balanced' | 'commercial' | 'artistic' | 'character' | 'spectacle' | 'filmmaker';
-export type FranchiseMode = 'sequel' | 'prequel' | 'spinoff' | 'crossover' | 'reboot' | 'finale' | 'standalone';
+export type FranchiseMode = 'sequel' | 'prequel' | 'spinoff' | 'crossover' | 'generation' | 'reboot' | 'finale' | 'standalone';
 
 export interface Script {
   quality: number;
@@ -155,6 +155,17 @@ export interface Reception {
   history: RatingPoint[];
   /** The facts the reviews are written from, strongest first. */
   reasons: ReviewReason[];
+  /** Who has been, and what they thought. Null before it opens and for films that played before anybody kept count. */
+  crowd: Crowd | null;
+}
+/** The people who saw a film, by the kind of moviegoer they are. The public score is their average, so it moves when a different crowd turns up. */
+export interface Crowd {
+  /** What each kind of moviegoer makes of it, out of 10. */
+  liked: number[];
+  /** Tickets each has bought so far. Together they are the film's tickets, each counted once. */
+  saw: number[];
+  /** Share of the first week's tickets that went to the people the film was made for. */
+  core: number;
 }
 export interface RatingPoint {
   week: number;
@@ -163,7 +174,7 @@ export interface RatingPoint {
   fans: number;
 }
 export interface ReviewReason {
-  key: 'script' | 'direction' | 'cast' | 'performance' | 'chemistry' | 'production' | 'post' | 'crowded' | 'originality' | 'misleading' | 'recast' | 'fatigue' | 'tone';
+  key: 'script' | 'direction' | 'cast' | 'performance' | 'chemistry' | 'production' | 'post' | 'crowded' | 'originality' | 'misleading' | 'recast' | 'fatigue' | 'clash' | 'tone';
   good: boolean;
   weight: number;
   talentId?: number;
@@ -491,6 +502,8 @@ export interface Film {
   /** Why it skipped theatres: a home sale paid better, nobody would take it on, or its studio chose to. */
   digitalWhy: 'paid' | 'unwanted' | 'chosen' | null;
   franchiseId: number | null;
+  /** The other series in a crossover. The film belongs to the history of both and is counted once everywhere else. */
+  crossId: number | null;
   mode: FranchiseMode | null;
   baseTitle: string | null;
   awards: { show: AwardShow; year: number; category: string; talentId: number | null; won: boolean }[];
@@ -649,6 +662,18 @@ export interface FranchiseCharacter {
   appearances: number;
   /** The continuity this version of the character belongs to. */
   generation: number;
+  /** Everyone who has played the part, in order of their first film in it. */
+  faces: Portrayal[];
+}
+/** One actor's time in a part. */
+export interface Portrayal {
+  actorId: number;
+  /** Released films, oldest first. */
+  films: number[];
+  /** How attached audiences are to this version of the character, 0-100. Null when it was played before anybody kept track. */
+  love: number | null;
+  /** Week their last film in the part opened. */
+  last: number;
 }
 export interface Franchise {
   id: number;
@@ -1002,6 +1027,50 @@ export interface Yearbook {
   shares: { name: string; studioId: number | null; share: number }[];
   franchises: { id: number; gross: number }[];
   player: { films: number; gross: number; best: number | null; cash: number } | null;
+  /** The player's own year, written once when it ended. Null in years that were over before anybody kept one. */
+  studio: StudioYear | null;
+}
+/** One year of the player's studio as it stood on the last day of it. */
+export interface StudioYear {
+  /** Films that opened in theatres, and films that went straight home, in order. */
+  opened: number[];
+  digital: number[];
+  /** Projects under way when the year ended. */
+  making: number;
+  /** What theatres took for the studio's films during these twelve months, whenever the films opened. */
+  gross: number;
+  /** Place among every company whose films played, by that figure. Null when nothing played. */
+  rank: number | null;
+  companies: number;
+  share: number;
+  /** The film that ran furthest past what it cost, and the one that fell furthest short, among runs that ended this year. */
+  breakout: number | null;
+  letdown: number | null;
+  nominations: number;
+  wins: { filmId: number; category: string; show: AwardShow; talentId: number | null }[];
+  /** Keys of the milestones reached, and of the industry records taken. */
+  feats: string[];
+  records: string[];
+  /** People who became a regular team on the studio's films this year. */
+  teams: [number, number][];
+}
+/** A record and whoever set it. `filmId` is null for a record held by a whole series. */
+export interface RecordHeld {
+  key: string;
+  week: number;
+  value: number;
+  filmId: number | null;
+  franchiseId: number | null;
+  studioId: number;
+}
+/** What the studio believed about the market when a year ended, one digit from 1 to 5 for each kind of film and 0 for what it had not studied. */
+export interface PastView {
+  year: number;
+  /** Week of the survey behind it. */
+  week: number;
+  level: number;
+  /** Genres, then themes, then pairings, for the world and then each region. */
+  tiers: string[];
 }
 
 export interface YearStats {
@@ -1080,6 +1149,10 @@ export interface GameState {
   loans: Loan[];
   books: QuarterBook[];
   yearbooks: Yearbook[];
+  /** Industry records in the order they fell. Null until the first week has looked at what an older save already held. */
+  records: RecordHeld[] | null;
+  /** The studio's own market research as it stood at the end of each year. Never corrected afterwards. */
+  views: PastView[];
   /** People the player is keeping an eye on. */
   shortlist: number[];
   /** Version of the starting world. 0 marks games begun before there was a shared one. */

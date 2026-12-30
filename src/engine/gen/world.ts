@@ -74,6 +74,8 @@ export function emptyState(o: Pick<NewGameOptions, 'seed' | 'difficulty'>): Game
     loans: [],
     books: [],
     yearbooks: [],
+    records: [],
+    views: [],
     shortlist: [],
     worldVersion: WORLD_VERSION,
     settings: { autoEvents: false, autosave: true, delegate: { writing: false, casting: false, production: false, marketing: false, release: false }, tour: { state: 'offer', filmId: null, seen: [] } },

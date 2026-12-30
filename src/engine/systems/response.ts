@@ -5,6 +5,7 @@ import { line } from '../config/lines';
 import { money } from './production';
 import { clamp, noiseN } from '../rng';
 import type { Film, GameState } from '../types';
+import { breadthOf } from './audience';
 import { roomFor } from './room';
 
 /**
@@ -40,29 +41,45 @@ export function turnout(s: GameState, f: Film, r: number): number {
   return Math.exp(z * R.night * sure * openness(f) * (z < 0 ? 1 - solidity(f) * R.shield : 1));
 }
 /**
- * How people feel on the way out, from -1 to 1. The one place an audience score turns into behaviour, so no score is counted twice. It is
- * steepest between a fair film and a good one and levels off at both ends: a legend is loved more than a great film, but not ten times more.
- * Horror and documentary crowds mark hard, and still drag their friends along.
+ * How people who thought this much of a film feel on the way out, from -1 to 1. It is steepest between a fair film and a good one and levels off
+ * at both ends: a legend is loved more than a great film, but not ten times more. Horror and documentary crowds mark hard, and still drag
+ * their friends along.
  */
-export const satisfaction = (f: Film): number => (f.reception ? Math.tanh((f.reception.audience + (R.hard[f.genre] ?? 0) - R.pleased.at) / R.pleased.width) : 0);
-/** Of the people who saw it, how many go out of their way to press it on others, 0 to 1. Grows smoothly from nothing. */
+const feeling = (f: Film, score: number): number => Math.tanh((score + (R.hard[f.genre] ?? 0) - R.pleased.at) / R.pleased.width);
+export const satisfaction = (f: Film): number => (f.reception ? feeling(f, f.reception.audience) : 0);
+/** The same for one kind of moviegoer, who talks to people like themselves about the film they saw, whatever the public score says. */
+export const pleasedBy = (f: Film, g: number): number => (f.reception?.crowd ? feeling(f, f.reception.crowd.liked[g]!) : satisfaction(f));
+/**
+ * Whether enough people liked it for talk to catch at all, 0 to 1. A film most people enjoyed is over this bar, and one they adored is only a
+ * little further over it. How far the talk then goes is a matter of what the film is (`carry`), not of its score.
+ */
 export const devotion = (f: Film): number => {
-  const q = Math.max(0, satisfaction(f));
+  if (!f.reception) return 0;
+  const q = clamp((f.reception.audience + (R.hard[f.genre] ?? 0) - R.devoted.from) / (R.devoted.to - R.devoted.from), 0, 1);
   return q * q * (3 - 2 * q);
 };
-/** How well circuits expect a film to hold next week. They read the same people everybody else does. */
-export const holdOf = (f: Film, r: number): number => clamp(0.66 + satisfaction(f) * 0.16 + f.release!.swell[r]! * 0.1, 0.3, 1.05);
+/**
+ * How well circuits expect a film to hold next week. After one weekend all they have is what people said on the way out. From then on they go by
+ * what the film has really done.
+ */
+export function holdOf(f: Film, r: number): number {
+  const w = f.release!.weeks;
+  const [last, before] = [w[w.length - 1]?.tickets[r] ?? 0, w[w.length - 2]?.tickets[r] ?? 0];
+  const seen = before > 0 ? 0.42 + clamp(last / before, 0.2, 1.3) * 0.45 : 0.67 + satisfaction(f) * 0.1;
+  return clamp(seen + f.release!.swell[r]! * 0.1, 0.3, 1.05);
+}
 /** Whether the film is what some audience has been waiting for, 0 to 1. People who are rarely served tell each other when they are. */
 const hungry = (s: GameState, f: Film): number => clamp(Math.max(...REGIONS.map((_, r) => (roomFor(s, f, r) - 1) / BAL.boxOffice.room.gain[f.scope])), 0, 1);
 /**
  * How much of the film people carry out with them: a performance to imitate, an ending to argue over, an idea they have not seen before.
- * It sets how far word of mouth can go once it starts, and it is worth nothing unless people liked the film.
+ * It sets how far word of mouth can go once it starts, and it is worth nothing unless people liked the film. A film with something for
+ * everybody has further to go than one made for a few, however much those few love it.
  */
 export function carry(s: GameState, f: Film): number {
   const loved = devotion(f);
   if (loved <= 0) return 0;
   const best = Math.max(0, ...f.characters.filter((c) => c.importance !== 'minor').map((c) => c.perf ?? 0));
-  const x = (loved - 1) * R.loved + clamp((f.script.originality - 52) / 28, -0.8, 1.2) * R.fresh + clamp((best - 72) / 16, -1, 1) * R.performance + hungry(s, f) * R.hungry + (f.franchiseId !== null ? -0.15 : R.find[f.scope]) + clamp(noiseN(s.seedNum, f.id, 51), -2.2, 2.6) * R.spread * R.scope[f.scope];
+  const x = clamp((breadthOf(f) - 0.62) / 0.25, -1, 1) * R.wide + clamp((f.script.originality - 52) / 28, -0.8, 1.2) * R.fresh + clamp((best - 72) / 16, -1, 1) * R.performance + hungry(s, f) * R.hungry + (f.franchiseId !== null ? -0.15 : R.find[f.scope]) + clamp(noiseN(s.seedNum, f.id, 51), -2.2, 2.6) * R.spread * R.scope[f.scope];
   return clamp(R.carry * loved * Math.exp(x), 0, R.most * R.scope[f.scope]);
 }
 
@@ -77,7 +94,7 @@ export function stepResponse(s: GameState, running: Film[]): void {
     const last = rel.weeks[rel.weeks.length - 1]!;
     const before = rel.weeks[rel.weeks.length - 2];
     const top = carry(s, f);
-    const liked = devotion(f) * 1.4;
+    const liked = top > 0 ? R.spark : 0;
     const sour = Math.max(0, -satisfaction(f) - R.sourAt) * 1.8;
     const loudest = Math.max(...rel.swell);
     for (let r = 0; r < REGIONS.length; r++) {

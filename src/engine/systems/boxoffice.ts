@@ -9,10 +9,11 @@ import { THEME_DEFS, themeIndex } from '../config/themes';
 import { activeFilms, chainId, receive, relValue, rngFor, sum, vec } from '../core';
 import { clamp } from '../rng';
 import type { Deal, Film, GameState, WeekResult } from '../types';
-import { castFame, genreIdx, overlap, seasonBoost, segmentAppeal } from './filmmath';
+import { castFame, genreIdx, overlap, reachOf, seasonBoost, segmentAppeal } from './filmmath';
 import { dealFor, plannedAwareness, eventPower, pitchTilt } from './marketing';
 import { driftRatings } from './reception';
-import { devotion, holdOf, satisfaction, turnout } from './response';
+import { admit, coreShare } from './audience';
+import { holdOf, pleasedBy, satisfaction, turnout } from './response';
 import { roomFor } from './room';
 import { screensIn, screensOf } from './screens';
 
@@ -42,14 +43,22 @@ export function marketHeat(s: GameState, f: Kind, drag = supplyDrag(s, f)): numb
   return base * comboDemand(f.genre, f.theme) * gd * (0.4 + td * 0.6) * drag * heat;
 }
 
+/**
+ * How much people in a region would like a film of this kind, whatever they have lately been given. About 1 for an ordinary idea. This is what makes a gap
+ * in the market worth filling: nobody waits for a film they do not want.
+ */
+export const latent = (s: GameState, f: Kind, r: number): number => (marketHeat(s, f, 1) * themeRegion(f.theme, r) * s.market.taste[r]![genreIdx(f.genre)]!) / 1.22;
+
 /** Everyone in a region who would enjoy this film, by segment, if they all knew and cared. */
 export function audienceCeiling(s: GameState, f: Film, r: number, seg = segmentAppeal(f)): number[] {
   const reg = REGIONS[r]!;
   const g = genreIdx(f.genre);
   const th = THEME_DEFS[f.theme]!;
-  const travel = reg.domestic ? 1 : GENRE_DEFS[f.genre].travel * (th.travel ?? 1) * (f.format === 'animation' ? 1.12 : 1) * (SCOPE_DEFS[f.scope].event * 0.45 + 0.52);
+  // Money the story could use makes a mid-size film play to more people, and further from home.
+  const more = reachOf(f);
+  const travel = reg.domestic ? 1 : GENRE_DEFS[f.genre].travel * (th.travel ?? 1) * (f.format === 'animation' ? 1.12 : 1) * (SCOPE_DEFS[f.scope].event * 0.45 + 0.52 + more * BAL.marketing.scale.travel);
   const home = f.origin ? (f.origin === r ? 1.45 : r === 0 ? 0.72 : 0.9) : 1;
-  const k = reg.population * SCOPE_DEFS[f.scope].breadth * home * themeRegion(f.theme, r) * s.market.taste[r]![g]! * marketHeat(s, f) * roomFor(s, f, r, seg) * travel;
+  const k = reg.population * SCOPE_DEFS[f.scope].breadth * (1 + more * BAL.marketing.scale.breadth) * home * themeRegion(f.theme, r) * s.market.taste[r]![g]! * marketHeat(s, f) * roomFor(s, f, r, seg) * travel;
   return seg.map((x, i) => k * SEG_SHARE[i]! * Math.min(1, x));
 }
 
@@ -78,9 +87,10 @@ export function forecast(s: GameState, f: Film, week: number, opts: { awareness?
     const o = Math.min(full * screenAccess(start, r), f.releaseType === 'wide' ? Infinity : seats);
     opening.push(o);
     const legs = clamp(2.6 + crowd * 0.8, 1.4, 5.6) / rush;
-    // A platform release earns its screens later, if the reviews hold up. A limited one never leaves its few theatres.
-    if (f.releaseType === 'platform') total.push(Math.max(o * legs, full * screenAccess(ideal, r) * legs * clamp(0.85 + ((f.reception?.critics ?? 55) - 75) / 45, 0.35, 1.3)));
-    else total.push(o * legs * (f.releaseType === 'limited' ? 1.25 : 1));
+    // A platform release earns its screens later, if the reviews hold up. A limited one is given more only as its theatres fill, so just a part of what it might grow to is counted.
+    const wider = full * screenAccess(ideal, r) * legs * clamp(0.85 + ((f.reception?.critics ?? 55) - 75) / 45, 0.35, 1.3);
+    if (f.releaseType === 'platform') total.push(Math.max(o * legs, wider * BAL.planning.build));
+    else total.push(f.releaseType === 'limited' ? o * legs * 1.25 + Math.max(0, wider - o * legs * 1.25) * 0.25 : o * legs);
   }
   return { opening, total };
 }
@@ -95,7 +105,7 @@ export function learnFrom(s: GameState, f: Film): void {
   s.market.hindsight = Math.round(clamp(s.market.hindsight * clamp(got / f.expected, 0.4, 2.2) ** L.rate, L.min, L.max) * 10_000) / 10_000;
 }
 /** Most screens a release plan opens on in a region. */
-export const formatCap = (f: Pick<Film, 'releaseType'>, r: number): number => (f.releaseType === 'wide' ? Infinity : Math.max(BAL.exhibition.minScreens, Math.round(REGIONS[r]!.screens * BAL.formats[f.releaseType])));
+export const formatCap = (f: Pick<Film, 'releaseType' | 'scope'>, r: number): number => (f.releaseType === 'wide' ? Infinity : Math.max(BAL.exhibition.minScreens, Math.round(REGIONS[r]!.screens * BAL.formats[f.releaseType][f.scope])));
 /** A film everybody has heard of is seen at once by the people who want it. One they have not is found slowly. */
 const known = (aware: number) => 1 + BAL.boxOffice.event * clamp((aware - 0.35) / 0.5, 0, 1);
 /** How much a film crowds itself. An occasion gets people out who would have stayed at home that week. */
@@ -204,7 +214,7 @@ export function allocateScreens(s: GameState, running: Film[]): void {
         // Growth is limited by how fast prints and bookings can move.
         const hot = perScreen > E.targetTickets * 1.15;
         const plan = f.releaseType === 'platform' && s.week - rel.week >= 10 ? 'wide' : f.releaseType;
-        const growth = (hot ? E.growth.full[plan] + (E.growth.loved[plan] - E.growth.full[plan]) * devotion(f) : E.growth.base[plan]) * (1 + Math.max(0, talk) * BAL.response.screens);
+        const growth = (hot ? E.growth.full[plan] + (E.growth.loved[plan] - E.growth.full[plan]) * clamp((perScreen / E.targetTickets - 1.15) / 0.9, 0, 1) : E.growth.base[plan]) * (1 + Math.max(0, talk) * BAL.response.screens);
         const ideal = Math.min((daily / E.targetTickets) * share * circuitTaste(s, f, c), Math.max(12, rel.chainScreens[c]! * growth));
         extra = Math.max(0, Math.min(cap, ideal) - base);
       }
@@ -329,29 +339,35 @@ export function runBoxOffice(s: GameState): Film[] {
       res.gross[r] = tickets[i]! * reg.ticketPrice;
       res.screens[r] = screens[i]!;
       const pool = e.f.release!.pool[r]!;
-      const pleased = satisfaction(e.f);
+      const crowd = e.f.reception!.crowd;
       const ceiling = audienceCeiling(s, e.f, r, e.seg);
       const event = eventPower(e.f);
-      const loved = devotion(e.f);
       const been = e.f.release!.weeks.reduce((a, w) => a + w.tickets[r]!, 0) + tickets[i]!;
       // Talk finds new people only while there are any. A small story runs out of them sooner than a spectacle does.
       const swell = Math.min(e.f.release!.swell[r]!, e.f.release!.swell[r]! * clamp(1 - been / (reg.population * P.everyone[e.f.scope]), 0, 1));
       const mood = swell > 0 ? 1 + swell * P.talk : 1 + swell * P.cold;
-      const talk = mood * (1 + heat(e.f, r) * BAL.marketing.momentum.talk) * (1 + event * BAL.marketing.event.talk) * B.wom * Math.exp(pleased * B.loved.talk) * (1 + clamp(e.f.reception!.critics - 80, 0, 20) / 90) * (1 + B.discovery * (1 - e.f.awareness[r]!) ** 2);
-      const seenAll = been * 1.15;
+      const talk = mood * (1 + heat(e.f, r) * BAL.marketing.momentum.talk) * (1 + event * BAL.marketing.event.talk) * B.wom * (1 + clamp(e.f.reception!.critics - 80, 0, 20) / 90) * (1 + B.discovery * (1 - e.f.awareness[r]!) ** 2);
       // People wait for a film that has not reached their town yet, as long as they keep hearing it is good.
-      const patient = Math.max(e.f.releaseType === 'platform' && e.age < 10 ? clamp((e.f.reception!.critics - 45) / 40, 0, 1) : 0, e.age < 18 ? loved * B.loved.wait : 0);
+      const patient = Math.max(e.f.releaseType === 'platform' && e.age < 10 ? clamp((e.f.reception!.critics - 45) / 40, 0, 1) : 0, e.age < 18 ? clamp(swell * 1.4, 0, 1) * B.loved.wait : 0);
       const waiting = (1 - screenAccess(screens[i]!, r)) * patient;
-      const cool = clamp(B.loved.stay + pleased * B.loved.keep + event * BAL.marketing.event.hold + (swell > 0 ? swell * P.keep : swell * P.drop), 0.3, 0.94) * (1 - waiting) + 0.95 * waiting;
-      const tot = sum(bySeg[i]!) || 1;
+      const cool = (pleased: number) => clamp(B.loved.stay + pleased * B.loved.keep + event * BAL.marketing.event.hold + (swell > 0 ? swell * P.keep : swell * P.drop), 0.3, 0.94) * (1 - waiting) + 0.95 * waiting;
+      const by = bySeg[i]!;
+      const tot = sum(by) || 1;
+      if (crowd) admit(crowd, tickets[i]!, by);
+      // Whoever went tells people like themselves, and some who are not. Only those the film has something for, and who have not been, can be won over.
+      const kept = crowd ? crowd.saw : ceiling;
+      const all = sum(kept) || 1;
+      const said = by.map((x, g) => ((tickets[i]! * x) / tot) * talk * Math.exp(pleasedBy(e.f, g) * B.loved.talk));
+      const abroad = sum(said) * BAL.audience.cross;
+      const open = sum(ceiling) || 1;
       for (let g = 0; g < NS; g++) {
-        const saw = (tickets[i]! * bySeg[i]![g]!) / tot;
-        const left = Math.max(0, pool[g]! - saw) * cool;
-        const untouched = Math.max(0, 1 - (seenAll * SEG_SHARE[g]!) / Math.max(1, ceiling[g]! * (0.55 + loved * B.loved.reach + Math.max(0, swell) * P.reach)));
-        pool[g] = Math.round(left + saw * talk * untouched);
+        const saw = (tickets[i]! * by[g]!) / tot;
+        const left = Math.max(0, pool[g]! - saw) * cool(pleasedBy(e.f, g));
+        const untouched = Math.max(0, 1 - (been * 1.15 * kept[g]!) / all / Math.max(1, ceiling[g]! * (0.55 + B.loved.reach + Math.max(0, swell) * P.reach)));
+        pool[g] = Math.round(left + (said[g]! * (1 - BAL.audience.cross) + (abroad * ceiling[g]!) / open) * untouched);
       }
       // Every viewer tells people. That is how a film nobody advertised becomes one everybody has heard of.
-      const told = clamp((tickets[i]! * talk * B.spreads * (1 + Math.max(0, swell) * P.told)) / (reg.population * 0.5), 0, 0.2);
+      const told = clamp((sum(said) * B.spreads * (1 + Math.max(0, swell) * P.told)) / (reg.population * 0.5), 0, 0.2);
       e.f.awareness[r] = Math.round(Math.min(0.97, e.f.awareness[r]! + (1 - e.f.awareness[r]!) * told) * 1e5) / 1e5;
     }
   }
@@ -374,6 +390,7 @@ export function runBoxOffice(s: GameState): Film[] {
     const seen = sum(res.tickets);
     rec.votes += Math.round(seen * 0.004 + Math.sqrt(seen) * 0.4);
     rec.fanVotes += Math.round(seen * 0.0012 + Math.sqrt(seen) * 0.3);
+    if (e.age === 0 && rec.crowd) rec.crowd.core = Math.round(coreShare(e.f, rec.crowd.saw) * 1000) / 1000;
     driftRatings(s, e.f, e.age, rng);
     settle(s, e.f, res);
   });

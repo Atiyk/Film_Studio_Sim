@@ -9,6 +9,7 @@ import { dropPactUse, heldElsewhere, pactFee, pactOf, pactPull, pactRate, usePac
 import { genreIdx, genreProf, productionNeeds } from './filmmath';
 import { directionPull } from './direction';
 import { isPartnership } from './partners';
+import { favourite, originOf } from './series';
 
 // ---------------------------------------------------------------- calendars
 
@@ -39,7 +40,7 @@ export const shootPeople = (s: GameState, f: Film): { t: Talent; characterId: nu
 // ---------------------------------------------------------------- fit
 
 /** Ability in this role, 0-100, before the randomness of the day. Fame is deliberately absent. */
-export function roleFit(s: GameState, t: Talent, c: Character, f: Pick<Film, 'genre' | 'genre2' | 'format'> & { franchiseId?: number | null }): number {
+export function roleFit(s: GameState, t: Talent, c: Character, f: Pick<Film, 'genre' | 'genre2' | 'format'> & { franchiseId?: number | null; crossId?: number | null }): number {
   if (c.gender !== 'any' && c.gender !== t.gender) return 0;
   let agePenalty = 0;
   if (f.format !== 'animation') {
@@ -58,9 +59,10 @@ export function roleFit(s: GameState, t: Talent, c: Character, f: Pick<Film, 'ge
   const original = isOriginalActor(s, t, c, f) ? 4 : 0;
   return clamp(base + taste + original - agePenalty, 1, 99);
 }
-export function isOriginalActor(s: GameState, t: Talent, c: Character, f: { franchiseId?: number | null }): boolean {
+export function isOriginalActor(s: GameState, t: Talent, c: Character, f: { franchiseId?: number | null; crossId?: number | null }): boolean {
   if (c.originId === null || !f.franchiseId) return false;
-  return s.franchises[f.franchiseId]?.characters.find((x) => x.id === c.originId)?.actorId === t.id;
+  const o = originOf(s, { franchiseId: f.franchiseId, crossId: f.crossId ?? null }, c.originId)?.o;
+  return o !== undefined && (o.actorId === t.id || favourite(o)?.actorId === t.id);
 }
 
 /** Spark between two performers, -1..1: part fixed, part history. */

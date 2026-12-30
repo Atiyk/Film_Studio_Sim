@@ -2,6 +2,7 @@ import { BAL } from '../config/balance';
 import { activeFilms, sum } from '../core';
 import { clamp } from '../rng';
 import type { Film, GameState } from '../types';
+import { latent } from './boxoffice';
 import { genreIdx, overlap, sameness, segmentAppeal, weekMemo } from './filmmath';
 
 interface Seen {
@@ -46,7 +47,8 @@ function recentFilms(s: GameState, weeks: number): Film[] {
 /**
  * The advantage of filling a gap: 1 when people have plenty like this already, more when they have been left wanting. Judged on the
  * film's main genre and theme and on the people it appeals to, against everything they were offered, so a borrowed second theme earns
- * nothing and one audience is counted once. Small films gain most. An event for everybody is not serving a niche.
+ * nothing and one audience is counted once. What they would like to see sets how much is enough, so an empty corner nobody cares for is no
+ * opportunity, and a kind of film people love can be short of supply with several in theatres. An event for everybody is not serving a niche.
  */
 export function roomFor(s: GameState, f: Film, r: number, seg = segmentAppeal(f)): number {
   const R = BAL.boxOffice.room;
@@ -61,8 +63,8 @@ export function roomFor(s: GameState, f: Film, r: number, seg = segmentAppeal(f)
     const o = clamp((overlap(me, g.tag) - 0.45) / 0.5, 0, 1);
     if (o > 0) supply += o * o * g.weight;
   }
-  const usual = R.usual[genreIdx(f.genre)]!;
-  const v = 1 + R.gain[f.scope] * clamp(1 - supply / usual, 0, 1) ** 1.3;
+  const enough = R.usual[genreIdx(f.genre)]! * clamp(latent(s, f, r), 0.3, 1.7) ** R.want;
+  const v = 1 + R.gain[f.scope] * clamp(1 - supply / enough, 0, 1) ** 1.3;
   if (weekMemo.on) weekMemo.room.set(key, v);
   return v;
 }

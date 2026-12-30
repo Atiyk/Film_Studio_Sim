@@ -28,7 +28,7 @@ export const pactRate = (s: GameState, t: Talent, studioId: number): number => {
   return p && p.studioId === studioId && p.kind !== 'multi' ? p.rate : 1;
 };
 /** Whether a multi-picture deal still has a film to give to this one. Films promised to a series only count there, and a named part only in that part. */
-const covers = (p: Agreement, f: Film, c?: Pick<Character, 'originId'> | null) => p.kind === 'multi' && p.studioId === f.studioId && (p.used.includes(f.id) || p.used.length < p.films) && (p.franchiseId === null || p.franchiseId === f.franchiseId) && (p.role === null || !c || c.originId === p.role);
+const covers = (p: Agreement, f: Film, c?: Pick<Character, 'originId'> | null) => p.kind === 'multi' && p.studioId === f.studioId && (p.used.includes(f.id) || p.used.length < p.films) && (p.franchiseId === null || p.franchiseId === f.franchiseId || p.franchiseId === f.crossId) && (p.role === null || !c || c.originId === p.role);
 /** The fee a multi-picture deal fixes for this film, or null when no deal covers it. */
 export function pactFee(s: GameState, t: Talent, f: Film, role: number, c?: Pick<Character, 'originId'> | null): number | null {
   const p = pactOf(s, t);

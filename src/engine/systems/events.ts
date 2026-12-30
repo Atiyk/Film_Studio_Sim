@@ -4,6 +4,7 @@ import { clamp } from '../rng';
 import type { DecisionOption, Film, GameState, Talent } from '../types';
 import { cutCampaign, starTrouble } from './buzz';
 import { release } from './casting';
+import { seriesOf } from './series';
 import { ask } from './production';
 import { livingTalent, logTalent } from './talent';
 
@@ -178,8 +179,7 @@ export function careerNews(s: GameState, f: Film): void {
       if (d.fame > 25) news(s, { kind: 'career', text: line(s, 'slump', d.id, { name: d.name }), talentId: d.id, filmId: f.id, weight: 2 });
     }
   }
-  if (f.franchiseId) {
-    const fr = s.franchises[f.franchiseId]!;
+  for (const fr of seriesOf(s, f)) {
     for (const c of f.characters) {
       if (c.actorId === null || c.originId === null || c.importance === 'minor') continue;
       const e = fr.characters.find((x) => x.id === c.originId);

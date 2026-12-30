@@ -25,6 +25,8 @@ export interface Concept {
   relations: CharRelation[];
   source: Source;
   franchiseId?: number | null;
+  /** The other series, in a crossover. */
+  crossId?: number | null;
   mode?: FranchiseMode | null;
   baseTitle?: string | null;
   /** Region whose industry and language the film comes from. */
