@@ -72,10 +72,10 @@ test('1b. a save from the last version stops at each opening on the day it happe
   }
   await expect(page.locator('.hero')).toContainText(`opened ${due}`);
   await g.tab('Box office');
-  await expect(g.main).toContainText('Week 1');
-  await expect(g.main).not.toContainText('Week 2');
-  await page.reload();
-  await expect(g.button('Next week').first()).toBeVisible({ timeout: 30_000 });
+  // One weekend has been played, and the second has not started.
+  await expect(g.main).toContainText('Week 2 begins now');
+  await expect(g.main.locator('table').first().locator('tbody tr')).toHaveCount(1);
+  await g.reopen();
   expect(g.errors).toEqual([]);
 });
 
@@ -147,14 +147,14 @@ test('4. a sequel remembers who played whom, a new generation starts over, and t
     await g.fits();
   });
   await test.step('a sequel shows the part’s history when somebody is cast', async () => {
-    await g.button('Create a sequel').click();
+    await g.main.getByRole('link', { name: 'Create a sequel' }).last().click();
     await g.fits();
     await g.button('Add to the slate').click();
     await g.sign(g.button('Find a writer').first());
     await g.until('casting', g.stage('Casting'), 30);
     await g.tab('Cast');
     await g.button('Cast').first().click();
-    await expect(g.dialog).toContainText(/Played by|Last played by|played/i);
+    await expect(g.dialog).toContainText(/Audiences know .+ as/);
     await g.dialog.getByRole('button', { name: 'Close' }).first().click();
   });
   await test.step('a new generation and a crossover are real drafts', async () => {
@@ -190,13 +190,23 @@ test('5. a full slate stays readable, sorts and filters, and routine work goes t
   await g.fits();
   await expect(page.locator('.slate').first()).toContainText('Clash');
   await expect(page.locator('.slate').first()).toContainText('for much the same audience');
-  await g.button(/^Watch \(2\)/).click();
-  await expect(page.locator('.slate')).toHaveCount(2);
-  await g.button(/^Everything/).click();
+  await g.open('projects/development');
+  await g.fits();
+  await expect(g.button('Everything (9)')).toBeVisible();
   await page.getByLabel('Order').selectOption({ label: 'Title' });
-  await expect(page.locator('.slate').first()).toContainText('Clash One');
+  await expect(page.locator('.slate').first()).toContainText('Project A');
+  await g.button(/^Needs you/).click();
+  await expect(page.locator('.slate')).toHaveCount(9);
+  // Three writers' desks handed over together. Nothing binding is on offer here.
+  await g.button('Hand work to my team').click();
+  for (const i of [0, 1, 2]) await g.dialog.getByRole('checkbox').nth(i).check();
+  await expect(g.dialog).toContainText('You still greenlight every film and sign every release.');
+  await g.dialog.getByRole('button', { name: 'Hand over 3' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(g.button(/^Needs you \(6\)/)).toBeVisible();
+  await g.open('projects');
   // The same button on the slate, on the studio page and on the film itself.
-  const label = await page.locator('.slate', { hasText: 'Clash One' }).getByRole('button').innerText();
+  const label = await page.locator('.slate').first().getByRole('button').innerText();
   await g.open(`film/${x.id}`);
   await expect(g.main.getByRole('region', { name: 'Next' }).getByRole('button', { name: label })).toBeVisible();
   // Many films, one opening a week apart: each one stops the clock in its own week.
@@ -210,8 +220,7 @@ test('5. a full slate stays readable, sorts and filters, and routine work goes t
     }
     await expect(page.locator('.hero')).toContainText(`opened ${due}`);
   }
-  await page.reload();
-  await expect(g.button('Next week').first()).toBeVisible({ timeout: 30_000 });
+  await g.reopen();
   await g.open('projects');
   await expect(page.locator('.slate', { hasText: 'Clash Two' })).toContainText('In theatres');
   expect(g.errors).toEqual([]);

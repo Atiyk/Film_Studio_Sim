@@ -1,10 +1,24 @@
 # Saves and upgrades
 
-A save is the whole game as JSON, compressed, with a checksum. The current format is 7. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
+A save is the whole game as JSON, compressed, with a checksum. The current format is 8. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
 
 The game saves at least every four weeks and whenever a week brings something that needs you. It also saves when you pause: after two and a half seconds, or up to ten in a career long enough to be slow to write.
 
 The first time an older game is opened, the original file is copied to its own slot before anything is written, so it can always be reached again.
+
+## What format 8 changed
+
+This is the step for games begun in version 0.6 (format 7). No cash moves, and no contract, film, person, offer or date changes.
+
+| Part of the game | After the upgrade |
+| --- | --- |
+| Cash, films, budgets, people, agreements, offers on the table, films with a date, series, credits, awards and history | Exactly as they were |
+| Films in theatres | Keep what they have earned and the score they have. Who bought the tickets was never written down, so the new count starts with films that open after the upgrade |
+| Characters | Keep their name, part and actor. Who played them before, and how much people liked it, is filled in only where the credits say so |
+| Industry records | Read from the released films the first week after the upgrade. The past is not announced as news |
+| Year in Review | Starts with the year in progress. Earlier years are not made up |
+| What market research said in earlier years | Unknown. It was not kept |
+| What a team looks for when it hires | "Balanced", which is what teams did before. Films already handed over keep the setting they had |
 
 ## What format 7 changed
 

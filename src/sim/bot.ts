@@ -79,6 +79,12 @@ export const LEARNERS: Policy[] = [
   { name: 'Same money, one genre', genres: ['horror'], scopes: ['contained'], strategy: 'thrift', level: 1, least: 0.8, preset: 'balanced', bet: 0.2, slate: 5, self: false, investors: 0.2, objective: 'efficient', script: 60 },
   { name: 'Same money, five genres', genres: ['horror', 'comedy', 'drama', 'thriller', 'scifi'], scopes: ['contained'], strategy: 'thrift', level: 1, least: 0.8, preset: 'balanced', bet: 0.2, slate: 5, self: false, investors: 0.2, objective: 'efficient', script: 60 },
 ];
+/** One kind of film and nothing else, to find a recipe that beats every other. */
+export const STRESS: Policy[] = [
+  { name: 'Only documentaries', genres: ['documentary'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.27, slate: 4, self: false, investors: 0.35, objective: 'reach', script: 64 },
+  { name: 'Only musicals', genres: ['musical'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.27, slate: 4, self: false, investors: 0.35, objective: 'reach', script: 64 },
+  { name: 'Only middle budgets', genres: ['comedy', 'thriller', 'drama', 'scifi'], scopes: ['moderate'], strategy: 'balanced', level: 1, least: 0.7, preset: 'balanced', bet: 0.6, slate: 2, self: false, investors: 0.65, objective: 'reach', script: 66, borrows: true },
+];
 /** What a player who pays attention would plan for next, from things a player can see. */
 function learn(s: GameState, p: Policy): Policy {
   const mine = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage === 'library' && !f.archival).slice(-12);

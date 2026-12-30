@@ -43,6 +43,16 @@ src/sim          plays the engine with no interface: industry runs, bots, checks
 | What a film could do on paper, and what the public then makes of it | `systems/marketing.ts` (`knownPull`), `systems/response.ts` |
 | Audiences that have been left waiting, and audiences that have had enough | `systems/room.ts`, `sameness()` in `systems/filmmath.ts` |
 | What an audience score does to a run | `satisfaction()` and `devotion()` in `systems/response.ts` |
+| Who saw a film and what they thought of it | `systems/audience.ts` |
+| What each distributor has really done | `systems/houses.ts`, `insight/offers.ts`, `ui/screens/film/Offers.tsx` |
+| How rivals react to somebody else's hit | `systems/follow.ts` |
+| Industry records and who held them before | `systems/records.ts`, `insight/records.ts`, `ui/screens/industry/Records.tsx` |
+| Characters, the actors who played them, and shared films | `systems/series.ts`, `insight/lineage.ts` |
+| Clashes, deadlines and promises across a slate | `insight/slate.ts`, `ui/components/Slate.tsx` |
+| The one next step for a film, wherever it is shown | `ui/steps.ts` |
+| People who keep working together | `insight/partnerships.ts` |
+| The studio's Year in Review | `studioYear()` in `systems/yearbook.ts`, `ui/screens/studio/Review.tsx` |
+| What a team looks for when it hires | `ui/components/Priority.tsx`, `autoHire()` in `systems/casting.ts` |
 | Cultural moments | `systems/moments.ts` |
 | Creative direction, test screenings, disagreements | `systems/direction.ts`, `systems/screening.ts`, `systems/clash.ts` |
 | What a series passes on: recognition, returning faces, appetite | `systems/series.ts`, `systems/franchise.ts` |

@@ -28,7 +28,7 @@ test('a first film from a starter idea, made with a team, reaches the end in a f
   await expect(page.getByLabel('Title', { exact: true })).not.toHaveValue('');
   await g.fits();
   await press(page.getByRole('radio', { name: 'My team' }).or(g.button('My team')).first());
-  await expect(g.main).toContainText('You still greenlight');
+  await expect(g.main).toContainText('the greenlight and the release stay with you');
   await press(g.button('Add to the slate'));
   for (let i = 0; i < 90 && !(await coach.innerText().catch(() => '')).includes('whole business'); i++) {
     if (await page.getByRole('dialog').count()) {

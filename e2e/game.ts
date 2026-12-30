@@ -64,6 +64,14 @@ export class Game {
       await this.clear();
     }
   }
+  /** Closes the game and comes back to it, once it has had its pause to save. */
+  async reopen() {
+    await this.page.waitForTimeout(4500);
+    await this.page.reload();
+    await this.button(/^Continue/).first().click();
+    await expect(this.button('Next week').first()).toBeVisible({ timeout: 30_000 });
+    await this.clear();
+  }
   /** Two frames, so React has rendered whatever just changed. */
   settled = () => this.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   async tab(name: string) {
