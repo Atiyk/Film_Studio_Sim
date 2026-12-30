@@ -21,17 +21,19 @@ export interface Step {
 }
 export function nextStep(s: GameState, f: Film): Step {
   const go = (title: string, detail: string, tab: string, cta: string): Step => ({ title, detail, tab, cta, mine: true, run: null });
-  const wait = (title: string, detail: string, tab: string | null = null, label?: string): Step => ({ title, detail, tab, cta: null, mine: false, run: label ? { goal: { kind: f.stage === 'scheduled' ? 'opening' : 'milestone', filmId: f.id }, label } : null });
+  const wait = (title: string, detail: string, tab: string | null = null, label?: string): Step => ({ title, detail, tab, cta: null, mine: false, run: label ? { goal: { kind: f.stage === 'scheduled' ? 'opening' : 'moment', filmId: f.id }, label } : null });
   const writer = f.script.writerId !== null ? s.talent[f.script.writerId]! : null;
+  // With casting in the team's hands, the next thing to look at is the finished package.
+  const script = f.delegate.casting ? 'Advance until it is ready to greenlight' : f.revision ? 'Advance to the new draft' : 'Advance to the finished script';
   switch (f.stage) {
     case 'concept':
-      if (f.delegate.writing) return wait('Your team is hiring a writer', 'They keep trying each week.', 'script', 'Advance until they do');
+      if (f.delegate.writing) return wait('Your team is hiring a writer', 'They keep trying each week.', 'script', script);
       return go('Hire a writer', 'Shape the idea and its characters first. They are fixed once writing begins.', 'script', 'Find a writer');
     case 'writing':
-      return wait(f.revision ? 'The screenplay is being revised' : 'The screenplay is being written', `${writer?.name ?? 'The writer'} delivers ${inWeeks(f.weeksLeft)}.`, 'script', f.revision ? 'Advance to the new draft' : 'Advance to the finished script');
+      return wait(f.revision ? 'The screenplay is being revised' : 'The screenplay is being written', `${writer?.name ?? 'The writer'} delivers ${inWeeks(f.weeksLeft)}.`, 'script', script);
     case 'packaging': {
       const roles = missingRoles(f);
-      if (f.delegate.casting && (roles.length || f.directorId === null)) return wait('Your casting team is working', `${f.directorId === null ? 'A director and ' : ''}${roles.length} role${roles.length === 1 ? '' : 's'} still to fill. They keep trying each week.`, 'cast', 'Advance until they are done');
+      if (f.delegate.casting && (roles.length || f.directorId === null)) return wait('Your casting team is working', `${f.directorId === null ? 'A director and ' : ''}${roles.length} role${roles.length === 1 ? '' : 's'} still to fill. They keep trying each week.`, 'cast', script);
       if (f.directorId === null) return go('Hire a director', 'The script is ready. A director first makes casting easier.', 'cast', 'Find a director');
       if (roles.length) return go(`Cast ${roles.length === 1 ? roles[0]!.name : `${roles.length} more roles`}`, 'Roles marked minor fill themselves with day players.', 'cast', 'Open casting');
       const p = greenlightProblems(s, f);
@@ -41,12 +43,12 @@ export function nextStep(s: GameState, f: Film): Step {
       const roles = missingRoles(f);
       if (f.directorId === null) return go('The film has lost its director', 'Shooting cannot start without one.', 'cast', 'Find a director');
       if (roles.length) return go(`${roles[0]!.name} needs an actor`, 'Shooting cannot start with a role open.', 'cast', 'Recast');
-      return wait('Preparing to shoot', `Cameras roll ${inWeeks(f.plan.start - s.week)}, ${dateShort(s, f.plan.start)}.`, 'budget', 'Advance to the shoot');
+      return wait('Preparing to shoot', `Cameras roll ${inWeeks(f.plan.start - s.week)}, ${dateShort(s, f.plan.start)}.`, 'budget', 'Advance to the first reviews');
     }
     case 'shooting':
-      return wait('Shooting', `About ${f.weeksLeft} week${f.weeksLeft === 1 ? '' : 's'} of photography left.`, 'budget', 'Advance to the end of the shoot');
+      return wait('Shooting', `About ${f.weeksLeft} week${f.weeksLeft === 1 ? '' : 's'} of photography left.`, 'budget', 'Advance to the first reviews');
     case 'post':
-      return wait('In the edit', `A finished film ${inWeeks(f.weeksLeft)}. Critics see it first.`, 'budget', 'Advance to the finished film');
+      return wait('In the edit', `A finished film ${inWeeks(f.weeksLeft)}. Critics see it first.`, 'budget', 'Advance to the first reviews');
     case 'finished': {
       if (f.screened === null) return wait('Finished', 'Critics see it next week.', null, 'Advance to the first reviews');
       if (f.delegate.release) return wait('Your team is arranging the release', 'They will pick the best route they can find.', 'release', 'Advance until they are done');
@@ -58,7 +60,7 @@ export function nextStep(s: GameState, f: Film): Step {
     case 'scheduled':
       return wait(`Opens ${dateShort(s, f.release!.week)}`, f.campaign && f.release!.selfReleased.length ? `Campaign running, ${usd(f.campaign.spent)} of ${usd(f.campaign.budget)} spent.` : 'Your distributor is running the campaign.', 'release', 'Advance to opening weekend');
     case 'released':
-      return wait('In theatres', `Week ${f.release!.weeks.length + 1} begins now. ${usd(worldwide(f))} so far.`, 'results');
+      return wait('In theatres', `Week ${f.release!.weeks.length + 1} begins now. ${usd(worldwide(f))} so far.`, 'results', 'Advance to the end of its run');
     case 'shelved':
       return go('On the shelf', 'You can bring it back or sell it to a digital service.', 'release', 'Decide its future');
     default:

@@ -12,9 +12,11 @@ import { recordBook } from '../src/engine/insight/records';
 import { commitments, slateWatch } from '../src/engine/insight/slate';
 import { castStep } from '../src/engine/systems/ai';
 import { averageLiked } from '../src/engine/systems/audience';
+import { audienceCeiling, formatCap } from '../src/engine/systems/boxoffice';
 import { bidsFor } from '../src/engine/systems/distribution';
 import { stepFeats } from '../src/engine/systems/feats';
 import { publicHits } from '../src/engine/systems/follow';
+import { productionNeeds, reachOf } from '../src/engine/systems/filmmath';
 import { foundFranchise, franchiseResult, modesFor } from '../src/engine/systems/franchise';
 import { provenAt } from '../src/engine/systems/houses';
 import { missingRoles } from '../src/engine/systems/production';
@@ -441,5 +443,34 @@ describe('milestones of a series', () => {
     expect(told).toHaveLength(1);
     expect(s.feats.some((x) => x.key.startsWith(`entry:${fr.id}`))).toBe(true);
     expect(stepFeats(s)).toEqual([]);
+  });
+});
+
+describe('money on a mid-size film', () => {
+  const film = (scope: 'contained' | 'moderate' | 'epic', times: number) => {
+    const s = world('lab1');
+    const f = lab(s, { marketing: 2e6, week: s.week + 9, quality: 74, prefs: { scope } });
+    const need = productionNeeds(f);
+    f.budget.physical = need.physical * times;
+    f.budget.post = need.post * times;
+    return { f, reach: reachOf(f), people: sum(audienceCeiling(s, f, 1)) };
+  };
+  it('reaches more people when a story can use it, most of all in the middle, and not without limit', () => {
+    const [small, middle, big] = (['contained', 'moderate', 'epic'] as const).map((x) => film(x, 1.6).reach);
+    expect(middle).toBeGreaterThan(small!);
+    expect(middle).toBeGreaterThan(big!);
+    expect(film('moderate', 1).reach).toBe(0);
+    expect(film('moderate', 1.6).people).toBeGreaterThan(film('moderate', 1).people * 1.05);
+    expect(film('moderate', 40).reach).toBe(film('moderate', 80).reach);
+  });
+  it('is worth less when it does not show on the screen', () => {
+    const { f, reach } = film('moderate', 1.6);
+    f.craft!.production = 50;
+    expect(reachOf(f)).toBeLessThan(reach * 0.2);
+  });
+  it('gives a specialized release of a mid-size film more theatres than one of a small film, and fewer than a wide one', () => {
+    const cap = (scope: 'contained' | 'moderate', releaseType: 'limited' | 'wide') => formatCap({ scope, releaseType }, 0);
+    expect(cap('moderate', 'limited')).toBeGreaterThan(cap('contained', 'limited'));
+    expect(cap('moderate', 'limited')).toBeLessThan(cap('moderate', 'wide'));
   });
 });

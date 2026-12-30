@@ -130,12 +130,12 @@ export const BAL = {
      * needs. `craft` is the quality that neither helps nor hurts and `per` the points to full effect.
      * `pull` moves interest in log-odds, `talk` word of mouth, `hold` how many still mean to go next week.
      */
+    event: { half: 55e6, curve: 0.8, fit: 1.2, craft: 62, per: 14, pull: 0.32, talk: 0.36, hold: 0.05 },
     /**
      * What money a story can use, past its basic needs, does for how many people a film can reach: at home, abroad, and in how much it looks like something
      * to see. `size` is how much each scale has left to gain. An epic is already as big as films get.
      */
     scale: { breadth: 0.18, travel: 0.3, pull: 0.22, size: { contained: 0.6, moderate: 1, epic: 0.35 } },
-    event: { half: 55e6, curve: 0.8, fit: 1.2, craft: 62, per: 14, pull: 0.32, talk: 0.36, hold: 0.05 },
     /**
      * A film with a clear audience can be sold to that audience without paying to reach everyone. `gain` is the most a perfectly aimed
      * campaign for a narrow film saves, and falls to nothing for a film that wants everybody.

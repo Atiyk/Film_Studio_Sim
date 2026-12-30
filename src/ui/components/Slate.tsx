@@ -27,6 +27,8 @@ export function StepButton({ f, step, at, small, tour }: { f: Film; step: Act; a
     </>
   );
   if (step.does === 'tab' && at !== step.tab) return <Button {...size} kind={step.mine ? 'primary' : ''} onClick={() => (at === undefined ? go('film', f.id, step.tab ?? '') : swap('film', f.id, step.tab ?? ''))}>{step.cta}</Button>;
+  // Already looking at it, so the only thing left is to let it run.
+  if (step.does === 'tab' && step.run && !s.decisions.length) return <SkipButton {...size} {...(tour ? { tour } : {})} {...step.run} />;
   return null;
 }
 export interface SlateRow { f: Film; step: Act; watch: Watch[] }

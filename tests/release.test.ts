@@ -83,6 +83,30 @@ describe('what stops time around an opening', () => {
     expect(s.week).toBe(last);
     expect(f.release!.weeks).toHaveLength(0);
   });
+  it('goes from the greenlight to the first reviews without stopping for stages that ask nothing', () => {
+    const s = fresh('moment');
+    s.settings.tour.state = 'off';
+    s.settings.autoEvents = true;
+    const f = firstFilm(s);
+    // Put the same film back in front of the cameras.
+    Object.assign(f, { stage: 'shooting', weeksLeft: 3, screened: null, release: null, campaign: null, deals: [] });
+    f.delegate.release = true;
+    s.decisions = [];
+    let jumps = 0;
+    for (; jumps < 9 && f.screened === null; jumps++) { advanceTo(s, { kind: 'moment', filmId: f.id }); if (f.screened === null) expect(s.decisions.length + s.distributionOffers.length + s.openings.length).toBeGreaterThan(0); answer(s); }
+    expect(f.stage).toBe('finished');
+    expect(f.screened).toBeLessThanOrEqual(s.week);
+    expect(jumps).toBeLessThan(4);
+  });
+  it('lets a run play to its end, and stops there', () => {
+    const s = start();
+    const f = player(s, dated(s, 2));
+    s.settings.autoEvents = true;
+    advanceTo(s, { kind: 'opening', filmId: f.id });
+    for (let i = 0; i < 9 && f.stage === 'released'; i++) { advanceTo(s, { kind: 'moment', filmId: f.id }); answer(s); }
+    expect(f.stage).toBe('library');
+    expect(s.week - f.release!.weeks.at(-1)!.week).toBeLessThanOrEqual(2);
+  });
   it('passes over openings when the player chose the distance, and keeps them to be read', () => {
     const s = start();
     const f = player(s, dated(s, 3));

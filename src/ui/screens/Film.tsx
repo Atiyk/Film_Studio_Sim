@@ -51,7 +51,9 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
         ...(f.craft && f.reception ? [{ id: 'analysis', label: 'Analysis' }] : []),
         ...(filmCost(f) > 0 ? [{ id: 'money', label: 'Profit and loss' }] : []),
       ];
-  const at = tabs.some((t) => t.id === tab) ? tab : 'overview';
+  // With no part of the page asked for, it opens on the work waiting there, or on the box office while the film is playing.
+  const first = step?.does === 'tab' && (step.mine || f.stage === 'released') ? step.tab : null;
+  const at = tabs.some((t) => t.id === tab) ? tab : (tabs.find((t) => t.id === first)?.id ?? 'overview');
   return (
     <>
       <Back to={mine ? 'projects' : 'library'}>

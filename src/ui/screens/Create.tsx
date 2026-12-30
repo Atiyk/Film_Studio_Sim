@@ -124,7 +124,7 @@ function Editor({ c, budget, chapter, onChange, onReset }: { c: Concept; budget:
     // Only what was changed here. The studio's own settings already apply to a new film.
     const team = hire === 'team';
     if (r.value.delegate.writing !== team || r.value.delegate.casting !== team || (team && r.value.castStrategy !== strategy)) act((g) => { if (team) setSettings(g, { strategy }); return setDelegation(g, r.value.id, { writing: team, casting: team }, team ? { strategy } : {}); });
-    go('film', r.value.id, 'script');
+    go('film', r.value.id);
   };
   return (
     <>
