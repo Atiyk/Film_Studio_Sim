@@ -21,9 +21,9 @@ Version 0.7.0. The full loop is playable, from concept to library, with no place
 
 ## Known limitations
 
-- **Good films still flop.** Strong films lose money 27 to 41% of the time, depending on size, and just over half of films under $5M do. Even so, a studio with a sensible plan now nearly always grows, which may prove too easy.
+- **Good films still flop.** Between 27 and 47% of films lose money, depending on size. The best packages lose money 6% of the time and the weakest 80%. Even so, a studio with a sensible plan now nearly always grows, which may prove too easy.
 - **Difficulty is uneven.** At last measure, in 0.5, mini-major and major starts are easy for every automated plan. Starting cash and interest are the safe things to change.
-- **Small companies stay small.** None closes, and they no longer fade over the decades, but those outside the top eight hold about 6.5% of the market against the 9% described.
+- **Small companies stay small.** None closes, and they no longer fade over the decades, but those outside the top eight hold 6.7% of the market over eight years and 8.5% over thirty, against the 9% described.
 - **Old careers save slowly.** Packing a 20-year game takes about 1 s on the development machine, and longer on a phone. The game waits for a pause to do it.
 - **Browser coverage.** Tested in Chromium at phone and desktop sizes. Not tested in Safari or Firefox, or on a physical phone.
 - **Templates.** Titles, premises and news are written by rules. They fit the genre and the facts, and over a long career you will notice the patterns.

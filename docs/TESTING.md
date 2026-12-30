@@ -5,7 +5,7 @@
 | Command | Covers | Last result |
 | --- | --- | --- |
 | `npm run typecheck`, `npm run lint` | Strict TypeScript, ESLint | Clean |
-| `npm test` | @@N@@ engine and save tests in 20 files, about ten minutes with nothing else running | All pass |
+| `npm test` | 304 engine and save tests in 20 files, about ten minutes with nothing else running | All pass |
 | `npm run e2e -- --trace off` | 47 scenarios in the production build, each at phone (390 x 844) and desktop (1280 x 860) | All 94 pass |
 
 `npm run e2e` reuses a server already running on port 4173. If one is running, rebuild first or it will test old code.
@@ -102,13 +102,13 @@ One career of the careful learner in each version, on the development machine, p
 
 | Year | State as text, 0.6 | 0.7 | Saved file, 0.6 | 0.7 | One week, median, 0.6 | 0.7 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 3.5 MB | 3.6 MB | | | | |
-| 5 | 10.1 MB | 10.1 MB | | | | |
-| 10 | 17.7 MB | 17.8 MB | | | 130 ms | 150 ms |
-| 20 | 32.5 MB | 33.3 MB | | | 168 ms | 204 ms |
-| 30 | 47.9 MB | 49.5 MB | 10.9 MB | 11.1 MB | 208 ms | 245 ms |
+| 1 | 3.5 MB | 3.6 MB | 0.83 MB | 0.85 MB | 72 ms | 85 ms |
+| 5 | 10.1 MB | 10.1 MB | 2.4 MB | 2.4 MB | not timed | not timed |
+| 10 | 17.7 MB | 17.8 MB | 4.1 MB | 4.1 MB | 123 ms | 116 ms |
+| 20 | 32.5 MB | 33.3 MB | 7.4 MB | 7.5 MB | 145 ms | 133 ms |
+| 30 | 47.9 MB | 49.5 MB | 10.9 MB | 11.1 MB | 155 ms | 140 ms |
 
-Those times were taken before three lists that were rebuilt for every campaign and actor were changed to be built once a week. Forty weeks from year 20, timed side by side, then took 182 to 214 ms a week, against 219 to 286 ms before that change and 210 ms in 0.6. A 30-year save is 2 to 3% larger than in 0.6: who came to each film, who played each part, the record book and one page a year.
+Times are the average of two runs of 26 weeks in each version, taken in turn with nothing else running. They move by about 15% between runs, so read them as no slower than 0.6. Early versions of this sprint were a third slower, until three lists that were rebuilt for every campaign and actor were built once a week. A 30-year save is 2 to 3% larger than in 0.6: who came to each film, who played each part, the record book and one page a year.
 
 ## Not covered
 

@@ -78,7 +78,11 @@ if (mode === 'pairs') {
     const old = Object.values(s.films).find((x) => x.release && x.stage === 'library' && x.characters.length > 1 && x.studioId !== s.playerId && !x.franchiseId)!;
     const fr = foundFranchise(s, old);
     Object.assign(fr, { ownerId: s.playerId, hunger });
-    for (const c of fr.characters) c.popularity = loved;
+    // People are attached to an actor's version of a part as well as to the part.
+    for (const c of fr.characters) {
+      c.popularity = loved;
+      for (const face of c.faces) face.love = loved;
+    }
     f.franchiseId = fr.id;
     f.mode = 'sequel';
     const busy = new Set(fr.characters.map((c) => c.actorId));
