@@ -11,6 +11,7 @@ import { canFound, MODE_LABEL, modesFor } from '../../engine/systems/franchise';
 import { itemOf, STATUS_LABEL, statusOf } from '../../engine/systems/roadmap';
 import type { Film } from '../../engine/types';
 import { Back } from '../components/Back';
+import { BottomLine } from '../components/BottomLine';
 import { handOf, Handoff } from '../components/Handoff';
 import { Icon } from '../components/Icon';
 import { StepButton } from '../components/Slate';
@@ -128,6 +129,7 @@ function Overview({ f }: { f: Film }) {
   return (
     <div className="two">
       <div className="stack s28">
+        {mine && isOut(f) && filmCost(f) > 0 && <BottomLine f={f} level="h2" />}
         {f.synopsis ? <p className="prose" style={{ fontSize: 16 }}>{synopsisText(f.synopsis, f.characters)}</p> : mine && f.stage === 'concept' ? <p className="dim">No premise yet. Write one under Script.</p> : null}
         {rec && (
           <Section title="Reception" action={<button type="button" className="link small" onClick={() => swap('film', f.id, 'ratings')}>All ratings</button>}>

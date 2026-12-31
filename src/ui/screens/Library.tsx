@@ -52,11 +52,11 @@ function Mine() {
             <Poster f={f} />
             <div className="strong clip">{f.title}</div>
             <div className="small dim num">{f.stage === 'shelved' ? 'Shelved' : `${f.digitalOnly ? 'Digital' : usd(worldwide(f))}, ${f.reception?.critics ?? 0}%`}</div>
-            {f.stage !== 'shelved' && <div className={`small num ${profitTone(outlook(f).now)}`}>{signed(outlook(f).now)}</div>}
+            {f.stage !== 'shelved' && <div className={`small num ${profitTone(outlook(f).now)}`}>{outlook(f).now >= 0 ? `${usd(outlook(f).now)} profit` : `${usd(-outlook(f).now)} to go`}</div>}
           </a>
         ))}
       </div>
-      <p className="small dim">The last figure is profit so far. Home income keeps adding to it.</p>
+      <p className="small dim">The last figure is profit so far, or what is left before the film has paid for itself. Home income keeps adding to it.</p>
     </div>
   );
 }

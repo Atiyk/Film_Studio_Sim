@@ -157,7 +157,7 @@ const Lost = () => (
 function When() {
   const { s } = useGame();
   const c = player(s).cash;
-  return <div className="when"><div className={cx('strong num', c < 0 && 'bad')}>{balance(s)}</div><div className="small dim clip">{freeText(s)}</div></div>;
+  return <div className="when"><div className={cx('strong num', c < 0 && 'bad')}>{balance(s)}</div><div className="small dim clip">{freeText(s, true)}</div></div>;
 }
 function Needs({ onOpen }: { onOpen: () => void }) {
   const { s } = useGame();

@@ -60,3 +60,21 @@ export const MANNER: Record<Trait, [string, string, string]> = {
   adaptable: ['I can make either one work. I am telling you which is better.', 'Tell me the plan and I will find a way into it.', 'I have changed my mind before. Not this time.'],
   reserved: ['I do not often say anything. I am saying this.', 'That is all I have. Think it over.', 'I have been quiet about it for a week.'],
 };
+/** Said when an offer is turned down, by the kind of person who would say it. {fee} is what they ask now. */
+export const REFUSAL: Record<Trait | 'cold' | 'warm' | 'plain', [string, string]> = {
+  cold: ['After last time, it would have to be a good deal more than that.', 'They have not forgotten your last film together.'],
+  warm: ['They like you. They would like you more at {fee}.', 'They would hate to lose this one over money. So would you.'],
+  plain: ['Their agent says the number is wrong and the script is fine.', 'They want the job, at {fee}.'],
+  loyal: ['They expected better from people they have worked with.', 'They have been fair with you, and want the same back.'],
+  ambitious: ['They think this is the last time they will be this cheap.', 'They have seen what the last person in this chair was paid.'],
+  easygoing: ['They laughed, kindly, and said {fee}.', 'They are in no hurry. The price is {fee}.'],
+  perfectionist: ['They sent back the offer with a correction in the margin. It says {fee}.', 'They mean to do it properly and be paid properly.'],
+  temperamental: ['The line went dead. Their agent called back with {fee}.', 'They took it personally. {fee} would help.'],
+  mercenary: ['They liked the script. They read the number first.', 'They have a figure. It is {fee}, and it has not moved.'],
+  creative: ['They would do it for the script, nearly.', 'They love the idea. Their landlord has not read it.'],
+  outgoing: ['They have already told people it was {fee}.', 'They were charming about it. It was still no.'],
+  private: ['They said no, thank you, and nothing else.', 'A short note came back. It had one number in it.'],
+  confident: ['They know what they are worth. They say it is {fee}.', 'They did not counter. They repeated themselves.'],
+  adaptable: ['They could make it work at {fee}.', 'They are willing to bend. Not that far.'],
+  reserved: ['There was a long pause, and then a no.', 'They asked for time, and came back with {fee}.'],
+};

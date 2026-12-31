@@ -11,6 +11,7 @@ import { FILM_PRESETS, FIRST_FILMS } from '../../engine/config/presets';
 import { budgetNote, shapeNotes } from '../../engine/insight/script';
 import { allocate, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, MIN_BUDGET, PRESETS, usualBudget } from '../../engine/systems/budget';
 import type { FranchiseMode } from '../../engine/types';
+import { freeText } from '../components/Purse';
 import { Back } from '../components/Back';
 import { MarketBrief } from '../components/MarketBrief';
 import { Poster } from '../components/Poster';
@@ -63,27 +64,36 @@ function Brief({ start, onDraft }: { start: { genre: Genre; theme: string } | nu
   // Offered until a first film is out. After that the player knows what a film takes.
   const first = !start && !Object.values(s.films).some((f) => f.studioId === s.playerId && isOut(f));
   const own = (f: () => void) => { setPreset(null); setShape({}); f(); };
+  const [way, setWay] = useState<'small' | 'kind' | 'own' | null>(start ? 'own' : null);
+  const KINDS = [
+    { id: 'small', label: first ? 'A small first film' : 'A small film', note: `Five films ready to go, from ${usd(Math.min(...FIRST_FILMS.map((x) => x.total)))} to ${usd(Math.max(...FIRST_FILMS.map((x) => x.total)))}. None of them is a safe bet.` },
+    { id: 'kind', label: 'A familiar kind', note: 'A mystery, an underdog, a space adventure. Pick one and get a story to go with it.' },
+    { id: 'own', label: 'Your own', note: 'Choose the genre, the theme and the scale. Write the story or have one suggested.' },
+  ] as const;
   return (
     <>
       <Back to="projects" title="New film" />
       <div className="stack s28" style={{ maxWidth: 760 }}>
-        {first && (
-          <Section title="A small first film">
-            <p className="dim" style={{ marginBottom: 12 }}>Films a new studio can afford, ready to change and add to the slate. None of them is a safe bet.</p>
-            <div className="starters" data-tour="starters">
-              {FIRST_FILMS.map((x) => (
-                <button key={x.id} type="button" className="pick" onClick={() => onDraft(draftConcept(s, { ...x.pick, source: 'generated' }), x.total)}>
-                  <span className="strong">{x.label}</span>
-                  <span className="small dim">{x.note} {x.needs}. About {usd(x.total)} to make.</span>
-                </button>
-              ))}
-            </div>
+        <div className="kinds" data-tour="kinds" role="group" aria-label="How to start">
+          {KINDS.map((k) => <button key={k.id} type="button" className="pick" aria-pressed={way === k.id} onClick={() => setWay(k.id)}><span className="kind">{k.label}</span><span className="dim">{k.note}</span></button>)}
+        </div>
+        {way === 'small' && (
+          <div className="starters" data-tour="starters">
+            {FIRST_FILMS.map((x) => (
+              <button key={x.id} type="button" className="pick" onClick={() => onDraft(draftConcept(s, { ...x.pick, source: 'generated' }), x.total)}>
+                <span className="strong">{x.label}</span>
+                <span className="small dim">{x.note} {x.needs}. About {usd(x.total)} to make.</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {way === 'kind' && (
+          <Section title="Kind of film">
+            <div className="chips" role="group" aria-label="Kind of film">{FILM_PRESETS.map((p) => <button key={p.id} type="button" className="chip" aria-pressed={p.id === preset} onClick={() => choose(p.id)}>{p.label}</button>)}</div>
+            {preset && <p className="small dim" style={{ marginTop: 8 }}>{FILM_PRESETS.find((p) => p.id === preset)!.note}</p>}
           </Section>
         )}
-        <Section title={first ? 'Or start from something familiar' : 'Start from something familiar'}>
-          <div className="chips" role="group" aria-label="Kind of film">{FILM_PRESETS.map((p) => <button key={p.id} type="button" className="chip" aria-pressed={p.id === preset} onClick={() => choose(p.id)}>{p.label}</button>)}</div>
-          {preset && <p className="small dim" style={{ marginTop: 8 }}>{FILM_PRESETS.find((p) => p.id === preset)!.note}</p>}
-        </Section>
+        {(way === 'own' || (way === 'kind' && preset)) && <>
         <Section title="Genre">
           <div className="chips" role="group" aria-label="Genre">{GENRES.map((g) => <button key={g} type="button" className="chip" aria-pressed={g === genre} onClick={() => own(() => setGenre(g === genre ? null : g))}>{GENRE_DEFS[g].label}</button>)}</div>
         </Section>
@@ -96,10 +106,11 @@ function Brief({ start, onDraft }: { start: { genre: Genre; theme: string } | nu
         )}
         <p className="small dim">{scope === 'contained' ? 'Few people and few places. The cheapest kind of film to make well.' : scope === 'moderate' ? 'Several locations and a full cast. It needs real money and a proper release.' : 'Spectacle on every page. It needs a very large budget, and a wide release to match.'}</p>
         <div className="actions">
-          <Button kind="primary" icon="dice" tour={first && !genre ? undefined : 'generate'} onClick={() => draft(false)}>Generate a concept</Button>
+          <Button kind="primary" icon="dice" tour="generate" onClick={() => draft(false)}>Generate a concept</Button>
           <Button icon="edit" disabled={!genre} why="Pick a genre first" onClick={() => draft(true)}>Write my own</Button>
         </div>
         <p className="small dim">Both open the same editor. A generated concept comes with a title, a premise and characters you can change. {!genre && 'Pick a genre to write your own.'}</p>
+        </>}
       </div>
     </>
   );
@@ -157,7 +168,7 @@ function Editor({ c, budget, chapter, onChange, onReset }: { c: Concept; budget:
               <MoneyInput label="Production budget" value={total} min={MIN_BUDGET} max={MAX_BUDGET} onChange={setTyped} hint={typed !== null && typed !== usual ? 'What it costs to make. Marketing is separate.' : 'What a film like this usually costs to make. Marketing is separate.'} />
               <Notes list={[budgetNote(c, total)]} />
               <p className="small dim">The release is paid for later, by a distributor or by you. If you mean to do it yourself, keep money back.</p>
-              {total > cash && <Note tone="warn">That is more than the {usd(cash)} you have. Investors can cover part of it once there is a script.</Note>}
+              {total > cash && <Note tone="warn">That is more than the {usd(cash)} you have ({freeText(s).toLowerCase()}). Investors can cover part of it once there is a script.</Note>}
             </div>
             <Fold title="Where the money goes" note={PRESETS[preset].label}>
               <Select label="How to divide it" value={preset} onChange={setPreset} options={(Object.keys(PRESETS) as BudgetPreset[]).map((p) => ({ id: p, label: PRESETS[p].label }))} hint={PRESETS[preset].note} />
@@ -174,7 +185,7 @@ function Editor({ c, budget, chapter, onChange, onReset }: { c: Concept; budget:
           <Section title="What audiences want"><div className="panel pad"><MarketBrief genre={c.genre} theme={c.theme} earliest={earliestNew(s, c, parts)} /></div></Section>
           <Section title="The idea"><div className="row top" style={{ gap: 16 }}><Poster f={{ id: c.characters[0]?.id ?? 1, title: c.title || 'Untitled', genre: c.genre, theme: c.theme }} width={96} /><div className="grow"><Notes list={shapeNotes(c)} /></div></div></Section>
           <div className="stack s8">
-            <Button kind="primary" full tour="approve" onClick={create}>Add to the slate</Button>
+            <div className="pinned"><Button kind="primary" full tour="approve" onClick={create}>Add to the slate</Button></div>
             <Button full onClick={onReset}>{series ? 'Back to the franchise' : 'Start over'}</Button>
             <p className="small dim">Nothing is spent yet. You can change all of this until a writer starts, and the budget until you greenlight.</p>
           </div>

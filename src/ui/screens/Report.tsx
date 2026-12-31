@@ -7,6 +7,7 @@ import type { Stop } from '../../engine/tick';
 import { Button, Facts, Note, Sheet, Slider } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { Recap } from '../components/Recap';
+import { BottomLine } from '../components/BottomLine';
 import { Feat } from '../components/Opening';
 import { Poster } from '../components/Poster';
 import { dateShort, num, pct, plural, usd, weeks } from '../format';
@@ -37,7 +38,8 @@ export function ReportSheet({ digest, onClose, onDecide }: { digest: Digest; onC
   const reviews = has('reviews');
   const opened = has('release').filter((x) => !shown(s, x));
   const feats = has('milestone').filter((x) => !told(s, x));
-  const rest = digest.stops.filter((x) => !['milestone', 'awards', 'reviews', 'release', 'decision'].includes(x.kind) && !(x.kind === 'offers' && reviews.some((r) => r.filmId === x.filmId)));
+  const ended = has('run');
+  const rest = digest.stops.filter((x) => !['milestone', 'awards', 'reviews', 'release', 'decision', 'run'].includes(x.kind) && !(x.kind === 'offers' && reviews.some((r) => r.filmId === x.filmId)));
   const decisions = s.decisions.length;
   const films = (l: Stop[]) => [...new Set(l.map((x) => x.filmId))].filter((x): x is number => x !== undefined).map((id) => s.films[id]!);
   const title = awards && night ? showName(night.show) : reviews.length ? 'The reviews are in' : feats.length === 1 && rest.length === 0 ? 'A milestone' : has('run').length ? 'End of the run' : `Week of ${dateShort(s, digest.to)}`;
@@ -47,7 +49,8 @@ export function ReportSheet({ digest, onClose, onDecide }: { digest: Digest; onC
         {awards && night && <AwardsTable rec={night} />}
         {films(reviews).map((f) => <Reviews key={f.id} f={f} onClose={onClose} />)}
         {opened.map((x) => <Note key={x.text} tone="warn">{x.text}</Note>)}
-        {feats.map((x) => <Feat key={x.text} text={x.text} />)}
+        {feats.map((x) => <div key={x.text} className="stack s8"><Feat text={x.text} />{x.filmId !== undefined && s.films[x.filmId]?.paidOff !== undefined && x.text.endsWith('paid for itself.') && !ended.some((e) => e.filmId === x.filmId) && <BottomLine f={s.films[x.filmId]!} />}</div>)}
+        {films(ended).map((f) => <Ended key={f.id} f={f} onClose={onClose} />)}
         {rest.length > 0 && (
           <ul className="panel rows">
             {rest.map((x, i) => {
@@ -62,6 +65,25 @@ export function ReportSheet({ digest, onClose, onDecide }: { digest: Digest; onC
         {has('decision').length > 0 && <div className="stack s4">{has('decision').map((x, i) => <Note key={i} tone="warn">{x.text}</Note>)}</div>}
       </div>
     </Sheet>
+  );
+}
+/** The last week of a run: what the film took and whether that paid for it. */
+function Ended({ f, onClose }: { f: Film; onClose: () => void }) {
+  const { s } = useGame();
+  const w = f.release!.weeks.length;
+  return (
+    <div className="stack">
+      <div className="hero" style={{ marginBottom: 0 }}>
+        <Poster f={f} />
+        <div className="stack s8">
+          <h1>{f.title}</h1>
+          <p className="big-fact">It took {usd(worldwide(f))} worldwide in {plural(w, 'week')}.</p>
+          <p className="dim">{usd(f.gross[0])} of that was in North America. {f.reception && `${f.reception.critics}% of critics recommend it, and audiences give it ${f.reception.audience.toFixed(1)} out of 10.`}</p>
+        </div>
+      </div>
+      <BottomLine f={f} quiet={f.studioId !== s.playerId} />
+      <div className="actions"><a className="btn" href={href('film', f.id, 'money')} onClick={onClose}>Profit and loss</a><a className="btn quiet" href={href('film', f.id, 'results')} onClick={onClose}>The whole run</a></div>
+    </div>
   );
 }
 function Reviews({ f, onClose }: { f: Film; onClose: () => void }) {

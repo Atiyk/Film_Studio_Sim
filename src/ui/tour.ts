@@ -65,9 +65,9 @@ export function lessons(s: GameState): Lesson[] {
   const cues = (l: Cue[]) => l.filter((c) => !c.id || !seen(c.id));
   const no = refused(s, f);
   const talks: Cue[] = [
-    { mark: 'offer', say: no ? `They said no and now ask ${usd(no.ask)}. You have ${3 - no.attempts === 1 ? 'one offer' : `${3 - no.attempts} offers`} left. Raise yours, match the ask, or close this and talk to someone else.` : 'You get three offers. A refusal raises the price, so start a little low, not very low. Set the amount, then press Offer.' },
+    { mark: 'offer', say: no ? `They said no and now ask ${usd(no.ask)}. You have ${3 - no.attempts === 1 ? 'one offer' : `${3 - no.attempts} offers`} left. Raise yours, match the ask, or close this and talk to someone else.` : 'You get three offers, and a refusal raises the price. This one is a little under the ask, which they will take today. Press Offer, or change it first.' },
     { mark: 'no-talks', say: 'This one will not work out. The reason is above. Close this and pick someone else.' },
-    { mark: 'pick', say: 'Press a name to open the talks. Fit is how well they suit this film, and the figure below it is what they ask. These suit you and are free.' },
+    { mark: 'pick', say: 'Press a name to open the talks. Fit is how well they suit this film, and the figure below it is what they ask. These suit the film and are available.' },
     { mark: 'everyone', say: 'Nobody suitable is free and affordable just now. Look through everyone here, or close this and change the dates under Budget and dates.' },
   ];
   // What stands between this package and a greenlight, in the order it can be fixed.
@@ -99,7 +99,8 @@ export function lessons(s: GameState): Lesson[] {
         { mark: 'hiring', id: 'idea.hiring', keep: 'Keep it this way', say: 'I do: you meet everyone and make the offers. My team: they do it inside this budget, at the same prices. You can switch later.' },
         { mark: 'approve', say: 'What audiences want is read apart for the genre and the theme: how much people want each, and how much of it is out there. Add the film when it looks right. Nothing is paid yet.' },
         { mark: 'generate', say: 'Press Generate a concept for a title, a premise and characters you can change. Or write your own.' },
-        { mark: 'starters', say: 'Pick one of these small films, or scroll down to choose a genre and a theme yourself. A film you can afford leaves room for a second one.' },
+        { mark: 'starters', say: 'Pick one of these small films. One you can afford leaves room for a second.' },
+        { mark: 'kinds', say: 'Choose how to start. A small film is the easiest one to pay for, and all of it can be changed.' },
         { mark: 'new-film', say: 'Start a new film here. Scripts that agents have sent are under Projects, Incoming.' },
       ]),
     },
@@ -136,11 +137,12 @@ export function lessons(s: GameState): Lesson[] {
       at: f?.delegate.release ? next : [
         { mark: 'sign', say: 'Read what they take and what is left for you. Signing ends the other offers for the same places.' },
         { mark: 'sign-digital', say: 'One payment, and no box office. It is certain and usually small.' },
+        { mark: 'deal', say: 'This is the whole contract. Accept it, counter it once, or close it and look at the others.' },
         ...plan.slice(0, 2),
         ...(f?.release && !offers ? [{ mark: 'places', say: 'Now choose where you open it. North America alone is plenty for a small film. Every place needs its own share of the campaign.' }] : []),
-        { mark: offers ? 'offers' : 'own-release' }, { mark: 'own-release' },
+        { mark: 'own-release', say: 'Pick a date to start. You pay for the campaign and keep the distributor\'s share.' }, { mark: 'offers' }, { mark: 'ways' },
       ],
-      say: f?.delegate.release ? `Your team is arranging the release. ${move}` : offers ? 'A distributor pays for the campaign, keeps a fee and recovers its costs first. Accept one, counter it once, or go further down to release it yourself or sell it to a digital service.' : 'Nobody is bidding. Pick a date to release it yourself in a few theatres, or sell it to a digital service further down.',
+      say: f?.delegate.release ? `Your team is arranging the release. ${move}` : 'Compare what is certain today with what could come later. Anything past the line is profit. No answer here is a trick.',
     },
     { id: 'date', title: 'Set the date and the campaign', tab: 'release', done: at >= 7 || (!!f?.digitalOnly), to: go('release'), at: plan, say: 'Look for a week that suits the film with nothing like it nearby.' },
     { id: 'open', title: 'Opening day', done: out, to: go('release'), at: next, say: `Time stops when the first weekend is in. ${move}` },

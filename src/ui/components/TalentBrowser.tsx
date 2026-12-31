@@ -30,7 +30,7 @@ export function TalentBrowser({ kind, job, onPick }: { kind: TalentKind; job: Jo
   const [a, b] = SKILLS[kind];
   const active = (Object.keys(NO_FILTERS) as (keyof Filters)[]).filter((k) => k !== 'q' && f[k] !== NO_FILTERS[k] && !(job && (k === 'genre' && f.prof === 0))).length;
   const sorts: { id: SortId; label: string }[] = [
-    ...(job ? [{ id: 'suggested' as const, label: 'Suggested' }, { id: 'fit' as const, label: 'Role fit' }, { id: 'willing' as const, label: 'Willingness' }] : []),
+    ...(job ? [{ id: 'suggested' as const, label: 'Suggested' }, { id: 'fit' as const, label: 'Fit' }, { id: 'willing' as const, label: 'Willingness' }] : []),
     { id: 'fame', label: 'Fame' }, { id: 'skill', label: a }, { id: 'second', label: b }, { id: 'prof', label: f.genre ? `${GENRE_DEFS[f.genre].label} ability` : 'Best genre ability' }, { id: 'rep', label: 'Reputation' }, { id: 'followers', label: 'Followers' }, { id: 'ask', label: 'Lowest fee' }, { id: 'free', label: 'Available soonest' }, { id: 'rel', label: 'Relationship' }, { id: 'age', label: 'Youngest' }, { id: 'name', label: 'Name' },
   ];
   return (
@@ -67,7 +67,7 @@ export function TalentBrowser({ kind, job, onPick }: { kind: TalentKind; job: Jo
             <div className="fields wide">
               <Slider label="Youngest" value={f.ageMin} min={16} max={90} onChange={(x) => setF({ ageMin: x, ageMax: Math.max(x, f.ageMax) })} show={String} />
               <Slider label="Oldest" value={f.ageMax} min={16} max={90} onChange={(x) => setF({ ageMax: x, ageMin: Math.min(x, f.ageMin) })} show={String} />
-              {job && <Slider label="Role fit at least" value={f.fit} min={0} max={95} step={5} onChange={(fit) => setF({ fit })} show={String} />}
+              {job && <Slider label="Fit at least" value={f.fit} min={0} max={95} step={5} onChange={(fit) => setF({ fit })} show={String} />}
               <Slider label={`${a} at least`} value={f.skill} min={0} max={95} step={5} onChange={(skill) => setF({ skill })} show={String} />
               <Slider label={`${b} at least`} value={f.second} min={0} max={95} step={5} onChange={(second) => setF({ second })} show={String} />
               <Slider label="Reputation at least" value={f.rep} min={0} max={95} step={5} onChange={(rep) => setF({ rep })} show={String} />

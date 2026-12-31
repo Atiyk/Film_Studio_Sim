@@ -1,4 +1,5 @@
-import { HURT, MANNER, QUARREL } from '../config/voices';
+import { HURT, MANNER, QUARREL, REFUSAL } from '../config/voices';
+import { usd } from '../usd';
 import { TRAITS } from '../config/story';
 import { relValue } from '../core';
 import { genreIndex, GENRE_DEFS } from '../config/genres';
@@ -45,4 +46,11 @@ export function voices(s: GameState, d: Decision): Voice[] {
     { t: a, job: jobOf(f, a), line: say(a, lines[0][n % lines[0].length]!, b), about: about(s, f, a), side: 'backA' },
     { t: b, job: jobOf(f, b), line: say(b, lines[1][n % lines[1].length]!, a), about: about(s, f, b), side: 'backB' },
   ];
+}
+/** Why an offer was turned down, from who they are and how they see the studio. The same talks always get the same answer. */
+export function refusal(s: GameState, t: Talent, attempt: number, ask: number): string {
+  const v = relValue(s, t.id, s.playerId);
+  const own = t.traits[attempt % Math.max(1, t.traits.length)];
+  const key = v <= -20 ? 'cold' : v >= 35 && attempt === 1 ? 'warm' : (own ?? 'plain');
+  return REFUSAL[key][(t.id + attempt) % 2]!.replaceAll('{fee}', usd(ask));
 }

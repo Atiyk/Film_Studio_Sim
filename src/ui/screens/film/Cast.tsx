@@ -12,7 +12,7 @@ import { dateShort, usd } from '../../format';
 import { TalentLink } from '../../lib';
 import { href } from '../../router';
 import { act, toast, useGame } from '../../store';
-import { type Job, ensemble, planFor, KIND_NAME, type Lens, lensesFor, type Row, through } from '../../talentTools';
+import { type Job, ensemble, fitParts, planFor, KIND_NAME, type Lens, lensesFor, type Row, through } from '../../talentTools';
 import { roleLine } from './Script';
 
 /** Shortlist first, everyone second. Picking a person opens the talks. */
@@ -24,7 +24,7 @@ export function Hire({ job, onClose }: { job: Job; onClose: () => void }) {
   const title = job.role ? `Cast ${job.role.name}` : `Hire a ${KIND_NAME[job.kind][0].toLowerCase()}`;
   return (
     <>
-      <Sheet title={title} wide onClose={onClose}>
+      <Sheet title={title} wide hidden={who !== null} onClose={onClose}>
         <div className="stack s20">
           {job.role && <p className="dim">{roleLine(job.role)}.</p>}
           {job.role && <Heritage f={job.film} c={job.role} />}
@@ -36,7 +36,7 @@ export function Hire({ job, onClose }: { job: Job; onClose: () => void }) {
                 {best.map(({ row, why }) => (
                   <button key={row.t.id} type="button" className="item" onClick={() => setWho(row.t)}>
                     <Portrait s={s} t={row.t} size={48} />
-                    <span className="grow"><span className="strong clip" style={{ display: 'block' }}>{row.t.name}</span><span className="small dim">{(job.role && returning(s, job.film, job.role, row.t)) ?? why}</span><Fits row={row} job={job} /></span>
+                    <span className="grow"><span className="strong clip" style={{ display: 'block' }}>{row.t.name}</span><span className="small dim">{(job.role && returning(s, job.film, job.role, row.t)) ?? why}</span><Why row={row} job={job} /><Fits row={row} job={job} /></span>
                     <span style={{ textAlign: 'right' }} className="num"><span className="strong" style={{ display: 'block' }}>Fit {Math.round(row.fit!)}</span><span className="small dim">{usd(row.ask)}</span></span>
                   </button>
                 ))}
@@ -50,7 +50,7 @@ export function Hire({ job, onClose }: { job: Job; onClose: () => void }) {
           </div>
         </div>
       </Sheet>
-      {who && <Negotiate t={who} job={job} onClose={() => setWho(null)} onSigned={() => { toast(job.kind === 'writer' ? `${who.name} starts writing.` : `${who.name} is on board.`, 'good'); setWho(null); onClose(); }} />}
+      {who && <Negotiate back t={who} job={job} onClose={() => setWho(null)} onSigned={() => { toast(job.kind === 'writer' ? `${who.name} starts writing.` : `${who.name} is on board.`, 'good'); setWho(null); onClose(); }} />}
     </>
   );
 }
@@ -65,6 +65,12 @@ function Heritage({ f, c }: { f: Film; c: Character }) {
       {x.faces.length > 0 ? <ul className="stack s4 small">{x.faces.map((p) => <li key={p.who.id}><TalentLink t={p.who} /> <span className="dim">{p.films === 0 ? 'in the part before records began' : p.films === 1 ? 'one film' : `${p.films} films`}{p.who.retired !== null && ', retired'}{x.known?.id === p.who.id && x.faces.length > 1 && ', the one audiences think of'}</span></li>)}</ul> : <p className="small dim">Nobody has played this part on screen.</p>}
     </div>
   );
+}
+/** What lifts them for this job and what holds them back. */
+export function Why({ row, job }: { row: Row; job: Job }) {
+  const { s } = useGame();
+  const list = fitParts(s, row.t, job);
+  return list.length ? <span className="why small">{list.map((x) => <span key={x.text} className={x.good ? 'good' : 'warn'}><Icon name={x.good ? 'up' : 'down'} size={13} />{x.text}</span>)}</span> : null;
 }
 /** Says plainly whether a suggestion fits the plan, the dates and their wishes. A good name is not the same as an affordable one. */
 function Fits({ row, job }: { row: Row; job: Job }) {
@@ -98,7 +104,7 @@ export function CastTab({ f }: { f: Film }) {
       </div>
       {t ? (
         <div className="row s4"><span className="num">{usd(fee)}</span>{open && <button type="button" className="iconbtn" aria-label={`Let ${t.name} go`} onClick={() => setDrop({ id, t, fee })}><Icon name="close" size={18} /></button>}</div>
-      ) : open ? <Button small kind={minor ? '' : 'primary'} tour={id === null ? 'director' : minor ? undefined : 'role'} onClick={onCast}>{id === null ? 'Hire' : 'Cast'}</Button> : null}
+      ) : open ? <Button small tour={id === null ? 'director' : minor ? undefined : 'role'} onClick={onCast}>{id === null ? 'Hire' : 'Cast'}</Button> : null}
     </div>
   );
   return (

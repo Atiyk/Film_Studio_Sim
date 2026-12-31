@@ -19,7 +19,7 @@ import { copy, must } from '../tests/helpers';
 
 const [mode = 'casting', count = '200', slope] = process.argv.slice(2);
 // What fees would do if ability counted for more in them. The game itself is untouched.
-if (slope) (BAL.salary as { skillSlope: number }).skillSlope = Number(slope);
+if (slope) Object.assign(BAL.salary.skillSlope, { actor: Number(slope), director: Number(slope) });
 const n = Number(count);
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
 const sd = (a: number[]) => { const m = mean(a); return Math.sqrt(mean(a.map((x) => (x - m) ** 2))); };

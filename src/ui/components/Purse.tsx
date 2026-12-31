@@ -3,8 +3,9 @@ import type { GameState } from '../../engine/types';
 import { exact, usd } from '../format';
 
 /** How much of the cash is still open to spend, in a few words. Every place that shows cash says this too. */
-export function freeText(s: GameState): string {
+export function freeText(s: GameState, brief = false): string {
   const p = purse(s);
+  if (brief) return p.free >= 0 ? `${usd(p.free)} free` : `${usd(-p.free)} short`;
   if (p.committed < 1000) return 'Nothing committed';
   return p.free >= 0 ? `${usd(p.free)} free, ${usd(p.committed)} committed` : `${usd(p.committed)} committed, ${usd(-p.free)} more than you have`;
 }

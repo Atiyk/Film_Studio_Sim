@@ -3,13 +3,13 @@ import { screeningCost } from '../../../engine/systems/screening';
 import { bookTest, greenlight, greenlightCost, greenlightProblems, investorCash, investorTerms, MAX_BUDGET, overBudget, raiseBudget, setBudget, setBudgetTotal, setInvestors, setShootDate } from '../../../engine/commands';
 import { activeFilms, filmCost, player, spendable, sum } from '../../../engine/core';
 import { budgetNote } from '../../../engine/insight/script';
-import { BUDGET_KEYS, BUDGET_LABEL, type BudgetKey, type BudgetPreset, budgetTotal, exposure, fullBudget, MIN_BUDGET, PRESETS, usualBudget } from '../../../engine/systems/budget';
+import { allocate, BUDGET_KEYS, BUDGET_LABEL, type BudgetKey, type BudgetPreset, budgetTotal, exposure, fullBudget, MIN_BUDGET, PRESETS, usualBudget } from '../../../engine/systems/budget';
 import { isFree, shootPeople, shootWindow, talentCommitments } from '../../../engine/systems/casting';
 import { productionNeeds } from '../../../engine/systems/filmmath';
 import { budgetPreview } from '../../../engine/systems/production';
 import type { Film } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
-import { Button, Confirm, cx, KV, Meter, MoneyInput, Note, Section, Slider } from '../../components/ui';
+import { Button, Confirm, cx, Fold, KV, Meter, MoneyInput, Note, Section, Slider } from '../../components/ui';
 import { dateShort, exact, pct, usd, weeks } from '../../format';
 import { act, useGame } from '../../store';
 import { Moments } from './Campaign';
@@ -28,6 +28,7 @@ function Plan({ f }: { f: Film }) {
   const b = fullBudget(f);
   const total = budgetTotal(f);
   const problems = greenlightProblems(s, f);
+  const style = (Object.keys(PRESETS) as BudgetPreset[]).find((k) => { const x = allocate(total, f, k); return BUDGET_KEYS.every((y) => Math.abs(x[y] - b[y]) <= Math.max(2, total * 0.002)); });
   const terms = investorTerms(s, f);
   const frac = f.equityFraction ?? 0;
   const cost = greenlightCost(f);
@@ -54,13 +55,19 @@ function Plan({ f }: { f: Film }) {
         <Section title="Budget">
           <div className="panel pad stack">
             <MoneyInput label="Approved budget" value={total} min={MIN_BUDGET} max={MAX_BUDGET} onChange={(x) => act((g) => setBudgetTotal(g, f.id, x))} hint={`Type an exact figure. Films like this usually cost about ${usd(usualBudget(s, f))}. Marketing is separate.`} />
-            <div className="stack s8">
-              <span className="flabel">Divide it</span>
-              <div className="chips">{(Object.keys(PRESETS) as BudgetPreset[]).map((k) => <button key={k} type="button" className="chip" title={PRESETS[k].note} onClick={() => act((g) => setBudgetTotal(g, f.id, total, k), `${PRESETS[k].label}: ${PRESETS[k].note}`)}>{PRESETS[k].label}</button>)}</div>
+            <div className="stack s8" role="group" aria-label="How to spend it">
+              <span className="flabel">How to spend it</span>
+              <div className="styles">{(Object.keys(PRESETS) as BudgetPreset[]).map((k) => {
+                const x = allocate(total, f, k);
+                return <button key={k} type="button" className="pick" aria-pressed={k === style} onClick={() => act((g) => setBudgetTotal(g, f.id, total, k))}><span className="strong">{PRESETS[k].label}</span><span className="small dim">{PRESETS[k].note}</span><span className="small num">{usd(x.director + x.cast)} for people, {usd(x.physical + x.post)} on the screen, {usd(x.contingency)} in reserve</span></button>;
+              })}</div>
+              {!style && <p className="small dim">You have divided this one yourself.</p>}
             </div>
-            <div className="partgrid">
-              {BUDGET_KEYS.map((k) => <MoneyInput key={k} label={BUDGET_LABEL[k]} value={b[k]} onChange={(x) => act((g) => setBudget(g, f.id, { ...fullBudget(f), [k]: x }))} hint={hints[k]} />)}
-            </div>
+            <Fold title="Adjust the amounts" note={`${usd(b.director + b.cast)} for people, ${usd(b.physical + b.post)} on the screen, ${usd(b.contingency)} in reserve`}>
+              <div className="partgrid">
+                {BUDGET_KEYS.map((k) => <MoneyInput key={k} label={BUDGET_LABEL[k]} value={b[k]} onChange={(x) => act((g) => setBudget(g, f.id, { ...fullBudget(f), [k]: x }))} hint={hints[k]} />)}
+              </div>
+            </Fold>
             <Notes list={[budgetNote(f, total)]} after={<p className="small dim">Changing a part changes the approved total. Whatever is left in the contingency stays with you. Once cameras are ready, only you can approve more.</p>} />
           </div>
         </Section>
@@ -92,7 +99,7 @@ function Plan({ f }: { f: Film }) {
             <KV items={[['To commit at greenlight', usd(cost), 'total'], frac > 0 && ['Investors', `-${usd(theirs)}`], frac > 0 && ['From you', usd(cost - theirs), 'total'], ['You can reach', <span key="r" className={cx(cost - theirs > room && 'bad')}>{usd(room)}</span>]]} />
             {over > 0 && <Button small tour="raise" onClick={() => act((g) => setBudget(g, f.id, { ...fullBudget(f), director: Math.max(f.people.director, f.directorFee), cast: Math.max(f.people.cast, talentCommitments(f) - f.directorFee), development: Math.max(f.people.development, f.costs.development) }), 'The approved budget now covers everyone who has signed.')}>Raise the budget to cover it</Button>}
             {f.stage === 'packaging' && problems.length > 0 && <ul className="stack s4">{problems.map((x) => <li key={x} className="row s6 top"><span className="warn" style={{ paddingTop: 2 }}><Icon name="alert" size={16} /></span>{x}</li>)}</ul>}
-            {f.stage === 'packaging' ? <Button kind="primary" full disabled={problems.length > 0} why={problems[0]} tour="greenlight" onClick={() => setSure(true)}>Greenlight</Button> : <p className="small dim">You can greenlight once there is a script, a director and a cast.</p>}
+            {f.stage === 'packaging' ? <Button full disabled={problems.length > 0} why={problems[0]} tour="greenlight" onClick={() => setSure(true)}>Greenlight</Button> : <p className="small dim">You can greenlight once there is a script, a director and a cast.</p>}
           </div>
         </Section>
       </div>
