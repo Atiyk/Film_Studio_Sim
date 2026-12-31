@@ -1,15 +1,23 @@
 import type { Genre } from '../config/genres';
-import { type Idea, type Place, STORIES } from '../config/stories';
-import type { Archetype } from '../config/story';
+import { IDEA_MOOD, type Idea, type Place, STORIES } from '../config/stories';
+import type { Archetype, Tone } from '../config/story';
 import type { Rng } from '../rng';
 import type { Character } from '../types';
 
 /** Which idea and place a story was built from. Titles and premises that share a seed belong together. */
 export interface Seed { idea: number; place: number }
-export const rollSeed = (rng: Rng, theme: string, not?: Seed | null): Seed => {
-  const kit = STORIES[theme]!;
+/** The kind of idea a film cannot use. Genre settles it first, and tone settles it for the genres that go either way. */
+const clash = (genre: Genre, tone?: Tone): 'L' | 'G' | null => {
+  if (genre === 'comedy' || genre === 'musical') return 'G';
+  if (genre === 'horror' || genre === 'thriller') return 'L';
+  return tone === 'dark' || tone === 'suspenseful' ? 'L' : tone === 'feelgood' ? 'G' : null;
+};
+export const rollSeed = (rng: Rng, about: { genre: Genre; theme: string; tone?: Tone }, not?: Seed | null): Seed => {
+  const kit = STORIES[about.theme]!;
+  const no = clash(about.genre, about.tone);
   const free = kit.ideas.map((_, i) => i).filter((i) => i !== not?.idea);
-  return { idea: rng.pick(free), place: rng.int(0, kit.places.length - 1) };
+  const fits = free.filter((i) => no === null || IDEA_MOOD[about.theme]?.[i] !== no);
+  return { idea: rng.pick(fits.length ? fits : free), place: rng.int(0, kit.places.length - 1) };
 };
 export const ideaOf = (theme: string, seed: Seed): { idea: Idea; place: Place } => {
   const kit = STORIES[theme]!;

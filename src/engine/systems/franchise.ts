@@ -304,7 +304,7 @@ export function franchiseConcept(s: GameState, rng: Rng, fr: Franchise, mode: Fr
     ...base.relations.filter((r) => ids.has(r.a) && ids.has(r.b)),
   ];
   const lead = characters.find((c) => c.importance === 'lead' && c.originId === null && mode === 'generation') ?? characters.find((c) => c.importance === 'lead')!;
-  const seed = rollSeed(rng, base.theme);
+  const seed = rollSeed(rng, base);
   for (const c of characters) if (c !== lead && !relations.some((r) => r.a === c.id || r.b === c.id)) relations.push({ a: lead.id, b: c.id, type: c.archetype === 'antagonist' ? 'enmity' : c.archetype === 'rival' ? 'rivalry' : 'alliance' });
   return {
     ...base,

@@ -154,12 +154,12 @@ export function pickStructure(rng: Rng, genre: Genre, theme: string): string {
   );
 }
 
-type Told = Pick<Concept, 'title' | 'synopsis' | 'genre' | 'theme' | 'structure' | 'characters' | 'idea' | 'own'> & { mode?: FranchiseMode | null };
+type Told = Pick<Concept, 'title' | 'synopsis' | 'genre' | 'theme' | 'structure' | 'characters' | 'idea' | 'own'> & { mode?: FranchiseMode | null; tone?: Tone };
 type Story = Pick<Concept, 'title' | 'synopsis' | 'idea'>;
 const mine = (c: Pick<Concept, 'own'>, key: string) => c.own.includes(key);
 /** A different idea for the same people. Whatever the player wrote stays; a generated title changes with its premise. */
 export function restory(rng: Rng, c: Told, used: Record<string, 1>, force = false): Story {
-  const idea = rollSeed(rng, c.theme, c.idea);
+  const idea = rollSeed(rng, c, c.idea);
   const keep = mine(c, 'title') || !!c.mode;
   const title = keep ? c.title : movieTitle(rng, { genre: c.genre, theme: c.theme, seed: idea, lead: leadOf(c.characters)?.name, partner: partnerOf(c.characters) }, used);
   const told = !force && mine(c, 'synopsis');
@@ -202,7 +202,7 @@ export function generateConcept(state: GameState, rng: Rng, prefs: ConceptPrefs 
   const runtime = prefs.runtime ?? Math.round(clamp(rng.normal(format === 'animation' ? 95 : genre === 'horror' || genre === 'comedy' ? 98 : genre === 'documentary' ? 92 : 112, 9) + (scope === 'epic' ? 18 : 0), 75, 190));
   const rating = prefs.rating ?? rollRating(rng, genre, theme, tone, format);
   const { characters, relations } = prefs.cast ?? castFromStructure(state, rng, structure, theme);
-  const idea = prefs.title !== undefined && prefs.synopsis !== undefined ? null : (prefs.idea ?? rollSeed(rng, theme));
+  const idea = prefs.title !== undefined && prefs.synopsis !== undefined ? null : (prefs.idea ?? rollSeed(rng, { genre, theme, tone }));
   if (!prefs.cast && (tone === 'dark' || genre === 'horror' || theme === 'war')) {
     const doomed = characters.slice(1).filter((c) => c.importance !== 'lead' || ARCHETYPES[c.archetype].tension === 1);
     if (doomed.length && rng.chance(0.6)) rng.pick(doomed).fate = 'dies';
