@@ -178,9 +178,9 @@ function Later({ f, own }: { f: Film; own: number[] }) {
     </div>
   );
 }
-const TONE_OF = { recommended: 'good', favorable: 'good', mixed: 'warn', difficult: 'bad' } as const;
+export const TONE_OF = { recommended: 'good', favorable: 'good', mixed: 'warn', difficult: 'bad' } as const;
 /** The word, the mark and the color say the same thing, so none of them has to be seen to read the calendar. */
-const MARK_OF = { recommended: 'star', favorable: 'check', mixed: 'minus', difficult: 'alert' } as const;
+export const MARK_OF = { recommended: 'star', favorable: 'check', mixed: 'minus', difficult: 'alert' } as const;
 /** Weeks ahead for this film: who else is there, how busy theatres are, and what the marketing team makes of it. */
 function DatePicker({ f, onClose }: { f: Film; onClose: () => void }) {
   const { s, v } = useGame();
@@ -217,7 +217,8 @@ function DatePicker({ f, onClose }: { f: Film; onClose: () => void }) {
     </Sheet>
   );
 }
-function WeekDetail({ f, advice, onPick }: { f: Film; advice: DateAdvice; onPick: () => void }) {
+/** `brief` leaves out what the page around it has already said. */
+export function WeekDetail({ f, advice, onPick, brief }: { f: Film; advice: DateAdvice; onPick: () => void; brief?: boolean }) {
   const { s } = useGame();
   const week = advice.week;
   const x = lookAt(s, f, week);
@@ -227,17 +228,17 @@ function WeekDetail({ f, advice, onPick }: { f: Film; advice: DateAdvice; onPick
   const lost = moved.filter((b) => b.open < b.had);
   return (
     <div className="pad stack s12" style={{ paddingTop: 2 }}>
-      <ul className="stack s4">{advice.reasons.map((r) => <li key={r.text} className="row s6"><span className={r.good ? 'good' : 'warn'}><Icon name={r.good ? 'check' : 'alert'} size={16} /></span>{r.text}</li>)}</ul>
+      {!brief && <ul className="stack s4">{advice.reasons.map((r) => <li key={r.text} className="row s6"><span className={r.good ? 'good' : 'warn'}><Icon name={r.good ? 'check' : 'alert'} size={16} /></span>{r.text}</li>)}</ul>}
       <KV items={[
         ['Theatre attendance', x.season > 1.12 ? 'Busy' : x.season < 0.92 ? 'Quiet' : 'Average'],
         ['Season', x.suits ? `${x.suits} suits this film` : 'No special season for this film'],
         ['North American screens still free', num(x.screens)],
       ]} />
-      {x.rivals.length > 0 && <div className="stack s4"><h3>Opening around then</h3>{[...x.rivals].filter((r) => r.film.stage !== 'released').sort((a, b) => b.overlap - a.overlap).slice(0, 5).map((r) => <div key={r.film.id} className="row between base"><span className="grow">{r.film.title} {r.film.studioId === s.playerId && <span className="small warn">your own film, </span>}<span className="small dim">{genreName(r.film).toLowerCase()}{isTentpole(s, r.film) && ', tentpole'}, {hype(s.films[r.film.id]!)}</span></span><span className="small dim">{dateShort(s, r.film.release!.week)}, {crowdWord(r.overlap)}</span></div>)}</div>}
+      {x.rivals.length > 0 && <div className="stack s4"><h3>Opening around then</h3>{[...x.rivals].filter((r) => r.film.stage !== 'released').sort((a, b) => b.overlap - a.overlap).slice(0, 5).map((r) => <div key={r.film.id} className="row between base wrap"><span className="grow">{r.film.title} {r.film.studioId === s.playerId && <span className="small warn">your own film, </span>}<span className="small dim">{genreName(r.film).toLowerCase()}{isTentpole(s, r.film) && ', tentpole'}, {hype(s.films[r.film.id]!)}</span></span><span className="small dim">{dateShort(s, r.film.release!.week)}, {crowdWord(r.overlap)}</span></div>)}</div>}
       {x.holdovers.length > 0 && <div className="stack s4"><h3>Still playing strongly</h3>{x.holdovers.slice(0, 3).map((h) => <div key={h.film.id} className="row between base"><span>{h.film.title}</span><span className="small dim">{crowdWord(h.overlap)}</span></div>)}</div>}
       {cost > 0 && <Note tone="warn">Moving costs {usd(cost)} and annoys your partners.</Note>}
       {moved.length > 0 && <Note tone={lost.length ? 'warn' : 'good'}>{lost.length ? `Theatres cannot move every booking. ${lost.map((b) => `${REGIONS[b.region]!.name} drops from ${num(b.had)} to ${num(b.open)} screens`).join(', ')}.` : 'Every theatre booking moves with you in full.'}</Note>}
-      <div><Button kind="primary" tour="pick-week" onClick={onPick}>{now ? 'Keep this date' : `Open ${dateShort(s, week)}`}</Button></div>
+      {!(brief && now) && <div><Button kind={brief ? '' : 'primary'} {...(brief ? {} : { tour: 'pick-week' })} onClick={onPick}>{now ? 'Keep this date' : `Open ${dateShort(s, week)}`}</Button></div>}
     </div>
   );
 }

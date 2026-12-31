@@ -5,9 +5,7 @@ import { Attached } from '../components/Attached';
 import { KIND_LABEL, optionPrice } from '../../engine/systems/properties';
 import { synopsisText } from '../../engine/gen/synopsis';
 import { SCOPE_DEFS, TONE_DEFS } from '../../engine/config/story';
-import { fridayLabel } from '../../engine/config/calendar';
-import { capacity, inProduction } from '../../engine/systems/departments';
-import type { Film, GameState, Property, PropertyOffer, RoadmapItem } from '../../engine/types';
+import type { Film, GameState, Property, PropertyOffer } from '../../engine/types';
 import { liveProposals } from '../../engine/systems/proposals';
 import { Icon } from '../components/Icon';
 import { Poster } from '../components/Poster';
@@ -15,10 +13,11 @@ import { Proposals } from '../components/Proposals';
 import { HandOver, SlateList, slateRows, Stretched } from '../components/Slate';
 import { Button, Confirm, Empty, LinkButton, Meter, MoneyInput, Note, Section, Sheet, SubTabs } from '../components/ui';
 import { dateShort, usd } from '../format';
-import { genreName, myCatalogue, myFilms, nextStep, themeName } from '../lib';
+import { genreName, myCatalogue, myFilms, themeName } from '../lib';
 import { go, href, swap } from '../router';
 import { act, useGame } from '../store';
 import { Acquisitions } from './projects/Acquisitions';
+import { Schedule } from './projects/Wall';
 
 const GREENLIT: Film['stage'][] = ['preproduction', 'shooting', 'post', 'finished', 'scheduled', 'released'];
 export function Projects({ tab }: { tab: string }) {
@@ -40,7 +39,7 @@ export function Projects({ tab }: { tab: string }) {
       {t === 'active' && <Active films={active} early={early.length + parked} />}
       {t === 'development' && <Development films={early} />}
       {t === 'incoming' && <Incoming offers={offers} />}
-      {t === 'schedule' && <Schedule films={films} />}
+      {t === 'schedule' && <Schedule plans={seriesPlans(s)} />}
       {t === 'releases' && <Releases />}
     </>
   );
@@ -69,18 +68,6 @@ function Development({ films }: { films: Film[] }) {
   );
 }
 const seriesPlans = (s: GameState) => s.roadmap.filter((i) => i.status === 'planned' && s.franchises[i.franchiseId]?.ownerId === s.playerId).sort((a, b) => a.target - b.target);
-function Schedule({ films }: { films: Film[] }) {
-  const { s } = useGame();
-  const plans = seriesPlans(s);
-  const [now, cap] = [inProduction(s), capacity(s)];
-  if (!films.length && !plans.length) return <div className="panel"><Empty title="Nothing to schedule">Once a film is under way its script, shoot, edit and run are laid out here.</Empty></div>;
-  return (
-    <div className="stack">
-      <Stripboard films={films} plans={plans} />
-      <p className="small dim">Solid strips are committed. Hatched ones are planned. {now > cap ? <span className="warn">{now} films in production, {now - cap} more than the studio can look after.</span> : `Room for ${cap - now} more in production at once.`}</p>
-    </div>
-  );
-}
 /** Everything between a finished film and a full theatre: bids to compare, dates to keep, runs to watch. */
 function Releases() {
   const { s } = useGame();
@@ -99,62 +86,6 @@ function Releases() {
       {running.length > 0 && <Section title="In theatres"><SlateList rows={slateRows(s, running)} tools={false} /></Section>}
       {!ready.length && !dated.length && !running.length && <div className="panel"><Empty title="No releases coming up">Distributors make offers once a film is finished and critics have seen it.</Empty></div>}
       <p className="small dim">Everyone's dates are on the <a className="link" href={href('industry', 'calendar')}>release calendar</a>.</p>
-    </div>
-  );
-}
-
-type Strip = { kind: 'write' | 'prep' | 'shoot' | 'edit' | 'sell' | 'run'; from: number; to: number; label: string; est?: boolean };
-function strips(s: GameState, f: Film): Strip[] {
-  const { start, preWeeks, shootWeeks, postWeeks } = f.plan;
-  const out: Strip[] = [];
-  const end = start + shootWeeks;
-  if (f.stage === 'writing') return [{ kind: 'write', from: s.week, to: s.week + Math.max(1, f.weeksLeft), label: f.revision ? 'Revision' : 'Script' }];
-  if (f.stage === 'concept') return [];
-  const est = f.stage === 'packaging';
-  if (est || f.stage === 'preproduction') out.push({ kind: 'prep', from: est ? start - preWeeks : Math.min(s.week, start - 1), to: start, label: 'Prep', est });
-  if (est || f.stage === 'preproduction' || f.stage === 'shooting') out.push({ kind: 'shoot', from: start, to: f.stage === 'shooting' ? s.week + Math.max(1, f.weeksLeft) : end, label: 'Shoot', est });
-  const cut = f.stage === 'shooting' ? s.week + f.weeksLeft : f.stage === 'post' ? s.week - Math.max(0, postWeeks - f.weeksLeft) : end;
-  if (est || ['preproduction', 'shooting', 'post'].includes(f.stage)) out.push({ kind: 'edit', from: cut, to: f.stage === 'post' ? s.week + Math.max(1, f.weeksLeft) : cut + postWeeks, label: 'Edit', est: est || f.stage !== 'post' });
-  if (f.release) {
-    const w = f.release.week;
-    if (f.stage !== 'released') out.push({ kind: 'sell', from: Math.min(s.week, w - 1), to: w, label: 'Campaign' });
-    const until = Math.max(w + 1, ...f.release.bookings.map((b) => (b.closed ? 0 : b.until)));
-    out.push({ kind: 'run', from: w, to: until, label: 'In theatres', est: f.stage !== 'released' });
-  }
-  return out;
-}
-/** The slate as a production board: one strip per stage, one row per film. */
-function Stripboard({ films, plans }: { films: Film[]; plans: RoadmapItem[] }) {
-  const { s } = useGame();
-  const rows = films.map((f) => ({ f, strips: strips(s, f) }));
-  const from = s.week - 4;
-  const to = Math.min(from + 104, Math.max(from + 36, ...rows.flatMap((r) => r.strips.map((x) => x.to + 2)), ...plans.filter((p) => p.target < s.week + 90).map((p) => p.target + 6)));
-  const span = to - from;
-  const x = (w: number) => `${(Math.max(0, Math.min(span, w - from)) / span) * 100}%`;
-  const months: { at: number; label: string }[] = [];
-  for (let w = from; w < to; w++) {
-    const m = fridayLabel(w).slice(0, 3);
-    if (!months.length || months[months.length - 1]!.label !== m) months.push({ at: w, label: m });
-  }
-  return (
-    <div className="panel board" tabIndex={0} role="region" aria-label="Production board">
-      <div className="board-in" style={{ minWidth: Math.max(340, span * 13) }}>
-        <div className="board-months" aria-hidden="true">{months.map((m, i) => <span key={m.at} style={{ width: `${(((months[i + 1]?.at ?? to) - m.at) / span) * 100}%` }}>{m.label}</span>)}</div>
-        {rows.map(({ f, strips: list }) => (
-          <a key={f.id} className="board-row" href={href('film', f.id)}>
-            <span className="name clip">{f.title}</span>
-            {list.length === 0 && <span className="small dim" style={{ position: 'absolute', left: 12, bottom: 5 }}>{nextStep(s, f).title}</span>}
-            {list.map((b) => b.to > from && b.from < to && <span key={b.kind} className={`strip ${b.kind}${b.est ? ' est' : ''}`} title={`${b.label}: ${dateShort(s, b.from)} to ${dateShort(s, b.to)}${b.est ? ' (planned)' : ''}`} style={{ left: x(b.from), width: `calc(${x(b.to)} - ${x(b.from)} - 2px)` }}>{b.label}</span>)}
-          </a>
-        ))}
-        {plans.map((p) => (
-          <a key={p.id} className="board-row" href={href('series', p.franchiseId)}>
-            <span className="name clip">{p.title}</span>
-            {p.target >= to ? <span className="small dim" style={{ position: 'absolute', left: 12, bottom: 5 }}>Aiming for {dateShort(s, p.target)}</span> : <span className="strip run est" title={`Aiming for ${dateShort(s, p.target)}`} style={{ left: x(p.target), width: `calc(${x(p.target + 5)} - ${x(p.target)} - 2px)` }}>Target</span>}
-          </a>
-        ))}
-        <div className="board-now" style={{ left: x(s.week) }} aria-hidden="true" />
-      </div>
     </div>
   );
 }
