@@ -6,7 +6,7 @@ import { BAL } from './config/balance';
 import { weekOfYear } from './config/calendar';
 import { GENRE_DEFS, NG } from './config/genres';
 import { INDIE_SEEDS, STUDIO_SEEDS } from './config/studios';
-import { activeFilms, book, calendarYear, creditLimit, news, newId, rngFor, spendable, sum, vec, yearName } from './core';
+import { activeFilms, book, calendarYear, creditLimit, filmProfit, filmsOf, isOut, news, newId, rngFor, spendable, sum, vec, yearName } from './core';
 import { autoBeats } from './systems/beats';
 import { campaignFrom, planBrief } from './systems/brief';
 import { stepLoans } from './systems/loans';
@@ -196,6 +196,13 @@ function runWeek(s: GameState): TickReport {
   }
   // Several milestones reached by one film in one week are one piece of news.
   for (const x of stepFeats(s)) stop({ kind: 'milestone', text: x.text, ...(x.filmId !== null ? { filmId: x.filmId } : {}) });
+  for (const f of paidOff(s)) {
+    // The first film ever to do it is announced as that.
+    if (s.feats?.some((x) => x.key === 'profit' && x.filmId === f.id && x.week === s.week)) continue;
+    const text = `${f.title} has paid for itself.`;
+    stop({ kind: 'milestone', text, filmId: f.id });
+    news(s, { kind: 'record', text, filmId: f.id, studioId: f.studioId, weight: 1 });
+  }
   for (const f of running) if (f.studioId === s.playerId && f.release!.weeks.length === 1) f.release!.opening = noteOpening(s, f, running);
   for (const o of s.distributionOffers) if ((o.status === 'open' || o.status === 'final') && o.expires < s.week) o.status = 'withdrawn';
   for (const o of s.exhibitionOffers) refreshOffer(s, o);
@@ -224,6 +231,12 @@ function runWeek(s: GameState): TickReport {
   return report;
 }
 
+/** The player's films that have more in than out for the first time. Each is written down once, whatever happens to its money later. */
+function paidOff(s: GameState): Film[] {
+  const list = filmsOf(s, s.playerId).filter((f) => f.paidOff === undefined && isOut(f) && filmProfit(f) > 0);
+  for (const f of list) f.paidOff = s.week;
+  return list;
+}
 function open(s: GameState, f: Film, stop: (x: Stop) => void): void {
   const rel = f.release!;
   if (!rel.bookings.length) {

@@ -601,6 +601,10 @@ export interface Film {
   test: TestScreening | null;
   /** A creative disagreement has already come up on this film. */
   clash: boolean;
+  /** The shoot has put a question to the player. */
+  asked?: true;
+  /** The week the player's film first had more in than out. */
+  paidOff?: number;
   moment: Moment | null;
   /** Which continuity of its series the film belongs to. 0 is the original. */
   generation: number;

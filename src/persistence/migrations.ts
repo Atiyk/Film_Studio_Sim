@@ -373,6 +373,17 @@ const STEPS: Record<number, (s: Raw) => void> = {
       st.signoff ??= false;
     }
   },
+  11: (s) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    for (const f of Object.values((s.films ?? {}) as Record<string, Any>)) {
+      if (f.studioId !== s.playerId) continue;
+      // A quarrel that has come up already is this shoot's question.
+      if (f.stage === 'shooting' && f.clash) f.asked = true;
+      // A film that paid for itself before anybody wrote down when is not news today.
+      const spent = Object.values((f.costs ?? {}) as Record<string, number>).reduce((a, b) => a + b, 0);
+      if (['released', 'library'].includes(f.stage) && (f.receipts ?? 0) + (f.equity?.amount ?? 0) - (f.investorPaid ?? 0) - (f.backendPaid ?? 0) - spent > 0) f.paidOff = f.release?.weeks?.at(-1)?.week ?? s.week;
+    }
+  },
 };
 
 export class SaveError extends Error {}
