@@ -1,5 +1,5 @@
 import { homeRightsValue } from '../commands';
-import { filmCost, filmProfit, libraryLeft, player, sum } from '../core';
+import { backendShare, filmCost, filmProfit, libraryLeft, player, sum } from '../core';
 import { entitlement } from '../systems/boxoffice';
 import { marketingLeft } from './finance';
 import { exposure } from '../systems/budget';
@@ -42,6 +42,11 @@ export interface BottomLine {
 /** Whether one film has made money, read from what was really paid and received. It says nothing about why, or about what to do next. */
 export function bottomLine(s: GameState, f: Film): BottomLine {
   const net = Math.round(filmProfit(f));
+  // One more payment, once investors and then anybody with a share of the profit have had theirs.
+  const after = (amount: number) => {
+    const x = net + Math.round(amount * (1 - f.equity.share));
+    return x - Math.max(0, Math.floor(backendShare(f) * Math.max(0, x + f.backendPaid)) - f.backendPaid);
+  };
   const price = homeRightsValue(s, f);
   // What is still between the distributor and a further payment, on the contract nearest to paying.
   const behind = f.stage === 'released' ? f.deals.map((d) => ({ who: s.distributors[d.distributorId]!.name, left: d.minimumGuarantee + d.marketing * d.recoupPct - d.receipts * (1 - d.feePct) })).filter((x) => x.left > 1000) : [];
@@ -51,7 +56,7 @@ export function bottomLine(s: GameState, f: Film): BottomLine {
     received: Math.round(f.receipts),
     owed: Math.round(sum(f.deals.map((d) => Math.max(0, entitlement(d) - d.paidToProducer)))),
     toCome: f.library && f.stage === 'library' ? Math.round(libraryLeft(f)) : null,
-    rights: price > 0 && f.studioId === s.playerId ? { price, net: net + Math.round(price * (1 - f.equity.share)) } : null,
+    rights: price > 0 && f.studioId === s.playerId ? { price, net: after(price) } : null,
     recouping: behind.sort((a, b) => a.left - b.left)[0] ?? null,
   };
 }

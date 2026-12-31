@@ -1,3 +1,4 @@
+import { usd } from '../usd';
 import { GENRE_DEFS, genreIndex } from '../config/genres';
 import { REGIONS } from '../config/regions';
 import { sum } from '../core';
@@ -41,8 +42,7 @@ export function comparables(s: GameState, distributorId: number, f: Film, most =
 export const leftAfter = (f: Film, o: DistributionOffer): number[] => uncovered(f).filter((r) => !o.terms.regions.includes(r));
 export const regionNames = (rs: number[]) => (rs.length === 6 ? 'Worldwide' : rs.length === 5 && !rs.includes(0) ? 'International' : rs.map((r) => REGIONS[r]!.name).join(', '));
 /** A guarantee the film can still add to, in one line. */
-const short = (x: number) => (x >= 1e6 ? `$${(Math.round(x / 1e5) / 10).toLocaleString('en-US')}M` : `$${Math.round(x / 1000)}K`);
-export const raiseText = (x: { gross: number; to: number }, from: number): string => `${short(x.to - from)} more, once it has taken ${short(x.gross)} at the box office there`;
+export const raiseText = (x: { gross: number; to: number }, from: number): string => `${usd(x.to - from)} more, once it has taken ${usd(x.gross)} at the box office there`;
 /** Offers sorted by the ground they cover, so that like is read beside like. Everything first, then home, then abroad. */
 export type Ground = 'world' | 'home' | 'abroad';
 export const GROUND: Record<Ground, { label: string; note: string }> = {

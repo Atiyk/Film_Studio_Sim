@@ -447,19 +447,24 @@ a.panel:hover { border-color: var(--line-strong); }
 @media (max-width: 560px) { .reads thead { display: none; } .reads tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line); } .reads tbody tr:first-child { border-top: 0; padding-top: 0; } .reads th, .reads td { border: 0; padding: 0; } .reads tbody th { grid-column: 1 / -1; } .reads td::before { content: attr(data-label); display: block; font-size: 13px; color: var(--ink-2); } }
 
 /* ---- tutorial ---- */
-.coach { position: fixed; z-index: 30; right: 12px; left: 12px; bottom: calc(136px + env(safe-area-inset-bottom)); display: grid; gap: 8px; padding: 13px 15px; border-radius: var(--r); background: var(--surface); border: 1.5px solid var(--accent); box-shadow: 0 10px 34px -10px rgb(0 0 0 / 38%); animation: rise 200ms var(--ease); }
-.coach h2 { font-size: 21px; } .coach p { font-size: 14.5px; line-height: 1.4; }
-.coach.small { left: auto; display: flex; align-items: center; gap: 8px; padding: 9px 13px; max-width: calc(100vw - 24px); font-size: inherit; }
-@media (max-width: 899px) { .coached { scroll-margin: 190px 0 150px; } }
+/* A strip with a row of its own under the week, so it never lies over what it points at. */
+.coach { position: sticky; z-index: 19; top: 0; display: grid; gap: 8px 16px; align-items: center; padding: calc(9px + env(safe-area-inset-top)) 16px 9px; background: var(--accent-soft); border-bottom: 2px solid var(--accent); }
+.coach h2 { font: 700 16px/1.25 var(--font); } .coach p { font-size: 14.5px; line-height: 1.38; max-width: 92ch; }
+.coach-do { display: flex; align-items: center; gap: 6px; justify-content: flex-end; } .coach-do .iconbtn { width: 34px; height: 34px; min-width: 34px; min-height: 34px; }
+.coach.small { display: flex; justify-content: space-between; padding-block: calc(5px + env(safe-area-inset-top)) 5px; } .coach.small h2 { font-size: 14px; }
 .coached { outline: 3px solid var(--accent) !important; outline-offset: 4px; border-radius: var(--r); }
-.coach[data-side=top] { bottom: auto; top: calc(10px + env(safe-area-inset-top)); }
-body:has(.sheet) .coach:not(.inside) { display: none; }
+body:has(.sheet) .coach:not(.inside) { visibility: hidden; }
 .sheet:has(> .coach) { grid-template-rows: auto minmax(0, 1fr) auto auto; }
-.sheet > .coach { position: static; grid-row: 3; width: auto; gap: 4px; padding: 9px 18px; border-radius: var(--r); border: 0; border-top: 2px solid var(--accent); background: var(--accent-soft); box-shadow: none; animation: none; }
-.sheet > .coach h2 { font-size: 15px; } .sheet > .coach p { font-size: 14px; }
+.sheet > .coach { position: static; grid-row: 3; padding: 9px 18px; border-bottom: 0; border-top: 2px solid var(--accent); }
 .sheet:has(> .coach) > footer { grid-row: 4; }
-.shell:has(.coach) .main { padding-bottom: calc(320px + env(safe-area-inset-bottom)); }
-
+@media (min-width: 760px) { .coach { grid-template-columns: minmax(0, 1fr) auto; } }
+@media (min-width: 960px) { .coach { top: 63px; padding: 10px max(34px, calc((100vw - 1172px) / 2)); } }
+/* ---- the bottom line ---- */
+.bottomline { display: grid; gap: 7px; padding: 13px 0 15px; border-top: 2px solid var(--rule); border-bottom: 1px solid var(--line-strong); }
+.bottomline > :first-child { font: 700 30px/1.05 var(--head); letter-spacing: 0; } .bottomline.up > :first-child { color: var(--good); } .bottomline.down > :first-child { color: var(--warn); }
+.bottomline .fill { height: 9px; background: var(--line); border-radius: var(--r); overflow: hidden; } .bottomline .fill i { display: block; height: 100%; background: var(--warn); } .bottomline.up .fill i { background: var(--good); }
+.bottomline p { font-size: 16px; line-height: 1.42; max-width: 64ch; } .bottomline p.small { font-size: 14px; }
+.big-fact { font-size: 18px; line-height: 1.4; }
 /* ---- the week, the pipeline, the workspace ---- */
 .recap { display: grid; gap: 6px; min-width: 0; } .recap .link { text-decoration: underline; text-decoration-thickness: 1px; }
 .recap-gross { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; } .recap-gross b { font: 700 64px/0.9 var(--head); letter-spacing: -0.01em; }
@@ -495,8 +500,6 @@ body:has(.sheet) .coach:not(.inside) { display: none; }
   .opening-top { grid-template-columns: 148px minmax(0, 1fr); gap: 26px; } .opening h1 { font-size: 44px; } .opening-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } .opening-word { grid-template-columns: 240px minmax(0, 1fr); gap: 28px; align-items: center; }
 }
 @media (min-width: 960px) {
-  .coach { left: auto; right: 24px; bottom: 24px; width: 360px; } .coach.small { width: auto; }
-  .shell:has(.coach) .main { padding-bottom: 260px; }
 }
 
 /* ---- title page ---- */
@@ -515,10 +518,6 @@ body:has(.sheet) .coach:not(.inside) { display: none; }
 :root[data-theme='dark'] .halftone { opacity: 0.42; }
 @media (min-width: 640px) { .title-go { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } .title-go > :only-child { max-width: 380px; grid-column: 1; } .title-page { padding-inline: 40px; } }
 @media (max-height: 640px) and (min-width: 640px) { .title-word { font-size: clamp(64px, 22vh, 150px); } }
-/* The coach sits where messages appear, so messages move out of its way and the page can scroll clear of it. */
-body:has(.coach:not(.small)) .toasts { inset: calc(14px + env(safe-area-inset-top)) 12px auto; justify-items: center; }
-body:has(.coach[data-side=top]) .toasts { inset: auto 12px calc(136px + env(safe-area-inset-bottom)); }
-body:has(.coach:not(.small)) main { padding-bottom: 330px; }
 
 /* ---- the slate ---- */
 .slate { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 14px; padding: 12px 16px; align-items: center; }

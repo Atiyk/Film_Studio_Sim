@@ -1,3 +1,4 @@
+import { usd } from '../usd';
 import { yearIndex } from '../config/calendar';
 import type { Genre } from '../config/genres';
 import { bumpRel, calendarYear, news, rngFor, sum } from '../core';
@@ -144,7 +145,6 @@ function offerPush(s: GameState, rec: AwardRecord, show: 'meridian' | 'laurel'):
   const D = SHOWS[show];
   const mine = new Map<number, number>();
   for (const c of rec.categories) for (const n of c.nominees) if (s.films[n.filmId]!.studioId === s.playerId) mine.set(n.filmId, (mine.get(n.filmId) ?? 0) + 1);
-  const usd = (x: number) => (x >= 1e6 ? `$${(x / 1e6).toFixed(1).replace('.0', '')}M` : `$${x / 1000}K`);
   const wait = show === 'meridian' ? 1 : D.ceremony - D.nominations;
   for (const [id, count] of mine) {
     const f = s.films[id]!;

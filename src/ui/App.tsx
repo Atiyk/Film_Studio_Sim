@@ -6,8 +6,9 @@ import { Openings } from './components/Opening';
 import { SearchSheet } from './components/Search';
 import { Inbox, unread } from './components/Inbox';
 import { Tour } from './components/Tour';
+import { balance, freeText } from './components/Purse';
 import { Button, cx, Section, Select, Sheet } from './components/ui';
-import { date, dateShort, STAGE_LABEL, usd, weekNo } from './format';
+import { date, dateShort, STAGE_LABEL, weekNo } from './format';
 import { Mark, myFilms, nextStep, waitingFilms } from './lib';
 import { href, useRoute } from './router';
 import { DecisionsSheet, ReportSheet, worthReporting } from './screens/Report';
@@ -80,7 +81,7 @@ function Game() {
         <div className="folio"><b>{date(s, s.week)}</b>Week {weekNo(s.week)} of 52</div>
         <a className="word" href={href('industry')} aria-label={`${TITLE}, trade news`}>{TITLE}</a>
         <a href={href('studio')} className="house">
-          <span style={{ minWidth: 0 }}><span className="strong clip" style={{ display: 'block' }}>{st.name}</span><span className={cx('num', st.cash < 0 ? 'bad' : 'dim')}>{usd(st.cash)}</span></span>
+          <span style={{ minWidth: 0 }}><span className="strong clip" style={{ display: 'block' }}>{st.name}</span><span className={cx('num', st.cash < 0 ? 'bad' : 'dim')}>{balance(s)}</span><span className="small dimmer" style={{ display: 'block' }}>{freeText(s)}</span></span>
           <Mark st={st} size={42} />
         </a>
       </header>
@@ -93,6 +94,7 @@ function Game() {
           <Advance onAsk={() => ask()} />
         </div>
       </div>
+      <Tour />
       <main className="main" key={page + arg}>
         <Screen page={page} arg={arg} sub={sub} />
       </main>
@@ -112,7 +114,6 @@ function Game() {
       {asking && !showReport && !opening && <DecisionsSheet onClose={() => ask(false)} />}
       {find && !showReport && <SearchSheet onClose={() => setFind(false)} />}
       {inbox && !showReport && <Inbox onClose={() => setInbox(false)} />}
-      <Tour />
     </div>
   );
 }
@@ -156,7 +157,7 @@ const Lost = () => (
 function When() {
   const { s } = useGame();
   const c = player(s).cash;
-  return <div className="when"><div className={cx('strong num', c < 0 && 'bad')}>{usd(c)}</div><div className="small dim clip">{date(s, s.week)}</div></div>;
+  return <div className="when"><div className={cx('strong num', c < 0 && 'bad')}>{balance(s)}</div><div className="small dim clip">{freeText(s)}</div></div>;
 }
 function Needs({ onOpen }: { onOpen: () => void }) {
   const { s } = useGame();

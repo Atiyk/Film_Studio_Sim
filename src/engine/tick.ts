@@ -1,3 +1,4 @@
+import { usd } from './usd';
 import { line } from './config/lines';
 import { carried } from './insight/accounts';
 import { knownFor } from './insight/studio';
@@ -376,7 +377,7 @@ function distress(s: GameState, st: Studio): void {
     title: 'The bank is at the door',
     body: `${st.name} is past its credit limit. Without new money the studio closes in ${BAL.finance.distressWeeks - st.distressWeeks + 1} weeks.`,
     options: [
-      ...(lib.length ? [{ id: 'library', label: `Sell future library income`, detail: `Raises $${(value / 1e6).toFixed(1)}M now. You keep the films, not what they earn from here.` }] : []),
+      ...(lib.length ? [{ id: 'library', label: `Sell future library income`, detail: `Raises ${usd(value)} now. You keep the films, not what they earn from here.` }] : []),
       { id: 'rescue', label: 'Take a rescue loan', detail: 'Clears the overdraft to half your limit. You repay it weekly over three years at a high rate, and lose a fifth of your reputation.' },
       { id: 'hold', label: 'Hold on', detail: 'Bet on money already on its way.' },
     ],

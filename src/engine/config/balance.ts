@@ -52,7 +52,7 @@ export const BAL = {
     base: { actor: 26_000, director: 60_000, writer: 38_000 },
     fameSlope: { actor: 0.0675, director: 0.058, writer: 0.05 },
     reputationSlope: 0.009,
-    skillSlope: 0.006,
+    skillSlope: 0.035,
     /** How far the hidden floor sits under the opening ask. */
     floorMin: 0.72,
     floorMax: 0.93,

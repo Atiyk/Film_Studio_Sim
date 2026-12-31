@@ -1,3 +1,4 @@
+import { usd } from '../usd';
 import { GENRE_DEFS } from '../config/genres';
 import { weekOfYear, yearIndex } from '../config/calendar';
 import { activeFilms, calendarYear, sum } from '../core';
@@ -19,7 +20,6 @@ export interface Trend { film: Film; way: 'up' | 'down'; label: string; heat: nu
 /** A series called The Something is "the next Something film". */
 const plain = (name: string) => name.replace(/^(The|A|An) /, '');
 const pct = (x: number) => `${Math.round(Math.abs(x) * 100)}%`;
-const usd = (x: number) => (x >= 1e9 ? `$${(x / 1e9).toFixed(2)}B` : x >= 1e6 ? `$${(x / 1e6).toFixed(x >= 1e8 ? 0 : 1).replace(/\.0$/, '')}M` : `$${Math.round(x / 1000)}K`);
 const last = (f: Film, k = 1) => f.release!.weeks[f.release!.weeks.length - k];
 const playing = (s: GameState) => activeFilms(s).filter((f) => f.stage === 'released' && last(f)?.week === s.week - 1);
 const all = (f: Film) => sum(f.gross);

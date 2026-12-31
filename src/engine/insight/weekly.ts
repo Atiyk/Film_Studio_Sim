@@ -1,3 +1,4 @@
+import { usd } from '../usd';
 import { REGIONS } from '../config/regions';
 import { isOut, sum } from '../core';
 import { talkWord } from '../systems/response';
@@ -153,7 +154,6 @@ export function openingReport(s: GameState, f: Film): OpeningReport | null {
  */
 export function openingFacts(s: GameState, f: Film, r: OpeningReport): string[] {
   const out: string[] = [];
-  const usd = (x: number) => (x >= 1e9 ? `$${(x / 1e9).toFixed(2)}B` : x >= 1e6 ? `$${(x / 1e6).toFixed(1).replace(/\.0$/, '')}M` : `$${Math.round(x / 1000)}K`);
   if (r.critics !== null && r.audience !== null) {
     const gap = r.audience * 10 - r.critics;
     out.push(gap >= 18 ? `Audiences rate it ${r.audience.toFixed(1)} out of 10. Critics were cooler, with ${r.critics}% recommending it.` : gap <= -18 ? `${r.critics}% of critics recommend it. Audiences were cooler, at ${r.audience.toFixed(1)} out of 10.` : `Audiences rate it ${r.audience.toFixed(1)} out of 10, and ${r.critics}% of critics recommend it.`);

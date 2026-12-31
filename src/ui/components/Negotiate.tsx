@@ -20,6 +20,7 @@ import { Icon } from './Icon';
 import { Portrait } from './Portrait';
 import { Button, Facts, Meter, MoneyInput, neat, Note, Sheet, Slider } from './ui';
 
+const costarless = (f: Job['film']) => !f.characters.some((c) => c.actorId !== null);
 /** Three offers, each refusal dearer than the last. The same table for writers, directors and actors. */
 export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; onClose: () => void; onSigned: () => void }) {
   const { s } = useGame();
@@ -28,7 +29,9 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
   const row = describeRow(s, t, job);
   const n = r.ok ? r.value.negotiation : null;
   const [bid, setBid] = useState<number | null>(null);
-  const amount = bid ?? (n ? neat(n.ask * 0.88) : 0);
+  // The first talks of a guided film start from an offer that will be taken, so that the lesson is how it works and not a refusal.
+  const lesson = s.settings.tour.state === 'on' && s.settings.tour.filmId === f.id && f.directorId === null && costarless(f) && !Object.values(s.negotiations).some((x) => x.filmId === f.id && x.attempts > 0);
+  const amount = bid ?? (n ? (lesson ? Math.min(n.ask, neat(Math.max(n.ask * 0.88, n.floor * 1.02))) : neat(n.ask * 0.88)) : 0);
   const open = r.ok && r.value.willing && n?.status === 'open';
   const [a, b] = shootWindow(f);
   const director = f.directorId !== null ? s.talent[f.directorId]! : null;
