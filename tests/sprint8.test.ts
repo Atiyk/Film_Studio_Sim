@@ -24,6 +24,7 @@ import { entitlement } from '../src/engine/systems/boxoffice';
 import { interestFor, plannedAwareness } from '../src/engine/systems/marketing';
 import { wideningOf } from '../src/engine/systems/platform';
 import { liveProposals, stepProposals } from '../src/engine/systems/proposals';
+import { resonance } from '../src/engine/systems/response';
 import { distribute, reserveOf } from '../src/engine/systems/rivals';
 import { standingOf, standingWord } from '../src/engine/systems/standing';
 import { makeTalent } from '../src/engine/systems/talent';
@@ -115,6 +116,25 @@ describe('a series and the day it opens', () => {
     expect(sum(tired)).toBeLessThan(sum(keen) * 0.85);
     // Tired is not dead: people still know what it is.
     expect(sum(tired)).toBeGreaterThan(sum(keen) * 0.2);
+  });
+  it('has to be wanted again each time: being well made spares a late chapter less of a cold reception', () => {
+    const s = world('lab1');
+    const f = lab(s, { marketing: 5e6, week: s.week + 9, quality: 80, crowd: 80 });
+    const fr = foundFranchise(s, lab(s, { marketing: 5e6, week: s.week + 6 }));
+    // The same film, under numbers that give it a cold reception and then a warm one.
+    const draw = (cold: boolean) => { for (let i = 0; ; i++) if (resonance(s, { ...f, id: 50_000 + i, franchiseId: null }) * (cold ? -1 : 1) > 0.15) return { ...f, id: 50_000 + i }; };
+    const as = (g: Film, chapters: number, mode: Film['mode'] = 'sequel') => {
+      fr.films = Array.from({ length: chapters }, (_, i) => past(s, s.playerId, true, 60 + i * 80)).map((x) => { x.release!.weeks = [{} as never]; return x.id; });
+      return resonance(s, { ...g, franchiseId: fr.id, mode });
+    };
+    const [cold, warm] = [draw(true), draw(false)];
+    const falls = [1, 2, 4].map((n) => as(cold, n));
+    expect(falls[1]!).toBeLessThan(falls[0]!);
+    expect(falls[2]!).toBeLessThan(falls[1]!);
+    // Beginning again, or telling another story, is a way out of it. Good luck is worth the same as ever.
+    expect(as(cold, 4, 'reboot')).toBeGreaterThan(falls[0]!);
+    expect(as(cold, 4, 'spinoff')).toBeGreaterThan(falls[2]!);
+    expect(as(warm, 4)).toBe(as(warm, 1));
   });
   it('remembers how things stood on the day the money was committed, and tells the studio when they have changed', () => {
     const s = world('lab1');

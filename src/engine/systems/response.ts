@@ -37,7 +37,17 @@ export function solidity(f: Film): number {
 /** Whether the idea caught on while the film was being sold, in log-odds of interest. Good work takes the worst off a bad draw and nothing off a good one. */
 export function resonance(s: GameState, f: Film): number {
   const z = clamp(noiseN(s.seedNum, f.id, 41), -2.2, 3);
-  return z * R.idea * openness(f) * (z < 0 ? 1 - solidity(f) * R.shield : R.event[f.scope]);
+  if (z > 0) return z * R.idea * openness(f) * R.event[f.scope];
+  // Another chapter has to be wanted again on the day it opens. The more of them people have seen, the less it helps that this one is made as well as the others.
+  const seen = familiar(s, f);
+  return z * R.idea * openness(f) * (1 - solidity(f) * R.shield * (1 - seen)) * (1 + seen * R.again);
+}
+/** How used people are to what this film is another chapter of, from 0 for anything new to 1. */
+export function familiar(s: GameState, f: Film): number {
+  const fr = f.franchiseId === null ? undefined : s.franchises[f.franchiseId];
+  if (!fr || f.mode === 'reboot') return 0;
+  const before = fr.films.filter((id) => id !== f.id && (s.films[id]?.release?.weeks.length ?? 0) > 0).length;
+  return clamp(before / 4, 0, 1) * (f.mode === 'spinoff' || f.mode === 'standalone' ? 0.6 : 1);
 }
 /** Who turned up on the night against what tracking said. Tracking is surest about series and about films everybody has heard of. */
 export function turnout(s: GameState, f: Film, r: number): number {

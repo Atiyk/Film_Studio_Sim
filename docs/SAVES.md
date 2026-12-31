@@ -1,10 +1,24 @@
 # Saves and upgrades
 
-A save is the whole game as JSON, compressed, with a checksum. The current format is 9. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
+A save is the whole game as JSON, compressed, with a checksum. The current format is 10. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
 
 The game saves at least every four weeks and whenever a week brings something that needs you. It also saves when you pause for two and a half seconds. A long career is tens of megabytes, so ordinary autosaves are put together between frames (`encodeGently()`) and never hold up the page. If the game moves on before one is whole it is dropped and started again, and after twelve weeks without one the plain autosave runs. Leaving the tab, closing the game and saving by hand always write at once.
 
 The first time an older game is opened, the original file is copied to its own slot before anything is written, so it can always be reached again.
+
+## What format 10 changed
+
+This is the step for games begun in version 0.8 (format 9). No cash moves, and no contract, person, offer or date changes.
+
+| Part of the game | After the upgrade |
+| --- | --- |
+| Cash, your films, budgets, people, agreements, offers on the table, films with a date, series, awards and history | Exactly as they were |
+| Rival films no service bought | They used to be filed as digital releases, with scores from viewers who never saw them. They become finished films that were never released: no viewers, no place on anyone's credits or in a year's list. A film with a recorded sale, or with any income, keeps its release |
+| Slow releases already in theatres | Had their whole campaign committed. They carry on as planned, and nobody is asked about going wider |
+| Films approved before the upgrade | What the market looked like on that day was never written down, so no notice compares it with today |
+| Old yearbooks | Unchanged. "What stood out" starts with the year in progress, because later results cannot be told apart from the year's own |
+| People with a plan for several films | None are waiting. They can come from the first week on |
+| Rival cash | Stays. Companies with far more than they need start paying their owners at the next quarter |
 
 ## What format 9 changed
 

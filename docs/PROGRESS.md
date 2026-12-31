@@ -1,6 +1,6 @@
 # Progress
 
-Version 0.8.0. The full loop is playable, from concept to library, with no placeholder screens. [SPRINT_7.md](SPRINT_7.md) maps the last production brief to the code.
+Version 0.9.0. The full loop is playable, from concept to library, with no placeholder screens. [SPRINT_8.md](SPRINT_8.md) maps the last production brief to the code.
 
 ## Done
 

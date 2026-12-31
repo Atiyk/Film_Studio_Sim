@@ -235,14 +235,14 @@ export const BAL = {
   /**
    * What audiences make of a film. `pleased`: the audience score that neither helps nor hurts, and how many points it takes to change people's minds.
    * `idea`: spread, in log-odds of interest, of how an idea lands before opening. `night`: spread of who turns
-   * up against tracking. `shield`: how much of a bad draw a very well made film is spared. `sourAt`: how
+   * up against tracking. `shield`: how much of a bad draw a very well made film is spared. `again`: how much harder one falls on a chapter of something people have seen many times. `sourAt`: how
    * far below that people start to warn each other. `devoted`: the scores between which a film goes from nobody pressing it on friends to everybody. `carry`: how far word of mouth can go for a film people like; `wide`, `fresh` and `performance`: what
    * having something for everybody, a new idea and a great performance each do to that, in logs; `spread`: how much it differs between films with all of those the same; `most`: its limit. `rate` and `spark`: weekly growth. `lasts`: weeks before it tires.
    * `event`: how much more it is worth when the idea that catches on belongs to a bigger film. `talk`, `keep`, `reach`, `screens`, `told`: what full talk adds to word of mouth, to how long interest lasts, to who might come, to how fast circuits add
    * screens, and to how far the news travels. It stops adding anything once `everyone`, a share of a region's moviegoers, has been. `cold` and `drop`: the same for a film people dislike.
    */
   /** `scope`: how much further than usual a small film's fate can swing once people talk. `find`: how much readier people are to pass on something they found for themselves. */
-  response: { scope: { contained: 1.45, moderate: 1.35, epic: 1.8 }, find: { contained: 0.35, moderate: 0.25, epic: 0.3 }, idea: 0.7, event: { contained: 1.05, moderate: 1.3, epic: 1.95 }, night: 0.24, shield: 0.68, pleased: { at: 6.8, width: 1.8 }, sourAt: 0.34, devoted: { from: 6.1, to: 8.9 }, carry: 0.56, wide: 0.35, spark: 1, fresh: 0.65, performance: 0.55, spread: 1.35, sell: 0.6, most: 2.8, rate: 1.15, /** News of a success elsewhere. `from`: how loud it has to be there. `rate`: share of the people who had not heard of it who do in a week, at its loudest. */ abroad: { from: 0.45, rate: 0.09, known: 0.25 }, lasts: 16, talk: 0.9, keep: 0.05, reach: 0.55, screens: 0.6, told: 1, cold: 0.6, drop: 0.16, everyone: { contained: 0.09, moderate: 0.2, epic: 0.4 }, hard: { horror: 0.28, documentary: 0.36, thriller: 0.25, drama: 0.2 } },
+  response: { scope: { contained: 1.45, moderate: 1.35, epic: 1.8 }, find: { contained: 0.35, moderate: 0.25, epic: 0.3 }, idea: 0.7, event: { contained: 1.05, moderate: 1.3, epic: 1.95 }, night: 0.24, shield: 0.68, again: 1, pleased: { at: 6.8, width: 1.8 }, sourAt: 0.34, devoted: { from: 6.1, to: 8.9 }, carry: 0.56, wide: 0.35, spark: 1, fresh: 0.65, performance: 0.55, spread: 1.35, sell: 0.6, most: 2.8, rate: 1.15, /** News of a success elsewhere. `from`: how loud it has to be there. `rate`: share of the people who had not heard of it who do in a week, at its loudest. */ abroad: { from: 0.45, rate: 0.09, known: 0.25 }, lasts: 16, talk: 0.9, keep: 0.05, reach: 0.55, screens: 0.6, told: 1, cold: 0.6, drop: 0.16, everyone: { contained: 0.09, moderate: 0.2, epic: 0.4 }, hard: { horror: 0.28, documentary: 0.36, thriller: 0.25, drama: 0.2 } },
   /**
    * Who a film is for. `fit`: points on the audience score between the people a film suits best and people it has nothing for. `taste`: how much
    * crowds differ for no reason anyone could give. `core`: how close to the best fit counts as the people it was made for. `cross`: share of
@@ -344,7 +344,7 @@ export const BAL = {
     event: { pull: 0.5, crowd: 0.4 },
     /** `expect`: how much bigger a chapter has to look after a long run of loved ones. `drift`: points a quarter by which interest in a series moves for reasons of its own. */
     expect: 0.22,
-    drift: 2.6,
+    drift: 4,
     /** Fatigue added by a chapter that follows too soon, and by each point the audience score fell or missed. */
     rush: 15,
     restYears: 1.6,
