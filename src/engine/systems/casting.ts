@@ -1,3 +1,4 @@
+import { trustIn } from './trust';
 import { attachedPull } from './attached';
 import { line } from '../config/lines';
 import { BAL } from '../config/balance';
@@ -167,7 +168,7 @@ export function interest(s: GameState, t: Talent, f: Film, studio: Studio, c: Ch
   // A signed multi-picture deal is a promise to turn up.
   const promised = pactFee(s, t, f, 1, c) !== null;
   if (promised) score += add(24, 'Promised you this film', '');
-  score += add((studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 9, 'You are known for films like this', '');
+  score += add(trustIn(studio, f) * 9, 'You are known for films like this', '');
   score += noiseN(s.seedNum, t.id, f.id, 3) * 5.5;
   // Someone who sold an option on this very series has already said yes to the next one.
   const bound = promised && pactOf(s, t)!.franchiseId !== null;

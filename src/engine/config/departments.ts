@@ -57,11 +57,15 @@ export const EFFECT = {
  * At the top level nothing is estimated: the reading is the market as it stands today.
  */
 export const RESEARCH = {
-  error: [0.1, 0.075, 0.052, 0.032, 0.013, 0] as Ladder,
-  refresh: [26, 13, 8, 4, 2, 0] as Ladder,
+  error: [0.066, 0.054, 0.04, 0.026, 0.011, 0] as Ladder,
+  refresh: [13, 10, 6, 4, 2, 0] as Ladder,
+  /** The trade writes most about the kinds of film most people see, so everybody is surer of those. Films a year above which a genre is one of them, and the size of the usual miss for it and for the rest, until the studio has a team of its own that can look closer. */
+  covered: { load: 3, major: 0.75, minor: 1.2, until: 2 },
+  /** How much further out a reading of the competition is than one of demand. The calendar is public; what a film is really after is not. */
+  crowd: 1.7,
   /** Weeks after which a reading is called out of date. */
   confidence: ['Limited', 'Low', 'Fair', 'Good', 'Very good', 'Exact'] as const,
-  behind: 26,
+  behind: 10,
   /** Levels at which there is an answer for a region outside North America, whose charts nobody prints here, and for themes by region. */
   regions: 2,
   themeRegions: 3,

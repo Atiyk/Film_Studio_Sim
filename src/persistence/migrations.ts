@@ -346,6 +346,33 @@ const STEPS: Record<number, (s: Raw) => void> = {
       }
     }
   },
+  10: (s) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const each = (x: unknown) => Object.values((x ?? {}) as Record<string, Any>);
+    s.follows ??= [];
+    // Who met whom over the years was not written down. It is noticed from here on.
+    s.rivalries ??= [];
+    for (const fr of each(s.franchises)) fr.rest ??= null;
+    for (const f of each(s.films)) {
+      f.festivals ??= [];
+      for (const d of (f.deals ?? []) as Any[]) d.raise ??= null;
+      // The rest of that weekend's chart was not kept, and is not guessed at.
+      if (f.release?.opening) f.release.opening.weekend ??= null;
+    }
+    for (const o of (s.distributionOffers ?? []) as Any[]) o.terms.raise ??= null;
+    for (const p of (s.proposals ?? []) as Any[]) {
+      p.partnerId ??= null;
+      p.rival ??= null;
+    }
+    const st = s.settings as Any | undefined;
+    if (st) {
+      // A guide nobody had answered yet is off. It can be started in Settings, and one in progress carries on.
+      if (!st.tour) st.tour = { state: 'off', filmId: null, seen: [] };
+      if (st.tour.state === 'offer') st.tour.state = 'off';
+      // Teams in older games were told to go ahead by themselves, and still are.
+      st.signoff ??= false;
+    }
+  },
 };
 
 export class SaveError extends Error {}

@@ -36,11 +36,13 @@ import { crossBlock, partOf } from './systems/series';
 import { angleMismatch, autoMix, dealFor, leadWeeks, jointCampaign, refreshInterest } from './systems/marketing';
 import { beginPreproduction, missingRoles, moveShoot, recalcPlan, revisionCost, startRevision, startWriting, writingWeeks } from './systems/production';
 import { honour } from './systems/attached';
+import { FESTIVAL } from './config/festivals';
+import { festivalBlock, sendTo } from './systems/festivals';
 import { priceToWin } from './systems/bidding';
 import { developProperty, OPTION_WEEKS, optionPrice } from './systems/properties';
 import { premiereOffers, sellWindow } from './systems/digital';
 import { book as bookScreening, screeningCost } from './systems/screening';
-import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Direction, Film, FilmDelegation, Focus, Franchise, FranchiseMode, GameState, Loan, Negotiation, Objective, ReleaseStyle, ReleaseType, RoadmapItem, Settings, DepartmentId, Talent } from './types';
+import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Direction, Film, FilmDelegation, Focus, Franchise, FranchiseMode, GameState, Loan, Negotiation, Objective, ReleaseStyle, ReleaseType, RoadmapItem, Settings, DepartmentId, Talent, FestivalRun, Follow } from './types';
 
 export type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
@@ -1338,6 +1340,28 @@ export function decide(s: GameState, decisionId: number, option: string): Result
   const o = d.kind === 'extension' && option === 'accept' ? s.exhibitionOffers.find((x) => x.id === d.data.offerId) : undefined;
   if (o && refreshOffer(s, o)) return no(o.note);
   applyDecision(s, decisionId, option);
+  return fine;
+}
+/** Offers a finished film to a festival. The entry fee is paid now and the travel only if it is chosen. */
+export function sendToFestival(s: GameState, filmId: number, id: FestivalRun['id']): Result<FestivalRun> {
+  const f = mine(s, filmId);
+  const x = FESTIVAL[id];
+  if (!x) return no('There is no such festival.');
+  const block = festivalBlock(s, f, x);
+  if (block) return no(block);
+  if (!affordable(s, x.fee + x.travel)) return broke(s, x.fee + x.travel);
+  return ok(sendTo(s, f, x));
+}
+/** Follows somebody or something in the trades, or stops. It changes what the player is shown and nothing about the business. */
+export function toggleFollow(s: GameState, kind: Follow['kind'], id: number): Result {
+  if (s.follows.some((x) => x.kind === kind && x.id === id)) {
+    s.follows = s.follows.filter((x) => x.kind !== kind || x.id !== id);
+    return fine;
+  }
+  if (!{ talent: s.talent, studio: s.studios, franchise: s.franchises }[kind][id]) return no('There is nothing there to follow.');
+  if (kind === 'studio' && id === s.playerId) return no('You will hear about your own studio anyway.');
+  if (s.follows.length >= 80) return no('Eighty is the limit. Stop following something first.');
+  s.follows.push({ kind, id, since: s.week });
   return fine;
 }
 /** Marks opening reports as read, so a loaded game does not play them again. The reports themselves stay on each film's page. */

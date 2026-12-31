@@ -1,7 +1,7 @@
 import { REGIONS } from '../config/regions';
 import { isOut, sum } from '../core';
 import { talkWord } from '../systems/response';
-import type { Film, GameState, OpeningNote } from '../types';
+import type { Film, GameState, OpeningNote, WeekendChart } from '../types';
 import { milestones } from './studio';
 
 /**
@@ -79,9 +79,25 @@ export interface OpeningReport {
   audience: number | null;
 }
 /** What would read differently later, written down as the first week closes. */
-export function noteOpening(s: GameState, f: Film): OpeningNote {
+export function noteOpening(s: GameState, f: Film, running: Film[]): OpeningNote {
   const r = openingReport(s, f)!;
-  return { critics: f.reception!.critics, audience: f.reception!.audience, votes: f.reception!.votes, marks: r.marks, against: r.against.map((a) => ({ id: a.film.id, gross: a.gross })) };
+  return { critics: f.reception!.critics, audience: f.reception!.audience, votes: f.reception!.votes, marks: r.marks, against: r.against.map((a) => ({ id: a.film.id, gross: a.gross })), weekend: weekendChart(s, f, running) };
+}
+/** What a film took in North America from Friday to Sunday of the week just played. Null when it was not playing there. */
+export const weekendOf = (f: Film): number | null => ((f.release?.weeks.at(-1)?.screens[0] ?? 0) > 0 && f.release!.daily.length >= 7 ? sum(f.release!.daily.slice(-7, -4)) : null);
+/**
+ * The North American chart for that Friday to Sunday, new films and films in their tenth week alike. Two films on the same figure share the better place, and
+ * the one that came first is printed first. `running` is everything that played that week, including runs that ended with it.
+ */
+export function weekendChart(s: GameState, f: Film, running: Film[]): WeekendChart | null {
+  const own = weekendOf(f);
+  if (own === null) return null;
+  const list = running.flatMap((x) => { const g = x.release?.weeks.at(-1)?.week === s.week ? weekendOf(x) : null; return g ? [{ film: x, gross: Math.round(g) }] : []; }).sort((a, b) => b.gross - a.gross || a.film.id - b.film.id);
+  return {
+    rank: list.filter((x) => x.gross > Math.round(own)).length + 1,
+    field: list.length,
+    top: list.slice(0, 3).map((x) => ({ filmId: x.film.id, title: x.film.title, studioId: x.film.studioId, gross: x.gross, fresh: x.film.release!.weeks.length === 1 })),
+  };
 }
 /** How a film opened, once its first week is in the books. Null before that, and for films that never played in a theatre. */
 export function openingReport(s: GameState, f: Film): OpeningReport | null {

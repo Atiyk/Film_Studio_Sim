@@ -232,6 +232,15 @@ function turningPoint(s: GameState, film: Film, t: Talent, weight: number, perf:
     t.prof[g] = r1(clamp(t.prof[g]! + rng.range(7, 15), 5, 92));
     t.assoc[g] = r1(clamp(t.assoc[g]! + 12 + seen * 14, 0, 95));
     const kind = GENRE_FILMS[film.genre];
+    // After years of being one thing, a known name being very good at another is a bigger story than a newcomer trying things out.
+    const known = Math.max(...t.assoc.filter((_, i) => i !== g));
+    if (t.kind !== 'writer' && t.films.length >= 6 && known >= 45 && perf >= 72 && rec.critics >= 65 && !been('reinvention')) {
+      t.reputation = r1(clamp(t.reputation + rng.range(4, 9), 1, 92));
+      t.assoc = t.assoc.map((x, i) => (i === g ? x : r1(x * 0.85)));
+      logTalent(s, t, `Reinvented themselves in ${kind} with ${film.title}.`, { kind: 'reinvention', filmId: film.id });
+      if (mine || t.fame > 30) news(s, { kind: 'career', text: line(s, 'reinvents', t.id, { name: t.name, film: film.title, kind }), filmId: film.id, talentId: t.id, weight: mine ? 3 : 2 });
+      return;
+    }
     logTalent(s, t, `Found a new side of themselves in ${kind} with ${film.title}.`, { kind: 'genre', filmId: film.id });
     if (mine || t.fame > 38) news(s, { kind: 'career', text: line(s, 'newGenre', t.id, { name: t.name, film: film.title, kind }), filmId: film.id, talentId: t.id, weight: mine ? 2 : 1 });
   }

@@ -4,6 +4,7 @@ import { bumpRel, calendarYear, news, rngFor, sum } from '../core';
 import { clamp, noiseN, type Rng } from '../rng';
 import type { AwardRecord, AwardShow, Film, GameState } from '../types';
 import { reached } from './marketing';
+import { meetAtAwards } from './rivalries';
 import { ask } from './production';
 import { catalogueLift } from './results';
 
@@ -222,6 +223,7 @@ export function ceremony(s: GameState, show: 'meridian' | 'laurel'): AwardRecord
       if (n.talentId !== null) s.talent[n.talentId]!.reputation = clamp(s.talent[n.talentId]!.reputation + 0.8 * D.weight, 0, 99);
       s.films[n.filmId]!.awardPush = 0;
     }
+  meetAtAwards(s, rec);
   const top = rec.categories.find((c) => c.name === 'Best Picture') ?? rec.categories.find((c) => c.name === 'Best Drama');
   if (top) {
     const f = s.films[top.nominees[top.winner]!.filmId]!;

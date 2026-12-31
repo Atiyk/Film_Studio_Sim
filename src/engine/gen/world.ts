@@ -12,7 +12,7 @@ import { makeProperty } from '../systems/properties';
 import { makeTalent } from '../systems/talent';
 import { studioName } from './names';
 
-export const SCHEMA = 10;
+export const SCHEMA = 11;
 /** Raise this whenever the shared starting world changes, then run `npm run world`. */
 export const WORLD_VERSION = 6;
 
@@ -26,6 +26,8 @@ export interface NewGameOptions {
   accent?: string;
   difficulty: Difficulty;
   cash?: number;
+  /** Starts with the guide on. It points at the work and changes nothing about it. */
+  guided?: boolean;
   /** For tests and tools: lets the industry run this long before the studio is founded. */
   historyYears?: number;
 }
@@ -80,8 +82,10 @@ export function emptyState(o: Pick<NewGameOptions, 'seed' | 'difficulty'>): Game
     records: [],
     views: [],
     shortlist: [],
+    follows: [],
+    rivalries: [],
     worldVersion: WORLD_VERSION,
-    settings: { autoEvents: false, autosave: true, delegate: { writing: false, casting: false, production: false, marketing: false, release: false }, strategy: 'balanced', tour: { state: 'offer', filmId: null, seen: [] } },
+    settings: { autoEvents: false, autosave: true, delegate: { writing: false, casting: false, production: false, marketing: false, release: false }, strategy: 'balanced', tour: { state: 'off', filmId: null, seen: [] }, signoff: true },
     gameOver: null,
     usedTitles: {},
     usedNames: {},
@@ -216,5 +220,7 @@ export function foundPlayerStudio(s: GameState, o: NewGameOptions): Studio {
   };
   s.studios[id] = st;
   s.playerId = id;
+  s.settings.tour = { state: o.guided ? 'on' : 'off', filmId: null, seen: [] };
+  s.settings.signoff = true;
   return st;
 }

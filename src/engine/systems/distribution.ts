@@ -1,3 +1,4 @@
+import { trustIn } from './trust';
 import { BAL } from '../config/balance';
 import { fridayLabel } from '../config/calendar';
 import { GENRE_DEFS } from '../config/genres';
@@ -117,7 +118,7 @@ export function dealings(s: GameState, d: Pick<Distributor, 'id'>, studioId: num
   return out;
 }
 /** `late`: territories opening while the film already plays elsewhere, and how far it has beaten what was expected of it. */
-export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: number[]; proof: number }): DistributionOffer[] {
+export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: number[]; proof: number }, seen?: { skip: Set<number>; surer: number }): DistributionOffer[] {
   const out: DistributionOffer[] = [];
   const keen = new Map<number, number>();
   const D = BAL.distribution;
@@ -132,7 +133,7 @@ export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: numbe
   const own = f.releaseType;
   const plans = new Map<string, ReleaseType>();
   for (const d of Object.values(s.distributors)) {
-    if (d.studioId === studio.id) continue;
+    if (d.studioId === studio.id || seen?.skip.has(d.id)) continue;
     const owner = d.studioId !== null ? s.studios[d.studioId]! : null;
     if (owner && (owner.closed !== null || owner.isPlayer)) continue;
     // A company with a full slate of its own has only so many openings a year for other people's films.
@@ -159,24 +160,29 @@ export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: numbe
     if (d.acquire < 1) continue;
     const margin = plan.receipts / Math.max(1, plan.marketing);
     if (margin < 1.05) continue;
-    const appetite = clamp(0.25 + Math.log(plan.receipts / need) * 0.3 + rel / 200 + (taste - 1) * 0.6 + access * 0.35 + past.trust * 0.25 + (proven.proof - 0.3) * 0.12 + record * D.proof.appetite, 0, 0.95);
+    const appetite = clamp(0.25 + Math.log(plan.receipts / need) * 0.3 + rel / 200 + (taste - 1) * 0.6 + access * 0.35 + past.trust * 0.25 + (proven.proof - 0.3) * 0.12 + record * D.proof.appetite + (seen?.surer ?? 0), 0, 0.95);
     if (!rng.chance(appetite)) continue;
     const risk = clamp(1.7 - margin * 0.35, 0, 1) * 0.07;
     const limitFee = clamp(d.fee + risk - rel / 900 - studio.commercial / 2200 - record * D.proof.fee - past.trust * 0.02 - clamp(margin - 3, 0, 4) * 0.008 - deal, 0.1, 0.4);
     let feePct = clamp(limitFee + rng.range(0.02, 0.065), 0.12, 0.42);
     const limitMarketing = plan.marketing * rng.range(1.05, 1.3);
     const net = Math.max(0, plan.receipts * (1 - feePct) - plan.marketing);
-    const hot = clamp(0.12 + (rec.critics - 58) / 65 + (margin - 2) / 10 + studio.commercial / 700 + record * D.proof.advance + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.12, 0, 0.6);
+    const hot = clamp(0.12 + (rec.critics - 58) / 65 + (margin - 2) / 10 + studio.commercial / 700 + record * D.proof.advance + trustIn(studio, f) * 0.12, 0, 0.6);
     // Nobody advances many times what a film cost to make. The rest is earned in theatres, or not at all.
     const cap = BAL.distribution.advanceCap * productionCost(f) + BAL.distribution.advanceBase;
     // Some companies would rather carry part of the campaign themselves than pay up front. They take a larger fee for it and advance less, and they only
     // offer it for a film they believe in: if it fails, that part of the money is gone and nobody owes it to them.
     const bold = noise01(s.seedNum, d.id, f.id, 91);
+    const grows = noise01(s.seedNum, d.id, f.id, 93) < D.raise.often;
     const share = d.kind !== 'boutique' && hot > D.share.from && bold < D.share.often + record * 0.25 ? Math.floor(Math.min(D.share.most, (hot - D.share.from) * D.share.rate + 0.12, feePct * margin * 0.6) * 20) / 20 : 0;
     const charge = share ? (share * plan.marketing * D.share.price) / Math.max(1, plan.receipts) : 0;
     feePct = clamp(feePct + charge, 0.12, 0.45);
     const limitMg = Math.min(cap, net * clamp(hot + 0.15, 0, 0.6)) * (1 - share);
-    const mg = roundMoney(Math.min(cap * 0.7, net * hot * rng.range(0.45, 0.85)) * (1 - share));
+    let mg = roundMoney(Math.min(cap * 0.7, net * hot * rng.range(0.45, 0.85)) * (1 - share));
+    const better = grows && !share ? roundMoney(mg + Math.max(0, limitMg - mg) * D.raise.more) : 0;
+    const bar = sum(regions.map((r) => plan.total[r]! * REGIONS[r]!.ticketPrice)) * D.raise.at;
+    const raise = better >= 100_000 && better > mg * 1.15 ? { gross: roundMoney(bar), to: better } : null;
+    if (raise) mg = roundMoney(mg * (1 - D.raise.less));
     const reach = vec();
     for (const r of regions) reach[r] = idealScreens(plan.opening[r]!, r, d.leverage, { releaseType: format, scope: f.scope });
     const terms: DealTerms = {
@@ -189,25 +195,53 @@ export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: numbe
       timing: d.kind === 'major' ? 'distributor' : 'mutual',
       format,
       rightsYears: d.kind === 'major' ? 15 : d.kind === 'specialty' ? 12 : 7,
+      raise,
     };
     keen.set(d.id, hot);
     out.push({ id: newId(s), filmId: f.id, distributorId: d.id, terms, limitFee: limitFee + charge, limitMarketing, limitMg, countered: false, status: 'open', expires: s.week + BAL.distribution.offerWeeks, note: '' });
+    // A company that works at home and abroad will usually also take home alone, at terms for home alone. The rest stays with whoever owns the film.
+    if (!late && regions.includes(0) && regions.length > 1 && noise01(s.seedNum, d.id, f.id, 94) < 0.7) {
+      const home = structuredClone(out.at(-1)!);
+      home.id = newId(s);
+      narrow(home, regions.filter((r) => r !== 0));
+      // Smaller rights are worth a little less than their part of the whole: the same people do the same work for them.
+      home.terms.feePct = Math.min(0.45, Math.round((home.terms.feePct + 0.01) * 200) / 200);
+      if (home.terms.marketing >= 60_000) out.push(home);
+    }
   }
   for (const o of out) compete(o, out, keen);
   return out;
+}
+/** What each region is expected to bring a buyer, from the screens it means to book there. */
+const worthOf = (t: DealTerms, r: number) => t.reach[r]! * REGIONS[r]!.ticketPrice * REGIONS[r]!.distributorShare;
+/** Takes territories out of an offer, with the part of the money that was meant for them. Nobody pays a worldwide price for half of the world. */
+export function narrow(o: DistributionOffer, gone: number[]): void {
+  const t = o.terms;
+  const lost = t.regions.filter((r) => gone.includes(r));
+  if (!lost.length) return;
+  const all = sum(t.regions.map((r) => worthOf(t, r)));
+  t.regions = t.regions.filter((r) => !gone.includes(r));
+  const k = all > 0 ? sum(t.regions.map((r) => worthOf(t, r))) / all : 0;
+  for (const r of lost) t.reach[r] = 0;
+  t.marketing = roundMoney(t.marketing * k);
+  t.minimumGuarantee = t.minimumGuarantee * k >= 50_000 ? roundMoney(t.minimumGuarantee * k) : 0;
+  t.raise = t.raise && t.raise.to * k >= 100_000 ? { gross: roundMoney(t.raise.gross * k), to: roundMoney(t.raise.to * k) } : null;
+  o.limitMarketing *= k;
+  o.limitMg *= k;
 }
 /**
  * Companies after the same territories know about each other and open closer to the most they would pay. How much closer depends on how many of them
  * there are and on how much each one wants the film. Nobody goes past its own limit, so what is won here is no longer there to be bargained for.
  */
 function compete(o: DistributionOffer, all: DistributionOffer[], keen: Map<number, number>): void {
-  const others = all.filter((x) => x !== o && x.terms.regions.some((r) => o.terms.regions.includes(r)));
+  const others = all.filter((x) => x.distributorId !== o.distributorId && x.terms.regions.some((r) => o.terms.regions.includes(r)));
   const k = Math.min(0.7, others.length * 0.18) * clamp(sum([o, ...others].map((x) => keen.get(x.distributorId) ?? 0)) / (others.length + 1) / 0.35, 0, 1);
   if (k < 0.03) return;
   const t = o.terms;
   t.feePct = Math.round((t.feePct + (Math.max(0.12, o.limitFee) - t.feePct) * k) * 200) / 200;
   const mg = roundMoney(t.minimumGuarantee + Math.max(0, o.limitMg - t.minimumGuarantee) * k);
   if (mg >= 50_000) t.minimumGuarantee = Math.max(t.minimumGuarantee, mg);
+  if (t.raise && t.raise.to <= t.minimumGuarantee * 1.1) t.raise = null;
 }
 
 /** What the producer would expect to bank from an offer. Used to compare offers and by the AI. */
@@ -285,9 +319,10 @@ export function pitchOf(d: Distributor, f: Film, past?: Dealings): string {
 }
 export function acceptDistribution(s: GameState, o: DistributionOffer): Deal {
   const f = s.films[o.filmId]!;
-  const deal: Deal = { ...o.terms, regions: o.terms.regions.filter((r) => !dealFor(f, r)), distributorId: o.distributorId, signedWeek: s.week, receipts: 0, marketingSpent: 0, paidToProducer: 0, ancillary: 0 };
+  narrow(o, ALL.filter((r) => dealFor(f, r)));
+  const deal: Deal = { ...o.terms, distributorId: o.distributorId, signedWeek: s.week, receipts: 0, marketingSpent: 0, paidToProducer: 0, ancillary: 0 };
   o.status = 'accepted';
-  s.decisions = s.decisions.filter((d) => !(d.kind === 'digital' && d.filmId === f.id));
+  s.decisions = s.decisions.filter((d) => !((d.kind === 'digital' || d.kind === 'plan') && d.filmId === f.id));
   if (!f.deals.length) f.releaseType = deal.format;
   f.deals.push(deal);
   s.distributors[o.distributorId]!.pickups.push(s.week);
@@ -295,8 +330,8 @@ export function acceptDistribution(s: GameState, o: DistributionOffer): Deal {
   bumpRel(s, o.distributorId, f.studioId, 5, 1);
   for (const x of s.distributionOffers) {
     if (x.filmId !== f.id || x === o || x.status === 'accepted') continue;
-    x.terms.regions = x.terms.regions.filter((r) => !deal.regions.includes(r));
-    if (!x.terms.regions.length) x.status = 'declined';
+    narrow(x, deal.regions);
+    if (!x.terms.regions.length || x.terms.marketing < 20_000) x.status = 'declined';
   }
   return deal;
 }

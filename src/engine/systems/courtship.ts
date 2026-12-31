@@ -5,14 +5,17 @@ import type { Character, Film, GameState, Negotiation, Talent } from '../types';
 import { heldElsewhere, pactFee } from './agreements';
 import { interest, isFree, marketRate, negKey, nice, openingAsk, openNegotiation, roleFit, shareFits, shootWindow, sign } from './casting';
 import { missingRoles } from './production';
+import { meet } from './rivalries';
+import { BAL } from '../config/balance';
+import { confidence, visible } from './rivals';
 
 /**
  * Competition for people. When talks with someone are left open, a rival that is really casting a film over the same
  * dates may want the same person. The rival pays its own money and keeps to its own budget. Each negotiation can
  * draw one such offer in its whole life, so prices never climb in a loop, and most draw none. Somebody who has just been
- * noticed draws one more often, and it still has to come from a film with an open part, the money and the dates.
+ * noticed draws one more often, and so does anybody in talks with a studio whose films everybody can see on the charts. It still has to come from a film with an open part, the
+ * money and the dates, whatever the difficulty.
  */
-const CHANCE = 0.42;
 /** Weeks someone will wait before choosing. */
 export const WAIT = 3;
 
@@ -37,7 +40,8 @@ export function suitor(s: GameState, mine: Film, t: Talent): Suitor | null {
     if (t.kind === 'director' ? f.directorId !== null : role === null) continue;
     const fit = role ? roleFit(s, t, role, f) : t.skills[0];
     if (fit < 45 || f.characters.some((c) => c.actorId === t.id)) continue;
-    const share = role ? (role.importance === 'lead' ? 0.6 : 0.25) : 0.5;
+    // A company whose films have been paying reaches further for the right person, out of the same purse.
+    const share = (role ? (role.importance === 'lead' ? 0.6 : 0.25) : 0.5) * (1 + confidence(s, st) * 0.25);
     if (marketRate(t) * 0.5 * (role ? IMPORTANCE[role.importance].pay : 1) > f.purse * share || !shareFits(s, f, t)) continue;
     const want = interest(s, t, f, st, role);
     if (!want.willing) continue;
@@ -60,6 +64,8 @@ function answer(s: GameState, n: Negotiation, mine: Film, t: Talent, x: Suitor):
 /** One week of rivals circling the player's open talks. Returns only what deserves the player's attention. */
 export function stepCourtship(s: GameState): { filmId: number; text: string }[] {
   const out: { filmId: number; text: string }[] = [];
+  const R = BAL.rivalry[s.difficulty];
+  let seen: number | null = null;
   for (const id of s.shortlist) {
     const t = s.talent[id];
     if (t && t.retired === null && t.bookings.some((b) => b.end === s.week) && isFree(t, s.week, s.week + 6)) news(s, { kind: 'career', text: `${t.name} is free again.`, talentId: id, weight: 1 });
@@ -87,6 +93,7 @@ export function stepCourtship(s: GameState): { filmId: number; text: string }[] 
           theirs.log.push({ offer: n.rival.offer, ask: n.rival.offer, accepted: true });
           theirs.status = 'signed';
           sign(s, f, t, role, n.rival.offer);
+          meet(s, mine.studioId, f.studioId, 'talent', [mine.id, f.id]);
           if (cares) news(s, { kind: 'deal', text: `${t.name} chose ${f.title} at ${s.studios[f.studioId]!.name} over ${mine.title}.`, talentId: t.id, filmId: mine.id, studioId: f.studioId, concernsId: mine.id, weight: 2 });
         }
         n.rival = null;
@@ -94,7 +101,9 @@ export function stepCourtship(s: GameState): { filmId: number; text: string }[] 
       continue;
     }
     // One roll per negotiation, on one week of it.
-    if (s.week - n.week !== 1 + Math.floor(noise01(s.seedNum, t.id, mine.id, 71) * 4) || noise01(s.seedNum, t.id, mine.id, 72) >= CHANCE + (t.log.some((l) => (l.kind === 'breakout' || l.kind === 'acclaim') && s.week - l.week < 104) ? 0.2 : 0)) continue;
+    if (s.week - n.week !== 1 + Math.floor(noise01(s.seedNum, t.id, mine.id, 71) * 4)) continue;
+    seen ??= visible(s, s.playerId);
+    if (noise01(s.seedNum, t.id, mine.id, 72) >= R.court + seen * R.notice + (t.log.some((l) => (l.kind === 'breakout' || l.kind === 'acclaim') && s.week - l.week < 104) ? 0.2 : 0)) continue;
     const x = suitor(s, mine, t);
     if (!x) continue;
     n.rival = { studioId: x.film.studioId, filmId: x.film.id, characterId: x.role?.id ?? null, offer: x.fee, since: s.week, until: s.week + WAIT };

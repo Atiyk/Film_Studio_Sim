@@ -24,6 +24,13 @@ export function partnersOf(s: GameState, id: number): Partner[] {
   }
   return out.sort((x, y) => y.bond - x.bond);
 }
+/**
+ * Year end: a partnership lives on work. Two people who have not made a film together for three years grow a little less close each year, and in the end they are only two people who used to
+ * work together. Another good film brings it back.
+ */
+export function coolPartners(s: GameState): void {
+  for (const r of Object.values(s.relations)) if (r.n >= PARTNER_FILMS && r.v > 0 && s.week - r.w > 156) r.v = Math.round(r.v * 9) / 10 || 0;
+}
 /** A small lift on set from people who already trust each other. Two partnerships help a little more than one. */
 export function partnerSpirit(s: GameState, ids: number[]): number {
   let n = 0;

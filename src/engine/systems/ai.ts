@@ -34,6 +34,8 @@ import { expectedHome, toLibrary } from './results';
 import { honour } from './attached';
 import { appraise, forHome, season, type Sketch } from './slate';
 import { exposure } from './budget';
+import { pending, rivalSends } from './festivals';
+import { confidence } from './rivals';
 
 
 const ALL = REGIONS.map((_, r) => r);
@@ -45,9 +47,9 @@ function chooseGenre(s: GameState, st: Studio, rng: Rng): Genre {
   return rng.weighted(GENRES, (g) => {
     const i = genreIdx(g);
     // Identity first, then a noisy reading of the market. Chasing a trend is how trends get crowded.
-    const read = s.market.genre[i]! + rng.normal(0, 0.12 * (1.3 - ai.skill));
+    const read = s.market.genre[i]! + rng.normal(0, 0.12 * (1.3 - ai.skill) * BAL.rivalry[s.difficulty].read);
     // What it has done well with, and whether the calendar already has plenty of the same. Better-run companies look harder at both.
-    return ai.genreBias[i]! * Math.exp((read - 1) * 3.4 + supplyGap(s, i) * (0.25 + ai.skill * 0.35) + trackRecord(s, st, i) * 0.45 + envy(s, st, g, null) * 0.45) * (0.75 + st.identity.genre[i]! * 0.6);
+    return ai.genreBias[i]! * Math.exp((read - 1) * 3.4 + supplyGap(s, i) * (0.25 + ai.skill * 0.35) + trackRecord(s, st, i) * (0.45 + confidence(s, st) * 0.35) + envy(s, st, g, null) * 0.45) * (0.75 + st.identity.genre[i]! * 0.6);
   });
 }
 function chooseTheme(s: GameState, g: Genre, st: Studio, rng: Rng): string {
@@ -58,13 +60,16 @@ export function originate(s: GameState, st: Studio): Film | null {
   const rng = rngFor(s, 'ai');
   const ai = st.ai!;
   const purse = Math.max(0, st.cash + creditLimit(s, st) * 0.3);
-  let total = Math.exp(rng.normal(ai.budgetMu, ai.budgetSigma));
-  total = Math.min(clamp(total, ai.range[0], ai.range[1]), purse * (0.14 + ai.risk * 0.22));
+  // A run of films that paid makes a company willing to put more of its own money behind one idea. The money still has to be there.
+  const sure = confidence(s, st);
+  const stake = (0.14 + ai.risk * 0.22) * (1 + sure * 0.2);
+  let total = Math.exp(rng.normal(ai.budgetMu + sure * 0.08, ai.budgetSigma));
+  total = Math.min(clamp(total, ai.range[0], ai.range[1]), purse * stake);
   if (total < 0.6e6) return null;
   const year = season(s, st);
   let f: Film;
   const mine = Object.values(s.franchises).filter((x) => x.ownerId === st.id && !x.films.some((id) => s.active.includes(id)) && !activeFilms(s).some((y) => partOf(y, x.id)));
-  const ripe = mine.filter((x) => s.week - x.lastRelease > 40 && (x.popularity > 30 || x.fatigue < 15));
+  const ripe = mine.filter((x) => !x.rest && s.week - x.lastRelease > 40 && (x.popularity > 30 || x.fatigue < 15));
   // A well-run company lets a series rest until people want it again.
   const ready = (x: Franchise) => clamp(0.4 + (x.hunger - 30) / 45, 0.3, 1.15) ** (ai.skill * 1.2);
   const series = ripe.length ? rng.weighted(ripe, (x) => Math.max(0.1, x.popularity - x.fatigue * 0.75) ** 1.5) : null;
@@ -85,10 +90,10 @@ export function originate(s: GameState, st: Studio): Film | null {
     if (series.popularity > 45) news(s, { kind: 'franchise', text: line(s, 'sequel', f.id, { film: f.title, studio: st.name }), filmId: f.id, studioId: st.id, franchiseId: series.id, weight: 1 });
   } else {
     // Several ideas are on the table at once. The company compares what each might bring back with what it would cost, and passes on all of them when none adds up.
-    const table: Sketch[] = Array.from({ length: ai.skill > 0.8 ? 4 : 3 }, () => {
+    const table: Sketch[] = Array.from({ length: (ai.skill > 0.8 ? 4 : 3) + (sure > 0.6 ? 1 : 0) }, () => {
       const genre = chooseGenre(s, st, rng);
       const size = genre === 'documentary' ? Math.max(0.4e6, total * 0.35) : Math.max(0.6e6, total * Math.exp(rng.normal(0, 0.3)));
-      return { genre, theme: chooseTheme(s, genre, st, rng), total: Math.min(size, purse * (0.14 + ai.risk * 0.22), ai.range[1]), scope: scopeFor(size / screenCost(genre), rng) };
+      return { genre, theme: chooseTheme(s, genre, st, rng), total: Math.min(size, purse * stake, ai.range[1]), scope: scopeFor(size / screenCost(genre), rng) };
     });
     const seen = table.map((k) => appraise(s, st, k, rng));
     const best = Math.max(...seen);
@@ -247,14 +252,17 @@ function packageAi(s: GameState, st: Studio, f: Film, rng: Rng): void {
 
 /** Distribution, date and campaign for a finished film, decided by an AI studio or by the player's delegate. `theatres`: the owner has said it must open, so the best route is taken even if a digital sale looks better. */
 export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng, theatres = false): 'dated' | 'digital' | 'waiting' {
-  if (s.decisions.some((d) => d.kind === 'digital' && d.filmId === f.id)) return 'waiting';
+  if (s.decisions.some((d) => (d.kind === 'digital' || d.kind === 'plan') && d.filmId === f.id)) return 'waiting';
+  // A festival has it, or is about to say whether it wants it. Nobody sells it before then.
+  if (pending(f) && !f.release) return 'waiting';
+  if (st.ai && f.screened !== null && s.week - f.screened < 3 && rivalSends(s, st, f)) return 'waiting';
   const skill = st.ai?.skill ?? 0.84 + effect(s, st.id, 'distribution', 'delegate') * 0.66;
   const lean = st.ai?.marketingLean ?? 1;
   refreshInterest(s, f);
   // Producers without a distributor of their own show the film around before they decide.
   if (st.ai && showToPlayer(s, st, f)) return 'waiting';
   const style = STYLES[f.releaseStyle];
-  let spendPlan = 0;
+  let route: Route;
   // A cap the player set is a cap, whatever the team would rather do.
   const limit = st.isPlayer && f.brief.budget !== null ? f.brief.budget : Infinity;
   if (st.distributorId !== null) {
@@ -265,9 +273,9 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng, theatre
       if (flat > productionCost(f) * 0.6 && plan.receipts - plan.marketing < flat * 1.35) return skipTheatres(s, f, 'meant');
     }
     if (!theatres && (plan.receipts < (f.scope === 'contained' ? 0.2e6 : 0.5e6) || plan.receipts < plan.marketing * 1.05)) return skipTheatres(s, f, plan.receipts < 0.2e6 ? 'unwanted' : 'paid');
-    spendPlan = Math.min(limit, plan.marketing * (st.isPlayer ? style.spend : 1));
-    ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
-    f.release!.selfReleased = ALL.slice();
+    route = { deals: [], spend: Math.min(limit, plan.marketing * (st.isPlayer ? style.spend : 1)), regions: ALL.slice(), format: f.releaseType };
+    if (st.isPlayer && s.settings.signoff && !theatres) return askPlan(s, f, route);
+    commitRoute(s, st, f, rng, route);
     // A company based abroad that has something good often lets its own audience see it first, and arrives in North America with a story to tell.
     if (st.ai && st.home !== 0 && f.releaseType !== 'event' && f.budget.physical < 60e6 && f.reception!.critics >= 66 && rng.chance(0.5)) f.release!.wait[0] = rng.int(4, 8);
   } else {
@@ -276,12 +284,17 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng, theatre
     const bids = standing.length ? standing : bidsFor(s, f, rng);
     const mine = st.ai ? bidAsOffer(s, f) : null;
     if (mine) bids.push(mine);
-    let best = null as (typeof bids)[number] | null;
-    let v = 0;
-    for (const b of bids) {
+    const read = bids.map((b) => {
       const x = expectedProducerNet(s, f, b.terms);
-      const e = (x.net + expectedHome(f, x.gross, x.receipts, b.terms)) * Math.exp(rng.normal(0, 0.25)) + b.terms.minimumGuarantee * 0.6;
-      if (e > v) [v, best] = [e, b];
+      return { b, e: (x.net + expectedHome(f, x.gross, x.receipts, b.terms)) * Math.exp(rng.normal(0, 0.25)) + b.terms.minimumGuarantee * 0.6 };
+    });
+    // One company for everything, or one for home and another abroad, whichever leaves more. Two contracts never cover the same place.
+    let best: DistributionOffer[] = [];
+    let v = 0;
+    for (const x of read) {
+      const other = read.filter((y) => y !== x && y.e > 0 && !y.b.terms.regions.some((r) => x.b.terms.regions.includes(r))).sort((a, b) => b.e - a.e)[0];
+      const e = x.e + (other?.e ?? 0);
+      if (x.e > 0 && e > v) [v, best] = [e, other ? [x.b, other.b] : [x.b]];
     }
     const flat = digitalValue(s, f);
     // Made for home, and a service wants it at a price that pays for it. Theatres get it only when somebody there wants it more.
@@ -289,28 +302,83 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng, theatre
     // Theatres are the only place a small film can become a big one. Makers who know they have something hold out for them.
     // A film critics love is worth more to its makers on a screen than in a catalogue, and serious producers accept less money for that.
     const faith = 0.9 - clamp((f.craft!.crowd - 62) / 12, 0, 1) * 0.45 - (['drama', 'documentary'].includes(f.genre) ? clamp((f.reception!.critics - 66) / 20, 0, 1) * 0.3 * (st.ai?.taste ?? 0.5) : 0);
-    if (best && (theatres || v > flat * faith)) {
-      acceptDistribution(s, best);
-      spendPlan = best.terms.marketing;
-      ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
+    if (best.length && (theatres || v > flat * faith)) {
+      for (const b of best) if (st.isPlayer && !s.distributionOffers.includes(b)) s.distributionOffers.push(b);
+      route = { deals: best, spend: 0, regions: [], format: best[0]!.terms.format };
     } else {
       const most = Math.min(limit, Math.max(6e4, Math.min(st.cash * 0.2, 2.5e6 + f.budget.physical * 0.25)));
       f.releaseType = bestFormat(s, f, [0], most);
       const plan = planRelease(s, f, [0], most, 0.9);
       if (theatres || plan.receipts - plan.marketing + expectedHome(f, plan.receipts / REGIONS[0]!.distributorShare, plan.receipts, null) > flat * faith && plan.receipts > 1e5) {
-        spendPlan = plan.marketing;
-        ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
-        f.release!.selfReleased = [0];
+        route = { deals: [], spend: plan.marketing, regions: [0], format: f.releaseType };
       } else return skipTheatres(s, f, bids.length || plan.receipts > plan.marketing ? 'paid' : 'unwanted', bids);
     }
+    if (st.isPlayer && s.settings.signoff && !theatres) return askPlan(s, f, route);
+    commitRoute(s, st, f, rng, route);
   }
+  return 'dated';
+}
+/** One way out for a finished film: contracts to sign, or places to open it in and what to spend there. */
+interface Route {
+  deals: DistributionOffer[];
+  spend: number;
+  regions: number[];
+  format: Film['releaseType'];
+}
+/** Signs, dates and starts the campaign. Everything a release commits happens here, once. */
+function commitRoute(s: GameState, st: Studio, f: Film, rng: Rng, x: Route): void {
+  const style = STYLES[f.releaseStyle];
+  for (const o of x.deals) acceptDistribution(s, o);
+  if (!x.deals.length) f.releaseType = x.format;
+  const spendPlan = x.deals.length ? Math.max(...x.deals.map((o) => o.terms.marketing)) : x.spend;
+  ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
+  if (!x.deals.length) f.release!.selfReleased = x.regions.slice();
   if (st.ai) closeListing(s, f);
   if (f.digitalWhy === 'unwanted') f.digitalWhy = null;
   const own = f.release!.selfReleased.filter((r) => !dealFor(f, r));
-  f.campaign = jointCampaign(s, f, own.length ? spendPlan : 0, own, f.release!.week - s.week);
+  f.campaign = jointCampaign(s, f, own.length ? x.spend : 0, own, f.release!.week - s.week);
   if (style.abroad !== 1) tilt(f, style.abroad);
   f.stage = 'scheduled';
-  return 'dated';
+}
+const FORMATS = ['wide', 'limited', 'platform', 'event'] as const;
+/** The player's team has a plan and no right to sign it. It lays out what would be signed and spent, and waits. */
+function askPlan(s: GameState, f: Film, x: Route): 'waiting' {
+  const places = (regions: number[]) => (regions.length === ALL.length ? 'worldwide' : regions.map((r) => REGIONS[r]!.name).join(', '));
+  const body = x.deals.length
+    ? x.deals.map((o) => `${s.distributors[o.distributorId]!.name}, ${places(o.terms.regions)}: ${Math.round(o.terms.feePct * 1000) / 10}% fee, ${money(o.terms.marketing)} campaign${o.terms.recoupPct ? ' that it recovers first' : ' at its own cost'}, ${o.terms.minimumGuarantee ? `${money(o.terms.minimumGuarantee)} guaranteed to you` : 'no guarantee'}.`).join(' ')
+    : `Your studio releases it itself, ${places(x.regions)}, and spends ${money(x.spend)} of its own money on the campaign.`;
+  ask(s, {
+    kind: 'plan',
+    film: f,
+    title: `Your team has a release plan for ${f.title}`,
+    body,
+    options: [
+      { id: 'go', label: 'Approve it', detail: x.deals.length ? `Signs ${x.deals.length > 1 ? 'both contracts' : 'the contract'}, sets the date and starts the campaign.` : 'Sets the date, books theatres and commits the campaign.' },
+      { id: 'keep', label: 'I will arrange it', detail: 'Nothing is signed. Offers stay open for you to compare.' },
+    ],
+    fallback: 'keep',
+    weeks: 3,
+    data: { ...Object.fromEntries(x.deals.map((o, i) => [`o${i}`, o.id])), spend: x.spend, format: FORMATS.indexOf(x.format), ...Object.fromEntries(x.regions.map((r) => [`r${r}`, 1])) },
+  });
+  return 'waiting';
+}
+/** Carries out the plan exactly as it was put to the player. If a contract in it is gone, nothing is signed and the team looks again. */
+export function answerPlan(s: GameState, f: Film, d: Record<string, number>, choice: string): void {
+  if (f.stage !== 'finished' || f.deals.length) return;
+  if (choice !== 'go') {
+    f.delegate.release = false;
+    return;
+  }
+  const ids = [d.o0, d.o1].filter((x) => x !== undefined);
+  const deals = ids.map((id) => s.distributionOffers.find((o) => o.id === id && (o.status === 'open' || o.status === 'final'))).filter((o): o is DistributionOffer => !!o);
+  if (deals.length < ids.length) return;
+  const st = s.studios[f.studioId]!;
+  if (d.spend! > st.cash + creditLimit(s, st)) {
+    f.delegate.release = false;
+    news(s, { kind: 'release', text: `The studio can no longer pay for the plan for ${f.title}. Nothing was committed.`, filmId: f.id, studioId: st.id, weight: 2 });
+    return;
+  }
+  commitRoute(s, st, f, rngFor(s, 'ai'), { deals, spend: d.spend!, regions: ALL.filter((r) => d[`r${r}`]), format: FORMATS[d.format!]! });
 }
 /** How often an unsold film is shown around again, and the weeks after which its owner stops trying. */
 const UNSOLD = { again: 8, giveUp: 40 };
@@ -407,7 +475,10 @@ function reconsiderDate(s: GameState, st: Studio, f: Film, rng: Rng): void {
   const gain = scoreWeek(s, f, next).score / scoreWeek(s, f, rel.week).score - 1;
   const cold = until < 12 && f.campaign !== null && s.week > f.campaign.startWeek + 1 && f.awareness[0] < 0.25 && f.interest[0] < 0.16;
   let why: string | null = null;
-  if (rival && !rng.chance(0.4 * st.ai!.risk + 0.2)) why = `out of the way of ${rival.title}`;
+  // Whoever has the stronger film has less reason to move. How firmly it stands its ground is a matter of nerve.
+  const mineIs = rival ? f.budget.physical / Math.max(1, rival.budget.physical) : 0;
+  const stay = 0.4 * st.ai!.risk + 0.2 + (mineIs > 0.9 ? BAL.rivalry[s.difficulty].hold * 0.35 : 0);
+  if (rival && !rng.chance(Math.min(0.9, stay))) why = `out of the way of ${rival.title}`;
   else if (cold && next > rel.week && rng.chance(0.5)) why = 'back to give its campaign more time';
   else if (gain > 0.16 && rng.chance(0.4 * skill)) why = next < rel.week ? 'up to take a clearer week' : 'to a clearer week';
   if (!why) return;

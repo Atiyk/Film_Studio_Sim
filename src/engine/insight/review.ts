@@ -50,6 +50,17 @@ export function factsOf(s: GameState, films: Film[], year: number): YearFact[] {
     if (up) add('rise', up.now, up.was, { studioId: up.id });
     if (down) add('fall', down.now, down.was, { studioId: down.id });
   }
+  // Who finished first, when the place changed hands or was held for a third year.
+  const first = (x: typeof now) => (x ? Number(Object.entries(x).sort((a, b) => b[1] - a[1] || Number(a[0]) - Number(b[0]))[0]?.[0] ?? NaN) : NaN);
+  const leader = first(now);
+  if (s.studios[leader] && was) {
+    let run = 1;
+    while (first(s.years.find((x) => x.year === year - run)?.studioGross) === leader) run++;
+    if (run === 1 || run >= 3) add('lead', run, 0, { studioId: leader });
+  }
+  // Two companies that spent the year in each other's way.
+  const met = s.rivalries.filter((x) => x.named !== null).map((x) => ({ x, n: x.meetings.filter((m) => yearIndex(m.week) === at).length })).sort((a, b) => b.n - a.n || a.x.a - b.x.a)[0];
+  if (met && met.n >= 3) add('meet', met.n, met.x.b, { studioId: met.x.a });
   const wins = new Map<number, number>();
   for (const a of s.awards) {
     if (yearIndex(a.week) !== at) continue;
@@ -74,7 +85,7 @@ export function factsOf(s: GameState, films: Film[], year: number): YearFact[] {
     if (Math.abs(a - b) >= 0.07) add('series', a, b);
     if (Math.abs(films.length / last.length - 1) >= 0.12) add('slate', films.length, last.length);
   }
-  return out.slice(0, 6);
+  return out.slice(0, 7);
 }
 
 export interface ReviewLine { text: string; film?: number; studio?: number; series?: number }
@@ -82,6 +93,7 @@ const big = (x: number) => (x / 1e9).toFixed(2) + 'B';
 const small = (x: number) => (x / 1e6).toFixed(x >= 1e8 ? 0 : 1).replace(/\.0$/, '') + 'M';
 const usd = (x: number) => '$' + (x >= 1e9 ? big(x) : small(x));
 const pct = (x: number) => (x < 0.001 ? 'nothing' : (x * 100).toFixed(x < 0.1 ? 1 : 0) + '%');
+const nth = (n: number) => ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][n] ?? `${n}th`;
 const against = (x: YearFact) => (x.a > x.b ? 'up' : 'down');
 /** The same facts in words, with somewhere to read more. */
 export function reviewLines(s: GameState, b: Yearbook): ReviewLine[] {
@@ -95,6 +107,8 @@ export function reviewLines(s: GameState, b: Yearbook): ReviewLine[] {
     else if (x.key === 'small' && f) out.push({ film: f.id, text: `${f.title}, reported to have cost about ${usd(x.b)}, took ${usd(x.a)} worldwide for ${s.studios[f.studioId]!.name}.` });
     else if (x.key === 'original' && f) out.push({ film: f.id, text: `${f.title} was the biggest original story, with ${usd(x.a)} worldwide${x.b <= 10 ? `, No. ${x.b} for the year` : ''}.` });
     else if ((x.key === 'rise' || x.key === 'fall') && st) out.push({ studio: st.id, text: `Films from ${st.name} took ${pct(x.a)} of ticket money worldwide, ${against(x)} from ${pct(x.b)} the year before.` });
+    else if (x.key === 'lead' && st) out.push({ studio: st.id, text: x.a === 1 ? `${st.name} finished first at the box office, a place somebody else held the year before.` : `${st.name} finished first at the box office for the ${nth(x.a)} year running.` });
+    else if (x.key === 'meet' && st && s.studios[x.b]) out.push({ studio: st.id, text: `${st.name} and ${s.studios[x.b]!.name} met ${x.a} times during the year, over dates, prizes and people.` });
     else if (x.key === 'awards' && f) out.push({ film: f.id, text: `${f.title} won ${x.a} awards during the year, more than any other film.` });
     else if (x.key === 'split' && f) out.push({ film: f.id, text: `${x.a > x.b * 10 ? 'Critics' : 'Audiences'} liked ${f.title} much better than ${x.a > x.b * 10 ? 'audiences' : 'critics'} did: ${x.a}% from critics, ${x.b.toFixed(1)} out of 10 from audiences.` });
     else if (x.key === 'series') out.push({ text: `Franchise films took ${pct(x.a)} of the money made by the year's releases, ${against(x)} from ${pct(x.b)}.` });

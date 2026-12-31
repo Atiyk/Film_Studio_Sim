@@ -77,7 +77,7 @@ describe('what stops time around an opening', () => {
     const g = dated(s, 12);
     Object.assign(g, { stage: 'finished', release: null, campaign: null });
     g.delegate.release = false;
-    s.distributionOffers.push({ id: 9e6, filmId: g.id, distributorId: Object.values(s.distributors)[0]!.id, status: 'open', expires: s.week + 3, note: '', countered: false, terms: { regions: [0], feePct: 0.3, marketing: 1e6, minimumGuarantee: 3e6, format: 'wide', timing: 'mutual', recoupPct: 1, reach: [0, 0, 0, 0, 0, 0], rightsYears: 10 }, limitFee: 0.2, limitMarketing: 1e6, limitMg: 3e6 });
+    s.distributionOffers.push({ id: 9e6, filmId: g.id, distributorId: Object.values(s.distributors)[0]!.id, status: 'open', expires: s.week + 3, note: '', countered: false, terms: { regions: [0], feePct: 0.3, marketing: 1e6, minimumGuarantee: 3e6, format: 'wide', timing: 'mutual', raise: null, recoupPct: 1, reach: [0, 0, 0, 0, 0, 0], rightsYears: 10 }, limitFee: 0.2, limitMarketing: 1e6, limitMg: 3e6 });
     const last = s.week + 3;
     advanceTo(s, { kind: 'opening', filmId: f.id });
     expect(s.week).toBe(last);

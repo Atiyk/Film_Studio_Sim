@@ -1,7 +1,9 @@
 import { BAL } from '../config/balance';
 import { CHAINS_BY_REGION, REGIONS } from '../config/regions';
 import { rngFor, sum } from '../core';
-import { clamp } from '../rng';
+import { clamp, type Rng } from '../rng';
+import { FESTIVAL } from '../config/festivals';
+import { shownAt } from './festivals';
 import type { DistributionOffer, Film, GameState } from '../types';
 import { openPool, splitAcrossCircuits } from './boxoffice';
 import { satisfaction } from './response';
@@ -35,6 +37,18 @@ export function lateBids(s: GameState, f: Film): DistributionOffer[] {
   const bids = bidsFor(s, f, rng, { regions, proof: clamp(0.85 + Math.max(full - 0.9, (beat - 1) * 0.4) * 0.5, 0.85, 1.8) });
   for (const o of bids) o.expires = s.week + 3;
   return bids;
+}
+/**
+ * After a festival screening. Companies that had already answered, one way or the other, have answered. The ones that had not yet looked closely have now seen it with an audience,
+ * and a warm room makes them surer of it while a cool one does the opposite. It happens once, because a film has one first showing.
+ */
+export function festivalBids(s: GameState, f: Film, rng: Rng): DistributionOffer[] {
+  const run = shownAt(f);
+  if (!run || run.room === null || run.room < 0.4) return [];
+  const asked = new Set(s.distributionOffers.filter((o) => o.filmId === f.id).map((o) => o.distributorId));
+  const regions = REGIONS.map((_, r) => r).filter((r) => !dealFor(f, r) && !f.release?.selfReleased.includes(r));
+  if (!regions.length) return [];
+  return bidsFor(s, f, rng, undefined, { skip: asked, surer: (run.room - 0.5) * 0.4 * FESTIVAL[run.id]!.reach }).filter((o) => o.terms.regions.every((r) => regions.includes(r)));
 }
 /** Takes the best of a set of offers, for studios that decide for themselves. */
 export function acceptLate(s: GameState, f: Film, offers: DistributionOffer[], from: number): void {

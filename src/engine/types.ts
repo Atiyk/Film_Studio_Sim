@@ -58,7 +58,7 @@ export interface Talent {
 export interface CareerNote {
   week: number;
   text: string;
-  kind?: 'breakout' | 'acclaim' | 'genre' | 'award' | 'craft';
+  kind?: 'breakout' | 'acclaim' | 'genre' | 'award' | 'craft' | 'reinvention';
   filmId?: number;
 }
 
@@ -308,6 +308,8 @@ export interface DealTerms {
   /** How the buyer means to release it. */
   format: ReleaseType;
   rightsYears: number;
+  /** A larger guarantee the film can earn: the gross in these territories that brings it, and what the guarantee becomes. */
+  raise: { gross: number; to: number } | null;
 }
 export interface Deal extends DealTerms {
   distributorId: number;
@@ -425,6 +427,15 @@ export interface OpeningNote {
   votes: number;
   marks: string[];
   against: { id: number; gross: number }[];
+  /** The domestic chart for that Friday to Sunday, as it stood. Null for openings from before it was kept, and for films that did not open in North America. */
+  weekend: WeekendChart | null;
+}
+export interface WeekendChart {
+  /** The film's own place, and how many films had a domestic weekend. */
+  rank: number;
+  field: number;
+  /** The first three, highest first. Titles stay as they were billed that weekend. */
+  top: { filmId: number; title: string; studioId: number; gross: number; fresh: boolean }[];
 }
 
 export interface ProductionPlan {
@@ -452,6 +463,20 @@ export interface FilmDelegation {
   release: boolean;
 }
 
+/** One festival a finished film was sent to. */
+export interface FestivalRun {
+  id: string;
+  /** Weeks of the programme announcement and of the screening. */
+  answer: number;
+  week: number;
+  /** What sending it cost, and what going there costs if it is chosen. */
+  paid: number;
+  travel: number;
+  status: 'sent' | 'chosen' | 'passed' | 'shown' | 'withdrawn';
+  /** How the room took it, 0 to 1, with what critics had written by then. Null until it has been shown. */
+  room: number | null;
+  critics: number | null;
+}
 export interface Film {
   id: number;
   /** Seeds the poster, so a film keeps the art it was shown with before it had an id. */
@@ -546,6 +571,8 @@ export interface Film {
   crossId: number | null;
   mode: FranchiseMode | null;
   baseTitle: string | null;
+  /** Festivals it was sent to, oldest first. */
+  festivals: FestivalRun[];
   awards: { show: AwardShow; year: number; category: string; talentId: number | null; won: boolean }[];
   awardPush: number;
   /** Talent budget given to delegated casting. */
@@ -745,6 +772,8 @@ export interface Franchise {
   /** The continuity now in use. A reboot starts the next. */
   generation: number;
   lastRelease: number;
+  /** Another studio has put the series away for a while. It says so, and says until about when. */
+  rest: { since: number; until: number } | null;
   history: { week: number; popularity: number; fatigue: number; loyalty?: number; hype?: number }[];
   concluded: boolean;
 }
@@ -797,6 +826,10 @@ export interface Proposal {
   least: number;
   /** A story of theirs that comes with it. */
   propertyId: number | null;
+  /** Somebody they have worked with and want beside them on the first film. A wish, and never a contract. */
+  partnerId: number | null;
+  /** Another studio that has heard about it, and the week it gets its answer. */
+  rival: { studioId: number; by: number } | null;
   why: string;
   note: string;
 }
@@ -983,6 +1016,7 @@ export type DecisionKind =
   | 'campaign'
   | 'talent'
   | 'agreement'
+  | 'plan'
   | 'rights';
 export interface DecisionOption {
   id: string;
@@ -1139,7 +1173,7 @@ export interface Yearbook {
 }
 /** One thing about a year, for `insight/review.ts` to put into words. What `a` and `b` mean depends on `key`; `b` is usually the figure to compare with. */
 export interface YearFact {
-  key: 'record' | 'small' | 'original' | 'rise' | 'fall' | 'awards' | 'split' | 'series' | 'slate';
+  key: 'record' | 'small' | 'original' | 'rise' | 'fall' | 'awards' | 'split' | 'series' | 'slate' | 'lead' | 'meet';
   a: number;
   b: number;
   filmId: number | null;
@@ -1217,6 +1251,22 @@ export interface Settings {
   strategy: CastStrategy;
   /** The first-film tutorial. `offer` until the player picks. `seen` lists the notes already read. */
   tour: { state: 'offer' | 'on' | 'off' | 'done'; filmId: number | null; seen: string[] };
+  /** A release plan drawn up by the player's team waits for a yes before anything is signed or spent. */
+  signoff: boolean;
+}
+/** Somebody or something the player follows in the trades. It changes what they are shown and nothing else. */
+export interface Follow {
+  kind: 'talent' | 'studio' | 'franchise';
+  id: number;
+  since: number;
+}
+/** Two studios that keep meeting. Kept from dates, awards and people they really competed for. It is a record, and nothing in the business reads it. */
+export interface Rivalry {
+  a: number;
+  b: number;
+  meetings: { week: number; kind: 'date' | 'award' | 'talent' | 'series'; films: [number, number] | null }[];
+  /** Week it was first written about, or null while it is only a few coincidences. */
+  named: number | null;
 }
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -1280,6 +1330,8 @@ export interface GameState {
   views: PastView[];
   /** People the player is keeping an eye on. */
   shortlist: number[];
+  follows: Follow[];
+  rivalries: Rivalry[];
   /** Version of the starting world. 0 marks games begun before there was a shared one. */
   worldVersion: number;
   settings: Settings;
