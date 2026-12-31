@@ -14,6 +14,7 @@ import { noteResult } from './market';
 import { careerEffects } from './talent';
 import { careerNews } from './events';
 import { money } from './production';
+import { reportedBudget } from '../insight/market';
 
 export function openingNews(s: GameState, f: Film): void {
   const rel = f.release!;
@@ -170,9 +171,11 @@ export function closeRun(s: GameState, f: Film): void {
   offerWindow(s, f);
   const net = filmProfit(f) + f.library!.total;
   const base = { filmId: f.id, studioId: st.id };
+  // What a rival was left with is its own business. The trade goes by tickets and the budget as reported.
+  const paid = reportedBudget(s, f);
   const end = { film: f.title, studio: st.name, money: money(gross) };
-  if (net > 80e6 || (gross > all * 6 && gross > 15e6)) news(s, { kind: 'hit', text: line(s, 'triumph', f.id, end), ...base, weight: 2 });
-  else if (net < -45e6) news(s, { kind: 'flop', text: line(s, 'disappoints', f.id, end), ...base, weight: 2 });
+  if (st.isPlayer ? net > 80e6 || (gross > all * 6 && gross > 15e6) : gross > 15e6 && gross > Math.max(paid * 3.4, 60e6 + paid * 2)) news(s, { kind: 'hit', text: line(s, 'triumph', f.id, end), ...base, weight: 2 });
+  else if (st.isPlayer ? net < -45e6 : paid > 40e6 && gross < paid * 1.5) news(s, { kind: 'flop', text: line(s, 'disappoints', f.id, end), ...base, weight: 2 });
   if (domestic(f.gross) > 1e6 && international(f.gross) > domestic(f.gross) * 3 && gross > 20e6) {
     const r = f.gross.indexOf(Math.max(...f.gross));
     news(s, { kind: 'hit', text: line(s, 'abroad', f.id, { film: f.title, region: REGIONS[r]!.name, n: Math.round((f.gross[r]! / gross) * 100) }), ...base, weight: 1 });

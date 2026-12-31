@@ -1,5 +1,7 @@
 import { BAL } from '../config/balance';
+import { GENRE_DEFS } from '../config/genres';
 import { REGIONS } from '../config/regions';
+import { THEME_DEFS } from '../config/themes';
 import { filmCost, news, sum } from '../core';
 import { line } from '../config/lines';
 import { money } from './production';
@@ -7,6 +9,8 @@ import { clamp, noiseN } from '../rng';
 import type { Film, GameState } from '../types';
 import { breadthOf } from './audience';
 import { opensAt } from './boxoffice';
+import { genreIdx } from './filmmath';
+import { reached } from './marketing';
 import { holderOf } from './records';
 
 /**
@@ -104,6 +108,12 @@ export function stepResponse(s: GameState, running: Film[]): void {
         rel.swell[r] = r3(loudest > was ? was + (loudest * 0.5 - was) * 0.2 : was * 0.9);
         continue;
       }
+      // A film the whole of one country is talking about is news in the next one, more so for the kind of story that travels. A success at home alone stays at home.
+      if (loudest > R.abroad.from && loudest > was + 0.1) {
+        const news = R.abroad.rate * clamp((loudest - R.abroad.from) / 1.2, 0, 1) * travels(s, f, r) * Math.max(0, 0.92 - f.awareness[r]!);
+        f.awareness[r] = f.awareness[r]! + news;
+        reached(s, f, r, news);
+      }
       const full = last.tickets[r]! / 7 / last.screens[r]! / BAL.exhibition.targetTickets;
       const hold = before && before.tickets[r]! > 0 ? last.tickets[r]! / before.tickets[r]! : 0.75;
       let now: number;
@@ -122,6 +132,8 @@ export function stepResponse(s: GameState, running: Film[]): void {
     report(s, f);
   }
 }
+/** How readily word about a film crosses into a region: what kind of story it is, and whether it happens to suit the place. */
+const travels = (s: GameState, f: Film, r: number): number => clamp(GENRE_DEFS[f.genre].travel * (THEME_DEFS[f.theme]!.travel ?? 1) * (0.55 + s.market.taste[r]![genreIdx(f.genre)]! * 0.45) * Math.exp(noiseN(s.seedNum, f.id, r, 53) * 0.45), 0.2, 2.2);
 const TOLD = { grows: 1, phenomenon: 2, collapses: 4 } as const;
 /**
  * Tells the trade when the public has made up its mind about a film, once each way it can go. Where most of the tickets are sold decides

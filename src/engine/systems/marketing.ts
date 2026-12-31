@@ -13,7 +13,7 @@ import { crossPull, inherits, seriesPull } from './series';
 import { breadthOf } from './audience';
 import { resonance } from './response';
 import { sated } from './room';
-import { castFame, genreIdx, productionNeeds, reachOf, segmentAppeal, spectacleOf, usable, weekMemo, occasion } from './filmmath';
+import { castFame, genreIdx, productionNeeds, onScreen, reachOf, segmentAppeal, spectacleOf, weekMemo, occasion } from './filmmath';
 
 // ---------------------------------------------------------------- positioning
 
@@ -160,7 +160,7 @@ export function baseAwareness(s: GameState, f: Film, r: number): number {
 export function awarenessFrom(reach: number, r: number, f: Pick<Film, 'releaseType' | 'scope'>): number {
   const M = BAL.marketing;
   const narrow = f.releaseType !== 'wide';
-  return (narrow ? M.targeted.cap[f.scope] : M.awarenessCap) * (1 - Math.exp(-Math.pow(reach / (M.awarenessK * (narrow ? M.targeted.cost[f.scope] : 1) * REGIONS[r]!.mediaCost), M.awarenessPower)));
+  return (narrow ? M.targeted.cap[f.scope] : M.awarenessCap) * (1 - Math.exp(-Math.pow(reach / (M.awarenessK * (narrow ? M.targeted.cost[f.scope] : M.everywhere[f.scope]) * REGIONS[r]!.mediaCost), M.awarenessPower)));
 }
 export const combineAwareness = (base: number, bought: number) => 1 - (1 - base) * (1 - bought);
 
@@ -176,7 +176,7 @@ export function productionPull(f: Film): number {
   const spent = f.budget.physical + f.budget.post;
   const gap = Math.max(0, 0.95 - spent / full);
   const cheap = gap ** 1.3 * P.short * (f.genre === 'documentary' ? 0 : f.genre === 'horror' ? 0.5 : 1);
-  const seen = Math.max(1e5, Math.min(spent, usable(f)));
+  const seen = Math.max(1e5, onScreen(f));
   return clamp(Math.log10(seen / P.even), -1, P.top) * P.spectacle * spectacleOf(f) - cheap;
 }
 /**
@@ -189,8 +189,7 @@ export function eventPower(f: Film): number {
   const n = productionNeeds(f);
   const need = n.physical + n.post;
   const spent = f.budget.physical + f.budget.post;
-  // Money past what the story can use is not on the screen.
-  const seen = Math.max(1, Math.min(spent, usable(f)));
+  const seen = Math.max(1, onScreen(f));
   const big = (1 - Math.exp(-((seen / E.half) ** E.curve))) * clamp(spent / need, 0, 1) ** E.fit;
   return big * clamp((f.craft.total - E.craft) / E.per, -0.6, 1);
 }
@@ -252,7 +251,7 @@ export function makeCampaign(s: GameState, f: Film, budget: number, regions: num
   const g = genreIdx(f.genre);
   const w = REGIONS.map((x, r) => (regions.includes(r) ? x.population * x.ticketPrice * x.distributorShare * s.market.taste[r]![g]! * (x.domestic ? 1 : GENRE_DEFS[f.genre].travel) * 0.5 : 0));
   const t = sum(w) || 1;
-  return { angle, budget, spent: 0, mix: autoMix(s, f, budget), regions: w.map((x) => x / t) as RegionVec, startWeek: s.week + Math.max(0, weeksOut - leadWeeks(budget)), holdback: f.releaseType === 'platform' ? 0.4 : 0.12, mismatch: angleMismatch(s, f, angle), reach: vec(), buzz: vec(), momentum: vec(), log: [] };
+  return { angle, budget, spent: 0, mix: autoMix(s, f, budget), regions: w.map((x) => x / t) as RegionVec, startWeek: s.week + Math.max(0, weeksOut - leadWeeks(budget)), holdback: f.releaseType === 'platform' ? BAL.formats.build.hold : 0.12, mismatch: angleMismatch(s, f, angle), reach: vec(), buzz: vec(), momentum: vec(), log: [] };
 }
 /**
  * One campaign for a film whose territories belong to different companies. Each partner brings what it promised
@@ -287,11 +286,11 @@ export function partnerEdge(s: GameState, d: Distributor, f: Film, r: number): n
   // A company that keeps making this kind of film pay has a mailing list, a poster style and theatre managers who call back.
   let x = provenAt(s, d, f.genre).proof * 0.09;
   // The same skill is worth more on a film too small for television. A specialist knows every one of the people who might come.
-  const small = f.scope === 'contained' ? 1.6 : 1;
+  const small = f.scope === 'contained' ? 1.6 : f.scope === 'moderate' ? 1.35 : 1;
   x += clamp((d.genreBias[genreIdx(f.genre)]! - 0.2) / 0.4, 0, 1) * 0.16 * small;
   if (SERIOUS.includes(f.genre)) x += clamp((d.prestigeTaste - 0.1) / 0.4, 0, 1) * clamp(((f.reception?.critics ?? 0) - 58) / 16, 0, 1) * 0.16 * small;
   if (!d.regions.includes(0) && r !== 0) x += 0.14;
-  return Math.min(0.4, x);
+  return Math.min(0.45, x);
 }
 /** Extra reach from people the studio has hired to run its own campaigns. */
 export const teamBonus = (s: GameState, studioId: number, r: number) => effect(s, studioId, 'marketing', 'reach') + (REGIONS[r]!.domestic ? 0 : effect(s, studioId, 'international', 'abroad'));
@@ -321,12 +320,10 @@ export function stepCampaign(s: GameState, f: Film): void {
       if (left <= 1) due = pre - c.spent;
     }
   } else {
-    // A platform release spends the rest as it widens, and stops paying for a film that is not filling its seats.
-    const open = f.releaseType === 'platform' ? 8 : 4;
     const age = s.week - rel.week;
-    const last = rel.weeks[rel.weeks.length - 1];
-    const stalled = f.releaseType === 'platform' && age >= 3 && last !== undefined && sum(last.tickets) / 7 < sum(last.screens) * BAL.exhibition.targetTickets * 0.45;
-    if (age < open && !stalled) due = (c.budget * c.holdback) / open;
+    // A platform release keeps the rest of its money until somebody has decided to go wider, and then spends it over the weeks that follow.
+    if (rel.build) due = rel.build.stage === 'wider' ? (c.budget - c.spent) / Math.max(1, 4 - (s.week - rel.build.week)) : 0;
+    else if (age < 4) due = (c.budget * c.holdback) / 4;
   }
   due = Math.min(due, c.budget - c.spent);
   if (due <= 0) {

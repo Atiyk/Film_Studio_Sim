@@ -16,12 +16,13 @@ import { bestFormat, expectedProducerNet, pickReleaseWeek, planRelease } from '.
 import { digitalValue } from '../engine/systems/digital';
 import { expectedHome } from '../engine/systems/results';
 import { recutPrice, reshootPrice, screeningCost } from '../engine/systems/screening';
+import { liveProposals } from '../engine/systems/proposals';
 import { missingRoles } from '../engine/systems/production';
 import { roleFit } from '../engine/systems/casting';
 import { type BudgetPreset, exposure, fullBudget, suggestedTotal, usualBudget } from '../engine/systems/budget';
 import { capacity, inProduction, nextLevel, weeklyPayroll } from '../engine/systems/departments';
 import { debt, loanTerms } from '../engine/systems/loans';
-import type { CastStrategy, Decision, Film, GameState, Objective, DepartmentId, TalentKind } from '../engine/types';
+import type { CastStrategy, Decision, Film, GameState, Objective, Proposal, DepartmentId, TalentKind } from '../engine/types';
 
 export interface Policy {
   name: string;
@@ -119,6 +120,7 @@ export function act(s: GameState, plan: Policy): void {
   const mine = activeFilms(s).filter((f) => f.studioId === me.id && !['released', 'scheduled'].includes(f.stage));
   const free = freeMoney(s);
   if (s.week % 4 === 0) manage(s, p, free);
+  for (const x of liveProposals(s)) consider(s, x, p, free);
   const slate = Math.min(capacity(s) + 1, p.slate + Math.floor(Math.max(0, me.cash) / 80e6));
   if (mine.length < slate && free > 400_000 && !start(s, p, free) && !mine.length) {
     // Down to the last few million and with nothing in work, the only way back is one small film that takes a bigger part of the money.
@@ -146,6 +148,14 @@ function answer(s: GameState, d: Decision): void {
   }
   if (!can(pick)) pick = d.fallback;
   if (!cmd.decide(s, d.id, pick).ok) cmd.decide(s, d.id, d.fallback);
+}
+/** Somebody with several films in mind. Worth it for a person whose work holds up, at a price that would not hurt if none of the films happened. */
+function consider(s: GameState, x: Proposal, p: Policy, free: number): void {
+  const t = s.talent[x.talentId]!;
+  const good = t.skills[0] >= 66 && x.terms.floor < free * 0.2 && x.terms.base < player(s).cash * 0.12;
+  if (!p.pacts || !good) return void cmd.passProposal(s, x.id);
+  if (x.status === 'open') cmd.counterProposal(s, x.id, Math.round(x.terms.base * 0.92));
+  cmd.acceptProposal(s, x.id);
 }
 /** The office: hires people once there is work for them, and handles debt. */
 function manage(s: GameState, p: Policy, free: number): void {
@@ -197,7 +207,8 @@ function start(s: GameState, p: Policy, free: number): boolean {
     let best = -1;
     for (let i = 0; i < 3; i++) {
       const x = cmd.draftConcept(s, { genre, scope, format: 'live', ...(themes?.length ? { theme: rng.pick(themes) } : {}), ...(p.tone ? { tone: p.tone } : {}) });
-      const heat = marketHeat(s, x);
+      // The fixed plans keep the shortcut they always had, so that versions can be compared. Players who learn read the same words a person would.
+      const heat = p.adapts ? (readMarket(s, x.genre, x.theme).tier ?? 3) + rng.next() * 0.5 : marketHeat(s, x);
       if (heat > best) [best, c] = [heat, x];
     }
     const want = suggestedTotal(c!, p.level);

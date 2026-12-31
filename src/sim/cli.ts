@@ -3,7 +3,7 @@
  *   npm run sim -- --years 20 --seeds alpha,bravo          the industry on its own
  *   npm run sim -- --years 10 --runs 24                    seeds run-1 to run-24
  *   npm run sim -- --bots --years 10 --seeds alpha         player strategies from a standard start
- *   npm run sim -- --bots --stage mini --seeds a           the same plans with a larger studio: startup, established, mini, major
+ *   npm run sim -- --bots --stage established --seeds a           the same plans with a larger studio: startup, emerging, established, major
  *   npm run sim -- --bots --rows                           every run, not only the summary
  *   npm run sim -- --bots --learners                       players who change their plan with what they learn, and one who never does
  *   npm run sim -- --bots --plans "Low-budget horror"      only the named strategies, separated by /
@@ -25,8 +25,9 @@ import { debt } from '../engine/systems/loans';
 import { noiseN } from '../engine/rng';
 import { resonance } from '../engine/systems/response';
 import type { Difficulty, Film, GameState } from '../engine/types';
-import { act, LEARNERS, POLICIES, STRESS } from './bot';
+import { act, LEARNERS, POLICIES, type Policy, STRESS } from './bot';
 import { checkInvariants } from './invariants';
+import { cohorts, type FilmLine, linesOf, type Milestones, milestonesOf, progress } from './milestones';
 import { bandOf, craftOfYear, type IndustryReport, measure, outcomeOf, totalCost } from './metrics';
 
 const arg = (k: string, d: string) => {
@@ -53,16 +54,26 @@ for (const x of all('set')) {
   at[last] = JSON.parse(raw);
 }
 
-/** Where a studio might stand when a test begins. Only for testing: every real game starts small. */
+/**
+ * Where a studio might stand when a test begins. Only for testing: every real game starts small. The career is played honestly for `WARMUP` years first, so its films,
+ * relationships and record are its own. Then its cash is set to the stage's, and its standing raised to the stage's if it is lower. Cash means money in the bank.
+ */
 const STAGES: Record<string, { cash: number; prestige: number; commercial: number }> = {
   startup: { cash: 10e6, prestige: 0, commercial: 0 },
-  established: { cash: 40e6, prestige: 25, commercial: 28 },
-  mini: { cash: 180e6, prestige: 38, commercial: 48 },
-  major: { cash: 600e6, prestige: 50, commercial: 70 },
+  emerging: { cash: 30e6, prestige: 20, commercial: 24 },
+  established: { cash: 150e6, prestige: 36, commercial: 48 },
+  major: { cash: 1.1e9, prestige: 50, commercial: 72 },
 };
 const stage = arg('stage', '');
-function grow(s: GameState, x: { cash: number; prestige: number; commercial: number }): void {
-  Object.assign(player(s), { ...x, recognition: x.commercial * 0.6 });
+const WARMUP = 3;
+function grow(s: GameState, p: Policy, x: { cash: number; prestige: number; commercial: number }): void {
+  for (let w = 0; w < WARMUP * 52; w++) {
+    if (player(s).cash < 3e6) player(s).cash = 6e6;
+    act(s, p);
+    advanceWeek(s);
+  }
+  const me = player(s);
+  Object.assign(me, { cash: x.cash, prestige: Math.max(me.prestige, x.prestige), commercial: Math.max(me.commercial, x.commercial), recognition: Math.max(me.recognition, x.commercial * 0.6) });
 }
 
 const bots = process.argv.includes('--bots');
@@ -86,7 +97,10 @@ if (jobs > 1) {
   await Promise.all(Array.from({ length: jobs }, worker));
   const got = parts.map((x) => JSON.parse(readFileSync(`${x.out}.json`, 'utf8')) as { results: unknown[] });
   const results = got.flatMap((x) => x.results);
-  if (bots) table(results as Row[]);
+  if (bots) {
+    table(results as Row[]);
+    journeys(results as Row[]);
+  }
   else summary(results as Run[]);
   save(results);
   if (!bots && arg('csv', '')) writeFileSync(arg('csv', ''), parts.map((x, i) => readFileSync(`${x.out}.csv`, 'utf8').split('\n').slice(i ? 1 : 0).join('\n')).join('\n'));
@@ -97,10 +111,11 @@ if (jobs > 1) {
   const rows: Row[] = [];
   for (const seed of seeds) {
     const fresh = newGame({ seed, studioName: 'Test Pictures', color: '#2f43c4', mark: 0, difficulty });
-    if (stage) grow(fresh, STAGES[stage]!);
     const world = JSON.stringify(fresh);
     for (const p of plans) {
       const s = JSON.parse(world) as GameState;
+      if (stage && stage !== 'startup') grow(s, p, STAGES[stage]!);
+      const from = s.week;
       const start = player(s).cash;
       let low = Infinity;
       let mid = 0;
@@ -119,7 +134,7 @@ if (jobs > 1) {
         if (w === 155) third = worth(s).total;
         if (w % 26 === 25 && !bad.length) bad = checkInvariants(s);
       }
-      const films = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage === 'library');
+      const films = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage === 'library' && f.created >= from);
       const me = player(s);
       const v = worth(s);
       const own = (f: Film) => filmCost(f) - f.equity.amount;
@@ -132,11 +147,15 @@ if (jobs > 1) {
         'profit $M': M(sum(profit)), 'best profit $M': M(Math.max(0, ...profit)), 'worst profit $M': M(Math.min(0, ...profit)), 'film ROI': sum(films.map(own)) > 0 ? pct(sum(profit) / sum(films.map(own))) : '0%', hits: pct(mean(profit.map((x) => (x > 0 ? 1 : 0)))), 'mean cost $M': M(mean(films.map(filmCost))),
         'first $M': M(order[0] ?? 0), 'first five $M': M(sum(order.slice(0, 5))), 'first five hits': order.slice(0, 5).filter((x) => x > 0).length, 'biggest budget $M': M(Math.max(0, ...films.map((f) => filmCost(f) - f.costs.marketing))), 'value yr3 $M': M(third),
         critics: Math.round(mean(films.map((f) => f.reception!.critics))), prestige: Math.round(me.prestige), commercial: Math.round(me.commercial), awards: sum(films.map((f) => f.awards.filter((a) => a.won).length)),
+        firsts: milestonesOf(s, from), list: linesOf(s, from), year: Number((s.week / 52).toFixed(1)),
       });
       if (bad.length) console.log(`INVARIANTS BROKEN  --seeds ${seed} --plans "${p.name}":`, bad.slice(0, 5));
     }
   }
-  if (!quiet) table(rows);
+  if (!quiet) {
+    table(rows);
+    journeys(rows);
+  }
   save(rows);
 } else {
   const reports: Run[] = [];
@@ -180,9 +199,9 @@ function package_(s: GameState, f: Film): number {
   return Math.log(want / (1 - want)) - resonance(s, f) - noiseN(s.seedNum, f.id, 43, 0) * BAL.marketing.local.home;
 }
 type Run = IndustryReport & { seed: string; craft: number[] };
-type Row = Record<'seed' | 'plan' | 'end' | 'cash $M' | 'best $M', string> & Record<string, string | number>;
+type Row = Record<'seed' | 'plan' | 'end' | 'cash $M' | 'best $M', string> & Record<string, string | number | Milestones | FilmLine[]>;
 function table(rows: Row[]): void {
-  if (process.argv.includes('--rows')) console.table(rows);
+  if (process.argv.includes('--rows')) console.table(rows.map(({ firsts: _, list: __, ...x }) => x));
   const at = (a: number[], q: number) => a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * q))]!.toFixed(1);
   const names = [...new Set(rows.map((r) => r.plan))];
   const num = (l: Row[], k: string) => l.map((r) => Number.parseFloat(String(r[k])));
@@ -204,6 +223,18 @@ function table(rows: Row[]): void {
     const share = (k: string, over = 0) => pct(mean(num(l, k).map((x) => (x > over ? 1 : 0))));
     return [n, { 'first film profitable': share('first $M'), 'first five profitable': share('first five $M'), 'hits in first five': mean(num(l, 'first five hits')).toFixed(1), 'lowest cash $M p10': at(num(l, 'low $M'), 0.1), 'lowest cash p50': at(num(l, 'low $M'), 0.5), 'value yr 3 p10': at(num(l, 'value yr3 $M'), 0.1), 'value yr 3 p50': at(num(l, 'value yr3 $M'), 0.5), 'biggest budget p50': at(num(l, 'biggest budget $M'), 0.5), 'biggest budget p90': at(num(l, 'biggest budget $M'), 0.9) }];
   })));
+}
+/** How far careers get, and what films of each size do once a studio really makes them. The two are different questions, so they are answered apart. */
+function journeys(rows: Row[]): void {
+  for (const n of [...new Set(rows.map((r) => r.plan))]) {
+    const l = rows.filter((r) => r.plan === n);
+    console.log(`\n${n}: milestones, ${l.length} careers`);
+    console.table(progress(l.map((r) => r.firsts as Milestones)));
+    console.log(`${n}: finished films by what was spent making them`);
+    console.table(cohorts(l.flatMap((r) => r.list as FilmLine[])));
+  }
+  console.log('\nEvery plan together: films in theatres by what was spent making them');
+  console.table(cohorts(rows.flatMap((r) => r.list as FilmLine[])));
 }
 function save(x: unknown): void {
   if (arg('json', '')) writeFileSync(arg('json', ''), JSON.stringify({ years, seeds, difficulty, set: all('set'), results: x }, null, 1));

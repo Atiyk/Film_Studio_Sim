@@ -1,6 +1,8 @@
 import { book, bumpRel, news, newId, relOf, relValue, rngFor } from '../core';
 import { clamp, type Rng } from '../rng';
-import type { Agreement, Character, Film, GameState, Studio, Talent } from '../types';
+import type { Agreement, Character, Film, GameState, PactTerms, Studio, Talent } from '../types';
+
+export type { PactTerms };
 import { marketRate, nice } from './casting';
 import { livingTalent, logTalent } from './talent';
 import { ask } from './production';
@@ -37,24 +39,6 @@ export function pactFee(s: GameState, t: Talent, f: Film, role: number, c?: Pick
   return p.base * (1 + p.raise) ** n * role;
 }
 
-export interface PactTerms {
-  kind: PactKind;
-  years: number;
-  films: number;
-  signing: number;
-  retainer: number;
-  rate: number;
-  penalty: number;
-  base: number;
-  raise: number;
-  backend: number;
-  franchiseId: number | null;
-  role: number | null;
-  /** Everything it costs if nothing is ever made. */
-  floor: number;
-  /** Everything it costs if every film is made, before profit shares. */
-  full: number;
-}
 export interface PactExtras {
   /** Raise for each further film, 0 to 0.5. */
   raise?: number;
@@ -208,7 +192,7 @@ function recruit(s: GameState): void {
   if (tieToSeries(s, st, rng)) return;
   const held = Object.values(s.agreements).filter((a) => a.studioId === st.id).length;
   if (held >= (st.distributorId !== null ? 5 : 2)) return;
-  const pool = livingTalent(s).filter((t) => t.pact === null && t.awayUntil <= s.week && marketRate(t) < st.cash * 0.02 && relValue(s, t.id, st.id) > 4 && (relOf(s, t.id, st.id)?.n ?? 0) > 0);
+  const pool = livingTalent(s).filter((t) => t.pact === null && !s.proposals.some((p) => p.talentId === t.id && (p.status === 'open' || p.status === 'final')) && t.awayUntil <= s.week && marketRate(t) < st.cash * 0.02 && relValue(s, t.id, st.id) > 4 && (relOf(s, t.id, st.id)?.n ?? 0) > 0);
   if (!pool.length) return;
   const t = rng.weighted(pool, (x) => (x.skills[0] / 60) ** 3 * (1 + x.fame / 60) * (1 + relValue(s, x.id, st.id) / 40));
   const kind = rng.weighted(['firstlook', 'multi', 'exclusive'] as const, (k) => ({ firstlook: t.kind === 'actor' ? 0.6 : 3, multi: t.kind === 'actor' ? 3 : 1.5, exclusive: 0.8 })[k]);

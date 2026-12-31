@@ -114,6 +114,8 @@ function FilmMenu({ f }: { f: Film }) {
     </>
   );
 }
+/** How a film came to skip theatres. Going straight home on purpose and ending up there are different stories. */
+const HOME_WHY = { meant: 'Made for home from the start, and sold to a digital service.', chosen: 'Its studio chose a digital service over theatres.', paid: 'A digital service paid more for it than theatres were likely to.', unwanted: 'No distributor took it for theatres, so it went straight home.' } as const;
 function Overview({ f }: { f: Film }) {
   const { s } = useGame();
   const mine = isMine(s, f);
@@ -156,6 +158,7 @@ function Overview({ f }: { f: Film }) {
         )}
         <Section title="Details">
           <div className="panel pad">
+            {f.digitalOnly && f.digitalWhy && <p style={{ marginBottom: 10 }}>{HOME_WHY[f.digitalWhy]}</p>}
             <KV items={[
               ['Origin', SOURCE[f.source]], fr && ['Franchise', <a key="s" className="link" href={href('series', fr.id)}>{fr.name}</a>], fr && f.mode && ['Place in the franchise', MODE_LABEL[f.mode]], ['Tone', TONE_DEFS[f.tone].label], (mine || isOut(f)) && f.direction !== 'balanced' && ['Creative direction', DIRECTIONS[f.direction].label], f.format === 'animation' && ['Format', 'Animation'], sold.length > 0 && ['Distributor', sold.join(', ')], f.release && f.release.selfReleased.length > 0 && ['Released by', s.studios[f.studioId]!.name],
               !early && ['Production budget', mine ? usd(filmCost(f) - f.costs.marketing) : `About ${usd(reportedBudget(s, f))}, by trade estimate`], mine && (f.campaign?.spent ?? 0) > 0 && ['Marketing', usd(f.campaign!.spent)], item !== undefined && ['On the roadmap', STATUS_LABEL[statusOf(s, item)]], isOut(f) && ['Worldwide gross', f.digitalOnly ? 'Digital release' : usd(worldwide(f))], isOut(f) && f.tickets > 0 && ['Tickets', num(f.tickets)],

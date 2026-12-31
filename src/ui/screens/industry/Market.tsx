@@ -89,7 +89,7 @@ function Regions() {
   const p = regionProfile(s, r);
   const films = (list: readonly Genre[] | null) => (list === null ? null : list.length ? cap(list.map((g) => kindName(g, null)).join(', ')) : 'Nothing in particular');
   const about = (list: string[] | null) => (list === null ? null : list.length ? cap(list.map((t) => inText(THEME_DEFS[t]!.label)).join(', ')) : 'Nothing in particular');
-  const rows: [string, string | null, number][] = [['Goes out more for', films(p.likes), needs('drama', null, 0)], ['Goes out less for', films(p.cool), needs('drama', null, 0)], ['Warms to', about(p.themes), needs(null, 'war', 0)], ['Cooler on', about(p.coolThemes), needs(null, 'war', 0)]];
+  const rows: [string, string | null, number][] = [['Goes out more for', films(p.likes), needs('drama', null, r)], ['Goes out less for', films(p.cool), needs('drama', null, r)], ['Warms to', about(p.themes), needs(null, 'war', r)], ['Cooler on', about(p.coolThemes), needs(null, 'war', r)]];
   return (
     <Section title="Audiences by region">
       <div className="panel pad stack">

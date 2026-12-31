@@ -24,7 +24,7 @@ async function look(page: Page): Promise<Step | null> {
     return { title: coach.querySelector('h2')?.textContent ?? '', say: coach.querySelector('p')?.textContent ?? '', mark: lit?.dataset.tour ?? (lit ? 'close' : '') };
   });
 }
-async function follow(g: Game, o: { team?: boolean; until: (x: Step) => boolean; max?: number; pick?: Record<string, RegExp>; each?: (x: Step, n: number) => Promise<void> }): Promise<Step[]> {
+async function follow(g: Game, o: { team?: boolean; until: (x: Step) => boolean; max?: number; pick?: Record<string, RegExp>; each?: (x: Step, n: number) => Promise<void>; acks?: string[] }): Promise<Step[]> {
   const { page } = g;
   const log: Step[] = [];
   for (let n = 0; n < (o.max ?? 170); n++) {
@@ -41,9 +41,9 @@ async function follow(g: Game, o: { team?: boolean; until: (x: Step) => boolean;
     // Time can take several presses, because it stops for news. Nothing else should be asked for over and over.
     if (x.mark && x.mark !== 'skip' && log.filter((y) => y.mark === x.mark && y.say === x.say).length > (['carry-on', 'decide'].includes(x.mark) ? 25 : 6)) throw new Error(`Stuck at "${x.title}": ${x.say} [${x.mark}]`);
     const coach = page.locator('.coach').filter({ visible: true }).last();
-    const ok = coach.getByRole('button', { name: 'Got it' });
-    if (x.mark === 'hiring' && o.team) await page.getByRole('button', { name: 'My team' }).click();
-    if (await ok.count()) { await ok.click(); continue; }
+    const ok = coach.getByRole('button', { name: /^(Keep|Skip the test|Follow the money)/ });
+    if (x.mark === 'hiring' && o.team) { await page.getByRole('button', { name: 'My team' }).click(); await page.waitForTimeout(700); continue; }
+    if (await ok.count()) { o.acks?.push(x.mark); await ok.click(); continue; }
     if (!x.mark) { await coach.getByRole('button', { name: 'Take me there' }).click(); continue; }
     const lit = page.locator('.coached').first();
     // What it points at has to be on screen and must not be under the tutorial itself.
@@ -66,7 +66,10 @@ test('the tutorial leads every press from an empty studio to the opening weekend
   test.setTimeout(240_000);
   const g = new Game(page);
   await g.found('guided', { tour: true });
-  const log = await follow(g, { until: (x) => x.title === 'That is the whole business', pick: PICK, each: matching(g) });
+  const acks: string[] = [];
+  const log = await follow(g, { until: (x) => x.title === 'That is the whole business', pick: PICK, each: matching(g), acks });
+  // The walk used to stop nine times to be told that something had been read. What is left are five choices, and the last three also go where they lead.
+  expect(acks).toEqual(['budget', 'hiring', 'report', 'test', 'results']);
   expect(new Set(log.map((x) => x.title)).size).toBeGreaterThan(9);
   await expect(page.locator('.coach')).toContainText('Start another film');
   expect(g.errors).toEqual([]);
@@ -92,7 +95,7 @@ test('it covers handing the hiring to a team, releasing the film yourself, and a
     until: (x) => x.title === 'That is the whole business', pick: { ...PICK, offers: /^Decline/, 'own-release': /^Pick a date/ },
   });
   const said = no.map((x) => x.mark);
-  for (const m of ['week', 'pick-week', 'places', 'campaign', 'circuits', 'booking', 'confirm', 'opening-figures']) expect(said, m).toContain(m);
+  for (const m of ['week', 'pick-week', 'places', 'campaign', 'circuits', 'booking', 'confirm', 'opening-more']) expect(said, m).toContain(m);
   expect(g.errors).toEqual([]);
 });
 

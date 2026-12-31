@@ -13,6 +13,7 @@ import { adequacy, complexity, complexityEffect, crowding, genreIdx, genreProf, 
 import { developFromFilm } from './talent';
 import { isPartnership, partnerSpirit } from './partners';
 import { effect, strain } from './departments';
+import { marketHeat } from './boxoffice';
 import { stepClash } from './clash';
 import { directionLean } from './direction';
 import { stepScreening } from './screening';
@@ -232,6 +233,10 @@ export function resolveConflict(s: GameState, g: Film, talentId: number, how: st
 export const missingRoles = (f: Film) => f.characters.filter((c) => c.actorId === null && c.importance !== 'minor');
 
 export function beginPreproduction(s: GameState, f: Film): void {
+  // What everybody believed on the day the money was committed. The film will meet the market as it is when it opens.
+  const fr = f.franchiseId === null ? undefined : s.franchises[f.franchiseId];
+  const whole = (x: number) => Math.round(x);
+  f.approved = { week: s.week, heat: Math.round(marketHeat(s, f) * 1000) / 1000, popularity: fr ? whole(fr.popularity) : null, hunger: fr ? whole(fr.hunger) : null, fatigue: fr ? whole(fr.fatigue) : null };
   f.stage = 'preproduction';
   f.weeksLeft = Math.max(0, f.plan.start - s.week);
   f.castPromise = talentCommitments(f);

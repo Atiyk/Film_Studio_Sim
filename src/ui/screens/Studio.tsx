@@ -6,6 +6,7 @@ import { commitments } from '../../engine/insight/slate';
 import { milestones, regard } from '../../engine/insight/studio';
 import { nextDates, SHOWS } from '../../engine/systems/awards';
 import { weeklyPayroll, yearlyPayroll } from '../../engine/systems/departments';
+import { liveProposals } from '../../engine/systems/proposals';
 import { Icon } from '../components/Icon';
 import { Recap } from '../components/Recap';
 import { Quiet } from '../components/Skip';
@@ -131,6 +132,7 @@ function Ahead() {
     else if (['writing', 'shooting', 'post'].includes(f.stage)) rows.push({ week: s.week + Math.max(1, f.weeksLeft), text: `${f.title}: ${f.stage === 'writing' ? 'script due' : f.stage === 'shooting' ? 'shoot wraps' : 'finished film'}`, to: href('film', f.id) });
   }
   for (const c of commitments(s)) if (c.soon) rows.push({ week: c.until, text: `${c.who}: ${c.kind === 'option' ? 'option ends' : 'agreement ends'}`, to: href(c.to[0], c.to[1]) });
+  for (const p of liveProposals(s)) rows.push({ week: p.expires, text: `${s.talent[p.talentId]!.name} wants an answer`, to: href('projects', 'incoming') });
   for (const i of s.roadmap) if (i.status === 'planned' && s.franchises[i.franchiseId]?.ownerId === s.playerId && i.target - s.week < 70) rows.push({ week: i.target, text: `${i.title} is due. It needs to start soon`, to: href('series', i.franchiseId) });
   const won = s.years.some((y) => y.films > 0);
   if (won) for (const d of nextDates(s.week).slice(0, 2)) if (d.week - s.week <= 26) rows.push({ week: d.week, text: `${SHOWS[d.show].name}${d.what === 'nominations' ? ' nominations' : ''}`, to: href('library', 'awards') });

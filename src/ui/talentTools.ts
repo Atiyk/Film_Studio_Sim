@@ -66,6 +66,9 @@ export function describeRow(s: GameState, t: Talent, job: Job | null): Row {
 export const rowsFor = (s: GameState, kind: TalentKind, job: Job | null): Row[] =>
   Object.values(s.talent).filter((t) => t.kind === kind && t.retired === null && !(job && kind === 'actor' && job.film.characters.some((c) => c.actorId === t.id))).map((t) => describeRow(s, t, job));
 
+/** Able, by the same skill figures anyone can read, and not yet a name. It says what is so today and nothing about what comes next. */
+export const unsung = (t: Talent) => t.kind !== 'writer' && t.skills[0] >= 70 && t.fame < 20;
+
 /** One person per reason, so the shortlist offers a real choice and not three versions of the same one. */
 export function shortlist(s: GameState, job: Job): { row: Row; why: string }[] {
   const rows = rowsFor(s, job.kind, job).filter((r) => r.suggested > -500).sort((a, b) => b.suggested - a.suggested);
@@ -76,10 +79,12 @@ export function shortlist(s: GameState, job: Job): { row: Row; why: string }[] {
   const near = rows.slice(0, 60);
   add([...near].sort((a, b) => b.fit! - a.fit!)[0], 'Strongest in the job');
   if (job.kind !== 'writer') add([...near].filter((r) => r.fit! > (rows[0]?.fit ?? 0) - 14).sort((a, b) => b.t.fame - a.t.fame)[0], 'Biggest name who would do it');
+  // Skill and fame are separate things. Somebody very good whom nobody has heard of costs a fraction of somebody everybody has.
+  if (job.kind !== 'writer') add(near.filter((r) => unsung(r.t) && r.fit! > (rows[0]?.fit ?? 0) - 10).sort((a, b) => b.fit! - a.fit!)[0], 'Very good, and hardly known');
   add([...near].filter((r) => r.fit! > (rows[0]?.fit ?? 0) - 8).sort((a, b) => a.ask - b.ask)[0], 'Cheapest good option');
   // A casting department looks further: people on the rise, people who already work well with this team, then the next best.
-  const max = 3 + s.departments.casting.level;
-  if (max > 3) {
+  const max = 4 + s.departments.casting.level;
+  if (s.departments.casting.level > 0) {
     const rising = near.find((r) => ['emerging', 'breakout'].includes(careerPhase(s, r.t).phase));
     const team = [job.film.directorId, ...job.film.characters.map((c) => c.actorId)].filter((id): id is number => id !== null).map((id) => s.talent[id]!);
     add(rising, 'On the way up');

@@ -69,7 +69,7 @@ export function OpeningEvent({ film, onClose, more = 0 }: { film: Film; onClose:
             {['Friday', 'Saturday', 'Sunday'].map((d, i) => <div key={d}><span className="bar-up"><i style={{ height: `${(r.days![i]! / top) * 100}%`, animationDelay: `${i * 90}ms` }} /></span><b className="num">{usd(r.days![i]!)}</b><span className="small dim">{d}</span></div>)}
           </div>
         )}
-        <dl className="facts" data-tour="opening-figures">
+        <dl className="facts">
           <div><dt>First week, worldwide</dt><dd>{usd(r.worldwide)}</dd></div>
           {r.days && <div><dt>First week, domestic</dt><dd>{usd(r.domestic)}</dd></div>}
           {r.rank > 0 && <div><dt>Worldwide chart</dt><dd>No. {r.rank}</dd></div>}

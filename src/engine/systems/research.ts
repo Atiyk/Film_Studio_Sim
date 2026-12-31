@@ -58,6 +58,9 @@ export function survey(s: GameState): Research {
   if (e === 0) return t;
   // The same people make much the same mistake twice, so only half of each miss is new in every survey.
   const miss = (kind: number, i: number, k = 1) => (noiseN(s.seedNum, kind * 1000 + i, 0, 77) * 0.7 + noiseN(s.seedNum, kind * 1000 + i, t.week, 77) * 0.7) * e * k;
+  // What everybody believes is what everybody saw a while ago. The first weeks of a game have nothing older to go by.
+  const past = t.level === 0 ? s.market.history.findLast((h) => h.week <= s.week - RESEARCH.behind) : undefined;
+  if (past) Object.assign(t, { genre: past.genre.slice(), theme: past.theme.slice() });
   return {
     ...t,
     genre: t.genre.map((x, i) => r3(x + miss(1, i))),

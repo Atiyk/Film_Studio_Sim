@@ -19,7 +19,7 @@ const OPPOSED: [Trait, Trait][] = [
 ];
 
 /** Share of newcomers who are already very good at the job, by kind. Nobody has heard of them, and nothing marks them out except their work. */
-const READY: Record<TalentKind, number> = { actor: 0.075, director: 0.16, writer: 0.12 };
+const READY: Record<TalentKind, number> = { actor: 0.14, director: 0.27, writer: 0.12 };
 const readySkill = (rng: Rng) => clamp(rng.normal(74, 4), 68, 85);
 /**
  * Makes a few people nobody knows as able as they might be, so a small studio has someone to find in Year 1. Their names, ages and looks

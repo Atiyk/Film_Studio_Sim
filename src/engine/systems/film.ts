@@ -3,11 +3,12 @@ import { newId, vec } from '../core';
 import { noiseN } from '../rng';
 import type { Film, GameState } from '../types';
 import { BAL } from '../config/balance';
+import { expected } from './series';
 import { planDurations, recommendedBudget } from './filmmath';
 
 export function createFilm(s: GameState, studioId: number, c: Concept): Film {
   const id = newId(s);
-  const budget = recommendedBudget(c);
+  const budget = recommendedBudget({ ...c, lift: c.franchiseId ? expected(s.franchises[c.franchiseId]!, c.mode ?? null) : 1 });
   const film: Film = {
     id,
     title: c.title,
@@ -71,6 +72,9 @@ export function createFilm(s: GameState, studioId: number, c: Concept): Film {
     library: null,
     digitalOnly: false,
     digitalWhy: null,
+    homeFirst: false,
+    lift: c.franchiseId ? expected(s.franchises[c.franchiseId]!, c.mode ?? null) : 1,
+    approved: null,
     franchiseId: c.franchiseId ?? null,
     crossId: c.mode === 'crossover' ? (c.crossId ?? null) : null,
     mode: c.mode ?? null,

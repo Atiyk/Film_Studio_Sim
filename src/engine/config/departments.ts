@@ -53,15 +53,16 @@ export const EFFECT = {
 };
 /**
  * How good market research is at each Marketing level. `error` is the usual miss on a demand reading of about 1, `refresh` the
- * weeks between surveys. At the top level nothing is estimated: the reading is the market as it stands today.
+ * weeks between surveys. Without a department a studio has what everybody in the trade believes: broad, and built on figures `behind` weeks old.
+ * At the top level nothing is estimated: the reading is the market as it stands today.
  */
 export const RESEARCH = {
   error: [0.1, 0.075, 0.052, 0.032, 0.013, 0] as Ladder,
   refresh: [26, 13, 8, 4, 2, 0] as Ladder,
   /** Weeks after which a reading is called out of date. */
   confidence: ['Limited', 'Low', 'Fair', 'Good', 'Very good', 'Exact'] as const,
-  /** Levels at which the team starts to study themes, what each region likes, and themes by region. */
-  themes: 1,
+  behind: 26,
+  /** Levels at which there is an answer for a region outside North America, whose charts nobody prints here, and for themes by region. */
   regions: 2,
   themeRegions: 3,
 };

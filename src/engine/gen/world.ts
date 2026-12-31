@@ -12,7 +12,7 @@ import { makeProperty } from '../systems/properties';
 import { makeTalent } from '../systems/talent';
 import { studioName } from './names';
 
-export const SCHEMA = 9;
+export const SCHEMA = 10;
 /** Raise this whenever the shared starting world changes, then run `npm run world`. */
 export const WORLD_VERSION = 6;
 
@@ -62,6 +62,7 @@ export function emptyState(o: Pick<NewGameOptions, 'seed' | 'difficulty'>): Game
     ledger: [],
     years: [],
     agreements: {},
+    proposals: [],
     roadmap: [],
     listings: [],
     filmMarket: [],

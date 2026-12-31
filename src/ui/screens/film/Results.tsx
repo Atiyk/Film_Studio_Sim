@@ -40,9 +40,10 @@ export function RunTab({ f }: { f: Film }) {
     <div className="stack s28">
       <Facts tour="results" items={[['Worldwide', usd(all)], ['Domestic', usd(f.gross[0]!)], ['International', usd(all - f.gross[0]!)], ['Domestic opening weekend', usd(rel.openingWeekend)], ['Domestic opening day', usd(rel.openingDay)], ...(mult > 0 && f.stage === 'library' ? [['Multiple', `${mult.toFixed(1)}x`] as [string, string]] : [])]} />
       {fc && w[0] ? <p className="prose">The {FORECAST_LABEL[fc.kind].toLowerCase()} was {range(forecastRange(fc))} worldwide in the first week. It made {usd(sum(w[0].gross))}. {w.length > 2 && holdNote(f)}</p> : w.length > 2 && <p className="prose">{holdNote(f)}</p>}
-      {(talk || turns.length > 0 || (mine && w.length > 0)) && (
+      {(talk || (f.stage === 'released' && rel.build) || turns.length > 0 || (mine && w.length > 0)) && (
         <Section title="Since it opened" action={mine && w.length > 0 ? <Button small onClick={() => setEvent(true)}>Opening weekend</Button> : undefined}>
           <div className="panel pad stack s8">
+            {f.stage === 'released' && rel.build && <p className="row s6"><span className="dim"><Icon name="calendar" size={16} /></span>{BUILD[rel.build.stage]}{rel.build.stage === 'small' && rel.build.blocked && ' Theatres wanted more of it and had no screens free. They will look again.'}</p>}
             {talk && <p><span className={`strong ${talk.good ? 'good' : 'bad'}`}>{talk.word}.</span> {talk.note}</p>}
             {crowd && <p className="row s6"><span className={crowd.good ? 'good' : 'warn'}><Icon name={crowd.good ? 'up' : 'down'} size={16} /></span>{crowd.text}</p>}
             {turns.map((x) => <p key={x.text} className="row s6"><span className={x.good ? 'good' : 'warn'}><Icon name={x.good ? 'up' : 'down'} size={16} /></span>{x.text}</p>)}
@@ -92,6 +93,8 @@ export function RunTab({ f }: { f: Film }) {
     </div>
   );
 }
+/** Where a slow release has got to. */
+const BUILD = { small: 'It is playing in a few theatres. If they fill, going wider comes up here.', wider: 'It filled its first theatres and has gone wider.', ending: 'You chose to let it play out where it is.' } as const;
 /** Territories a film reached in a given week after its first. */
 function arrivals(w: WeekResult[], i: number): string {
   if (!i) return '';

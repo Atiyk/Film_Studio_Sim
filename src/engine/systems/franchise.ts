@@ -1,11 +1,13 @@
 import { line } from '../config/lines';
 import { BAL } from '../config/balance';
 import { STRUCTURES } from '../config/story';
+import { themeIndex } from '../config/themes';
 import { activeFilms, isPublic, news, newId, rngFor, sum } from '../core';
 import { type Concept, generateConcept, makeCharacter } from '../gen/concept';
 import { franchiseTitle } from '../gen/titles';
 import { rollSeed, synopsis } from '../gen/synopsis';
 import { clamp, noiseN, type Rng } from '../rng';
+import { genreIdx } from './filmmath';
 import { bond, eraCast, favourite, inTheWorks, novelty, originOf, partOf, seriesOf } from './series';
 import type { Character, Film, Franchise, FranchiseMode, GameState } from '../types';
 
@@ -182,6 +184,12 @@ export function stepFranchises(s: GameState): void {
     fr.awareness = clamp(fr.awareness * F.awarenessDecay, 3, 99);
     if (s.week % 13 === 0) {
       fr.loyalty = clamp(fr.loyalty * 0.996, 0, 100);
+      // Interest does not stand still while a film is being made. It follows what people think of that kind of story now, the other series they are being offered, and
+      // moods nobody can plan for. A studio commits its money on one day and meets the audience on another.
+      const others = Object.values(s.franchises).filter((x) => x.id !== fr.id && x.genre === fr.genre && x.ownerId !== fr.ownerId && s.week - x.lastRelease < 13 && x.popularity > 55).length;
+      const kind = (s.market.genre[genreIdx(fr.genre)]! - 1) * 9 + (s.market.theme[themeIndex[fr.theme]!]! - 1) * 5;
+      const known = clamp(fr.popularity / 50, 0.3, 1);
+      fr.popularity = clamp(fr.popularity + (clamp(noiseN(s.seedNum, fr.id, Math.floor(s.week / 13), 88), -2.5, 2.5) * F.drift + kind - Math.min(3, others) * 0.5) * known, 3, 98);
       // Characters nobody has seen for a while slip a little from people's minds. The ones they loved go last.
       if (s.week - fr.lastRelease > 104) for (const c of fr.characters) if (c.popularity > 25) c.popularity = Math.round((c.popularity - (1 - c.popularity / 130) * 0.5) * 10) / 10;
     }

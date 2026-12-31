@@ -4,6 +4,7 @@ import { honoursOf } from '../../engine/insight/records';
 import { collaborations } from '../../engine/insight/partnerships';
 import { career } from '../../engine/insight/people';
 import { PACT_DEFS, pactOf } from '../../engine/systems/agreements';
+import { liveProposals } from '../../engine/systems/proposals';
 import { showName } from '../../engine/systems/awards';
 import { partnersOf } from '../../engine/systems/partners';
 import { tieOf } from '../../engine/systems/events';
@@ -101,6 +102,7 @@ export function Person({ t }: { t: Talent }) {
                 {tie && tie.film.studioId === s.playerId && <p>On <FilmLink f={tie.film} /> now.</p>}
                 {team.has(s.playerId) && <p className="good">A regular partner of your studio. Two good films together made them easier to sign and calmer on set.</p>}
                 {pact ? <p>{PACT_DEFS[pact.kind].label} agreement with {pact.studioId === s.playerId ? 'you' : s.studios[pact.studioId]!.name}, until {dateShort(s, pact.end)}.{pact.kind === 'multi' && pact.studioId === s.playerId && ` ${pact.used.length} of ${pact.films} films used${pact.franchiseId !== null && s.franchises[pact.franchiseId] ? `, all for ${s.franchises[pact.franchiseId]!.name}${pact.role !== null ? ` as ${s.franchises[pact.franchiseId]!.characters.find((x) => x.id === pact.role)?.name ?? 'one part'}` : ''}` : ''}. The next costs ${usd(pact.base * (1 + pact.raise) ** pact.used.length)} for a lead.`}{pact.studioId !== s.playerId && pact.kind === 'exclusive' && ' They cannot work for anyone else.'}</p> : <p className="dim">No long-term agreement with anyone.</p>}
+                {liveProposals(s).some((p) => p.talentId === t.id) && <Note tone="good">They have a plan for several films with you. <a className="link" href={href('projects', 'incoming')}>Read it</a></Note>}
                 {!pact && <div><Button onClick={() => setDeal(true)}>Offer an agreement</Button></div>}
               </div>
               {deal && <PactSheet t={t} onClose={() => setDeal(false)} />}

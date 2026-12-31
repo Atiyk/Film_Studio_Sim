@@ -131,14 +131,14 @@ export const BAL = {
      * How the look of a film moves interest, in log-odds. `short` is the cost of looking cheaper than the story
      * needs. `spectacle` is what money on screen is worth per tenfold above `even`, for genres sold on it.
      */
-    production: { short: 0.8, even: 14e6, spectacle: 0.42, top: 1.05 },
+    production: { short: 0.8, even: 14e6, spectacle: 0.3, top: 1.4 },
     /**
      * Money people can see, spent well, makes a film feel like an occasion. The first millions count for the most and the gain levels
      * off: `half` is the money on screen that earns 63% of it, `fit` how hard a film is marked down for spending less than its story
      * needs. `craft` is the quality that neither helps nor hurts and `per` the points to full effect.
      * `pull` moves interest in log-odds, `talk` word of mouth, `hold` how many still mean to go next week.
      */
-    event: { half: 55e6, curve: 0.8, fit: 1.2, craft: 62, per: 14, pull: 0.32, talk: 0.36, hold: 0.05 },
+    event: { half: 95e6, curve: 0.9, fit: 1.2, craft: 62, per: 14, pull: 0.36, talk: 0.42, hold: 0.05 },
     /**
      * What money a story can use, past its basic needs, does for how many people a film can reach: at home, abroad, and in how much it looks like something
      * to see. `size` is how much each scale has left to gain. An epic is already as big as films get.
@@ -151,10 +151,15 @@ export const BAL = {
     aim: { gain: 0.6 },
     /** What people know a star for beyond being known. `charm` moves the pull of a name by how watchable the person is. `rush` brings opening weekend forward. */
     star: { charm: 0.35, rush: 0.12 },
+    /**
+     * What it costs to be known by everybody a film is for, against a film for everybody, when it opens everywhere. A story of ordinary size has fewer people
+     * to find than an epic does, and telling the rest about it is money nobody has to spend.
+     */
+    everywhere: { contained: 0.8, moderate: 0.72, epic: 1.06 },
     /** Spread of how a film happens to land in each region, at home and abroad. Some catch on somewhere nobody planned for. */
     local: { home: 0.2, abroad: 0.34 },
     /** Limited and platform campaigns speak to fewer people for much less money. A bigger story has more people worth speaking to, and they cost more to find. */
-    targeted: { cost: { contained: 0.1, moderate: 0.2, epic: 0.35 }, cap: { contained: 0.4, moderate: 0.5, epic: 0.6 }, pull: 0.22 },
+    targeted: { cost: { contained: 0.1, moderate: 0.175, epic: 0.35 }, cap: { contained: 0.4, moderate: 0.54, epic: 0.6 }, pull: 0.22 },
     /**
      * Audiences who have just seen nearly this film. `from`: how alike two films must be before the second one suffers, on the scale in `sameness`.
      * `memory`: weeks in which two thirds of it wears off. `own`: the least a studio's own last film counts for, because its followers saw it.
@@ -179,9 +184,23 @@ export const BAL = {
     /** The most a buyer advances: this many times the production cost, plus the base. */
     advanceCap: 1.1,
     advanceBase: 300_000,
+    /**
+     * What a studio's own commercial record is worth at its best to a company deciding on its next film: off the receipts it has to expect, on its willingness to bid, off its
+     * fee and on its advance. It never changes what the film itself is expected to sell.
+     */
+    proof: { bar: 0.25, appetite: 0.16, fee: 0.018, advance: 0.13 },
+    /** Part of the campaign a distributor carries itself. `from`: how keen it has to be. `often`: how many companies work this way. `price`: how much of it they ask back in a larger fee. */
+    share: { from: 0.24, often: 0.45, most: 0.5, rate: 1.1, price: 0.55 },
   },
   /** Opening screens for smaller release plans, as shares of a region's screens. A limited release of a mid-size film is a few theatres in every city, not a few cities. */
-  formats: { limited: { contained: 0.012, moderate: 0.027, epic: 0.045 }, platform: { contained: 0.0012, moderate: 0.0018, epic: 0.0025 }, event: { contained: 0.035, moderate: 0.07, epic: 0.1 }, eventWeeks: 2, /** What an only chance to see it adds to how much people want to go, in log-odds, for a film that is wholly an occasion. */ eventPull: 0.8, /** How much more of its audience a film sold as a few nights only draws in its first week, on top of how much of an occasion it is. */ eventRush: 1.2 },
+  formats: { limited: { contained: 0.012, moderate: 0.027, epic: 0.045 }, platform: { contained: 0.0012, moderate: 0.0018, epic: 0.0025 }, event: { contained: 0.035, moderate: 0.07, epic: 0.1 }, eventWeeks: 2,
+    /**
+     * A platform release once it has opened. `hold`: share of its campaign kept back until it goes wider. `wait`: weeks of results before anybody talks about more. `ready`: how full the rooms have to be, against what circuits
+     * hope for. `step`: how far circuits multiply a full run at once, with `extra` screens (North American) on top, and `most` the largest share of a region's screens they go to.
+     * `perScreen`: dollars of campaign for each new screen at home. `times` and `apart`: how often the question comes up. `ask`: what a studio may try to get instead of what is offered.
+     */
+    build: { hold: 0.6, wait: 2, ready: 0.62, step: 4.5, extra: 500, most: { contained: 0.036, moderate: 0.055, epic: 0.09 }, perScreen: 5500, times: 3, apart: 3, ask: 1.35 },
+    /** What an only chance to see it adds to how much people want to go, in log-odds, for a film that is wholly an occasion. */ eventPull: 0.8, /** How much more of its audience a film sold as a few nights only draws in its first week, on top of how much of an occasion it is. */ eventRush: 1.2 },
   /**
    * What a company wants back before it commits another marketing dollar. Forecasts miss, its fee is a share of receipts, and money it cannot recover is its
    * own loss, so the last dollars of a campaign have to promise more than themselves. `build`: how much of the growth hoped for from a slow release it will plan on.
@@ -223,7 +242,7 @@ export const BAL = {
    * screens, and to how far the news travels. It stops adding anything once `everyone`, a share of a region's moviegoers, has been. `cold` and `drop`: the same for a film people dislike.
    */
   /** `scope`: how much further than usual a small film's fate can swing once people talk. `find`: how much readier people are to pass on something they found for themselves. */
-  response: { scope: { contained: 1.45, moderate: 1.35, epic: 1.35 }, find: { contained: 0.35, moderate: 0.25, epic: 0.3 }, idea: 0.7, event: { contained: 1.05, moderate: 1.3, epic: 1.95 }, night: 0.24, shield: 0.68, pleased: { at: 6.8, width: 1.8 }, sourAt: 0.34, devoted: { from: 6.1, to: 8.9 }, carry: 0.56, wide: 0.35, spark: 1, fresh: 0.65, performance: 0.55, spread: 1.35, sell: 0.6, most: 2.8, rate: 1.15, lasts: 16, talk: 0.9, keep: 0.05, reach: 0.55, screens: 0.6, told: 1, cold: 0.6, drop: 0.16, everyone: { contained: 0.09, moderate: 0.2, epic: 0.25 }, hard: { horror: 0.28, documentary: 0.36, thriller: 0.25, drama: 0.2 } },
+  response: { scope: { contained: 1.45, moderate: 1.35, epic: 1.8 }, find: { contained: 0.35, moderate: 0.25, epic: 0.3 }, idea: 0.7, event: { contained: 1.05, moderate: 1.3, epic: 1.95 }, night: 0.24, shield: 0.68, pleased: { at: 6.8, width: 1.8 }, sourAt: 0.34, devoted: { from: 6.1, to: 8.9 }, carry: 0.56, wide: 0.35, spark: 1, fresh: 0.65, performance: 0.55, spread: 1.35, sell: 0.6, most: 2.8, rate: 1.15, /** News of a success elsewhere. `from`: how loud it has to be there. `rate`: share of the people who had not heard of it who do in a week, at its loudest. */ abroad: { from: 0.45, rate: 0.09 }, lasts: 16, talk: 0.9, keep: 0.05, reach: 0.55, screens: 0.6, told: 1, cold: 0.6, drop: 0.16, everyone: { contained: 0.09, moderate: 0.2, epic: 0.4 }, hard: { horror: 0.28, documentary: 0.36, thriller: 0.25, drama: 0.2 } },
   /**
    * Who a film is for. `fit`: points on the audience score between the people a film suits best and people it has nothing for. `taste`: how much
    * crowds differ for no reason anyone could give. `core`: how close to the best fit counts as the people it was made for. `cross`: share of
@@ -232,13 +251,17 @@ export const BAL = {
   audience: { fit: 1.5, taste: 0.22, core: 0.78, cross: 0.3 },
   boxOffice: {
     /** Log-odds that someone who knows about an ordinary film wants to see it, before anything about the film counts. */
-    interest: -3.16,
+    interest: -3.28,
     /** Share of the aware-and-interested pool that goes in a week, before rush and competition. */
     hazard: 0.54,
     /** How much more of its audience a film everyone knows about draws in its first week. */
     event: 0.6,
-    /** How far a film everyone knows about brings out people who were not going to the movies that week, instead of filling the usual seats. */
-    outing: 0.36,
+    /**
+     * A film that is the event of its week. `from` and `over`: its demand against everybody who goes to the movies that week, where it starts to be one and how
+     * much more makes it one entirely. `self`: how much any film runs into its own size. `out`: how far it brings out people who were staying at home instead of filling the usual seats. `extra`: the part of its
+     * crowd that no other film would have had.
+     */
+    occasion: { self: 2.2, from: 0.2, over: 0.7, out: 0.75, extra: 0.4 },
     /** How quickly word of mouth turns viewers into new potential viewers. */
     wom: 0.186,
     /** Extra pull of word of mouth for films few people had heard of. Their audience is still out there to be told. */
@@ -252,15 +275,16 @@ export const BAL = {
     /**
      * What it is worth to give people a kind of film they have been missing, counted in tickets. `memory`: weeks in which two thirds of a film's effect on
      * the appetite for its own kind wears off. `even`: how keen people are on an ordinary film of each genre, and `want` how much more or less is enough when
-     * they are keener or cooler than that. `gain`: the most of its own audience a film can add by filling a gap. `turn`: tickets sold for each person in a
+     * they are keener or cooler than that. `gain`: the most of its own audience a film can add by filling a gap, and `crowd` the number of people waiting, in North American
+     * tickets, at which it adds half of that. A few people with nothing to see are a smaller chance than many with too little. `turn`: tickets sold for each person in a
      * film's possible audience, which turns seats left unsold into people. `dated`: tickets the public expects per dollar of a film with a date.
      */
-    room: { memory: 34, gain: { contained: 0.7, moderate: 0.6, epic: 0.16 }, want: 1.5, turn: 0.1, dated: 0.1, even: [0.86, 1, 0.95, 1, 0.73, 1.1, 1.03, 0.42] },
+    room: { memory: 34, gain: { contained: 0.7, moderate: 0.85, epic: 0.2 }, crowd: 3e6, want: 1.5, turn: 0.1, dated: 0.1, even: [0.86, 1, 0.95, 1, 0.73, 1.1, 1.03, 0.42] },
     /** Share of a region's screens at which most willing viewers have a convenient showing. */
     accessK: 0.03,
-    /** Direct and general substitution between films. */
-    crossBase: 0.42,
-    crossOverlap: 1.6,
+    /** What films take from each other's audience. `crossBase` is the general part, for films with nothing in common: an evening out is an evening out. `crossOverlap` is the part that comes from wanting the same people. */
+    crossBase: 0.24,
+    crossOverlap: 2.1,
     spill: 0.3,
     /** What everyone who has to guess an opening allows for the competition an ordinary week brings, and for a very big film's own size. */
     forecastTrim: 0.35,
@@ -274,9 +298,19 @@ export const BAL = {
 
   /** What a digital service pays for a film that skips theatres, by scale, before its look, names and reviews count. */
   digital: { contained: 1.45e6, moderate: 4.2e6, epic: 12e6 },
+  /** Services after the same film. `near`: how close another has to value it. `raise`: what each one adds to the price. `keen`: how good the film has to be before anybody minds losing it. */
+  digitalRivalry: { near: 0.72, raise: 0.14, keen: 66 },
   /** What each genre is worth at home against an ordinary film: how many people look for one, and what it costs to make another. Documentaries are cheap to make, so services have plenty to choose from. */
   home: { drama: 0.85, comedy: 1, action: 1.05, scifi: 1.05, thriller: 1, horror: 0.85, musical: 0.95, documentary: 0.45 },
 
+  /**
+   * People who come to the player with several films in mind. Looked at every four weeks: `chance` of one, plus up to `known` for a studio everybody has heard of, never above
+   * `most`. `films`: how many a studio must have released before anybody trusts it with a plan. `stature`: how well known somebody must be to ask for this. `stranger`: standing a
+   * studio needs, prestige and commercial together, before people it has never worked with come. `cash`: they do not ask for a payment above this share of what the studio has.
+   * `apart`: weeks between one and the next. `memory`: weeks before the same person tries again. `price`: what they ask against the usual fee, for the least and the best known.
+   * `signing`: share of all the fees paid on the day. `penalty`: share of the first fee owed for each film never made. `story`: how often they bring the first one with them.
+   */
+  proposals: { chance: 0.03, known: 0.14, most: 0.14, films: 2, stature: 48, stranger: 90, cash: 0.3, apart: 20, memory: 130, price: [1.05, 1.45], signing: 0.18, penalty: 0.4, story: 0.6 },
   ancillary: {
     /**
      * Producer-side home, streaming and television value. `perGross` follows the box office. `base` is what buyers
@@ -308,6 +342,9 @@ export const BAL = {
     tired: 1.25,
     /** What a chapter everyone has been waiting for is worth: in how much people want it, and in how many people who seldom go come out for it. */
     event: { pull: 0.5, crowd: 0.4 },
+    /** `expect`: how much bigger a chapter has to look after a long run of loved ones. `drift`: points a quarter by which interest in a series moves for reasons of its own. */
+    expect: 0.22,
+    drift: 2.6,
     /** Fatigue added by a chapter that follows too soon, and by each point the audience score fell or missed. */
     rush: 15,
     restYears: 1.6,
@@ -348,5 +385,15 @@ export const BAL = {
    * to a clear success or failure. `memory`: how much of last year's judgement carries over. `floor`: the smallest slate and budget a
    * company in trouble falls back to, as shares of what it set out to be. `roof`: the same for one on a long run.
    */
-  ai: { projectOverlap: 1.9, par: 0.4, parIndie: 0.08, spread: 0.45, memory: 0.65, floor: { slate: 0.6, budget: 0.5 }, roof: { slate: 1.25, budget: 1.35 }, support: 3 },
+  ai: { projectOverlap: 1.9, par: 0.7, parIndie: 0.18, spread: 0.45, memory: 0.65, floor: { slate: 0.6, budget: 0.5 }, roof: { slate: 1.25, budget: 1.35 }, support: 3,
+    /**
+     * What a company is moves with what it has done. Each year `rise` of the distance it has grown past its usual size becomes its usual size, and `fall` of what it
+     * has shrunk by. `slate`: more films than this a year is more than one company can look after. `usual`: a company whose usual film costs this much gains half as much ambition from success. `most`: the largest budget anybody plans on.
+     */
+    drift: { rise: 0.07, fall: 0.09, slate: 44, usual: 100e6, most: 330e6 },
+    /**
+     * Money a company keeps. `due`: share of what it still owes on films it has begun, because their predecessors are earning meanwhile. In shares of a usual year's films: `ahead` for the films it will begin next, `release` for selling them when it releases its own, `growth` on top when
+     * it is getting bigger. `pay`: how much of anything beyond that goes to its owners each quarter.
+     */
+    keep: { due: 0.5, ahead: 0.45, release: 0.12, growth: 0.2, pay: 0.75 } },
 } as const;

@@ -20,7 +20,7 @@ const linesFor = (s: GameState, f: Film): Line[] => [
   ['Guarantee, paid to you today', (o) => (o.terms.minimumGuarantee ? usd(o.terms.minimumGuarantee) : 'None')],
   ['Their fee', (o) => pct(o.terms.feePct, 1), 'Of what theatres pay in, after theatres keep their share'],
   ['Marketing, paid by them', (o) => usd(o.terms.marketing)],
-  ['They recover first', (o) => (recouped(o) > 0 ? usd(recouped(o)) : 'Nothing'), 'Out of the film’s income, never out of your cash'],
+  ['They recover first', (o) => (recouped(o) > 0 ? `${usd(recouped(o))}${o.terms.recoupPct < 0.995 ? `, ${pct(o.terms.recoupPct)} of it` : ''}` : 'Nothing'), 'The marketing they get back, out of the film’s income and never out of your cash'],
   ['Screens they aim for', (o) => `${num(sum(o.terms.reach))}, ${FORMATS[o.terms.format].label.toLowerCase()}`, 'A target, not a promise. Theatres decide'],
   ['Release date', (o) => (o.terms.timing === 'distributor' ? 'They choose' : 'You choose')],
   ['They hold it for', (o) => `${o.terms.rightsYears} years, exclusive`],

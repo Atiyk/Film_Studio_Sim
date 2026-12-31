@@ -12,6 +12,7 @@ import { awarenessFrom, baseAwareness, combineAwareness, dealFor, effectiveSpend
 import { effect } from './departments';
 import { provenAt } from './houses';
 import { holdOf } from './response';
+import { standingOf } from './standing';
 
 const ALL = REGIONS.map((_, i) => i);
 
@@ -61,12 +62,13 @@ export function bestFormat(s: GameState, f: Film, regions: number[], maxMarketin
   for (const t of ['wide', 'limited', 'platform', 'event'] as const) {
     // An occasion has to be one: a concert, a dance, a great game, or a true story people want to see together.
     if (t === 'event' && occasion(f) < 0.5) continue;
-    // Word of mouth takes too long to fill the seats an expensive crowd-pleaser needs.
-    if (t === 'platform' && (cr < 68 || (f.budget.physical > 12e6 && !SERIOUS.includes(f.genre)))) continue;
+    // A few theatres first is for a film that people who see it will talk about. Word of mouth takes too long to fill the seats an expensive crowd-pleaser needs.
+    if (t === 'platform' && (Math.max(cr, (f.craft?.crowd ?? 0) - 2) < 64 || (f.budget.physical > 20e6 && !SERIOUS.includes(f.genre)))) continue;
     f.releaseType = t;
     const p = planRelease(s, f, regions, maxMarketing);
     // A slow build is worth something to a serious film: awards voters and critics keep talking about it.
-    const x = (p.receipts * BAL.planning.keep - p.marketing) * (t === 'platform' ? 0.9 + clamp((cr - 75) / 100, 0, 0.2) : 1);
+    // Money held back is only spent if the first theatres fill, so part of it is not at risk yet.
+    const x = (p.receipts * BAL.planning.keep - p.marketing) * (t === 'platform' ? 0.9 + clamp((cr - 75) / 100, 0, 0.2) : 1) + (t === 'platform' ? p.marketing * BAL.formats.build.hold * 0.35 : 0);
     if (x > v) [v, best] = [x, t];
   }
   f.releaseType = was;
@@ -118,10 +120,13 @@ export function dealings(s: GameState, d: Pick<Distributor, 'id'>, studioId: num
 export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: number[]; proof: number }): DistributionOffer[] {
   const out: DistributionOffer[] = [];
   const keen = new Map<number, number>();
+  const D = BAL.distribution;
   const rec = f.reception!;
   const studio = s.studios[f.studioId]!;
   const deal = effect(s, studio.id, 'distribution', 'fee');
   const access = effect(s, studio.id, 'distribution', 'access');
+  // What the studio's own films have done lately, in this kind of film above all. It opens doors. What is behind them is still this film.
+  const record = standingOf(s, studio.id, f.genre).proof;
   const open = late?.regions ?? ALL.filter((r) => !dealFor(f, r));
   // Buyers agree on how to release a film unless one company has already settled it.
   const own = f.releaseType;
@@ -149,30 +154,36 @@ export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: numbe
     const plan = planRelease(s, f, regions, most, read * taste * 0.92 * (late?.proof ?? 1), late ? s.week + 3 : undefined, (r) => partnerEdge(s, d, f, r));
     f.releaseType = own;
     const need = d.kind === 'major' ? 22e6 / (1 + d.acquire * 0.4) : d.kind === 'specialty' ? 1.3e6 : d.kind === 'boutique' ? 0.12e6 : 0.05e6;
-    if (plan.receipts < need * (1 - rel / 260) * (1 - access) * (1 - past.trust * 0.35)) continue;
+    if (plan.receipts < need * (1 - rel / 260) * (1 - access) * (1 - past.trust * 0.35) * (1 - record * D.proof.bar)) continue;
     if (d.kind === 'boutique' && plan.receipts > 40e6) continue;
     if (d.acquire < 1) continue;
     const margin = plan.receipts / Math.max(1, plan.marketing);
     if (margin < 1.05) continue;
-    const appetite = clamp(0.25 + Math.log(plan.receipts / need) * 0.3 + rel / 200 + (taste - 1) * 0.6 + access * 0.35 + past.trust * 0.25 + (proven.proof - 0.3) * 0.12, 0, 0.95);
+    const appetite = clamp(0.25 + Math.log(plan.receipts / need) * 0.3 + rel / 200 + (taste - 1) * 0.6 + access * 0.35 + past.trust * 0.25 + (proven.proof - 0.3) * 0.12 + record * D.proof.appetite, 0, 0.95);
     if (!rng.chance(appetite)) continue;
     const risk = clamp(1.7 - margin * 0.35, 0, 1) * 0.07;
-    const limitFee = clamp(d.fee + risk - rel / 900 - studio.commercial / 1600 - past.trust * 0.02 - clamp(margin - 3, 0, 4) * 0.008 - deal, 0.1, 0.4);
-    const feePct = clamp(limitFee + rng.range(0.02, 0.065), 0.12, 0.42);
+    const limitFee = clamp(d.fee + risk - rel / 900 - studio.commercial / 2200 - record * D.proof.fee - past.trust * 0.02 - clamp(margin - 3, 0, 4) * 0.008 - deal, 0.1, 0.4);
+    let feePct = clamp(limitFee + rng.range(0.02, 0.065), 0.12, 0.42);
     const limitMarketing = plan.marketing * rng.range(1.05, 1.3);
     const net = Math.max(0, plan.receipts * (1 - feePct) - plan.marketing);
-    const hot = clamp(0.12 + (rec.critics - 58) / 65 + (margin - 2) / 10 + studio.commercial / 400 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.12, 0, 0.6);
+    const hot = clamp(0.12 + (rec.critics - 58) / 65 + (margin - 2) / 10 + studio.commercial / 700 + record * D.proof.advance + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.12, 0, 0.6);
     // Nobody advances many times what a film cost to make. The rest is earned in theatres, or not at all.
     const cap = BAL.distribution.advanceCap * productionCost(f) + BAL.distribution.advanceBase;
-    const limitMg = Math.min(cap, net * clamp(hot + 0.15, 0, 0.6));
-    const mg = roundMoney(Math.min(cap * 0.7, net * hot * rng.range(0.45, 0.85)));
+    // Some companies would rather carry part of the campaign themselves than pay up front. They take a larger fee for it and advance less, and they only
+    // offer it for a film they believe in: if it fails, that part of the money is gone and nobody owes it to them.
+    const bold = noise01(s.seedNum, d.id, f.id, 91);
+    const share = d.kind !== 'boutique' && hot > D.share.from && bold < D.share.often + record * 0.25 ? Math.floor(Math.min(D.share.most, (hot - D.share.from) * D.share.rate + 0.12, feePct * margin * 0.6) * 20) / 20 : 0;
+    const charge = share ? (share * plan.marketing * D.share.price) / Math.max(1, plan.receipts) : 0;
+    feePct = clamp(feePct + charge, 0.12, 0.45);
+    const limitMg = Math.min(cap, net * clamp(hot + 0.15, 0, 0.6)) * (1 - share);
+    const mg = roundMoney(Math.min(cap * 0.7, net * hot * rng.range(0.45, 0.85)) * (1 - share));
     const reach = vec();
     for (const r of regions) reach[r] = idealScreens(plan.opening[r]!, r, d.leverage, { releaseType: format, scope: f.scope });
     const terms: DealTerms = {
       regions,
       feePct: Math.round(feePct * 200) / 200,
       marketing: plan.marketing,
-      recoupPct: 1,
+      recoupPct: Math.round((1 - share) * 100) / 100,
       minimumGuarantee: mg >= 50_000 ? mg : 0,
       reach,
       timing: d.kind === 'major' ? 'distributor' : 'mutual',
@@ -180,7 +191,7 @@ export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: numbe
       rightsYears: d.kind === 'major' ? 15 : d.kind === 'specialty' ? 12 : 7,
     };
     keen.set(d.id, hot);
-    out.push({ id: newId(s), filmId: f.id, distributorId: d.id, terms, limitFee, limitMarketing, limitMg, countered: false, status: 'open', expires: s.week + BAL.distribution.offerWeeks, note: '' });
+    out.push({ id: newId(s), filmId: f.id, distributorId: d.id, terms, limitFee: limitFee + charge, limitMarketing, limitMg, countered: false, status: 'open', expires: s.week + BAL.distribution.offerWeeks, note: '' });
   }
   for (const o of out) compete(o, out, keen);
   return out;
@@ -395,7 +406,7 @@ export function announce(s: GameState, f: Film, week: number): Release {
     f.release.week = week;
     // Only a date the trade has been told about counts as moved.
     if (f.stage === 'scheduled') f.release.moves++;
-  } else f.release = { week, announced: s.week, moves: 0, bookings: [], chainScreens: new Array<number>(17).fill(0), promised: new Array<number>(17).fill(0), weeks: [], daily: [], wait: {}, openingDay: 0, openingWeekend: 0, pool: [], unserved: 0, selfReleased: [], late: 0, joined: {}, swell: vec(), opening: null };
+  } else f.release = { week, announced: s.week, moves: 0, bookings: [], chainScreens: new Array<number>(17).fill(0), promised: new Array<number>(17).fill(0), weeks: [], daily: [], wait: {}, openingDay: 0, openingWeekend: 0, pool: [], unserved: 0, selfReleased: [], late: 0, joined: {}, swell: vec(), opening: null, build: null };
   return f.release;
 }
 
@@ -577,6 +588,16 @@ export function reviewRuns(s: GameState, running: Film[], askPlayer: (f: Film, r
     const per = screens > 0 ? last.tickets[r]! / 7 / screens : 0;
     const talk = rel.swell[r]!;
     const trend = holdOf(f, r);
+    // A slow release stays where it is, a week at a time, until there is something to decide.
+    const build = rel.build;
+    if (build?.stage === 'ending') {
+      b.closed = true;
+      continue;
+    }
+    if (build?.stage === 'small' && build.asked < BAL.formats.build.times && s.week - rel.week < 12 && per * trend >= E.dropTickets * 1.5) {
+      extendRun(s, f, r, Math.max(E.minScreens, screens), 1, s.week + 1, Infinity);
+      continue;
+    }
     // A run sold as a few nights only comes back for more when the rooms were full.
     if ((f.releaseType === 'event' && per * trend < E.targetTickets * 0.9) || per * trend < E.dropTickets || last.gross[r]! < BAL.boxOffice.minRunGross * (r === 0 ? 1 : 0.4) || s.week - rel.week > 26 + Math.max(0, talk) * 14) {
       b.closed = true;

@@ -11,6 +11,8 @@ import { Button, cx, Sheet } from './ui';
 export const setTour = (p: Partial<GameState['settings']['tour']>, done?: string) => act((g) => setSettings(g, { tour: { ...g.settings.tour, ...p } }), done);
 export const startTour = (fresh: boolean) => setTour({ state: 'on', ...(fresh ? { seen: [], filmId: null } : {}) });
 
+const note = (id: string) => act((g) => setSettings(g, { tour: { ...g.settings.tour, seen: g.settings.tour.seen.includes(id) ? g.settings.tour.seen : [...g.settings.tour.seen, id] } }));
+
 /** Asked once, right after founding. */
 export function TourOffer() {
   const { s } = useGame();
@@ -23,7 +25,7 @@ export function TourOffer() {
   );
 }
 /** What to point at now. With a dialog open only what is inside it can be used, so nothing behind it is pointed at. */
-interface Spot { el: HTMLElement; mark: string; say: string; id?: string | undefined; host: HTMLElement | null }
+interface Spot { el: HTMLElement; mark: string; say: string; id?: string | undefined; keep?: string | undefined; host: HTMLElement | null }
 function find(s: GameState, l: Lesson | undefined): Spot | null {
   if (!l) return null;
   const sheets = document.querySelectorAll<HTMLElement>('.sheet');
@@ -31,7 +33,7 @@ function find(s: GameState, l: Lesson | undefined): Spot | null {
   for (const a of [...interruptions(s), ...l.at]) {
     // Some controls exist twice, for wide and narrow screens. Only one of them is showing.
     const el = [...(host ?? document).querySelectorAll<HTMLElement>(`[data-tour="${a.mark}"]`)].find((x) => x.offsetParent !== null);
-    if (el) return { el, say: a.say ?? l.say, mark: a.mark, id: a.id, host };
+    if (el) return { el, say: a.say ?? l.say, mark: a.mark, id: a.id, keep: a.keep, host };
   }
   if (host) {
     const el = host.querySelector<HTMLElement>('header .iconbtn');
@@ -80,6 +82,7 @@ export function Tour() {
   const l = all[i];
   const [spot, setSpot] = useState<Spot | null>(null);
   const [small, setSmall] = useState(false);
+  const [away, setAway] = useState(false);
   const box = useRef<HTMLElement>(null);
   const seen = s.settings.tour.seen.length;
   // Screens change without this component hearing of it, so it watches the page for the control it is looking for.
@@ -102,7 +105,18 @@ export function Tour() {
         setSpot(x);
       } else x?.el.classList.add('coached');
       if (box.current) place(box.current, x?.el ?? null);
+      const at = x?.el.getBoundingClientRect();
+      setAway(!!at && (at.bottom < 40 || at.top > innerHeight - 40));
     };
+    // Changing something is an answer. A text field counts when it is left, and the page waits a moment so that nothing moves under the pointer.
+    const answered = (e: Event) => {
+      const x = now;
+      const t = e.target as HTMLElement;
+      if (!x?.id || !x.el.contains(t) || (e.type === 'click' && !t.closest('button,[role=radio]'))) return;
+      setTimeout(() => note(x.id!), 350);
+    };
+    document.addEventListener('change', answered);
+    document.addEventListener('click', answered);
     const soon = () => { frame ||= requestAnimationFrame(look); };
     soon();
     const watch = new MutationObserver((list) => { if (list.some((m) => !box.current?.contains(m.target))) soon(); });
@@ -111,6 +125,8 @@ export function Tour() {
     addEventListener('resize', soon);
     return () => {
       watch.disconnect();
+      document.removeEventListener('change', answered);
+      document.removeEventListener('click', answered);
       removeEventListener('scroll', soon, true);
       removeEventListener('resize', soon);
       cancelAnimationFrame(frame);
@@ -121,12 +137,13 @@ export function Tour() {
   if (!on) return null;
   const f = tourFilm(s) ?? (s.settings.tour.filmId !== null ? s.films[s.settings.tour.filmId] : undefined);
   const open = !!spot?.host && spot.host.isConnected;
-  if (!l && !open) {
+  // The last page explains itself and ends the tutorial in the same place.
+  if (!open && (!l || (l.last && spot?.mark === l.at.at(-1)?.mark))) {
     const playing = f?.stage === 'released';
     return (
-      <section className="coach" aria-label="Tutorial">
+      <section ref={box} className="coach" aria-label="Tutorial">
         <h2>That is the whole business</h2>
-        <p>{f ? `${f.title} is out in the world. ` : ''}{playing ? 'Its run goes on for weeks, and theatres may ask for more of it. Start the next film while it plays, because money takes months to arrive.' : 'Start the next film when you are ready. Money takes months to arrive.'}</p>
+        <p aria-live="polite">{l ? `${l.say} ` : ''}{playing ? 'The run goes on for weeks. Start the next film while it plays.' : 'Start the next film when you are ready.'}</p>
         <div className="actions"><Button small kind="primary" onClick={() => { setTour({ state: 'done' }); go('new'); }}>Start another film</Button><Button small onClick={() => setTour({ state: 'done' })}>Finish the tutorial</Button></div>
       </section>
     );
@@ -139,10 +156,9 @@ export function Tour() {
   };
   const title = l?.title ?? 'See how it went';
   const where = l ? `${i + 1} of ${all.length}` : '';
-  // Something to read is acknowledged. Something to do is over when it has been done.
-  const read = spot?.id ?? (l?.read && l.at.at(-1)?.mark === spot?.mark ? l.id : null);
-  const skip = !read && l?.read && !open ? l.id : null;
-  const got = (id: string) => setTour({ seen: [...s.settings.tour.seen, id] });
+  // A choice that can stay as it is, or a page to read, has one button that says so and goes on. Anything else is over when it has been done.
+  const onward = spot?.id ? { id: spot.id, label: spot.keep ?? 'Go on', to: undefined } : l?.move && !open ? { id: l.id, ...l.move } : null;
+  const next = () => { note(onward!.id); if (onward!.to) location.hash = onward!.to.replace(/^#/, ''); };
   const body = small && !open ? (
     <button type="button" className="coach small" onClick={() => setSmall(false)}><Icon name="help" size={18} /><span className="strong clip">{title}</span><span className="small dim nowrap">{where}</span></button>
   ) : (
@@ -150,8 +166,9 @@ export function Tour() {
       <div className="row between base"><h2>{title}</h2><span className="small dim nowrap">Tutorial{where && `, ${where}`}</span></div>
       <p aria-live="polite">{spot?.say ?? l?.say}</p>
       <div className="row s6 wrap">
-        {read ? <Button small kind="primary" onClick={() => got(read)}>Got it</Button> : <Button small kind={spot ? '' : 'primary'} onClick={show}>{spot ? 'Show me' : 'Take me there'}</Button>}
-        {skip && <Button small onClick={() => got(skip)}>Skip this</Button>}
+        {onward && spot && <Button small kind="primary" onClick={next}>{onward.label}</Button>}
+        {!spot && <Button small kind="primary" onClick={show}>Take me there</Button>}
+        {spot && away && <Button small onClick={show}>Show me</Button>}
         <span className="grow" />
         {!open && <button type="button" className="iconbtn" aria-label="Make the tutorial smaller" title="Make smaller" onClick={() => setSmall(true)}><Icon name="down" size={18} /></button>}
         <button type="button" className="iconbtn" aria-label="Stop the tutorial" title="Stop the tutorial" onClick={() => setTour({ state: 'off' }, 'Tutorial stopped. Resume it in Settings.')}><Icon name="close" size={18} /></button>

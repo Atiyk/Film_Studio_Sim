@@ -79,11 +79,14 @@ export function Anticipated() {
   const { s } = useGame();
   const list = anticipated(s);
   if (!list.length) return <div className="panel"><Empty title="Nothing has a date yet" /></div>;
+  const small = anticipated(s, 5, 'small').filter((x) => !list.includes(x) && !list.some((y) => y.film === x.film));
+  const rows = (of: typeof list) => <ul className="panel rows">{of.map((x) => <Row key={x.film.id} f={x.film} line={<>{x.much && <span className="strong">Much anticipated. </span>}{x.why.join('. ')}. <span className="nowrap">{genreName(x.film)}.</span></>} right={<span className="small dim nowrap" style={{ textAlign: 'right' }}>{dateShort(s, x.film.release!.week)}{x.film.release!.moves > 0 && <span className="small" style={{ display: 'block' }}>Date moved</span>}</span>} />)}</ul>;
   return (
     <Section title="Most anticipated">
       <div className="stack s8">
-        <ul className="panel rows">{list.map((x) => <Row key={x.film.id} f={x.film} line={<>{x.why.join('. ')}. <span className="nowrap">{genreName(x.film)}.</span></>} right={<span className="small dim nowrap">{dateShort(s, x.film.release!.week)}</span>} />)}</ul>
-        <p className="small dim">Based on names, franchises and advertising. Nobody has seen these films, so nobody knows if they are good.</p>
+        {rows(list)}
+        {small.length > 0 && <><h3>Smaller films</h3>{rows(small)}</>}
+        <p className="small dim">From names, series, dates and advertising that anyone can see. Nobody has seen these films, so nobody knows if they are good.</p>
       </div>
     </Section>
   );

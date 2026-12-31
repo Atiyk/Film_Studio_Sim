@@ -10,7 +10,7 @@ import { activeFilms, book, calendarYear, creditLimit, news, newId, rngFor, spen
 import { autoBeats } from './systems/beats';
 import { campaignFrom, planBrief } from './systems/brief';
 import { stepLoans } from './systems/loans';
-import { effect, stepDepartments, weeklyPayroll } from './systems/departments';
+import { effect, stepDepartments } from './systems/departments';
 import { stepDigital } from './systems/digital';
 import { acceptLate, lateBids } from './systems/late';
 import { fadeBrands, settleBrands } from './systems/brand';
@@ -30,17 +30,20 @@ import { stepWorldEvents } from './systems/events';
 import { noteFirsts, stepFeats } from './systems/feats';
 import { spendHunger, stepFranchises } from './systems/franchise';
 import { recordNews, stepResponse } from './systems/response';
+import { stepCoverage } from './systems/coverage';
 import { stepMoments } from './systems/moments';
 import { stepResearch } from './systems/research';
 import { noteSupply, noteTickets, stepMarket } from './systems/market';
 import { refreshInterest, stepCampaign } from './systems/marketing';
 import { ask, missingRoles, revisionCost, startRevision, stepProduction } from './systems/production';
 import { ANSWER } from './systems/bidding';
+import { stepProposals } from './systems/proposals';
 import { stepProperties } from './systems/properties';
 import { audienceVerdict, criticsScreening } from './systems/reception';
 import { catalogueLift, closeRun, libraryValue, openingNews, stepLibrary } from './systems/results';
 import { reviewCapacity, screensIn } from './systems/screens';
-import { adaptRivals } from './systems/rivals';
+import { stepBuild } from './systems/platform';
+import { adaptRivals, distribute, weeklyOverhead } from './systems/rivals';
 import { stepRights } from './systems/rights';
 import { nicheNews } from './systems/follow';
 import { recordNotices, stepRecords } from './systems/records';
@@ -86,6 +89,8 @@ function runWeek(s: GameState): TickReport {
 
   stepWorldEvents(s);
   stepAgreements(s);
+  const plan = stepProposals(s);
+  if (plan) stop({ kind: 'offer', text: `${s.talent[plan.talentId]!.name} wants to make ${plan.terms.films} films with you.` });
 
   // 3. Productions advance.
   for (const f of activeFilms(s)) {
@@ -146,6 +151,7 @@ function runWeek(s: GameState): TickReport {
       stop({ kind: 'offers', text: `${late.length === 1 ? 'A distributor wants' : `${late.length} distributors want`} ${f.title} for places it has not opened.`, filmId: f.id });
     } else acceptLate(s, f, late, s.week + 1);
   }
+  for (const f of running) if (f.release!.build) stepBuild(s, f);
   const done = reviewRuns(s, running, (f, r, screens, weeks) => extensionAsk(s, f, r, screens, weeks));
   for (const f of done) {
     closeRun(s, f);
@@ -155,6 +161,7 @@ function runWeek(s: GameState): TickReport {
   }
   recordWeek(s, running);
   recordNotices(s, stepRecords(s, running, done));
+  stepCoverage(s, running);
 
   // 6. Everything on a slower clock.
   stepLibrary(s);
@@ -177,7 +184,10 @@ function runWeek(s: GameState): TickReport {
   for (const f of running) if (f.studioId === s.playerId && f.release!.weeks.length === 1) f.release!.opening = noteOpening(s, f);
   for (const o of s.distributionOffers) if ((o.status === 'open' || o.status === 'final') && o.expires < s.week) o.status = 'withdrawn';
   for (const o of s.exhibitionOffers) refreshOffer(s, o);
-  if (w % 13 === 0) fadeBrands(s);
+  if (w % 13 === 0) {
+    fadeBrands(s);
+    distribute(s);
+  }
   if (w === 52) endYear(s);
   const q = s.books[s.books.length - 1];
   if (q && w % 13 === 0) q.carried = carried(s);
@@ -223,6 +233,7 @@ function open(s: GameState, f: Film, stop: (x: Stop) => void): void {
   noteFirsts(s, f);
   if (f.studioId === s.playerId) s.openings.push(f.id);
   f.stage = 'released';
+  if (f.releaseType === 'platform') rel.build = { stage: 'small', asked: 0, week: s.week, blocked: false };
   if (f.studioId !== s.playerId && isTentpole(s, f)) news(s, { kind: 'release', text: line(s, 'tentpole', f.id, { film: f.title, studio: s.studios[f.studioId]!.name, kind: GENRE_DEFS[f.genre].label.toLowerCase() }), filmId: f.id, studioId: f.studioId, weight: 2 });
   // A new chapter sends people back to the old ones, as long as they have heard of it.
   const fr = f.franchiseId === null ? undefined : s.franchises[f.franchiseId];
@@ -293,9 +304,7 @@ function recordWeek(s: GameState, running: Film[]): void {
   }
 }
 
-/** What a studio's standing staff cost each week. The player pays exactly for the people they have hired. */
-export const weeklyOverhead = (s: GameState, st: Studio): number =>
-  st.isPlayer ? weeklyPayroll(s) : Math.round(st.ai!.slate * (4_000 + Math.exp(st.ai!.budgetMu) * 0.0013) + (st.distributorId !== null ? 150_000 + Math.exp(st.ai!.budgetMu) * 0.006 : 0));
+export { weeklyOverhead };
 
 function overheads(s: GameState, stop: (x: Stop) => void): void {
   for (const d of Object.values(s.distributors)) {
@@ -388,7 +397,7 @@ function prune(s: GameState): void {
     if (!st || st === 'library' || st === 'abandoned' || st === 'released') delete s.negotiations[k];
   }
   for (const f of Object.values(s.films)) {
-    if (f.stage === 'abandoned' && s.week - f.created > 104 && f.studioId !== s.playerId) {
+    if ((f.stage === 'abandoned' || (f.stage === 'shelved' && s.week - (f.screened ?? f.created) > 156)) && s.week - f.created > 104 && f.studioId !== s.playerId) {
       delete s.films[f.id];
       continue;
     }

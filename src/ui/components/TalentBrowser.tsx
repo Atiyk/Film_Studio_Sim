@@ -4,7 +4,7 @@ import type { TalentKind } from '../../engine/types';
 import { dateShort, plural, short, usd } from '../format';
 import { relationWord } from '../lib';
 import { useGame } from '../store';
-import { applyFilters, type Filters, type Job, NO_FILTERS, planFor, type Row, rowsFor, SKILLS, sortRows, type SortId } from '../talentTools';
+import { applyFilters, type Filters, type Job, NO_FILTERS, planFor, type Row, rowsFor, SKILLS, sortRows, type SortId, unsung } from '../talentTools';
 import { Icon } from './Icon';
 import { Portrait } from './Portrait';
 import { CompareSheet } from './Compare';
@@ -99,7 +99,7 @@ function Line({ r, job, sort, genre, picked, onPick }: { r: Row; job: Job | null
       <span className="grow">
         <span className="strong clip" style={{ display: 'block' }}>{t.name}{s.shortlist.includes(t.id) && <span className="warn mini" title="On your shortlist"> <Icon name="star" size={13} /></span>}</span>
         <span className="small dim clip" style={{ display: 'block' }}>{r.age}, {GENRE_DEFS[best].label.toLowerCase()}, {a.toLowerCase()} {Math.round(t.skills[0])}{k !== 'Fame' && <>, fame {Math.round(t.fame)}</>}</span>
-        {(status || r.returning) && <span className={`small ${status ? 'warn' : 'good'}`}>{status ?? 'Played this part before'}</span>}
+        {(status || r.returning || unsung(t)) && <span className={`small ${status ? 'warn' : 'good'}`}>{status ?? (r.returning ? 'Played this part before' : 'Very good, and hardly known')}</span>}
       </span>
       <span style={{ textAlign: 'right' }} className="nowrap">
         <span className="strong num" style={{ display: 'block' }}>{val && `${k} ${val}`}{!val && k}</span>
