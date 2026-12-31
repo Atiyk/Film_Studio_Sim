@@ -90,7 +90,7 @@ test('a career of many years opens, advances, saves and comes back', async ({ pa
   }
   const g = new Game(page);
   await g.import(s);
-  const when = async () => /[A-Z][a-z]{2} \d+, Year \d+/.exec(await page.locator('.timebar, .side').filter({ visible: true }).first().innerText())![0];
+  const when = async () => /[A-Z][a-z]{2} \d+, Year \d+/.exec(await page.locator('.timebar, .deskbar').filter({ visible: true }).first().innerText())![0];
   const before = await when();
   // The game saves itself at least every four weeks.
   let last = before;

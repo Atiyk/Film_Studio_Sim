@@ -68,7 +68,7 @@ export function OpeningEvent({ film, onClose, more = 0, again }: { film: Film; o
       <div className="actions">
         {done
           ? <Button kind="primary" onClick={onClose}>{more ? 'Next opening' : 'Continue'}</Button>
-          : <><Button kind="primary" onClick={finish}>Show everything</Button><Button onClick={onClose}>{more ? 'Next opening' : 'Continue'}</Button></>}
+          : <><Button kind="primary" tour="opening-all" onClick={finish}>Show everything</Button><Button onClick={onClose}>{more ? 'Next opening' : 'Continue'}</Button></>}
         {done && <a className="btn" data-tour="opening-more" href={href('film', film.id, 'results')} onClick={onClose}>Full results</a>}
         {done && <a className="btn quiet" href={href('industry', 'boxoffice')} onClick={onClose}>Box office chart</a>}
         {done && <a className="btn quiet" href={href('film', film.id, 'money')} onClick={onClose}>Profit and loss</a>}

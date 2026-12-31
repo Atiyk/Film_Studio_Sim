@@ -40,6 +40,7 @@ export function interruptions(s: GameState): Cue[] {
   const seen = (c: Cue) => !c.id || !s.settings.tour.seen.includes(c.id);
   return [
     { mark: 'opening-more', say: 'This is the first weekend: how many people had heard of the film, and how many of them came. What they tell their friends decides the weeks after. Press Full results to follow them.' },
+    { mark: 'opening-all', say: 'The first weekend comes in a line at a time. Watch it, or press here to see everything now.' },
     { mark: 'opening-paid', say: 'The service has paid, and the film is out. Open Profit and loss to see what it left you with.' },
     { mark: 'decide', say: 'Pick an answer. Each one says what it costs, and there is no trick answer.' },
     { mark: 'carry-on', say: 'This is what happened while time passed. Read it, then carry on here.' },

@@ -102,9 +102,12 @@ test('3. offers are compared term by term, one is countered, one signed, and onl
   await g.fits();
   const wide = viewport!.width >= 900;
   if (wide) {
-    const table = page.getByRole('region', { name: 'Offers side by side' });
+    const table = page.getByRole('region', { name: /^Offers side by side/ }).first();
     for (const x of ['Territories', 'Guarantee, paid to you today', 'Their fee', 'They recover first', 'Screens they aim for', 'Still yours afterwards', 'Films like this']) await expect(table.getByRole('rowheader', { name: new RegExp(`^${x}`) })).toBeVisible();
-  } else await expect(page.locator('article.offer')).toHaveCount(Math.min(4, s.distributionOffers.length));
+  }
+  // Offers for the same places stand together, and every one of them is on the page or behind a button that says how many are left.
+  const left = (await g.button(/^Show \d+ more offer/).allInnerTexts()).reduce((a, x) => a + Number(/\d+/.exec(x)![0]), 0);
+  expect((await g.button('Accept').count()) + left).toBe(s.distributionOffers.length);
   // Nothing tells the player which one is best or what the film will take.
   expect(await g.text()).not.toMatch(/recommended|best offer|expected gross/i);
   const more = g.button(/^Show \d+ more offer/);

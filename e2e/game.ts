@@ -28,10 +28,9 @@ export class Game {
     await this.button('New studio').click();
     await this.page.getByLabel('Studio name').fill(name);
     await this.page.getByRole('radio', { name: new RegExp(`^${o.difficulty ?? 'Normal'}`) }).click();
+    // Whether the first film is guided is settled here, and nothing asks about it afterwards.
+    await this.page.getByRole('radio', { name: o.tour ? /^Guided/ : /^Unrestricted/ }).click();
     await this.button('Open the studio').click();
-    // A new studio is asked once whether it wants the tutorial.
-    const skip = this.button(o.tour ? /^Learn by/ : /^Skip/);
-    await skip.first().click({ timeout: 40_000 });
     await expect(this.page.getByRole('heading', { name, level: 1 })).toBeVisible({ timeout: 40_000 });
   }
   /** A new studio with money to spare, for stories that are not about money. */
@@ -54,7 +53,7 @@ export class Game {
   /** Opens a save made by the engine, the same way a player imports a file. */
   async import(s: GameState) {
     // Stories that start in the middle are not about the tutorial.
-    if (s.settings.tour.state === 'offer') s.settings.tour.state = 'off';
+    if (s.settings.tour.state !== 'on') s.settings.tour.state = 'off';
     await this.page.goto('/');
     await this.page.locator('input[type=file]').setInputFiles({ name: 'story.studio', mimeType: 'application/octet-stream', buffer: Buffer.from(await encode(s)) });
     await expect(this.button('Next week').first()).toBeVisible({ timeout: 30_000 });
