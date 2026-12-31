@@ -31,8 +31,10 @@ test('the tutorial follows a real film, survives a reload, and can be stopped an
   await g.concept('Horror', 'The Quiet Tenant');
   await g.button('Add to the slate').click();
   await expect(coach).toContainText('Get it written');
-  // It points at the control itself.
-  await coach.getByRole('button', { name: /^(Show me|Take me there)$/ }).click();
+  // It points at the control itself, and offers the way back only to somebody who has gone elsewhere.
+  await expect(page.locator('.coached').filter({ visible: true }).first()).toBeVisible();
+  await g.open('library');
+  await coach.getByRole('button', { name: 'Take me there' }).click();
   await expect(page.locator('.coached').filter({ visible: true }).first()).toBeVisible();
   await g.sign(g.button('Find a writer').first());
   await expect(coach).toContainText('Let time pass');

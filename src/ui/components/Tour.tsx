@@ -157,7 +157,8 @@ export function Tour() {
   const title = l?.title ?? 'See how it went';
   const where = l ? `${i + 1} of ${all.length}` : '';
   // A choice that can stay as it is, or a page to read, has one button that says so and goes on. Anything else is over when it has been done.
-  const onward = spot?.id ? { id: spot.id, label: spot.keep ?? 'Go on', to: undefined } : l?.move && !open ? { id: l.id, ...l.move } : null;
+  // It waits until the page it is about is the one showing.
+  const onward = spot?.id ? { id: spot.id, label: spot.keep ?? 'Go on', to: undefined } : l?.move && !open && !spot?.mark.startsWith('tab-') ? { id: l.id, ...l.move } : null;
   const next = () => { note(onward!.id); if (onward!.to) location.hash = onward!.to.replace(/^#/, ''); };
   const body = small && !open ? (
     <button type="button" className="coach small" onClick={() => setSmall(false)}><Icon name="help" size={18} /><span className="strong clip">{title}</span><span className="small dim nowrap">{where}</span></button>

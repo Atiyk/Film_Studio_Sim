@@ -68,8 +68,9 @@ test('the tutorial leads every press from an empty studio to the opening weekend
   await g.found('guided', { tour: true });
   const acks: string[] = [];
   const log = await follow(g, { until: (x) => x.title === 'That is the whole business', pick: PICK, each: matching(g), acks });
-  // The walk used to stop nine times to be told that something had been read. What is left are five choices, and the last three also go where they lead.
-  expect(acks).toEqual(['budget', 'hiring', 'report', 'test', 'results']);
+  // The walk used to stop nine times to be told that something had been read. What is left are choices, asked only on the page they are about. The optional
+  // test screening is offered as well to somebody who passes the edit a week at a time.
+  expect(acks).toEqual(['budget', 'hiring', 'report', 'results']);
   expect(new Set(log.map((x) => x.title)).size).toBeGreaterThan(9);
   await expect(page.locator('.coach')).toContainText('Start another film');
   expect(g.errors).toEqual([]);

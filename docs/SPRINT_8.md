@@ -43,7 +43,7 @@ Growing a studio should feel earned and worth it. Small and middle films should 
 - **A proven record is about money.** Prizes open other doors.
 - **The public view is free and late.** It covers the world and North America. Paying for a team buys the other regions, freshness and certainty.
 - **Nobody signs a plan for the player.** Proposals never go to a team, never stop the week twice, and passing costs nothing.
-- **The tutorial asks only when there is something to decide.** Five stops where there were nine, and three of them take you to the next page.
+- **The tutorial asks only when there is something to decide.** Four stops where there were nine, and two of them take you to the next page. A fifth, the optional test screening, is offered to somebody who passes the edit a week at a time.
 - **Test starts stay out of the game.** `--stage` plays three years first and then sets cash and standing. Nothing in the interface can reach it.
 
 ## Problems found and fixed along the way
