@@ -102,11 +102,12 @@ describe('demand that has gone unmet', () => {
   });
   it('lets a documentary people love outgrow an ordinary one without turning it into a blockbuster', () => {
     const kind = { genre: 'documentary', theme: 'animals', scope: 'contained' } as const;
-    const loved = grosses((s) => ({ prefs: kind, type: 'limited', marketing: 2e6, week: s.week + 9, quality: 90, crowd: 92, critics: 96 }), 3);
+    // As good as the best documentaries anybody makes in the long runs.
+    const loved = grosses((s) => ({ prefs: kind, type: 'limited', marketing: 2e6, week: s.week + 9, quality: 77, crowd: 80, critics: 88 }), 3);
     const plain = grosses((s) => ({ prefs: kind, type: 'limited', marketing: 2e6, week: s.week + 9, quality: 52, crowd: 50, critics: 50 }), 3);
     expect(middle(loved)).toBeGreaterThan(middle(plain) * 1.5);
     expect(middle(loved)).toBeLessThan(60e6);
-    expect(loved[loved.length - 1]!).toBeLessThan(700e6);
+    expect(loved[loved.length - 1]!).toBeLessThan(400e6);
   });
 });
 
