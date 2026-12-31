@@ -1,0 +1,59 @@
+# Eighth sprint: from 0.8 to 0.9
+
+What the eighth brief asked for, where it lives, what was decided and what was found on the way. Results are in [BALANCE.md](BALANCE.md), what is tested in [TESTING.md](TESTING.md), save changes in [SAVES.md](SAVES.md), and the rules in [SIMULATION.md](SIMULATION.md). The baseline is commit `74f6d0c`.
+
+## Scope
+
+Growing a studio should feel earned and worth it. Small and middle films should pay about as often as they did in 0.7, without a new safe recipe. The largest films should be rarer events. A series should be a risk as well as a comfort. The industry around the player should have things happening in it. The shared start, the three starting amounts, exact budgets, weekly play, five sections, three offers to a person and one counteroffer to a company are unchanged. The release calendar, how long competition is counted and how research is laid out were left alone on purpose, as the brief asked.
+
+## Checklist
+
+| Brief | Built in | Checked by |
+| --- | --- | --- |
+| 1 Small and middle films | `marketing.everywhere`, `onScreen()` in `systems/filmmath.ts`, shared campaigns in `systems/distribution.ts`, reserves in `systems/rivals.ts` | "money for small and middle films", tables by budget in [BALANCE.md](BALANCE.md) |
+| 2 Giants and events | `occasionOf()` in `systems/boxoffice.ts`, news abroad in `systems/response.ts` | Counts past $100M to $2B |
+| 3 Series between approval and opening | `Film.approved`, `stepFranchises()`, `expected()`, `familiar()` | "a series and the day it opens", `scripts/series.ts` |
+| 4 Platform releases | `systems/platform.ts`, a decision with everything it costs | "a slow release", `e2e/sprint8.spec.ts` |
+| 5 Rival cash | `reserveOf()` and `distribute()` in `systems/rivals.ts` | "money rivals have no use for", long runs |
+| 6 Digital, meant or not | `forHome()` in `systems/slate.ts`, `skipTheatres()` in `systems/ai.ts`, rivalry in `systems/digital.ts` | "films nobody buys", "services after the same film" |
+| 7 A record that pays | `systems/standing.ts`, `sim/milestones.ts` | "a commercial record", "measuring a career" |
+| 8 What everybody knows | `systems/research.ts`, `insight/intel.ts` | "what everybody knows about the market", `scripts/research.ts` |
+| 9 Left alone | Nothing | The older tests for those parts still pass |
+| 10 Trade press | `systems/coverage.ts`, `config/lines.ts` | "the trade press": each story is compared with the record |
+| 11 Tutorial | `ui/tour.ts`, `ui/components/Tour.tsx` | The robot in `e2e/sprint7.spec.ts`, "the first film, with fewer stops" |
+| 12 Two things to compete for | `systems/boxoffice.ts` | "screens and audiences are two different things to compete for" |
+| 13 Rivals that rise and fall | `resize()` in `systems/rivals.ts`, `breakout()` in `systems/ai.ts` | "rivals that rise and fall", 30-year runs |
+| 14 Unknown talent | `systems/talent.ts`, `ui/talentTools.ts` | "people nobody has heard of" |
+| 15 A slate, and people with plans | `insight/slate.ts`, `ui/components/Slate.tsx`, `systems/proposals.ts`, `ui/components/Proposals.tsx` | "looking after many films", "somebody with several films in mind", `e2e/sprint8.spec.ts` |
+| 16 Very large films | `marketing.event`, `production.top`, the note before a large commitment in `film/Budget.tsx` | "is an event only when it is good", `scripts/effects.ts` |
+| 17 Rankings, the year, what is coming | `insight/review.ts`, `industry/Rankings.tsx`, `industry/Yearbook.tsx`, `anticipated()` | "a year worth remembering", `e2e/sprint8.spec.ts` |
+| 18 Players that learn, larger starts | `sim/bot.ts`, `sim/cli.ts --stage`, `sim/milestones.ts` | Tables in [BALANCE.md](BALANCE.md) |
+
+## Decisions
+
+- **No bonus for small budgets.** What was wrong was the price of being known and rivals' crowding. A middle film no longer pays to tell everybody about itself, a distributor may carry part of the campaign, and rivals answer to their cash. Weak films fail as deeply as before.
+- **Documentaries were not touched.** The 0.8 correction stands.
+- **An event is a crowd, not a budget.** Being large against that week's moviegoers, and holding most of its attention, brings out people who were staying in. Two giants in one week share that.
+- **Money past the need fades and never stops at a line.** A $200M film can look like one if the story has a use for it.
+- **Series fail because the public moved, not because a dice roll says so.** There is no failure rate. Interest moves while a film is made, and each new chapter has to be wanted again. Good work protects a second chapter well, a fifth hardly at all.
+- **A signature still holds.** No hit reopens a fee that was agreed before it.
+- **Going wider is a purchase.** Circuits offer what they have, the page says what it costs, and doing nothing is safe.
+- **Rivals pay their owners.** Only what is left after reserves. The first version kept too little and rivals made a third fewer films, which made the game far too easy. That was the most important thing the learning players found.
+- **A film nobody bought was not released.** Rivals' unsold films are finished and unseen, and say so.
+- **A proven record is about money.** Prizes open other doors.
+- **The public view is free and late.** It covers the world and North America. Paying for a team buys the other regions, freshness and certainty.
+- **Nobody signs a plan for the player.** Proposals never go to a team, never stop the week twice, and passing costs nothing.
+- **The tutorial asks only when there is something to decide.** Five stops where there were nine, and three of them take you to the next page.
+- **Test starts stay out of the game.** `--stage` plays three years first and then sets cash and standing. Nothing in the interface can reach it.
+
+## Problems found and fixed along the way
+
+| Found by | Problem | Fix |
+| --- | --- | --- |
+| Players that learn | Careers ended eight years worth about $1B | Rivals had paid out too much and made 125 films a year instead of 190. Reserves now cover films under way and the next ones |
+| A test on weak marketing | A loved film that almost nobody had heard of could become news abroad and take $400M | Word crosses a border only when most people at home know the film |
+| Counting chapters | A series still lost money only 7% of the time, however many chapters it had | `familiar()`: later chapters are not spared a cold reception for being well made |
+| A test on films made for home | Rivals never made one | The plan judged the wrong price. A film or two a year is now meant for a service |
+| The first shape of a new game | A game built from the old world file stopped at the first proposal | The world file carries the new fields, with every person and company unchanged |
+| Reading old saves | Rival films without a buyer had audience scores | The upgrade files them as finished and never released |
+

@@ -62,6 +62,12 @@ src/sim          plays the engine with no interface: industry runs, bots, checks
 | Released films to compare with | `insight/market.ts` |
 | Passing time until the next decision | `advance.ts`, `ui/components/Skip.tsx` |
 | A studio's record with each distributor | `dealings()` in `systems/distribution.ts` |
+| Whether a studio's films have paid | `systems/standing.ts` |
+| Going wider after a slow opening | `systems/platform.ts` |
+| Trade stories about films in theatres | `systems/coverage.ts`, `config/lines.ts` |
+| People who bring a plan for several films | `systems/proposals.ts`, `ui/components/Proposals.tsx` |
+| What stood out in a year | `insight/review.ts`, `systems/yearbook.ts` |
+| How fast an automated studio got anywhere | `sim/milestones.ts` |
 | Bids for a film that is already playing | `systems/late.ts` |
 | Digital services, before and after theatres | `config/digital.ts`, `systems/digital.ts` |
 | What a studio is known for | `systems/brand.ts` |

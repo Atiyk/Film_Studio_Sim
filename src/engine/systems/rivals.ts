@@ -68,7 +68,7 @@ export const weeklyOverhead = (s: GameState, st: Studio): number =>
 /** What a usual year of films costs a company. */
 const yearly = (st: Studio) => Math.exp(st.ai!.budgetMu + st.ai!.budgetSigma ** 2 / 2) * st.ai!.slate;
 /**
- * The money a company cannot give away: a year of staff, everything still to be paid on films it has begun and on selling them, what it has promised people, the
+ * The money a company cannot give away: half a year of staff, part of what is still to be paid on films it has begun and on selling them, what it has promised people, the
  * films it means to begin next, and room to grow when it is growing. A producer doing well enough to open its own distribution keeps what that takes.
  */
 export function reserveOf(s: GameState, st: Studio): number {

@@ -91,6 +91,11 @@ The audience a game starts with is worked out in `config/calibration.ts` from pu
 - **Sameness.** People who have just had a film like this want the next one less. It counts how alike the films are (genre, theme, tone, size), who made them, how good they were and how long ago, so a specialist who varies the work keeps its followers and a studio that copies itself does not. One more is easily forgiven, a third and fourth are not. It levels off, because some people always want another.
 - **Awareness** follows a diminishing curve. **Interest** mostly comes from the film, its cast, its reviews, what it looks like against what the story needs, and whether the pitch fits. Genres sold on spectacle gain from money on screen. Others do not.
 - **A big film that is good becomes an event.** From about $30M on screen, craft counts for more: interest, word of mouth and how long a run holds all rise with it, and most of a bad roll of luck is forgiven. A big film with weak craft gets the same effect in reverse. Money sets the scale and only quality decides the direction. The rule is the same for rivals.
+- **A sale is an event only when a crowd is.** A film that draws a large part of everybody who goes out that week, and holds most of that week's attention, brings out people who were staying at home. Merely large films run into their own size. Two giants in one week share the effect, and a big budget with an ordinary crowd has none of it.
+- **Two things to compete for.** Screens are handed out in `systems/exhibition.ts`, and a giant takes them from everyone. People are shared in `systems/boxoffice.ts`, where films with nothing in common hardly touch each other and films for the same crowd do. Neither is charged twice.
+- **Being known costs less for an ordinary story.** Telling everybody a mid-size film is for takes 0.72 of the usual price, a small one 0.8 and an epic 1.06, because fewer people need to hear.
+- **Money past what the story needs** always shows a little more, and each dollar less than the one before. There is no line where it stops (`onScreen()`).
+
 ## What the public makes of it
 
 Three things decide a gross, and the code keeps them apart.
@@ -110,7 +115,7 @@ There is no roll on the final gross. Response has four parts, each with a cause:
 1. **Whether the idea caught on** while the film was being sold. Sound work takes most of the damage off a bad draw and nothing off a good one.
 2. **Who turned up on the night.** Tracking is surest about series and films everyone has heard of.
 3. **How much people carry out with them.** A performance to imitate, an idea they have not seen, a film they had been waiting for. It counts only if they liked it.
-4. **What happens week by week.** Full rooms and good holds make talk grow, faster the more there is, until everyone it could reach has been reached. Disappointment does the reverse, and is quickest when a great many people saw the film at once. Success in one region is heard about in the others.
+4. **What happens week by week.** Full rooms and good holds make talk grow, faster the more there is, until everyone it could reach has been reached. Disappointment does the reverse, and is quickest when a great many people saw the film at once. Success in one region is heard about in the others once most people there know the film. A small film loved by a few is not news abroad.
 
 Talk changes how many people know, how long they stay interested, and how soon circuits add or take screens. Everything still passes through the same awareness, seats and tickets, so a phenomenon needs somewhere to play. `openness()` gives an original film more room to go either way than the fifth chapter of something, and a small film more than an epic, because hardly anybody has heard of it when it opens. People are also keener to pass on something small that they found for themselves.
 
@@ -136,7 +141,7 @@ Seventeen circuits share 50,000 domestic and 100,000 international screens. The 
 | --- | --- | --- | --- |
 | Wide | As many as will take it | Bought everywhere | Falls each week, slower when people like it |
 | Limited | Up to 1.2% of a region's screens for a small film, 2.7% for a middle-sized one, 4.5% for an epic | Bought only where it plays. A small film pays a tenth of the usual price, a middle-sized one a fifth, an epic a third | Holds longer, with a low ceiling |
-| Platform | A handful | As limited, with 40% held back | Grows up to five times a week while rooms are full. If they are not, it stays put and the unspent money is saved |
+| Platform | A handful | As limited, with 60% held back | After two weeks of real tickets, circuits say how many more theatres they would book. Going wider costs what the offer says, on top of the money kept back. If rooms are not full it stays small, and what was not spent is saved |
 | Event | Up to 3.5% for a small film, 7% and 10% for larger ones | As limited | Two weeks and no more, unless the rooms are still full. People who would have put it off come now. That is worth a lot for a concert, a dance or a big match and nearly nothing for a film that is not an occasion |
 
 A studio releasing a film itself can hold any territory back by up to twelve weeks. What people there already knew fades a little, and they have heard how the film did elsewhere. A success arrives as one, and so does a film everybody has been warned about.
@@ -161,6 +166,10 @@ Payments are cumulative against what the contract entitles you to, so a dollar c
 
 **Advances.** A distributor's guarantee is capped at 1.1 times the production cost plus $300,000, so a guarantee can never be a profit machine.
 
+**Part of the campaign.** Some distributors would rather carry up to half of a campaign themselves than pay an advance. They ask a larger fee for it. If the film fails, that part is their loss and nobody owes it to them.
+
+**A record that pays.** `standingOf()` reads a studio's last films for one thing: did they pay? A proven record opens more doors, lowers the fee and raises the advance. Prizes and fame do not count toward it, and it changes nothing about how many tickets the next film sells.
+
 **Loans.** A bank lends against reputation and part of the income the library still has to deliver, less what is already owed. A loan is repaid weekly over three years. Money borrowed or put in by investors is never counted as income.
 
 **Profit shares.** People take a lower fee for up to 10% of the studio's profit on the film, 30% in all. It is paid only once the film has covered its costs.
@@ -183,11 +192,13 @@ Setting up a level costs half of what it adds to the yearly cost. Shrinking take
 
 **Distributors remember.** Before bidding, a company reads its own contracts with the studio: how many films, of what kind, and what was left after it paid for the campaign. A good record makes it easier to get through the door, better at judging the next film and a little better on terms. Old results fade. Specialists also reach the audience of a small film more cheaply than a large company does. None of this multiplies a gross.
 
-**Digital services.** Four companies want different films and judge them differently. Each has a number of places and an amount of money for the calendar year (`Services`), shared by everybody who sells to it. One that has spent its year buys nothing until January, and one ahead of its plan pays less. Before theatres, one can buy the film outright. After a run, one can buy a first window of two or three years. That price replaces part of what the library would have paid, so nothing is sold twice.
+**Digital services.** Four companies want different films and judge them differently. Each has a number of places and an amount of money for the calendar year (`Services`), shared by everybody who sells to it. One that has spent its year buys nothing until January, and one ahead of its plan pays less. Services that value a good film nearly alike bid each other up by 14% for each serious rival, two at most. An ordinary film starts no contest, and a film nobody would watch has no buyer at all. Rivals keep apart the films they plan for a service, those they sell to save something, and those nobody wants, which stay unreleased. Before theatres, one can buy the film outright. After a run, one can buy a first window of two or three years. That price replaces part of what the library would have paid, so nothing is sold twice.
 
-**Franchises.** Returning people ask for their market price, a premium for how much the franchise needs them, and part of what the studio itself made last time, never more than 2.5 times their market price. A multi-picture deal fixes the price before the first hit. It can name a series and the part, run for one to four films over three to six years, and is called in from the Cast page when the next chapter needs them.
+**Franchises.** Returning people ask for their market price, a premium for how much the franchise needs them, and part of what the studio itself made last time, never more than 2.5 times their market price. A multi-picture deal fixes the price before the first hit, and no later success reopens it. It can name a series and the part, run for one to four films over three to six years, and is called in from the Cast page when the next chapter needs them.
 
 **Series.** A direct chapter inherits all of the name, a side story what its own lead has earned, a new start part of the memory. Each release spends appetite, which comes back by about half in a year and a half. Bringing loved characters back with the same faces helps, and recasting or leaving them out costs more than that. Attachment comes from how a part was played, not from how famous the actor is. Recasting is judged by how much of the series that part carried, so a supporting role costs little and a loved lead a lot. A run of films people liked builds loyalty that makes the next opening surer. A series people had given up on is forgiven when a chapter is clearly better than the last. Repetition wears one out as well: from the fourth chapter with the same people at the center inside ten years, each adds to the fatigue even if it was liked, less when it is really a different film, and time or a new generation undoes it. The other way, a run of loved chapters with an audience that is waiting makes a chapter of full size an event for people who seldom go out (`eventful()`).
+
+**Between approval and opening.** Interest in a series moves every quarter with what people think of that kind of story, with other series they are offered, and with moods nobody can plan for. A studio commits its money on one day and meets the audience on another. The film page says so when a series has cooled since approval. Another chapter also has to be wanted again: being well made spares a first sequel most of a cold reception, a second less, and a fourth nothing (`familiar()`). A new start and, in part, a side story are ways out. People who loved a long run expect the next one to look up to 22% bigger. Nobody has to pay for that. A cheaper chapter looks cheaper than they hoped.
 
 ## Characters and series
 
@@ -221,9 +232,11 @@ Rivals pick projects from their taste, budget and reading of the market, develop
 
 A company judges itself by its films and not by all its income, because income from an old library would hide a bad slate. Rivals also go back to their own hits: a popular franchise with rested fans is usually their next big film. They let a tired one wait. They try kinds of film nobody is making when it suits their taste, lean toward what has worked for them, and spend more or less on campaigns as results come in. When one of the player's people breaks out, rivals notice and offer them work. A company that runs out of money is refinanced, on terms that hurt.
 
+**What it keeps.** Each quarter a company sets aside half a year of staff, half of what it still owes on films it has begun and on selling them, about half a year of new films, what it has promised people, and room to grow. Three quarters of anything beyond that goes to its owners (`distribute()`). The player's money is never touched.
+
 **Following a hit.** A film that takes many times what such films cost is noticed by everybody (`systems/follow.ts`). From two months to two years afterward other companies want one like it, each in its own way: some chase, some avoid the crowd. They see gross and an outside guess at the cost, never what the owner kept. They still need most of a year to have a film ready, so a gap closes slowly.
 
-**Growing and shrinking.** At each year end a company compares the return on three years of films with an ordinary one, and blends the answer with what it thought last year. Long success brings more and bigger films, up to 25% more and 35% bigger than it set out to be. Long failure brings fewer and cheaper ones, down to 60% of the slate and half the budget. Without a pull either way it settles back. Refinancing costs standing with audiences and talent, and each time buys less. The public sees the direction in words, never the money.
+**Growing and shrinking.** At each year end a company compares the return on three years of films with an ordinary one, and blends the answer with what it thought last year. Long success brings more and bigger films, up to 25% more and 35% bigger than its usual size. Long failure brings fewer and cheaper ones, down to 60% of the slate and half the budget. Its usual size moves too: 7% of the distance each year on the way up and 9% on the way down. A producer whose films keep paying can become a large company, and a major can become a smaller one. Nothing pulls either of them back to where it was founded, and nothing pushes them. Refinancing costs standing with audiences and talent, and each time buys less. The public sees the direction in words, never the money.
 
 ## Balancing decisions
 

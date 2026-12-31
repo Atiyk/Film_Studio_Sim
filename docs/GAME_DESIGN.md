@@ -30,7 +30,11 @@ A turn is one week. You can advance one week, or skip ahead until something need
 | Misleading campaign | Higher interest before opening | Lower audience score and faster drops |
 | Investors | Less of your cash at risk | A share of every receipt |
 | A share of the profit | A lower fee now | Up to 10% each and 30% together, paid only when the film makes money |
-| Platform release | A small bill, and a long run if critics love it | It stops where it opened if they do not |
+| Platform release | A small bill, and real ticket sales before you decide to spend more | It stays small if rooms are not full, and going wider costs new money |
+| Going wider | Many more theatres while people are talking | The money kept back and more, gone if they stop |
+| A distributor that carries part of the campaign | Less of your money to recover before you earn | A larger fee and a smaller advance |
+| Somebody's plan for several films | Their time at a price agreed now, and often their story | Cash today, fees that rise, and a charge for each film you never make |
+| A chapter four or five | A known name and a crowd | The public has to want it all over again |
 | Event release | A rush for a concert, a dance or a match | Two weeks and it is over, which wastes an ordinary film |
 | Outbidding a studio for a script | The script, and it does not get to make it | More than it was worth to them |
 | Another revision | A better or a different draft | Money, weeks, and a small chance it is worse |
@@ -63,7 +67,7 @@ A profile says where someone is in their career, such as emerging, breaking out,
 
 Market research answers two questions in words. Demand is how many people go out for such films, from Very weak to Very strong. Competition is what is playing or announced for the same people, from Very light to Very heavy. A genre and a theme each get their own two answers, worldwide or in one region. Nothing adds them up or says whether a genre and a theme go together: that is for the player to judge. A small audience nobody is serving is still a small audience. Research never gives a price, a gross, a return or a chance of success, because nobody has those.
 
-How often the words are right depends on your Marketing department. Without one you read the trade papers, which cover genres only and are often late. A better team covers themes and regions, looks more often and is wrong less. A World-class team is always right about the market as it is today. It still cannot tell you whether your film will be good.
+How often the words are right depends on your Marketing department. Without one you know what the trade generally believes about every genre and theme, which is free, covers the world and North America, and is often behind. A better team covers themes and regions, looks more often and is wrong less. A World-class team is always right about the market as it is today. It still cannot tell you whether your film will be good.
 
 Release dates are advised for each film: recommended, favorable, mixed or difficult, with the reasons. Any date can be picked. If a rival moves a film like yours next to it, or an event lands on it, you are told once.
 

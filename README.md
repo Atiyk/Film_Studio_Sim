@@ -37,7 +37,7 @@ npx tsx scripts/research.ts                     # how often market research is r
 npx tsx scripts/effects.ts pairs 6              # what one decision is worth, the same film twice
 npx tsx scripts/effects.ts years 10             # how often events happen when the industry runs itself
 npx tsx scripts/stories.ts 5                    # the unusual runs of one world, week by week
-npm run sim -- --bots --stage mini --runs 4     # the same from a richer start: established, mini or major
+npm run sim -- --bots --stage emerging --runs 4 # the same from a richer start: emerging, established or major
 ```
 
 ## Documentation
@@ -51,8 +51,8 @@ npm run sim -- --bots --stage mini --runs 4     # the same from a richer start: 
 | [docs/SAVES.md](docs/SAVES.md) | The save format, and what changes for older games |
 | [docs/TESTING.md](docs/TESTING.md) | What is tested, and measured results |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | What is done, and known limitations |
-| [docs/SPRINT_7.md](docs/SPRINT_7.md) | The latest sprint, 0.7 to 0.8: brief to code, decisions, problems found |
-| [docs/SPRINT_6.md](docs/SPRINT_6.md), [docs/SPRINT_5.md](docs/SPRINT_5.md), [docs/SPRINT_4.md](docs/SPRINT_4.md), [docs/SPRINT_3.md](docs/SPRINT_3.md), [docs/SPRINT_2.md](docs/SPRINT_2.md), [docs/SPRINT.md](docs/SPRINT.md) | The sprints before it |
+| [docs/SPRINT_8.md](docs/SPRINT_8.md) | The latest sprint, 0.8 to 0.9: brief to code, decisions, problems found |
+| [docs/SPRINT_7.md](docs/SPRINT_7.md), [docs/SPRINT_6.md](docs/SPRINT_6.md), [docs/SPRINT_5.md](docs/SPRINT_5.md), [docs/SPRINT_4.md](docs/SPRINT_4.md), [docs/SPRINT_3.md](docs/SPRINT_3.md), [docs/SPRINT_2.md](docs/SPRINT_2.md), [docs/SPRINT.md](docs/SPRINT.md) | The sprints before it |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What to build next |
 | [CLAUDE.md](CLAUDE.md) | Working rules for anyone changing the code |
 
