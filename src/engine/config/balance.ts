@@ -9,7 +9,7 @@ export const BAL = {
   world: { actors: 470, directors: 96, writers: 120, properties: 34, /** Weeks of quiet development that fill the opening pipeline. Nothing is released in them. */ pipelineWeeks: 66, /** Weeks over which films finished before Year 1 may start looking for a date. */ openingSpread: 14 },
 
   difficulty: {
-    // Money and access to money. Nothing else: the world, the people, the audience and every price are the same.
+    // Money and access to money. The world, the people, the audience and every price are the same. How bold rivals are is the only other thing that differs: see `rivalry` below.
     easy: { cash: 15e6, credit: 1.3, interest: 0.0014, investors: 0.04 },
     normal: { cash: 10e6, credit: 1, interest: 0.0018, investors: 0 },
     hard: { cash: 5e6, credit: 0.75, interest: 0.0023, investors: -0.04 },

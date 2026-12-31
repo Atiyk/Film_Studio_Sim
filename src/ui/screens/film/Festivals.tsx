@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { sendToFestival } from '../../../engine/commands';
+import { sendToFestival, uncovered } from '../../../engine/commands';
 import { FESTIVAL, FESTIVAL_RULES, FESTIVALS } from '../../../engine/config/festivals';
 import { festivalBlock, nextHeld, pending, roomWord, shownAt } from '../../../engine/systems/festivals';
 import type { Film } from '../../../engine/types';
@@ -31,6 +31,7 @@ export function Festivals({ f }: { f: Film }) {
   const [ask, setAsk] = useState<string | null>(null);
   const open = pending(f) || shownAt(f) ? [] : FESTIVALS.filter((x) => festivalBlock(s, f, x) === null).sort((a, b) => nextHeld(s, a) - nextHeld(s, b));
   if (!open.length && !f.festivals.length) return null;
+  const sold = uncovered(f).length === 0;
   const x = ask !== null ? FESTIVAL[ask] : undefined;
   return (
     <Section title={f.festivals.length ? 'Festivals' : 'Show it at a festival first'}>
@@ -38,7 +39,7 @@ export function Festivals({ f }: { f: Film }) {
         <FestivalRecord f={f} />
         {open.length > 0 && (
           <>
-            <p className="dim">Optional. Buyers who are there may bid afterwards, and people hear about the film. It may also be turned down, or play to a cool room.</p>
+            <p className="dim">Optional. {sold ? 'People hear about the film.' : 'Buyers who are there may bid afterwards, and people hear about the film.'} It may also be turned down, or play to a cool room.</p>
             <ul className="panel rows">
               {open.map((y) => (
                 <li key={y.id} className="item"><span className="grow"><span className="strong" style={{ display: 'block' }}>{y.name}</span><span className="small dim">{y.note} Next one {dateShort(s, nextHeld(s, y))}, {plural(nextHeld(s, y) - s.week, 'week')} from now.</span></span><Button small onClick={() => setAsk(y.id)}>Send it</Button></li>

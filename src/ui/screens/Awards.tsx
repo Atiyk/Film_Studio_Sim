@@ -40,7 +40,7 @@ export function AwardsTable({ rec }: { rec: AwardRecord }) {
                   const f = s.films[n.filmId]!;
                   const t = n.talentId !== null ? s.talent[n.talentId] : null;
                   return (
-                    <li key={i} className="row s6" style={{ padding: '3px 0', fontSize: won ? 16 : 14 }}>
+                    <li key={i} className="row s6" style={{ fontSize: won ? 16 : 14 }}>
                       <span style={{ width: 18 }} className="warn">{won && <Icon name="award" size={18} />}</span>
                       <span className={won ? undefined : 'dim'}>{t ? <><TalentLink t={t} />, {f.title}</> : <FilmLink f={f} />}{won && <span className="vh"> (winner)</span>}</span>
                       {f.studioId === s.playerId && <span className="tag accent">Yours</span>}

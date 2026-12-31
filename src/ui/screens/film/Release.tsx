@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { adviseAngle, askCircuits, bookingFee, boostCampaign, confirmRelease, recut, recutCost, refuseExhibition, refuseWindow, releaseProblems, rescheduleCost, sellDigital, setCampaign, setReleaseDate, setSelfRelease, setTerritoryWait, shelve, suggestedMix, takeExhibition, takeWindow, uncovered, unshelve } from '../../../engine/commands';
+import { pending } from '../../../engine/systems/festivals';
 import { HOLIDAYS, weekOfYear } from '../../../engine/config/calendar';
 import { ANGLE_IDS, ANGLES, CHANNEL_IDS, CHANNELS } from '../../../engine/config/marketing';
 import { REGIONS } from '../../../engine/config/regions';
@@ -70,7 +71,7 @@ function Planning({ f }: { f: Film }) {
         <Section title="Other ways out">
           <div className="panel pad stack">
             <p className="dim">These close the door on theatres, or send the film back to the edit.</p>
-            <div className="actions"><Digital f={f} /><Button disabled={f.recut} why="It has already been recut" onClick={() => setGone('recut')}>Recut for {usd(recutCost(f))}</Button><Button onClick={() => setGone('shelve')}>Shelve it</Button></div>
+            <div className="actions"><Digital f={f} /><Button disabled={f.recut || !!pending(f)} why={f.recut ? 'It has already been recut' : 'A festival has this cut'} onClick={() => setGone('recut')}>Recut for {usd(recutCost(f))}</Button><Button onClick={() => setGone('shelve')}>Shelve it</Button></div>
           </div>
         </Section>
       )}

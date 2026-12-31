@@ -84,7 +84,7 @@ function Game() {
           <Mark st={st} size={42} />
         </a>
       </header>
-      <div className="deskbar">
+      <div className="deskbar" role="region" aria-label="This week">
         <div>
           <nav aria-label="Main">{nav(TABS)}</nav>
           <button type="button" className="searchbox" onClick={() => setFind(true)}><Icon name="search" size={18} /><span>Search</span><kbd>/</kbd></button>
@@ -97,7 +97,7 @@ function Game() {
         <Screen page={page} arg={arg} sub={sub} />
       </main>
       <div className="dock">
-        <div className="timebar">
+        <div className="timebar" role="region" aria-label="This week">
           <div className="grow"><When /><Needs onOpen={() => ask()} /></div>
           <button type="button" className="iconbtn" aria-label="Search" onClick={() => setFind(true)}><Icon name="search" /></button>
           <button type="button" className="iconbtn" aria-label={fresh ? `Notices, ${fresh} new` : 'Notices'} onClick={() => setInbox(true)}><Icon name="bell" />{fresh > 0 && <span className="dot" />}</button>

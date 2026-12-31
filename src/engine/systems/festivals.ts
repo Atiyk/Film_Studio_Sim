@@ -73,7 +73,7 @@ export function stepFestivals(s: GameState): { heard: { film: Film; run: Festiva
     const x = FESTIVAL[run.id]!;
     const st = s.studios[f.studioId]!;
     const mine = st.isPlayer;
-    const free = (f.stage === 'finished' || f.stage === 'scheduled') && !(f.release && f.release.week <= run.week);
+    const free = f.reception !== null && (f.stage === 'finished' || f.stage === 'scheduled') && !(f.release && f.release.week <= run.week);
     if (!free) {
       run.status = 'withdrawn';
       if (mine) heard.push({ film: f, run });

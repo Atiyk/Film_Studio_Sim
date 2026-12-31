@@ -67,7 +67,7 @@ export function RunTab({ f }: { f: Film }) {
             { id: 'h', label: 'Domestic', show: (x) => usd(x.gross[0]!) },
             { id: 't', label: 'So far', hide: true, show: (x) => usd(sum(w.slice(0, x.i + 1).map((y) => sum(y.gross)))) },
             { id: 's', label: 'Screens', show: (x) => num(sum(x.screens)) },
-            { id: 'e', label: '', left: true, hide: true, show: (x) => <span className="small dim">{arrivals(w, x.i)}</span> },
+            { id: 'e', label: 'Opened', left: true, hide: true, show: (x) => <span className="small dim">{arrivals(w, x.i)}</span> },
             { id: 'p', label: 'Tickets per screen a day', hide: true, show: (x) => (sum(x.screens) ? num(sum(x.tickets) / 7 / sum(x.screens)) : '') },
           ]} />
         </div>
