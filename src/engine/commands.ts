@@ -947,6 +947,8 @@ export function shelve(s: GameState, filmId: number): Result {
   const f = mine(s, filmId);
   if (f.stage !== 'finished' || f.screened === null) return no('Only a finished film can be shelved.');
   if (f.deals.length) return no('A distributor is waiting for this film.');
+  const away = pending(f);
+  if (away) away.status = 'withdrawn';
   f.stage = 'shelved';
   f.release = null;
   f.campaign = null;

@@ -16,7 +16,7 @@ export function Rivalries({ id }: { id: number }) {
           const other = s.studios[x.a === id ? x.b : x.a]!;
           const last = x.meetings.filter((m) => m.films).at(-1);
           const pair = last?.films?.map((f) => s.films[f]);
-          const kind = last && { date: 'Opened on the same weekend', series: 'Two series on one weekend', award: 'Up for the same prize', talent: '' }[last.kind];
+          const kind = last && { date: 'Opened on the same weekend', series: 'Two series on one weekend', award: 'Up for the same prize', talent: 'Wanted the same person' }[last.kind];
           return (
             <li key={other.id} className="pad stack s4">
               <span className="row s6"><Mark st={other} size={22} /><span className="strong"><StudioLink st={other} /></span></span>

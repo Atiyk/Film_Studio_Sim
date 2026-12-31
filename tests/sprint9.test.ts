@@ -17,6 +17,7 @@ import { openingFacts, openingReport, weekendOf } from '../src/engine/insight/we
 import { acceptDistribution, bidsFor } from '../src/engine/systems/distribution';
 import { festivalBids } from '../src/engine/systems/late';
 import { festivalBlock, nextHeld, roomWord, stepFestivals } from '../src/engine/systems/festivals';
+import { showToPlayer } from '../src/engine/systems/filmMarket';
 import { payProducer } from '../src/engine/systems/boxoffice';
 import { coolPartners, isPartnership } from '../src/engine/systems/partners';
 import { confidence, visible } from '../src/engine/systems/rivals';
@@ -191,6 +192,93 @@ describe('a team that asks before it signs', () => {
     for (let i = 0; i < 3 && !f.campaign; i++) { s.decisions = []; advanceWeek(s); }
     expect(f.campaign!.budget).toBeLessThanOrEqual(900_000);
     expect(s.decisions.some((d) => d.kind === 'plan')).toBe(false);
+  });
+});
+
+describe('what the code review found', () => {
+  const plan = (s: GameState, f: Film) => { for (let i = 0; i < 6 && !s.decisions.some((d) => d.kind === 'plan' && d.filmId === f.id); i++) { s.decisions = s.decisions.filter((d) => d.filmId === f.id); advanceWeek(s); } return s.decisions.find((d) => d.kind === 'plan' && d.filmId === f.id)!; };
+  it('leaves every bid on the desk when the owner wants to choose', () => {
+    const s = world('lab1');
+    const f = finished(s, { quality: 82, critics: 90 });
+    f.delegate.release = true;
+    const d = plan(s, f);
+    const open = () => s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final'));
+    const signed = Object.keys(d.data).filter((k) => /^o\d$/.test(k)).length;
+    expect(open().length).toBeGreaterThan(signed);
+    // No plan outlives the contracts in it.
+    for (const o of open()) if (Object.values(d.data).includes(o.id)) expect(d.expires).toBeLessThanOrEqual(o.expires);
+    must(cmd.decide(s, d.id, 'keep'));
+    expect(open().length).toBeGreaterThan(signed);
+  });
+  it('says so when a contract in an approved plan has gone', () => {
+    const s = world('lab1');
+    const f = finished(s, { quality: 82, critics: 90 });
+    f.delegate.release = true;
+    const d = plan(s, f);
+    expect(d.data.o0).toBeDefined();
+    s.distributionOffers.find((o) => o.id === d.data.o0)!.status = 'withdrawn';
+    must(cmd.decide(s, d.id, 'go'));
+    expect(f.deals).toEqual([]);
+    expect(s.news.at(-1)!.text).toContain('has lapsed');
+  });
+  it('asks before signing even when a digital sale has just been turned down for theatres', () => {
+    const s = world('lab2');
+    const f = finished(s, { quality: 80, critics: 84 });
+    f.delegate.release = true;
+    s.decisions = [{ id: s.nextId++, kind: 'digital', week: s.week, expires: s.week + 2, filmId: f.id, title: '', body: '', options: [{ id: 'theatres', label: '', detail: '' }], fallback: 'theatres', data: {} }];
+    must(cmd.decide(s, s.decisions[0]!.id, 'theatres'));
+    expect(f.deals).toEqual([]);
+    expect(f.campaign).toBeNull();
+    expect(s.decisions.some((d) => d.kind === 'plan' && d.filmId === f.id)).toBe(true);
+  });
+  it('never offers a bonus smaller than what has just been agreed', () => {
+    const s = world('lab1');
+    const f = finished(s, { quality: 84, critics: 92 });
+    const bid = bidsFor(s, f, rngFor(s, 'offers')).find((o) => o.limitMg > 3e5)!;
+    let agreed = 0;
+    for (let i = 0; i < 12; i++) {
+      const o = { ...structuredClone(bid), id: s.nextId++ };
+      o.terms.minimumGuarantee = Math.round(o.limitMg * 0.4);
+      o.terms.raise = { gross: 2e7, to: Math.round(o.limitMg * 0.9) };
+      s.distributionOffers = [o];
+      must(cmd.haggleDistribution(s, o.id, { feePct: o.terms.feePct, marketing: o.terms.marketing, minimumGuarantee: o.limitMg * (i % 2 ? 1 : 1.2) }));
+      if (o.terms.minimumGuarantee > o.limitMg * 0.82) agreed++;
+      if (o.terms.raise) expect(o.terms.raise.to).toBeGreaterThan(o.terms.minimumGuarantee * 1.1);
+    }
+    expect(agreed).toBeGreaterThan(0);
+  });
+  it('lets a studio on credit go to a festival, and never shows a film at one that is over', () => {
+    const s = world('lab1');
+    const x = FESTIVAL.kingfisher!;
+    while (nextHeld(s, x) - s.week > 14) s.week += 4;
+    const f = finished(s, { quality: 88, critics: 97 });
+    f.script.originality = 90;
+    const run = must(cmd.sendToFestival(s, f.id, x.id));
+    const poor = copy(s);
+    player(poor).cash = -1e5;
+    player(poor).commercial = 80;
+    const shelf = copy(s);
+    while (poor.week < run.answer) poor.week++;
+    stepFestivals(poor);
+    expect(poor.films[f.id]!.festivals[0]!.status).toBe('chosen');
+    must(cmd.shelve(shelf, f.id));
+    expect(shelf.films[f.id]!.festivals[0]!.status).toBe('withdrawn');
+    // And one that slipped past the date some other way is not shown a year late.
+    s.week = run.week + 40;
+    stepFestivals(s);
+    expect(f.festivals[0]!.status).toBe('withdrawn');
+  });
+  it('shows a producer’s film to the player after its festival as it would have before', () => {
+    const s = world('lab1');
+    player(s).distributorId = Number(Object.keys(s.distributors)[0]);
+    const st = rivals(s).find((x) => x.distributorId === null)!;
+    const f = finished(s);
+    f.studioId = st.id;
+    f.screened = s.week - 9;
+    expect(showToPlayer(s, st, f)).toBe(false);
+    f.festivals = [{ id: 'kingfisher', answer: s.week - 4, week: s.week, paid: 0, travel: 0, status: 'shown', room: 0.8, critics: 90 }];
+    expect(showToPlayer(s, st, f)).toBe(true);
+    expect(s.filmMarket.some((m) => m.filmId === f.id)).toBe(true);
   });
 });
 

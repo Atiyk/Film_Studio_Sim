@@ -301,6 +301,8 @@ export function counterDistribution(s: GameState, o: DistributionOffer, ask: { f
     o.status = 'final';
     o.note = 'This is their last word. Take it or leave it.';
   }
+  // Money asked for up front is not promised a second time later.
+  if (t.raise && t.raise.to <= t.minimumGuarantee * 1.1) t.raise = null;
   o.expires = Math.min(o.expires, s.week + 2);
   return o.status;
 }

@@ -1,5 +1,5 @@
 import { FESTIVAL, FESTIVAL_RULES, FESTIVALS, type Festival } from '../config/festivals';
-import { news, spend } from '../core';
+import { news, spend, spendable } from '../core';
 import { clamp, noise01, noiseN } from '../rng';
 import type { Film, FestivalRun, GameState, Studio } from '../types';
 import { weekOfYear } from '../config/calendar';
@@ -73,14 +73,14 @@ export function stepFestivals(s: GameState): { heard: { film: Film; run: Festiva
     const x = FESTIVAL[run.id]!;
     const st = s.studios[f.studioId]!;
     const mine = st.isPlayer;
-    const free = f.reception !== null && (f.stage === 'finished' || f.stage === 'scheduled') && !(f.release && f.release.week <= run.week);
+    const free = f.reception !== null && (f.stage === 'finished' || f.stage === 'scheduled') && !(f.release && f.release.week <= run.week) && s.week <= run.week;
     if (!free) {
       run.status = 'withdrawn';
       if (mine) heard.push({ film: f, run });
       continue;
     }
     if (run.status === 'sent' && s.week >= run.answer) {
-      const yes = reading(s, f, x) >= x.bar && st.cash > run.travel;
+      const yes = reading(s, f, x) >= x.bar && spendable(s, st) >= run.travel;
       run.status = yes ? 'chosen' : 'passed';
       if (yes) {
         spend(s, f, 'marketing', run.travel);

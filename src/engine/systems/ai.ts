@@ -274,7 +274,7 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng, theatre
     }
     if (!theatres && (plan.receipts < (f.scope === 'contained' ? 0.2e6 : 0.5e6) || plan.receipts < plan.marketing * 1.05)) return skipTheatres(s, f, plan.receipts < 0.2e6 ? 'unwanted' : 'paid');
     route = { deals: [], spend: Math.min(limit, plan.marketing * (st.isPlayer ? style.spend : 1)), regions: ALL.slice(), format: f.releaseType };
-    if (st.isPlayer && s.settings.signoff && !theatres) return askPlan(s, f, route);
+    if (st.isPlayer && s.settings.signoff) return askPlan(s, f, route);
     commitRoute(s, st, f, rng, route);
     // A company based abroad that has something good often lets its own audience see it first, and arrives in North America with a story to tell.
     if (st.ai && st.home !== 0 && f.releaseType !== 'event' && f.budget.physical < 60e6 && f.reception!.critics >= 66 && rng.chance(0.5)) f.release!.wait[0] = rng.int(4, 8);
@@ -313,7 +313,11 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng, theatre
         route = { deals: [], spend: plan.marketing, regions: [0], format: f.releaseType };
       } else return skipTheatres(s, f, bids.length || plan.receipts > plan.marketing ? 'paid' : 'unwanted', bids);
     }
-    if (st.isPlayer && s.settings.signoff && !theatres) return askPlan(s, f, route);
+    if (st.isPlayer && s.settings.signoff) {
+      // The owner may want to choose, so everything that was bid goes on the desk with the plan.
+      for (const b of bids) if (!s.distributionOffers.includes(b)) s.distributionOffers.push(b);
+      return askPlan(s, f, route);
+    }
     commitRoute(s, st, f, rng, route);
   }
   return 'dated';
@@ -357,7 +361,8 @@ function askPlan(s: GameState, f: Film, x: Route): 'waiting' {
       { id: 'keep', label: 'I will arrange it', detail: 'Nothing is signed. Offers stay open for you to compare.' },
     ],
     fallback: 'keep',
-    weeks: 3,
+    // A plan is only good for as long as the contracts in it are.
+    weeks: clamp(Math.min(...x.deals.map((o) => o.expires - s.week)), 1, 3),
     data: { ...Object.fromEntries(x.deals.map((o, i) => [`o${i}`, o.id])), spend: x.spend, format: FORMATS.indexOf(x.format), ...Object.fromEntries(x.regions.map((r) => [`r${r}`, 1])) },
   });
   return 'waiting';
@@ -371,7 +376,10 @@ export function answerPlan(s: GameState, f: Film, d: Record<string, number>, cho
   }
   const ids = [d.o0, d.o1].filter((x) => x !== undefined);
   const deals = ids.map((id) => s.distributionOffers.find((o) => o.id === id && (o.status === 'open' || o.status === 'final'))).filter((o): o is DistributionOffer => !!o);
-  if (deals.length < ids.length) return;
+  if (deals.length < ids.length) {
+    news(s, { kind: 'release', text: `A contract in the plan for ${f.title} has lapsed. Nothing was signed, and your team is looking again.`, filmId: f.id, studioId: f.studioId, weight: 2 });
+    return;
+  }
   const st = s.studios[f.studioId]!;
   if (d.spend! > st.cash + creditLimit(s, st)) {
     f.delegate.release = false;

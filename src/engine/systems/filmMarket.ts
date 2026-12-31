@@ -14,7 +14,9 @@ export function showToPlayer(s: GameState, st: Studio, f: Film): boolean {
   if (!canAcquire(s) || st.distributorId !== null) return false;
   const listed = s.filmMarket.find((x) => x.filmId === f.id);
   if (listed) return s.week < listed.closes;
-  if (s.week - (f.screened ?? s.week) > 1) return false;
+  // A film that went to a festival first comes to market when that is over.
+  const ready = Math.max(f.screened ?? s.week, ...f.festivals.map((x) => (x.status === 'shown' ? x.week : x.status === 'passed' ? x.answer : 0)));
+  if (s.week - ready > 1) return false;
   s.filmMarket.push({ filmId: f.id, listed: s.week, closes: s.week + VIEWING, bid: null });
   return true;
 }
