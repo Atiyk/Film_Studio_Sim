@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { setDelegation } from '../../engine/commands';
 import { modesFor } from '../../engine/systems/franchise';
-import { startFranchise } from '../../engine/commands';
+import { resumeProject, startFranchise } from '../../engine/commands';
 import { slateWatch, stretched, type Watch } from '../../engine/insight/slate';
 import type { Film, FilmDelegation, GameState } from '../../engine/types';
 import { dateShort, STAGE_LABEL } from '../format';
@@ -20,6 +20,7 @@ export function StepButton({ f, step, at, small, tour }: { f: Film; step: Act; a
   const size = small ? { small } : {};
   if (step.does === 'run') return s.decisions.length ? null : <SkipButton {...size} {...(tour ? { tour } : {})} kind={small ? '' : 'primary'} {...(step.run ?? {})} />;
   if (step.does === 'decide') return <Button {...size} kind="primary" onClick={() => ask()}>{step.cta}</Button>;
+  if (step.does === 'resume') return <Button {...size} kind={small ? '' : 'primary'} onClick={() => act((g) => resumeProject(g, f.id), `${f.title} is back in development.`)}>{step.cta}</Button>;
   if (step.does === 'new') return (
     <>
       <Button {...size} onClick={() => setSure(true)}>{step.cta}</Button>

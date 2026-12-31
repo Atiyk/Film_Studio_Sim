@@ -13,6 +13,7 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - `npx tsx scripts/effects.ts pairs 6` measures what one decision is worth on the same film. `years 10` counts how often things happen
 - `npm run sim -- --years 10 --seeds a,b` and `npm run sim -- --bots --years 6 --seeds a` (`--difficulty hard`, `--stage established|mini|major`, `--learners` for plans that change with what they learn, `--stress` for plans that make one kind of film)
 - `npx tsx scripts/outcomes.ts films.csv` turns a `--csv` run into tables by budget, package and kind. `npx tsx scripts/effects.ts ratings 6` measures what a tenth of a point is worth. `npx tsx scripts/spend.ts 4` measures what more money does for a film of each size
+- `npx tsx scripts/series.ts` puts one film into healthy, tired and burned series. `npx tsx scripts/routes.ts` sells or opens the same film every way out
 
 ## Layout
 

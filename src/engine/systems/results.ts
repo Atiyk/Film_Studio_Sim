@@ -85,13 +85,13 @@ function homeValue(f: Film, gross: number, deals: (HomeTerms & { spent: number; 
   const cr = f.reception?.critics ?? 45;
   const love = clamp(0.38 + (aud - 5) * 0.27 + (cr - 45) / 150, 0.15, 2.2);
   const size = f.scope === 'epic' ? 6 : f.scope === 'moderate' ? 2.6 : 1.5;
-  const evergreen = f.genre === 'documentary' ? 1.1 : [f.theme, f.theme2].includes('christmas') ? 1.35 : f.format === 'animation' ? 1.25 : 1;
+  const evergreen = [f.theme, f.theme2].includes('christmas') ? 1.35 : f.format === 'animation' ? 1.25 : 1;
   // Services pay for titles their subscribers have heard of. A film nobody saw brings little, unless critics made its name.
   const heard = clamp(Math.log10(Math.max(1, gross) / 2.5e5) / 2.1, 0, 1);
   const serious = ['drama', 'documentary', 'thriller', 'musical'].includes(f.genre) ? 1 : 0.6;
   const acclaim = clamp((cr - 68) / 28, 0, 1) * serious;
   // Home value grows more slowly than the box office.
-  const value = (A.base * size * Math.min(1.5, 0.08 + heard * 0.92 + acclaim * 0.8) + A.perGross * Math.pow(gross, 0.9) * (1 + acclaim * 0.2)) * love * evergreen;
+  const value = (A.base * size * BAL.home[f.genre] * Math.min(1.5, 0.08 + heard * 0.92 + acclaim * 0.8) + A.perGross * Math.pow(gross, 0.9) * (1 + acclaim * 0.2)) * love * evergreen;
   let keep = 0;
   for (let r = 0; r < NR; r++) {
     const w = [0.52, 0.18, 0.13, 0.04, 0.07, 0.06][r]!;
@@ -165,7 +165,7 @@ export function closeRun(s: GameState, f: Film): void {
   careerEffects(s, f);
   franchiseResult(s, f);
   const all = filmCost(f) + sum(f.deals.map((d) => d.marketingSpent));
-  noteResult(s, f, gross / Math.max(1e5, all * 2.1));
+  noteResult(s, f);
   toLibrary(s, f);
   offerWindow(s, f);
   const net = filmProfit(f) + f.library!.total;

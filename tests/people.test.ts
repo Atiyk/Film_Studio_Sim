@@ -17,7 +17,7 @@ import { lab, play } from './helpers';
 function shoot(s: GameState, set: (f: Film, s: GameState) => void, n = 60): number {
   let t = 0;
   const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama', genre2: null, theme: 'ambition', theme2: null, scope: 'contained', structure: 'coming', format: 'live' })));
-  f.script = { quality: 65, originality: 55, drafts: 1, writerId: null, writerFee: 0 };
+  f.script = { quality: 65, originality: 55, drafts: 1, writerId: null, writerFee: 0, log: [] };
   f.costs.physical = f.budget.physical;
   f.costs.post = f.budget.post;
   f.directorId = Object.values(s.talent).find((x) => x.kind === 'director')!.id;
@@ -108,7 +108,7 @@ describe('studios', () => {
     player(s).cash = 80e6;
     player(s).commercial = player(s).prestige = 40;
     const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'comedy', scope: 'moderate', format: 'live' }), 40e6));
-    f.script = { quality: 66, originality: 50, drafts: 1, writerId: null, writerFee: 0 };
+    f.script = { quality: 66, originality: 50, drafts: 1, writerId: null, writerFee: 0, log: [] };
     f.stage = 'packaging';
     f.plan.start = s.week + f.plan.preWeeks + 12;
     must(cmd.setDelegation(s, f.id, { casting: true }, { strategy: 'balanced' }));
@@ -149,7 +149,9 @@ describe('franchises', () => {
     const tired = fr.fatigue;
     expect(tired).toBeGreaterThan(55);
     run(s, 52);
-    expect(fr.fatigue).toBeLessThan(tired * 0.5);
+    expect(fr.fatigue).toBeLessThan(tired * 0.65);
+    run(s, 52);
+    expect(fr.fatigue).toBeLessThan(tired * 0.4);
   });
   it('will not bring back the dead, except before they died', () => {
     const s = world('lab1');

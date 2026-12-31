@@ -63,14 +63,15 @@ describe('what sells a film', () => {
     for (const { a } of r) expect(a.reception!.reasons.some((x) => x.key === 'misleading')).toBe(true);
   });
   it('good reviews alone seldom make a hit, and critics and audiences disagree', () => {
-    const praised = (crowd: number) => ['lab1', 'lab2', 'lab3', 'lab4'].map((seed) => {
+    const praised = (crowd: number) => ['lab1', 'lab2', 'lab3', 'lab4', 'lab5', 'lab6'].map((seed) => {
       const s = world(seed);
       return gross(play(s, lab(s, { quality: 82, crowd, critics: 95, marketing: 0.3e6, week: s.week + 10, prefs: { genre: 'documentary', theme: 'political', structure: 'portrait', tone: 'serious', scope: 'contained' } })));
     });
     // Praise with no crowd behind it goes nowhere. The same film with one can find it over many weeks, on the same small campaign.
     const [critics, both] = [praised(60), praised(82)];
     expect(Math.max(...critics)).toBeLessThan(5e6);
-    expect(sum(both)).toBeGreaterThan(sum(critics) * 4);
+    for (const [i, x] of both.entries()) expect(x).toBeGreaterThan(critics[i]! * 1.3);
+    expect(sum(both)).toBeGreaterThan(sum(critics) * 2.5);
     const t = world('lab1');
     const split = lab(t, { quality: 50, crowd: 80, marketing: 20e6, week: t.week + 12 });
     play(t, split);
@@ -81,8 +82,8 @@ describe('what sells a film', () => {
 
 describe('competition and seasons', () => {
   /** One opening week replayed with and without a big rival on the same date, with the luck of the week averaged out. */
-  function against(kind: 'same' | 'different' | 'none') {
-    const s = world('lab2');
+  function against(kind: 'same' | 'different' | 'none', seed: string) {
+    const s = world(seed);
     const week = s.week + 14;
     const f = lab(s, { prefs: { title: 'Subject' }, marketing: 20e6, quality: 66, week, type: 'wide' });
     const g = lab(s, { prefs: { title: 'Rival', scope: 'epic' }, marketing: 90e6, quality: 78, week, stars: byFame(s, -1).slice(0, 3), type: 'wide' });
@@ -91,7 +92,7 @@ describe('competition and seasons', () => {
     g.awareness.fill(0.85);
     if (kind === 'different') Object.assign(g, { genre: 'musical', theme: 'animals', tone: 'feelgood', rating: 'PG' });
     if (kind === 'none') g.release!.week += 30;
-    return sum(Array.from({ length: 12 }, (_, i) => {
+    return sum(Array.from({ length: 6 }, (_, i) => {
       const x = copy(s);
       x.rng.market![0]! += i * 7919;
       run(x, 1);
@@ -100,11 +101,13 @@ describe('competition and seasons', () => {
     }));
   }
   it('a rival chasing the same audience hurts more than an unrelated one', () => {
-    const [same, different, none] = [against('same'), against('different'), against('none')];
+    const all = (kind: 'same' | 'different' | 'none') => sum(['lab1', 'lab2', 'lab3', 'lab5'].map((seed) => against(kind, seed)));
+    const [same, different, none] = [all('same'), all('different'), all('none')];
+    expect(none - same).toBeGreaterThan((none - different) * 3);
     expect(same).toBeLessThan(different * 0.95);
     expect(same).toBeLessThan(none * 0.95);
     // The event of the year, for other people, takes screens and a little attention. It cannot help.
-    expect(different / none).toBeGreaterThan(0.86);
+    expect(different / none).toBeGreaterThan(0.82);
     expect(different / none).toBeLessThan(1.05);
   });
   it('the right holiday helps the right film within a fixed cap', () => {

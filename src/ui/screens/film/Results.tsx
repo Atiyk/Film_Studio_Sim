@@ -5,8 +5,8 @@ import { sum } from '../../../engine/core';
 import { byCountry } from '../../../engine/insight/countries';
 import { postmortem } from '../../../engine/insight/postmortem';
 import { FORECAST_LABEL, finalForecast, forecastRange } from '../../../engine/systems/tracking';
-import type { Film } from '../../../engine/types';
-import { Bars, Columns } from '../../components/charts';
+import type { Film, WeekResult } from '../../../engine/types';
+import { Bars, Columns, LineChart } from '../../components/charts';
 import { Button, Facts, Section, Segmented, Table } from '../../components/ui';
 import { dateShort, num, pct, usd } from '../../format';
 import { isMine, worldwide } from '../../lib';
@@ -53,6 +53,7 @@ export function RunTab({ f }: { f: Film }) {
       {event && <OpeningEvent film={f} onClose={() => setEvent(false)} />}
       <div className="two even">
         {w.length > 1 && <Section title="Week by week"><div className="panel pad"><Columns label="Weekly gross, domestic and international" show={usd} labels={w.map((_, i) => String(i + 1))} series={[{ name: 'Domestic', color: 'var(--c0)', points: w.map((x) => x.gross[0]!) }, { name: 'International', color: 'var(--c1)', points: w.map((x) => sum(x.gross) - x.gross[0]!) }]} /></div></Section>}
+        {w.length > 1 && <Section title="Screens"><div className="panel pad"><LineChart label="Screens by week" show={num} labels={w.map((_, i) => String(i + 1))} series={[{ name: 'Domestic', color: 'var(--c0)', points: w.map((x) => x.screens[0]!) }, { name: 'International', color: 'var(--c1)', points: w.map((x) => sum(x.screens) - x.screens[0]!) }]} /></div></Section>}
         <Section title="Around the world" action={<Segmented label="Show by" value={map} onChange={setMap} options={[{ id: 'region', label: 'Regions' }, { id: 'country', label: 'Countries' }]} />}><div className="panel pad"><Bars show={usd} items={map === 'region' ? REGIONS.map((r, i) => ({ key: r.id, label: r.name, value: f.gross[i]! })) : byCountry(f, f.gross).filter((c) => c.value > 0).sort((a, c) => c.value - a.value).map((c) => ({ key: c.id, label: c.name, value: c.value }))} /></div></Section>
       </div>
       <LateOffers f={f} />
@@ -65,7 +66,9 @@ export function RunTab({ f }: { f: Film }) {
             { id: 'g', label: 'Worldwide', show: (x) => usd(sum(x.gross)) },
             { id: 'c', label: 'Change', show: (x) => { const c = drop(x.i); return c === null ? '' : <span className={c > 0 ? 'good' : c < -0.6 ? 'bad' : undefined}>{c > 0 ? '+' : ''}{pct(c)}</span>; } },
             { id: 'h', label: 'Domestic', show: (x) => usd(x.gross[0]!) },
+            { id: 't', label: 'So far', hide: true, show: (x) => usd(sum(w.slice(0, x.i + 1).map((y) => sum(y.gross)))) },
             { id: 's', label: 'Screens', show: (x) => num(sum(x.screens)) },
+            { id: 'e', label: '', left: true, hide: true, show: (x) => <span className="small dim">{arrivals(w, x.i)}</span> },
             { id: 'p', label: 'Tickets per screen a day', hide: true, show: (x) => (sum(x.screens) ? num(sum(x.tickets) / 7 / sum(x.screens)) : '') },
           ]} />
         </div>
@@ -88,6 +91,12 @@ export function RunTab({ f }: { f: Film }) {
       {mine && <Forecasts f={f} />}
     </div>
   );
+}
+/** Territories a film reached in a given week after its first. */
+function arrivals(w: WeekResult[], i: number): string {
+  if (!i) return '';
+  const now = REGIONS.flatMap((x, r) => (w[i]!.screens[r]! > 0 && !w.slice(0, i).some((y) => y.screens[r]! > 0) ? [x.name] : []));
+  return now.length ? `Opened in ${now.join(', ')}` : '';
 }
 function holdNote(f: Film): string {
   const w = f.release!.weeks;

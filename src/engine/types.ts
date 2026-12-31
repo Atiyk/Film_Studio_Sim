@@ -96,17 +96,23 @@ export type Stage =
   | 'scheduled'
   | 'released'
   | 'library'
+  /** An unmade project put aside. It keeps its script and costs nothing. */
+  | 'held'
   | 'shelved'
   | 'abandoned';
 
 export type Source = 'original' | 'generated' | 'screenplay' | 'pitch' | 'book' | 'graphic' | 'remake' | 'turnaround' | 'franchise';
 /** How a film meets the public. Wide opens everywhere at once; limited stays small; platform starts small and earns its screens. */
-export type ReleaseType = 'wide' | 'limited' | 'platform';
+export type ReleaseType = 'wide' | 'limited' | 'platform' | 'event';
 /** What a film is trying to be first. An intention: whether it comes off depends on the people and the money behind it. */
 export type Direction = 'balanced' | 'commercial' | 'artistic' | 'character' | 'spectacle' | 'filmmaker';
 export type FranchiseMode = 'sequel' | 'prequel' | 'spinoff' | 'crossover' | 'generation' | 'reboot' | 'finale' | 'standalone';
 
+/** What a new draft was asked to do. */
+export type Focus = 'polish' | 'tighten' | 'tone' | 'smaller' | 'bigger' | 'broaden' | 'sharpen';
 export interface Script {
+  /** Every revision asked for, oldest first, with what changed on the page. */
+  log: { week: number; focus: Focus; text: string }[];
   quality: number;
   originality: number;
   drafts: number;
@@ -264,6 +270,16 @@ export interface TestScreening {
   fix: 'keep' | 'recut' | 'reshoot' | null;
 }
 /** A digital service's offer for one film. */
+export interface Services {
+  year: number;
+  /** Per service: premieres bought, money spent on them, windows bought and money spent on those. */
+  films: number[];
+  spent: number[];
+  windows: number[];
+  windowSpent: number[];
+  /** Per service, premieres bought in each genre. */
+  genres: number[][];
+}
 export interface DigitalOffer {
   id: number;
   filmId: number;
@@ -392,6 +408,8 @@ export interface Release {
   told?: number;
   /** Regions that opened after the first week, with the week they did. */
   joined: Record<number, number>;
+  /** Regions the studio holds back, with how many weeks after the first opening they get the film. */
+  wait: Record<number, number>;
   /** What was known when the first week closed. Null for other studios' films, and for openings from before this was written down. */
   opening: OpeningNote | null;
 }
@@ -458,6 +476,14 @@ export interface Film {
   /** Weeks of work left in the present stage. */
   weeksLeft: number;
   revision: boolean;
+  /** What the draft now being written was asked to do, and the tone wanted when that is the point. */
+  focus: { id: Focus; tone: Tone | null } | null;
+  /** Written for more people than usual, or for its own crowd. */
+  aim: 'broad' | 'core' | null;
+  /** People who came with the script, until they sign or move on. */
+  attached: Attachment[];
+  /** When an unmade project was put aside and what stage it goes back to. */
+  held: { week: number; stage: 'concept' | 'packaging' } | null;
   directorId: number | null;
   directorFee: number;
   plan: ProductionPlan;
@@ -593,6 +619,8 @@ export interface AiProfile {
   base: { slate: number; budgetMu: number; range: [number, number] };
   /** Times its owners have had to put money in. */
   rescues: number;
+  /** This year's plan: films it means to begin and money it means to commit, with what it has done so far. */
+  season: { year: number; begun: number; spent: number; films: number; money: number };
 }
 /** How a rival is using its resources this year. */
 export type Stance = 'expanding' | 'growing' | 'steady' | 'trimming' | 'rebuilding';
@@ -691,6 +719,8 @@ export interface Franchise {
   popularity: number;
   /** How many people know it exists, 0-100. Fades slowly and never below what it once was by much. */
   awareness: number;
+  /** How long a run of chapters people loved has lasted, 0 to 1. It builds a chapter at a time and one bad film ends most of it. */
+  run: number;
   /** Anticipation for the next chapter, 0-100. Rises and falls with announcements, trailers and dates. */
   hype: number;
   regional: RegionVec;
@@ -821,9 +851,21 @@ export interface Property {
   writerId: number | null;
   sourceFilmId: number | null;
   franchiseId: number | null;
+  attached: Attachment[];
   /** The people in the story, so a bought script keeps the cast its premise describes. */
   characters?: Character[];
   relations?: CharRelation[];
+}
+/** Somebody real who came with a script, and how firm that is. `signed` has a contract at `fee`. `conditional` has named what it would take. */
+export interface Attachment {
+  talentId: number;
+  role: 'director' | 'lead';
+  status: 'interested' | 'conditional' | 'signed';
+  /** Total production money they want to see behind the film. */
+  budget: number | null;
+  fee: number;
+  /** After this week they have moved on. */
+  until: number;
 }
 /** A property being shown to the player. */
 export interface PropertyOffer {
@@ -836,6 +878,8 @@ export interface PropertyOffer {
   status: 'open' | 'final' | 'declined' | 'withdrawn' | 'accepted';
   expires: number;
   note: string;
+  /** Another studio that has made an offer. It buys the script in `by` unless it is outbid. */
+  rival: { studioId: number; price: number; by: number } | null;
 }
 
 export interface NegotiationEntry {
@@ -921,6 +965,9 @@ export interface Market {
   /** Genre demand multiplier around 1. */
   genre: number[];
   genreTarget: number[];
+  /** What audiences have come to think of as normal. It follows the target over many years. */
+  genreCentre: number[];
+  themeCentre: number[];
   /** Weekly drift of each target. Changes slowly, so trends last for years. */
   genreDrift: number[];
   theme: number[];
@@ -1004,8 +1051,10 @@ export interface Research {
   theme: number[];
   /** [region][genre], around 1. */
   taste: number[][];
-  /** How particular pairings are doing, for teams good enough to look that closely. */
+  /** How particular pairings are doing. Kept for the engine; no screen shows a judgment on a pairing. */
   heat: Record<string, number>;
+  /** What else is playing and announced for the same people, worldwide first and then by region. Around 1 for an ordinary season. Null in a survey from before anyone counted. */
+  crowd: { genre: number[][]; theme: number[][] } | null;
 }
 /** A finished year, written up from what really happened. */
 export interface Yearbook {
@@ -1020,6 +1069,12 @@ export interface Yearbook {
   audience: number[];
   /** Film that did best against what it was expected to do. */
   surprise: number | null;
+  /** The expensive film that opened furthest below what it was expected to do. */
+  miss: number | null;
+  /** What the ten biggest had taken when the year closed, in the order of `top`. Empty in books written before it was kept. */
+  took: number[];
+  /** How many of the year's films had passed $100M, $250M, $500M and $1B by then. */
+  over: number[];
   breakout: number | null;
   director: number | null;
   genres: { id: string; gross: number; films: number }[];
@@ -1069,8 +1124,10 @@ export interface PastView {
   /** Week of the survey behind it. */
   week: number;
   level: number;
-  /** Genres, then themes, then pairings, for the world and then each region. */
+  /** Demand for genres, then themes, for the world and then each region. Files from before version 0.8 also hold pairings after those. */
   tiers: string[];
+  /** Competition for the same people in the same order. Null in files from before anyone counted. */
+  crowds: string[] | null;
 }
 
 export interface YearStats {
@@ -1124,6 +1181,8 @@ export interface GameState {
   distributionOffers: DistributionOffer[];
   exhibitionOffers: ExhibitionOffer[];
   digitalOffers: DigitalOffer[];
+  /** What each digital service has bought this year. Their money is finite and shared by everyone who sells to them. */
+  services: Services;
   /** The player's films that have opened and whose opening report has not been read. */
   openings: number[];
   /** Firsts and records the player's studio has reached, each once. Null until the first week has looked at what an older save already did. */

@@ -43,6 +43,9 @@ export interface Craftsmanship {
 }
 /** How a company has done with films of one genre over the past ten years. Recent ones count for more. */
 export function provenAt(s: GameState, d: Pick<Distributor, 'id'>, genre: Genre): Craftsmanship {
+  const key = `${d.id}|${genre}`;
+  const kept = weekMemo.on ? weekMemo.proven.get(key) : undefined;
+  if (kept) return kept as Craftsmanship;
   const list = (houses(s).get(d.id)?.get(genre) ?? []).filter((x) => s.week - x.film.release!.week < 520);
   let good = 0;
   let all = 0;
@@ -52,5 +55,7 @@ export function provenAt(s: GameState, d: Pick<Distributor, 'id'>, genre: Genre)
     if (x.worked) good += w;
   }
   // Working on a lot of them is not enough: more have to have paid than not.
-  return { films: list.length, worked: list.filter((x) => x.worked).length, proof: all > 0 ? (1 - Math.exp(-all / 4)) * clamp((good / all - 0.3) / 0.45, 0, 1) : 0 };
+  const v: Craftsmanship = { films: list.length, worked: list.filter((x) => x.worked).length, proof: all > 0 ? (1 - Math.exp(-all / 4)) * clamp((good / all - 0.3) / 0.45, 0, 1) : 0 };
+  if (weekMemo.on) weekMemo.proven.set(key, v);
+  return v;
 }

@@ -51,7 +51,7 @@ export function lab(s: GameState, o: Lab): Film {
   });
   const q = o.quality ?? 64;
   f.craft = { script: q, direction: q, cast: q, production: q, post: q, total: q, crowd: o.crowd ?? q, ...o.craft };
-  f.script = { quality: q, originality: 52, drafts: 1, writerId: null, writerFee: 0 };
+  f.script = { quality: q, originality: 52, drafts: 1, writerId: null, writerFee: 0, log: [] };
   f.stage = 'finished';
   f.delegate.release = true;
   f.costs.physical = f.budget.physical;

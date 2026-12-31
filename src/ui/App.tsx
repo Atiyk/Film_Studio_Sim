@@ -160,7 +160,7 @@ function Needs({ onOpen }: { onOpen: () => void }) {
   const { s } = useGame();
   const d = s.decisions.length;
   const w = waitingFilms(s).length;
-  if (d) return <button type="button" className="needs" onClick={onOpen}><Icon name="alert" size={16} />{d} decision{d === 1 ? '' : 's'} waiting</button>;
+  if (d) return <button type="button" className="needs" data-tour="needs" onClick={onOpen}><Icon name="alert" size={16} />{d} decision{d === 1 ? '' : 's'} waiting</button>;
   if (w) return <a className="needs" style={{ color: 'var(--accent)' }} href={href('projects')}>{w} film{w === 1 ? '' : 's'} need{w === 1 ? 's' : ''} you</a>;
   return <span className="small dimmer">Nothing is waiting</span>;
 }

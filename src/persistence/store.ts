@@ -2,7 +2,7 @@
 import { calendarYear, player } from '../engine/core';
 import type { GameState } from '../engine/types';
 import { SCHEMA } from '../engine/gen/world';
-import { decode, encode, unpack } from './codec';
+import { decode, encode, encodeGently, unpack } from './codec';
 import { SaveError } from './migrations';
 
 export interface SlotMeta {
@@ -74,17 +74,24 @@ export function describe(s: GameState, slot: Pick<SlotMeta, 'id' | 'career' | 'k
 }
 export async function writeSave(s: GameState, slot: Pick<SlotMeta, 'id' | 'career' | 'kind' | 'label'>): Promise<SlotMeta> {
   const packed = encode(s);
+  return store(describe(s, slot, 0), await packed);
+}
+/** `writeSave` in small steps. Returns what is left to do, or null when the game moved on first and there is nothing whole to write. */
+export async function prepareSave(s: GameState, slot: Pick<SlotMeta, 'id' | 'career' | 'kind' | 'label'>, moved: () => boolean, pause: () => Promise<void>): Promise<(() => Promise<SlotMeta>) | null> {
   const meta = describe(s, slot, 0);
-  const bytes = await packed;
+  const bytes = await encodeGently(s, moved, pause);
+  return bytes && (() => store(meta, bytes));
+}
+async function store(meta: SlotMeta, bytes: Uint8Array): Promise<SlotMeta> {
   meta.bytes = bytes.length;
   const db = await open();
   const t = db.transaction(['meta', 'data'], 'readwrite');
   const data = t.objectStore('data');
   // One transaction: either the old copy moves aside and the new one lands, or nothing changes.
-  const old = data.get(slot.id);
+  const old = data.get(meta.id);
   old.onsuccess = () => {
-    if (old.result) data.put(old.result, `${slot.id}:previous`);
-    data.put(bytes, slot.id);
+    if (old.result) data.put(old.result, `${meta.id}:previous`);
+    data.put(bytes, meta.id);
     t.objectStore('meta').put(meta);
   };
   await done(t);
@@ -137,4 +144,4 @@ export async function corruptSave(id: string, bytes: Uint8Array): Promise<void> 
   t.objectStore('data').put(bytes, id);
   await done(t);
 }
-export { decode, encode, SaveError };
+export { decode, encode, encodeGently, SaveError };

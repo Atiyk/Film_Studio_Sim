@@ -246,7 +246,7 @@ describe('replacing someone after the greenlight', () => {
   it('has to fit the approved budget, or the budget has to be raised', () => {
     const s = world('test', 0);
     const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'comedy', scope: 'contained' }), 2e6));
-    f.script = { quality: 68, originality: 60, drafts: 1, writerId: null, writerFee: 0 };
+    f.script = { quality: 68, originality: 60, drafts: 1, writerId: null, writerFee: 0, log: [] };
     f.stage = 'preproduction';
     f.budget.contingency = 0;
     f.authorized = exposure(f).projected + 5_000;
@@ -292,7 +292,7 @@ describe('agreements', () => {
     const { s, t } = pair();
     must(cmd.signAgreement(s, t.id, 'multi', 3));
     const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama', scope: 'contained' })));
-    f.script = { quality: 72, originality: 60, drafts: 1, writerId: null, writerFee: 0 };
+    f.script = { quality: 72, originality: 60, drafts: 1, writerId: null, writerFee: 0, log: [] };
     f.stage = 'packaging';
     const [a, b] = shootWindow(f);
     t.bookings = [{ filmId: 999_999, start: a, end: b }];

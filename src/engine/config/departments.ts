@@ -60,11 +60,10 @@ export const RESEARCH = {
   refresh: [26, 13, 8, 4, 2, 0] as Ladder,
   /** Weeks after which a reading is called out of date. */
   confidence: ['Limited', 'Low', 'Fair', 'Good', 'Very good', 'Exact'] as const,
-  /** Levels at which the team starts to study themes, regions, pairings and themes by region, and pairings by region. */
+  /** Levels at which the team starts to study themes, what each region likes, and themes by region. */
   themes: 1,
   regions: 2,
-  pairs: 3,
-  all: 4,
+  themeRegions: 3,
 };
 /** The level at which Distribution runs its own releasing operation. */
 export const ARM_LEVEL = 3;

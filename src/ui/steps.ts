@@ -72,8 +72,8 @@ export function nextStep(s: GameState, f: Film): Step {
  * or a buyer for a film already playing. The film page and every list of films ask this, so they always agree.
  */
 export interface Act extends Step {
-  /** `decide` opens the question itself, `new` starts the follow-up. */
-  does: 'tab' | 'run' | 'decide' | 'new' | null;
+  /** `decide` opens the question itself, `new` starts the follow-up, `resume` takes a project off hold. */
+  does: 'tab' | 'run' | 'decide' | 'new' | 'resume' | null;
 }
 export function primaryStep(s: GameState, f: Film): Act {
   const step = nextStep(s, f);
@@ -89,6 +89,7 @@ export function primaryStep(s: GameState, f: Film): Act {
     if (buyers) return go(`${buyers} new distribution offer${buyers === 1 ? '' : 's'}`, 'For territories you have not sold.', 'results', 'Compare offers');
     if (s.digitalOffers.some((o) => o.filmId === f.id && o.status === 'open')) return go('A digital service wants it next', 'One exclusive window, sold once.', 'results', 'See the offer');
   }
+  if (f.stage === 'held') return { title: 'On hold', detail: `${f.held ? `Since ${dateShort(s, f.held.week)}. ` : ''}The script is as you left it.`, tab: null, cta: 'Pick it up again', mine: false, run: null, does: 'resume' };
   if (f.stage === 'released') return { ...step, cta: 'View results', does: 'tab' };
   if (f.stage === 'library' && !f.digitalOnly) {
     const fresh = f.release?.weeks.length ? s.week - f.release.weeks.at(-1)!.week : 999;

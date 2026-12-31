@@ -1,7 +1,7 @@
 import { line } from '../config/lines';
 import { BAL } from '../config/balance';
-import { comboDemand, GENRE_DEMAND, genreRegion, THEME_DEMAND } from '../config/demand';
-import { type Genre, GENRES, GENRE_DEFS, NG } from '../config/genres';
+import { genreRegion } from '../config/demand';
+import { GENRES, GENRE_DEFS, NG } from '../config/genres';
 import { NR, REGIONS, type RegionVec } from '../config/regions';
 import { THEME_DEFS, THEME_IDS, themeIndex } from '../config/themes';
 import { news, rngFor, sum } from '../core';
@@ -16,9 +16,11 @@ export function newMarket(): Market {
     genre: GENRES.map(() => 1),
     genreTarget: GENRES.map(() => 1),
     genreDrift: GENRES.map(() => 0),
+    genreCentre: GENRES.map(() => 1),
     theme: THEME_IDS.map(() => 1),
     themeTarget: THEME_IDS.map(() => 1),
     themeDrift: THEME_IDS.map(() => 0),
+    themeCentre: THEME_IDS.map(() => 1),
     genreLoad: GENRES.map((_, g) => usualLoad(g)),
     hindsight: 1,
     themeLoad: THEME_IDS.map(() => 0.5),
@@ -42,19 +44,22 @@ export function stepMarket(s: GameState): void {
   const M = BAL.market;
   const m = s.market;
   const rng = rngFor(s, 'market');
-  const wander = (target: number[], drift: number[], i: number, k: number, lo: number, hi: number) => {
-    drift[i] = drift[i]! * M.driftKeep + (1 - target[i]!) * M.driftHome + rng.normal(0, M.driftShock * k);
-    target[i] = clamp(target[i]! + drift[i]!, lo, hi);
-    if (target[i] === lo || target[i] === hi) drift[i] = 0;
+  const wander = (target: number[], drift: number[], centre: number[], i: number, k: number, lo: number, hi: number) => {
+    // What people are used to follows what they have lately been watching, slowly. A kind of film that has grown for ten years is not pulled back to its first year.
+    centre[i] = centre[i]! + (target[i]! - centre[i]!) * M.settle;
+    drift[i] = drift[i]! * M.driftKeep + (centre[i]! - target[i]!) * M.driftHome + rng.normal(0, M.driftShock * k);
+    // Growth slows as everybody who could care already does, and decline slows because someone always will.
+    const left = drift[i]! > 0 ? (hi - target[i]!) / (hi - 1) : (target[i]! - lo) / (1 - lo);
+    target[i] = clamp(target[i]! + drift[i]! * clamp(left * 1.6, 0, 1), lo, hi);
   };
   for (let g = 0; g < NG; g++) {
     m.genreLoad[g]! *= M.loadDecay;
-    wander(m.genreTarget, m.genreDrift, g, 1, 0.74, 1.3);
+    wander(m.genreTarget, m.genreDrift, m.genreCentre, g, 1, 0.74, 1.3);
     m.genre[g] = clamp(m.genre[g]! + (m.genreTarget[g]! - fatigueOf(s, g) - m.genre[g]!) * M.revert + rng.normal(0, M.shock), M.min, M.max);
   }
   for (let t = 0; t < THEME_IDS.length; t++) {
     m.themeLoad[t]! *= M.loadDecay;
-    wander(m.themeTarget, m.themeDrift, t, 1.3, 0.68, 1.38);
+    wander(m.themeTarget, m.themeDrift, m.themeCentre, t, 1.3, 0.68, 1.38);
     m.theme[t] = clamp(m.theme[t]! + (m.themeTarget[t]! - Math.max(0, m.themeLoad[t]! - 1.2) * 0.05 - m.theme[t]!) * M.revert + rng.normal(0, M.shock), 0.6, 1.5);
   }
   for (const k in m.comboLoad) if ((m.comboLoad[k]! *= 0.95) < 0.05) delete m.comboLoad[k];
@@ -87,48 +92,42 @@ function reportTrends(s: GameState): void {
   }
 }
 
-export const wideness = (f: Film) => clamp(sum(f.release?.promised ?? []) / 14_000, 0.05, 1.6);
-
+/** A release goes on the studio's own record. What it does to the market depends on how many people it reaches, and that is counted as they go. */
 export function noteSupply(s: GameState, f: Film): void {
-  const w = wideness(f);
-  const m = s.market;
-  m.genreLoad[genreIdx(f.genre)]! += w;
-  if (f.genre2) m.genreLoad[genreIdx(f.genre2)]! += w * 0.3;
-  m.themeLoad[themeIndex[f.theme]!]! += w;
-  if (f.theme2) m.themeLoad[themeIndex[f.theme2]!]! += w * 0.4;
-  const k = `${f.genre}|${f.theme}`;
-  m.comboLoad[k] = (m.comboLoad[k] ?? 0) + w;
   const st = s.studios[f.studioId]!;
   st.recent = st.recent.filter((x) => s.week - x.week < 104);
   st.recent.push({ week: s.week, genre: f.genre, theme: f.theme });
 }
+/** A week of tickets uses up some of the appetite for films of that kind. Ten films nobody went to use up nothing. */
+export function noteTickets(s: GameState, f: Film, tickets: number): void {
+  const m = s.market;
+  const w = tickets / BAL.market.perLoad;
+  m.genreLoad[genreIdx(f.genre)]! += w;
+  if (f.genre2) m.genreLoad[genreIdx(f.genre2)]! += w * 0.3;
+  m.themeLoad[themeIndex[f.theme]!]! += w;
+  if (f.theme2) m.themeLoad[themeIndex[f.theme2]!]! += w * 0.4;
+  if (w < 0.01) return;
+  const k = `${f.genre}|${f.theme}`;
+  m.comboLoad[k] = (m.comboLoad[k] ?? 0) + w;
+}
 
-/** Hits teach the market to want more of the same for a while. Misses do the opposite. */
-export function noteResult(s: GameState, f: Film, ratio: number): void {
-  const w = wideness(f);
-  const x = clamp(Math.log(Math.max(0.05, ratio)), -1.2, 1.5);
+/**
+ * A film that draws many more people than anyone planned for teaches the market to want more of its kind, and one that disappoints does the opposite. What
+ * counts is tickets against what was expected and how many people it touched. A tiny film that made fifty times its cost changed nobody's habits.
+ */
+export function noteResult(s: GameState, f: Film): void {
+  const tickets = sum(f.gross.map((x, r) => x / REGIONS[r]!.ticketPrice));
+  const w = clamp(tickets / BAL.market.perLoad, 0, 1.8);
+  if (w < 0.02 || f.expected <= 0) return;
+  const x = clamp(Math.log(Math.max(0.05, sum(f.gross) / (f.expected * BAL.market.legs[f.releaseType]))), -1.2, 1.5);
   const m = s.market;
   const g = genreIdx(f.genre);
   // A result nudges where demand is heading. The level follows over the coming months.
-  m.genreTarget[g] = clamp(m.genreTarget[g]! + x * 0.012 * w, 0.74, 1.3);
+  m.genreTarget[g] = clamp(m.genreTarget[g]! + x * 0.007 * w, 0.74, 1.3);
   const t = themeIndex[f.theme]!;
-  m.themeTarget[t] = clamp(m.themeTarget[t]! + x * 0.03 * w, 0.68, 1.38);
+  m.themeTarget[t] = clamp(m.themeTarget[t]! + x * 0.02 * w, 0.68, 1.38);
   const k = `${f.genre}|${f.theme}`;
-  m.comboHeat[k] = clamp((m.comboHeat[k] ?? 0) + x * 0.06 * (0.4 + w), -0.25, 0.25);
+  m.comboHeat[k] = clamp((m.comboHeat[k] ?? 0) + x * 0.07 * w, -0.25, 0.25);
 }
 
-export type Climate = 'hot' | 'rising' | 'steady' | 'crowded' | 'cold';
-/** Plain-language state of a genre and theme pairing. */
-export function comboClimate(s: GameState, genre: string, theme: string): Climate {
-  const m = s.market;
-  const load = m.comboLoad[`${genre}|${theme}`] ?? 0;
-  const heat = m.comboHeat[`${genre}|${theme}`] ?? 0;
-  const th = m.theme[themeIndex[theme]!]! * (THEME_DEMAND[theme] ?? 1) * comboDemand(genre, theme);
-  const g = m.genre[genreIdx(genre)]! * GENRE_DEMAND[genre as Genre];
-  if (load > 1.6) return 'crowded';
-  if (heat > 0.1 || th * g > 1.28) return 'hot';
-  if (th * g > 1.1) return 'rising';
-  if (th * g < 0.84 || heat < -0.12) return 'cold';
-  return 'steady';
-}
 export const themeLabel = (id: string) => THEME_DEFS[id]!.label;

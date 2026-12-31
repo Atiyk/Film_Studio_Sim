@@ -50,7 +50,7 @@ export function SubTabs<T extends string>({ value, tabs, onChange, label }: { va
   return (
     <div className="subtabs" role="tablist" aria-label={label} ref={ref} onKeyDown={key}>
       {tabs.map((t) => (
-        <button key={t.id} type="button" role="tab" aria-selected={t.id === value} tabIndex={t.id === value ? 0 : -1} onClick={() => onChange(t.id)}>
+        <button key={t.id} type="button" role="tab" aria-selected={t.id === value} data-tour={`tab-${t.id}`} tabIndex={t.id === value ? 0 : -1} onClick={() => onChange(t.id)}>
           {t.label}
         </button>
       ))}
@@ -262,9 +262,9 @@ export function Sheet({ title, children, footer, onClose, wide }: { title: React
   );
 }
 /** Asks before something that cannot be taken back. */
-export function Confirm({ title, children, yes, danger, onYes, onClose }: { title: string; children: ReactNode; yes: string; danger?: boolean; onYes: () => void; onClose: () => void }) {
+export function Confirm({ title, children, yes, danger, onYes, onClose, tour }: { tour?: string; title: string; children: ReactNode; yes: string; danger?: boolean; onYes: () => void; onClose: () => void }) {
   return (
-    <Sheet title={title} onClose={onClose} footer={<div className="actions"><Button kind={danger ? 'danger' : 'primary'} onClick={() => { onClose(); onYes(); }}>{yes}</Button><Button onClick={onClose}>Cancel</Button></div>}>
+    <Sheet title={title} onClose={onClose} footer={<div className="actions"><Button kind={danger ? 'danger' : 'primary'} tour={tour} onClick={() => { onClose(); onYes(); }}>{yes}</Button><Button onClick={onClose}>Cancel</Button></div>}>
       <div className="stack prose">{children}</div>
     </Sheet>
   );

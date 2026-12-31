@@ -152,12 +152,23 @@ export function continuityPull(s: GameState, f: Film, fr: Franchise): number {
   // Nobody misses the cast of a series nobody loved.
   return (add(k.back) * F.back - add(k.lost) * F.lost) * clamp(0.25 + fr.popularity / 90, 0, 1);
 }
+/**
+ * How far a chapter is an event for people who are not regular moviegoers, 0 to 1. It takes a run of loved chapters, an audience that is waiting, and a
+ * story of that size. Tired audiences do not come to an event, however large it is.
+ */
+export function eventful(s: GameState, f: Film): number {
+  const fr = f.franchiseId === null ? undefined : s.franchises[f.franchiseId];
+  if (!fr || f.mode === 'reboot') return 0;
+  const size = f.scope === 'epic' ? 1 : f.scope === 'moderate' ? 0.45 : 0.15;
+  const more = f.mode === 'finale' || f.mode === 'crossover' ? 1.15 : f.mode === 'spinoff' || f.mode === 'standalone' ? 0.6 : 1;
+  return clamp(fr.run * clamp((fr.hype - 25) / 55, 0, 1) * clamp((fr.hunger - 35) / 35, 0, 1) * clamp(1 - fr.fatigue / 60, 0, 1) * size * more, 0, 1);
+}
 /** What belonging to a series adds to how much people want to see a film, in log-odds. */
 export function seriesPull(s: GameState, f: Film, fr: Franchise, r: number): number {
   const H = BAL.franchise.hunger;
   const side = f.mode === 'spinoff' || f.mode === 'standalone';
   const fresh = 1 - novelty(s, f, fr) * BAL.franchise.fresh;
-  return (((fr.popularity / 100) * fr.regional[r]!) / 100) * 1.35 * inherits(f, fr) + (fr.loyalty / 100) * BAL.franchise.loyal * inherits(f, fr) + (fr.hype / 100) * 0.35 - (fr.fatigue / 100) * 1.05 * (side ? 0.8 : 1) * fresh + ((fr.hunger - H.usual) / 100) * H.pull * (side ? 0.75 : 1) + continuityPull(s, f, fr);
+  return (((fr.popularity / 100) * fr.regional[r]!) / 100) * 1.35 * inherits(f, fr) + (fr.loyalty / 100) * BAL.franchise.loyal * inherits(f, fr) + (fr.hype / 100) * 0.35 - (fr.fatigue / 100) * BAL.franchise.tired * (side ? 0.8 : 1) * fresh + eventful(s, f) * BAL.franchise.event.pull + ((fr.hunger - H.usual) / 100) * H.pull * (side ? 0.75 : 1) + continuityPull(s, f, fr);
 }
 /** Whether a film is a chapter of this series, on its own or shared. */
 export const partOf = (f: Pick<Film, 'franchiseId' | 'crossId'>, id: number) => f.franchiseId === id || f.crossId === id;

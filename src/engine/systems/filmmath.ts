@@ -1,3 +1,4 @@
+import { AIM } from '../config/revisions';
 import { BAL } from '../config/balance';
 import { WINDOWS, weekOfYear } from '../config/calendar';
 import { GENRE_DEFS, NS } from '../config/genres';
@@ -46,17 +47,18 @@ export const genreIdx = (g: string) => ORDER.indexOf(g);
  * Results that cannot change while a week is being processed are remembered for that week only.
  * The memo is off outside advanceWeek, so player commands and a reloaded save see identical numbers.
  */
-export const weekMemo = { on: false, seg: new Map<number, number[]>(), channel: new Map<string, number>(), room: new Map<string, number>(), served: null as unknown, recent: null as Film[] | null, echoes: null as unknown, working: null as Talent[] | null, ahead: null as number[] | null, houses: null as unknown, hits: null as unknown };
+export const weekMemo = { on: false, seg: new Map<number, number[]>(), channel: new Map<string, number>(), room: new Map<string, number>(), served: null as unknown, recent: null as Film[] | null, echoes: null as unknown, working: new Map<string, Talent[]>(), ahead: null as number[] | null, houses: null as unknown, proven: new Map<string, unknown>(), hits: null as unknown };
 export function memoWeek<T>(run: () => T): T {
   weekMemo.on = filmsMemo.on = true;
   filmsMemo.by = null;
   weekMemo.seg.clear();
   weekMemo.channel.clear();
   weekMemo.room.clear();
+  weekMemo.proven.clear();
   weekMemo.served = null;
   weekMemo.recent = null;
   weekMemo.echoes = null;
-  weekMemo.working = null;
+  weekMemo.working.clear();
   weekMemo.ahead = null;
   weekMemo.houses = null;
   weekMemo.hits = null;
@@ -75,7 +77,7 @@ export function segmentAppeal(f: Parameters<typeof rawAppeal>[0] & { id?: number
   if (!v) weekMemo.seg.set(f.id, (v = rawAppeal(f)));
   return v;
 }
-function rawAppeal(f: Pick<FilmShape, 'genre' | 'genre2' | 'theme' | 'theme2' | 'tone' | 'rating' | 'format' | 'scope'>): number[] {
+function rawAppeal(f: Pick<FilmShape, 'genre' | 'genre2' | 'theme' | 'theme2' | 'tone' | 'rating' | 'format' | 'scope'> & { aim?: Film['aim'] }): number[] {
   const g1 = GENRE_DEFS[f.genre].seg;
   const g2 = f.genre2 ? GENRE_DEFS[f.genre2].seg : null;
   const th = THEME_DEFS[f.theme]!.seg;
@@ -89,6 +91,11 @@ function rawAppeal(f: Pick<FilmShape, 'genre' | 'genre2' | 'theme' | 'theme2' | 
     if (f.format === 'animation') x += s === 0 ? 0.42 : s === 1 ? 0.05 : s === 5 ? -0.12 : s === 4 ? -0.15 : -0.02;
     if (s === 7) x *= SCOPE_DEFS[f.scope].event;
     out.push(clamp(x, 0.01, 1.3) * rate[s]!);
+  }
+  if (f.aim) {
+    // Aiming wide pulls every group toward the middle, aiming at the core pushes them apart. Neither adds people for nothing.
+    const mid = out.reduce((a, b) => a + b, 0) / NS;
+    for (let s = 0; s < NS; s++) out[s] = clamp(out[s]! + (mid - out[s]!) * (f.aim === 'broad' ? AIM : -AIM), 0.01, 1.3);
   }
   return out;
 }
@@ -267,3 +274,8 @@ export const regionShare = (v: RegionVec): RegionVec => {
   return t > 0 ? (v.map((x) => x / t) as RegionVec) : vec(1 / NR);
 };
 export type PropertyShape = Pick<Property, 'genre' | 'genre2' | 'theme' | 'theme2' | 'tone' | 'structure' | 'scope'>;
+/** How far a film is something people would go out for on one particular night, 0 to 1. */
+export function occasion(f: Pick<Film, 'genre' | 'theme' | 'theme2'>): number {
+  const t = ['music', 'dance', 'sports'].includes(f.theme) ? 1 : f.theme2 && ['music', 'dance', 'sports'].includes(f.theme2) ? 0.5 : 0;
+  return f.genre === 'documentary' ? 0.35 + t * 0.65 : f.genre === 'musical' ? 0.3 + t * 0.4 : t * 0.4;
+}

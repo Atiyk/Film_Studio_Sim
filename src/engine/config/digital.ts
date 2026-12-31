@@ -15,10 +15,14 @@ export interface DigitalBuyer {
   /** Lowest crowd appeal and critics' score it will take. It must meet one of them. */
   floor: { crowd: number; critics: number };
   years: number;
+  /** Money and places for premieres in a year, and for films that have played in theatres. Shared by every studio. */
+  budget: number;
+  slots: number;
+  windowBudget: number;
 }
 export const DIGITAL_BUYERS: DigitalBuyer[] = [
-  { name: 'Lantern Street', note: 'The biggest service. Wants crowd-pleasers and faces people know.', genres: [-0.15, 0.3, 0.3, 0.2, 0.1, -0.1, 0.2, -0.5], crowd: 1.2, critics: 0.2, names: 1.3, pays: 1.02, floor: { crowd: 58, critics: 101 }, years: 5 },
-  { name: 'The Reading Room', note: 'Smaller and choosier. Pays for reviews.', genres: [0.45, -0.1, -0.5, 0, 0.1, -0.2, 0.05, 0.6], crowd: 0.3, critics: 1.6, names: 0.6, pays: 0.98, floor: { crowd: 101, critics: 68 }, years: 7 },
-  { name: 'After Midnight', note: 'Horror, thrillers and anything strange.', genres: [-0.5, -0.3, 0.15, 0.35, 0.35, 0.55, -0.6, -0.5], crowd: 1, critics: 0.4, names: 0.4, pays: 0.92, floor: { crowd: 50, critics: 60 }, years: 4 },
-  { name: 'Homebody', note: 'Buys a lot of films and pays modestly for each.', genres: [0.05, 0.15, 0, -0.05, 0.05, 0, 0.1, 0.1], crowd: 0.8, critics: 0.3, names: 0.6, pays: 0.72, floor: { crowd: 42, critics: 45 }, years: 6 },
+  { name: 'Lantern Street', note: 'The biggest service. Wants crowd-pleasers and faces people know.', genres: [-0.15, 0.3, 0.3, 0.2, 0.1, -0.1, 0.2, -0.5], crowd: 1.2, critics: 0.2, names: 1.3, pays: 1.02, floor: { crowd: 58, critics: 101 }, years: 5, budget: 34e6, slots: 14, windowBudget: 620e6 },
+  { name: 'The Reading Room', note: 'Smaller and choosier. Pays for reviews.', genres: [0.45, -0.1, -0.5, 0, 0.1, -0.2, 0.05, 0.6], crowd: 0.3, critics: 1.6, names: 0.6, pays: 0.98, floor: { crowd: 101, critics: 68 }, years: 7, budget: 12e6, slots: 11, windowBudget: 200e6 },
+  { name: 'After Midnight', note: 'Horror, thrillers and anything strange.', genres: [-0.5, -0.3, 0.15, 0.35, 0.35, 0.55, -0.6, -0.5], crowd: 1, critics: 0.4, names: 0.4, pays: 0.92, floor: { crowd: 50, critics: 60 }, years: 4, budget: 14e6, slots: 13, windowBudget: 230e6 },
+  { name: 'Homebody', note: 'Buys a lot of films and pays modestly for each.', genres: [0.05, 0.15, 0, -0.05, 0.05, 0, 0.1, 0.1], crowd: 0.8, critics: 0.3, names: 0.6, pays: 0.72, floor: { crowd: 42, critics: 45 }, years: 6, budget: 13e6, slots: 20, windowBudget: 220e6 },
 ];

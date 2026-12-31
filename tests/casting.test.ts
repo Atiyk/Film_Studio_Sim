@@ -10,7 +10,7 @@ function packaged(s: GameState): Film {
   player(s).cash = 500e6;
   player(s).prestige = player(s).commercial = 70;
   const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama', scope: 'contained' })));
-  f.script = { quality: 72, originality: 60, drafts: 1, writerId: null, writerFee: 0 };
+  f.script = { quality: 72, originality: 60, drafts: 1, writerId: null, writerFee: 0, log: [] };
   f.stage = 'packaging';
   return f;
 }

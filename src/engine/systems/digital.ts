@@ -1,11 +1,44 @@
 import { BAL } from '../config/balance';
 import { DIGITAL_BUYERS } from '../config/digital';
-import { newId, news, receive, sum } from '../core';
+import { weekOfYear } from '../config/calendar';
+import { calendarYear, newId, news, receive, sum } from '../core';
 import { clamp, noiseN } from '../rng';
-import type { DigitalOffer, Film, GameState } from '../types';
+import type { DigitalOffer, Film, GameState, Services } from '../types';
 import { legs } from './response';
 import { castFame, genreIdx, productionNeeds } from './filmmath';
 
+export const newServices = (): Services => ({ year: -1, films: DIGITAL_BUYERS.map(() => 0), spent: DIGITAL_BUYERS.map(() => 0), windows: DIGITAL_BUYERS.map(() => 0), windowSpent: DIGITAL_BUYERS.map(() => 0), genres: DIGITAL_BUYERS.map(() => []) });
+/** This year's purchases. A new year starts from nothing without anything being written until a service buys again. */
+const bought = (s: GameState): Services => (s.services.year === calendarYear(s) ? s.services : newServices());
+/** How much of its yearly money and places a service has used, 0 to 1. The same for whoever asks. */
+export function used(s: GameState, i: number, kind: 'premiere' | 'window' = 'premiere'): number {
+  const b = DIGITAL_BUYERS[i]!;
+  const y = bought(s);
+  return kind === 'window' ? clamp(y.windowSpent[i]! / b.windowBudget, 0, 1) : clamp(Math.max(y.spent[i]! / b.budget, y.films[i]! / b.slots), 0, 1);
+}
+/** A service ahead of the calendar buys carefully. One with money left late in the year pays a little more. */
+const pace = (s: GameState, u: number) => clamp(1 - (u - weekOfYear(s.week) / 52) * 0.55, 0.6, 1.12);
+export function noteBuy(s: GameState, i: number, price: number, kind: 'premiere' | 'window', genre: string): void {
+  if (s.services.year !== calendarYear(s)) s.services = { ...newServices(), year: calendarYear(s) };
+  const y = s.services;
+  if (kind === 'window') {
+    y.windows[i]!++;
+    y.windowSpent[i]! += price;
+    return;
+  }
+  y.films[i]!++;
+  y.spent[i]! += price;
+  const g = genreIdx(genre as Film['genre']);
+  while (y.genres[i]!.length <= g) y.genres[i]!.push(0);
+  y.genres[i]![g]!++;
+}
+/** Where a service stands this year, in words. */
+export function serviceMood(s: GameState, i: number): string {
+  const u = used(s, i);
+  if (u >= 0.999) return 'Has bought all it can this year';
+  const lead = u - weekOfYear(s.week) / 52;
+  return u > 0.8 ? 'Nearly full for the year' : lead > 0.15 ? 'Buying carefully' : lead < -0.2 ? 'Still looking for films' : 'Buying as usual';
+}
 export interface PremiereOffer {
   buyer: number;
   price: number;
@@ -28,8 +61,15 @@ export function premiereOffers(s: GameState, f: Film): PremiereOffer[] {
   const c = f.craft;
   const need = productionNeeds(f);
   const look = clamp((f.budget.physical + f.budget.post) / (need.physical + need.post), 0.02, 1) ** 0.8;
-  const worth = BAL.digital[f.scope] * look * clamp(0.45 + (c.crowd - 45) / 28, 0.2, 1.9) * (0.85 + s.market.genre[genreIdx(f.genre)]! * 0.15);
-  return DIGITAL_BUYERS.map((b, i) => ({ buyer: i, price: wants(f, i) ? Math.round((worth * liking(s, f, i)) / 1000) * 1000 : 0, years: b.years })).filter((o) => o.price >= 5_000).sort((a, b) => b.price - a.price);
+  const y = bought(s);
+  const g = genreIdx(f.genre);
+  // Each film of a kind a service has bought this year makes it need the next one less.
+  const worth = BAL.digital[f.scope] * BAL.home[f.genre] ** 1.25 * look * clamp(0.45 + (c.crowd - 45) / 28, 0.2, 1.9) * (0.85 + s.market.genre[genreIdx(f.genre)]! * 0.15);
+  return DIGITAL_BUYERS.map((b, i) => {
+    const u = used(s, i);
+    const price = wants(f, i) && u < 1 ? Math.round((worth * liking(s, f, i) * pace(s, u) * 0.9 ** (y.genres[i]![g] ?? 0)) / 1000) * 1000 : 0;
+    return { buyer: i, price: y.spent[i]! + price > b.budget * 1.02 ? 0 : price, years: b.years };
+  }).filter((o) => o.price >= 5_000).sort((a, b) => b.price - a.price);
 }
 /** The best price on offer today for skipping theatres. Zero when nobody wants it. */
 export const digitalValue = (s: GameState, f: Film): number => premiereOffers(s, f)[0]?.price ?? 0;
@@ -49,9 +89,10 @@ export function offerWindow(s: GameState, f: Film): void {
   const offers: DigitalOffer[] = [];
   DIGITAL_BUYERS.forEach((_, i) => {
     const like = liking(s, f, i);
-    if (!wants(f, i) || like < 0.92) return;
+    const u = used(s, i, 'window');
+    if (!wants(f, i) || like < 0.92 || u >= 1) return;
     const share = Math.round(clamp(W.share + noiseN(s.seedNum, f.id, 1210, i) * 0.05, 0.2, 0.5) * 100) / 100;
-    const price = Math.round((f.library!.total * share * clamp(like * W.premium, 0.75, 1.3) * held) / 10_000) * 10_000;
+    const price = Math.round((f.library!.total * share * clamp(like * W.premium * pace(s, u), 0.7, 1.3) * held) / 10_000) * 10_000;
     if (price > 0) offers.push({ id: 0, filmId: f.id, buyer: i, kind: 'window', price, years: 2 + (i % 2), share, expires: s.week + W.weeks, status: 'open' });
   });
   if (!offers.length) return;
@@ -65,6 +106,7 @@ export function offerWindow(s: GameState, f: Film): void {
 }
 export function sellWindow(s: GameState, f: Film, o: DigitalOffer): void {
   const L = f.library!;
+  noteBuy(s, o.buyer, o.price, 'window', f.genre);
   L.total = Math.max(L.paid, Math.round(L.total - L.total * o.share));
   f.window = { buyer: o.buyer, price: o.price, from: s.week, until: s.week + o.years * 52 };
   receive(s, f, o.price, 'ancillary', 'Exclusive digital window');

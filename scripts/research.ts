@@ -5,9 +5,9 @@
 import { LEVEL_NAMES, RESEARCH } from '../src/engine/config/departments';
 import { GENRES } from '../src/engine/config/genres';
 import { REGIONS } from '../src/engine/config/regions';
-import { GENRE_THEMES, THEME_IDS } from '../src/engine/config/themes';
+import { THEME_IDS } from '../src/engine/config/themes';
 import { advanceWeek, newGame } from '../src/engine/game';
-import { classify, needs, type Place, type Scope, TIERS } from '../src/engine/insight/intel';
+import { classify, crowded, needs, type Place, type Scope, TIERS } from '../src/engine/insight/intel';
 import { survey, truth } from '../src/engine/systems/research';
 import type { Research } from '../src/engine/types';
 import type { Genre } from '../src/engine/config/genres';
@@ -17,12 +17,11 @@ type Kind = [Genre | null, string | null];
 const KINDS: Record<Scope, Kind[]> = {
   genre: GENRES.map((g): Kind => [g, null]),
   theme: THEME_IDS.map((t): Kind => [null, t]),
-  pair: GENRES.flatMap((g) => GENRE_THEMES[g]!.map((t): Kind => [g, t])),
 };
 const SCOPES = Object.keys(KINDS) as Scope[];
 const WHERE = ['world', 'region'] as const;
 const blank = () => ({ n: 0, exact: 0, near: 0, far: 0 });
-const hit = LEVEL_NAMES.map(() => Object.fromEntries(SCOPES.flatMap((k) => WHERE.map((w) => [`${k} ${w}`, blank()]))));
+const hit = LEVEL_NAMES.map(() => Object.fromEntries(SCOPES.flatMap((k) => WHERE.flatMap((w) => [[`${k} ${w}`, blank()], [`${k} ${w} competition`, blank()]]))));
 const spread = Object.fromEntries(SCOPES.map((k) => [k, TIERS.map(() => 0)]));
 const moves = Object.fromEntries(SCOPES.map((k) => [k, { n: 0, step: 0, jump: 0 }]));
 for (let i = 0; i < seeds; i++) {
@@ -48,12 +47,14 @@ for (let i = 0; i < seeds; i++) {
       }
       if (w % 5) continue;
       for (const [k, place] of [['world', null], ['region', (i + w) % REGIONS.length]] as [string, Place][]) {
-        const truly = classify(now, g, t, place, 5)!;
-        for (let level = needs(g, t, place); level < LEVEL_NAMES.length; level++) {
-          const row = hit[level]![`${scope} ${k}`]!;
-          const off = Math.abs(classify(held[level]!, g, t, place, level)! - truly);
-          row.n++;
-          row[off === 0 ? 'exact' : off === 1 ? 'near' : 'far']++;
+        for (const [ask, tail] of [[classify, ''], [crowded, ' competition']] as const) {
+          const truly = ask(now, g, t, place, 5)!;
+          for (let level = needs(g, t, place); level < LEVEL_NAMES.length; level++) {
+            const row = hit[level]![`${scope} ${k}${tail}`]!;
+            const off = Math.abs(ask(held[level]!, g, t, place, level)! - truly);
+            row.n++;
+            row[off === 0 ? 'exact' : off === 1 ? 'near' : 'far']++;
+          }
         }
       }
     }

@@ -1,6 +1,10 @@
 import { useState } from 'react';
-import { addCharacter, commissionRevision, editCharacter, editProject, recastStory, removeCharacter, replaceWriter, restructure, rewritePremise, setDirection, setRelation } from '../../../engine/commands';
-import { type Archetype, ARCHETYPES, DOC_ARCHETYPES, FICTION_ARCHETYPES, IMPORTANCE, type Importance, RELATION_IDS, RELATION_TYPES, type RelationType, SCOPE_DEFS, STRUCTURES, TONE_DEFS } from '../../../engine/config/story';
+import { BAL } from '../../../engine/config/balance';
+import { FOCUS_IDS, REVISIONS } from '../../../engine/config/revisions';
+import { standing } from '../../../engine/systems/attached';
+import { Attached } from '../../components/Attached';
+import { addCharacter, commissionRevision, editCharacter, editProject, recastStory, removeCharacter, replaceWriter, restructure, revisionBlock, rewritePremise, setDirection, setRelation } from '../../../engine/commands';
+import { type Archetype, ARCHETYPES, DOC_ARCHETYPES, FICTION_ARCHETYPES, IMPORTANCE, type Importance, RELATION_IDS, RELATION_TYPES, type RelationType, SCOPE_DEFS, STRUCTURES, type Tone, TONE_DEFS, TONES } from '../../../engine/config/story';
 import { rngFor } from '../../../engine/core';
 import { makeCharacter } from '../../../engine/gen/concept';
 import { linkNames, synopsisText } from '../../../engine/gen/synopsis';
@@ -8,7 +12,7 @@ import { READER_ERROR, readerReport } from '../../../engine/insight/script';
 import { crowding } from '../../../engine/systems/filmmath';
 import { revisionCost } from '../../../engine/systems/production';
 import { DIRECTION_IDS, DIRECTIONS } from '../../../engine/config/direction';
-import type { Character, CharRelation, Direction, Film } from '../../../engine/types';
+import type { Character, CharRelation, Direction, Film, Focus } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { Button, Confirm, KV, Note, Section, Select, Sheet, Slider, Text } from '../../components/ui';
 import { inWeeks, usd } from '../../format';
@@ -132,6 +136,32 @@ function DirectionPick({ f }: { f: Film }) {
     </Section>
   );
 }
+/** One thing to ask the writer for. Every choice says what it gives and what it takes, and none says how the script will turn out. */
+function Revise({ f, onClose }: { f: Film; onClose: () => void }) {
+  const [id, setId] = useState<Focus>('polish');
+  const tones = TONES.filter((t) => t !== f.tone);
+  const [tone, setTone] = useState<Tone>(tones[0]!);
+  const R = REVISIONS[id];
+  const cost = revisionCost(f, id);
+  const [lo, hi] = BAL.script.revisionWeeks;
+  return (
+    <Sheet title="Ask for a new draft" onClose={onClose} footer={<div className="actions"><Button kind="primary" tour="revise" onClick={() => { if (act((g) => commissionRevision(g, f.id, id, id === 'tone' ? tone : null), (w) => `New draft ${inWeeks(w)}.`)) onClose(); }}>Pay {usd(cost)}</Button><Button onClick={onClose}>Cancel</Button></div>}>
+      <div className="stack">
+        <div role="radiogroup" aria-label="What to ask for" className="stack s4">
+          {FOCUS_IDS.filter((x) => !revisionBlock(f, x)).map((x) => (
+            <label key={x} className="check prio">
+              <input type="radio" name="focus" checked={x === id} onChange={() => setId(x)} />
+              <span><span className="strong">{REVISIONS[x].label}</span><span className="small dim" style={{ display: 'block' }}>{REVISIONS[x].note}</span></span>
+            </label>
+          ))}
+        </div>
+        {id === 'tone' && <Select label="New tone" value={tone} onChange={setTone} options={tones.map((t) => ({ id: t, label: TONE_DEFS[t].label }))} />}
+        <KV items={[['You get', R.gives], ['You give up', R.takes], ['Time', `${lo + R.weeks} to ${hi + R.weeks} weeks`], ['Cost', usd(cost)]]} />
+        <p className="small dim">Most revisions help a script. Some do nothing, and some do harm. A better writer makes the good ones more likely.</p>
+      </div>
+    </Sheet>
+  );
+}
 export function ScriptTab({ f }: { f: Film }) {
   const { s } = useGame();
   const [hire, setHire] = useState(false);
@@ -182,7 +212,9 @@ export function ScriptTab({ f }: { f: Film }) {
             {f.stage === 'packaging' && (
               <>
                 <div className="actions"><Button disabled={signed || !writer} why="Revise before anyone signs on" onClick={() => setRev('draft')}>Commission a revision</Button><Button kind="quiet" disabled={signed} why="Change writers before anyone signs on" onClick={() => setRev('writer')}>Change writer</Button></div>
-                <p className="small dim">{signed ? 'People have signed on to this draft, so it stays as it is.' : `A revision costs ${usd(revisionCost(f))} and three to seven weeks. Each new draft gains less than the last.`}</p>
+                {f.script.log.length > 0 && <ul className="stack s4 small">{f.script.log.map((x, i) => <li key={i}><span className="strong">{REVISIONS[x.focus].label}.</span> <span className="dim">{x.text}</span></li>)}</ul>}
+                {f.attached.some((a) => standing(s, a) !== 'gone') && <Attached list={f.attached} budget={f.budget} />}
+                <p className="small dim">{signed ? 'People have signed on to this draft, so it stays as it is.' : `A revision starts at ${usd(revisionCost(f, 'tighten'))} and three weeks. Each new draft gains less than the last. You do not need one.`}</p>
               </>
             )}
           </div>
@@ -206,7 +238,7 @@ export function ScriptTab({ f }: { f: Film }) {
         </Section>
       </div>
       {hire && <Hire job={{ film: f, kind: 'writer', role: null }} onClose={() => setHire(false)} />}
-      {rev === 'draft' && <Confirm title="Send it back for another draft?" yes={`Pay ${usd(revisionCost(f))}`} onClose={() => setRev(null)} onYes={() => act((g) => commissionRevision(g, f.id), (w) => `New draft ${inWeeks(w)}.`)}><p>Most revisions improve a script. Some do not.</p></Confirm>}
+      {rev === 'draft' && <Revise f={f} onClose={() => setRev(null)} />}
       {rev === 'writer' && <Confirm title={`Replace ${writer?.name ?? 'the writer'}?`} yes="Change writer" onClose={() => setRev(null)} onYes={() => act((g) => replaceWriter(g, f.id), 'Pick someone new to take over the draft.')}><p>What you have paid is gone. The next writer starts from this draft, so a stronger writer lifts it and a weaker one can drag it down. {writer && `${writer.name} will not enjoy the call.`}</p></Confirm>}
     </div>
   );

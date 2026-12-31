@@ -88,7 +88,7 @@ describe('money', () => {
     player(s).cash = 200e6;
     Object.assign(player(s), { prestige: 60, commercial: 60, talentStanding: 60 });
     const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'action', theme: 'heist' })));
-    Object.assign(f, { stage: 'packaging', script: { quality: 92, originality: 60, drafts: 1, writerId: null, writerFee: 0 } });
+    Object.assign(f, { stage: 'packaging', script: { quality: 92, originality: 60, drafts: 1, writerId: null, writerFee: 0, log: [] } });
     f.costs.development = 400e3;
     const before = cmd.projectValue(s, f);
     const role = f.characters[0]!;
@@ -113,16 +113,16 @@ describe('money', () => {
     const plan = (budget: number | null) => {
       const s = world('review', 0);
       setLevel(s, 'distribution', 3);
-      const f = lab(s, { marketing: 5e6, week: s.week + 20, quality: 80, critics: 88, prefs: { genre: 'horror', theme: 'supernatural' } });
+      const f = lab(s, { marketing: 5e6, week: s.week + 20, quality: 82, critics: 90, prefs: { genre: 'musical', theme: 'dance', scope: 'moderate' } });
       Object.assign(f, { stage: 'finished', deals: [], release: null, campaign: null, releaseType: 'wide' });
       f.brief.budget = budget;
       return { how: autoRelease(s, player(s), f, rngFor(s, 'ai')), f };
     };
     const free = plan(null);
     const tight = plan(300e3);
-    // The money to build a platform run is not there, so the team opens it another way.
-    expect([free.how, free.f.releaseType]).toEqual(['dated', 'platform']);
-    expect([tight.how, tight.f.releaseType]).toEqual(['dated', 'limited']);
+    // The money for a proper limited run is not there, so the team fills a few nights with the people who want it most.
+    expect([free.how, free.f.releaseType]).toEqual(['dated', 'limited']);
+    expect([tight.how, tight.f.releaseType]).toEqual(['dated', 'event']);
     expect(tight.f.campaign!.budget).toBeLessThan(300e3 + 1);
   });
 });

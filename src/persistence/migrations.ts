@@ -275,6 +275,48 @@ const STEPS: Record<number, (s: Raw) => void> = {
       }
     }
   },
+  // 8 -> 9: audiences counted in tickets, yearly plans for rivals, and digital services with a limit on what they buy.
+  8: (s) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const each = (x: unknown) => Object.values((x ?? {}) as Record<string, Any>);
+    const m = s.market as Any;
+    // What people are used to starts from where demand stands today. Nothing pulls it back to the first year.
+    m.genreCentre ??= [...(m.genreTarget ?? m.genre ?? [])];
+    m.themeCentre ??= [...(m.themeTarget ?? m.theme ?? [])];
+    for (const st of each(s.studios)) if (st.ai) st.ai.season ??= { year: -1, begun: 0, spent: 0, films: 0, money: 0 };
+    // How many of the latest chapters in a row people loved, read from the films themselves.
+    for (const fr of each(s.franchises)) {
+      if (fr.run !== undefined) continue;
+      fr.run = 0;
+      for (const id of fr.films as number[]) {
+        const f = (s.films as Record<number, Any>)[id];
+        const aud = Number(f?.reception?.audience ?? 0);
+        if (!aud) continue;
+        const gross = (f!.gross as number[]).reduce((x: number, y: number) => x + y, 0);
+        const seen = Math.min(1, Math.max(0, Math.log10(Math.max(1, gross / 40e6)) / 1.2));
+        fr.run = aud >= 6.9 ? fr.run + (1 - fr.run) * Math.min(0.5, Math.max(0, (aud - 6.5) * 0.3)) * seen : fr.run * (1 - Math.min(0.85, Math.max(0.05, (7 - aud) * 0.45)));
+      }
+      fr.run = Math.round(fr.run * 1000) / 1000;
+    }
+    // Every film opened everywhere at once before territories could be held back.
+    for (const f of each(s.films)) {
+      if (f.release) f.release.wait ??= {};
+      // A draft in progress was always a plain polish. What earlier ones changed was never written down.
+      if (f.script) f.script.log ??= [];
+      f.focus ??= f.revision ? { id: 'polish', tone: null } : null;
+      f.aim ??= null;
+      f.attached ??= [];
+      f.held ??= null;
+    }
+    for (const p of each(s.properties)) p.attached ??= [];
+    for (const o of (s.propertyOffers ?? []) as Any[]) o.rival ??= null;
+    // What each file and the last survey said about demand stays word for word. Nobody counted competition then, so that column is unknown.
+    for (const v of (s.views ?? []) as Any[]) v.crowds ??= null;
+    if (s.research) (s.research as Any).crowd ??= null;
+    // What the year's films had taken on its last day was not written down, and later tickets cannot be told apart from it.
+    for (const y of each(s.yearbooks)) { y.took ??= []; y.over ??= []; y.miss ??= null; }
+    s.services ??= { year: -1, films: [0, 0, 0, 0], spent: [0, 0, 0, 0], windows: [0, 0, 0, 0], windowSpent: [0, 0, 0, 0], genres: [[], [], [], []] };
+  },
 };
 
 export class SaveError extends Error {}

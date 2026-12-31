@@ -212,7 +212,7 @@ export function worth(s: GameState): Worth {
   for (const f of Object.values(s.films)) {
     if (f.studioId !== s.playerId) continue;
     catalogue += catalogueValue(f);
-    if (f.stage === 'packaging' && f.script.drafts > 0) scripts += projectValue(s, f);
+    if ((f.stage === 'packaging' || f.stage === 'held') && f.script.drafts > 0) scripts += projectValue(s, f);
   }
   const series = sum(Object.values(s.franchises).filter((x) => x.ownerId === s.playerId).map((x) => seriesValue(x)));
   return { cash, debt: owed, catalogue, series, scripts, total: cash - owed + catalogue + series + scripts };

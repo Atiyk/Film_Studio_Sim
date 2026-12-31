@@ -69,7 +69,7 @@ export function OpeningEvent({ film, onClose, more = 0 }: { film: Film; onClose:
             {['Friday', 'Saturday', 'Sunday'].map((d, i) => <div key={d}><span className="bar-up"><i style={{ height: `${(r.days![i]! / top) * 100}%`, animationDelay: `${i * 90}ms` }} /></span><b className="num">{usd(r.days![i]!)}</b><span className="small dim">{d}</span></div>)}
           </div>
         )}
-        <dl className="facts">
+        <dl className="facts" data-tour="opening-figures">
           <div><dt>First week, worldwide</dt><dd>{usd(r.worldwide)}</dd></div>
           {r.days && <div><dt>First week, domestic</dt><dd>{usd(r.domestic)}</dd></div>}
           {r.rank > 0 && <div><dt>Worldwide chart</dt><dd>No. {r.rank}</dd></div>}
@@ -92,7 +92,7 @@ function Foot({ film, more, onClose }: { film: Film; more: number; onClose: () =
   return (
     <div className="actions">
       <Button kind="primary" onClick={onClose}>{more ? 'Next opening' : 'Continue'}</Button>
-      <a className="btn" href={href('film', film.id, 'results')} onClick={onClose}>Full results</a>
+      <a className="btn" data-tour="opening-more" href={href('film', film.id, 'results')} onClick={onClose}>Full results</a>
       <a className="btn quiet" href={href('industry', 'boxoffice')} onClick={onClose}>Box office chart</a>
       <a className="btn quiet" href={href('film', film.id, 'money')} onClick={onClose}>Profit and loss</a>
     </div>
@@ -103,7 +103,7 @@ function Licensed({ film, onClose, more }: { film: Film; onClose: () => void; mo
   const { s } = useGame();
   const w = film.window;
   return (
-    <Sheet title="On digital" onClose={onClose} footer={<div className="actions"><Button kind="primary" onClick={onClose}>{more ? 'Next' : 'Continue'}</Button><a className="btn" href={href('film', film.id, 'money')} onClick={onClose}>Profit and loss</a></div>}>
+    <Sheet title="On digital" onClose={onClose} footer={<div className="actions"><Button kind="primary" onClick={onClose}>{more ? 'Next' : 'Continue'}</Button><a className="btn" data-tour="opening-paid" href={href('film', film.id, 'money')} onClick={onClose}>Profit and loss</a></div>}>
       <div className="hero" style={{ marginBottom: 0 }}>
         <Poster f={film} />
         <div className="stack">

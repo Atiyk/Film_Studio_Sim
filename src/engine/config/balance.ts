@@ -101,9 +101,15 @@ export const BAL = {
     /** Long-run targets: how much of last week's drift carries on, the pull home, and fresh drift. */
     driftKeep: 0.985,
     driftHome: 0.00006,
+    /** How fast people's idea of normal follows what they are watching. About a tenth of the gap in a year. */
+    settle: 0.002,
     driftShock: 0.00042,
+    /** Tickets that weigh on a kind of film as much as one ordinary wide release does. */
+    perLoad: 30e6,
+    /** What a run usually adds up to against its first week, by release plan. */
+    legs: { wide: 2.5, limited: 4, platform: 12, event: 1.4 },
     /** Decayed wide releases each genre normally has in the market, and the cost of each one above that. */
-    usualLoad: [3.4, 4.2, 5, 3, 3.6, 4.2, 1.4, 0.4],
+    usualLoad: [4, 3.5, 6.6, 5, 2, 3.1, 2.3, 0.25],
     fatigue: 0.024,
     min: 0.62,
     max: 1.42,
@@ -114,6 +120,8 @@ export const BAL = {
   },
 
   season: { cap: 1.15 },
+  /** How companies judge an idea before making it. `back`: what an ordinary $20M film returns per dollar. `usual`: appetite for an ordinary film. `keen`: how much more a keener audience is worth. `size`: how returns grow with budget. `least`: below this an idea is dropped. */
+  slate: { back: 1.45, usual: 0.75, keen: 0.8, size: 0.86, least: 0.72, reason: 0.8 },
 
   marketing: {
     /** Dollars (North American cost) for the awareness curve to bend: 1 - exp(-spend / k). */
@@ -173,7 +181,7 @@ export const BAL = {
     advanceBase: 300_000,
   },
   /** Opening screens for smaller release plans, as shares of a region's screens. A limited release of a mid-size film is a few theatres in every city, not a few cities. */
-  formats: { limited: { contained: 0.012, moderate: 0.027, epic: 0.045 }, platform: { contained: 0.0012, moderate: 0.0018, epic: 0.0025 } },
+  formats: { limited: { contained: 0.012, moderate: 0.027, epic: 0.045 }, platform: { contained: 0.0012, moderate: 0.0018, epic: 0.0025 }, event: { contained: 0.035, moderate: 0.07, epic: 0.1 }, eventWeeks: 2, /** What an only chance to see it adds to how much people want to go, in log-odds, for a film that is wholly an occasion. */ eventPull: 0.8, /** How much more of its audience a film sold as a few nights only draws in its first week, on top of how much of an occasion it is. */ eventRush: 1.2 },
   /**
    * What a company wants back before it commits another marketing dollar. Forecasts miss, its fee is a share of receipts, and money it cannot recover is its
    * own loss, so the last dollars of a campaign have to promise more than themselves. `build`: how much of the growth hoped for from a slow release it will plan on.
@@ -200,7 +208,7 @@ export const BAL = {
      * Most a film's screens may multiply in a week. `base`: by release plan, ordinary weeks. `full`: when its seats are full. `loved`: when
      * they are full, audiences rate it highly and the seats sold last week prove it. Circuits still need free screens to do it.
      */
-    growth: { base: { wide: 1.12, limited: 1.1, platform: 1.6 }, full: { wide: 2.6, limited: 1.7, platform: 5 }, loved: { wide: 3, limited: 3, platform: 5 } },
+    growth: { base: { wide: 1.12, limited: 1.1, platform: 1.6, event: 1 }, full: { wide: 2.6, limited: 1.7, platform: 5, event: 1.5 }, loved: { wide: 3, limited: 3, platform: 5, event: 2 } },
     shareBounds: { domestic: [0.42, 0.58], international: [0.33, 0.48] },
     minScreens: 6,
   },
@@ -209,13 +217,13 @@ export const BAL = {
    * What audiences make of a film. `pleased`: the audience score that neither helps nor hurts, and how many points it takes to change people's minds.
    * `idea`: spread, in log-odds of interest, of how an idea lands before opening. `night`: spread of who turns
    * up against tracking. `shield`: how much of a bad draw a very well made film is spared. `sourAt`: how
-   * far below that people start to warn each other. `devoted`: the scores between which a film goes from nobody pressing it on friends to everybody. `carry`: how far word of mouth can go for a film people like; `wide`, `fresh`, `performance` and `hungry`: what
-   * having something for everybody, a new idea, a great performance and an audience left waiting each do to that, in logs; `spread`: how much it differs between films with all of those the same; `most`: its limit. `rate` and `spark`: weekly growth. `lasts`: weeks before it tires.
+   * far below that people start to warn each other. `devoted`: the scores between which a film goes from nobody pressing it on friends to everybody. `carry`: how far word of mouth can go for a film people like; `wide`, `fresh` and `performance`: what
+   * having something for everybody, a new idea and a great performance each do to that, in logs; `spread`: how much it differs between films with all of those the same; `most`: its limit. `rate` and `spark`: weekly growth. `lasts`: weeks before it tires.
    * `event`: how much more it is worth when the idea that catches on belongs to a bigger film. `talk`, `keep`, `reach`, `screens`, `told`: what full talk adds to word of mouth, to how long interest lasts, to who might come, to how fast circuits add
    * screens, and to how far the news travels. It stops adding anything once `everyone`, a share of a region's moviegoers, has been. `cold` and `drop`: the same for a film people dislike.
    */
   /** `scope`: how much further than usual a small film's fate can swing once people talk. `find`: how much readier people are to pass on something they found for themselves. */
-  response: { scope: { contained: 1.45, moderate: 1.35, epic: 1.35 }, find: { contained: 0.35, moderate: 0.25, epic: 0.3 }, idea: 0.62, event: { contained: 1, moderate: 1.35, epic: 1.7 }, night: 0.24, shield: 0.68, pleased: { at: 6.8, width: 1.8 }, sourAt: 0.34, devoted: { from: 6.1, to: 8.9 }, carry: 0.56, wide: 0.35, spark: 1, fresh: 0.65, performance: 0.55, spread: 1.35, hungry: 0.75, sell: 0.6, most: 2.8, rate: 1.15, lasts: 16, talk: 0.9, keep: 0.05, reach: 0.55, screens: 0.6, told: 1, cold: 0.6, drop: 0.16, everyone: { contained: 0.09, moderate: 0.2, epic: 0.25 }, hard: { horror: 0.28, documentary: 0.36, thriller: 0.25, drama: 0.2 } },
+  response: { scope: { contained: 1.45, moderate: 1.35, epic: 1.35 }, find: { contained: 0.35, moderate: 0.25, epic: 0.3 }, idea: 0.7, event: { contained: 1.05, moderate: 1.3, epic: 1.95 }, night: 0.24, shield: 0.68, pleased: { at: 6.8, width: 1.8 }, sourAt: 0.34, devoted: { from: 6.1, to: 8.9 }, carry: 0.56, wide: 0.35, spark: 1, fresh: 0.65, performance: 0.55, spread: 1.35, sell: 0.6, most: 2.8, rate: 1.15, lasts: 16, talk: 0.9, keep: 0.05, reach: 0.55, screens: 0.6, told: 1, cold: 0.6, drop: 0.16, everyone: { contained: 0.09, moderate: 0.2, epic: 0.25 }, hard: { horror: 0.28, documentary: 0.36, thriller: 0.25, drama: 0.2 } },
   /**
    * Who a film is for. `fit`: points on the audience score between the people a film suits best and people it has nothing for. `taste`: how much
    * crowds differ for no reason anyone could give. `core`: how close to the best fit counts as the people it was made for. `cross`: share of
@@ -224,7 +232,7 @@ export const BAL = {
   audience: { fit: 1.5, taste: 0.22, core: 0.78, cross: 0.3 },
   boxOffice: {
     /** Log-odds that someone who knows about an ordinary film wants to see it, before anything about the film counts. */
-    interest: -2.88,
+    interest: -3.16,
     /** Share of the aware-and-interested pool that goes in a week, before rush and competition. */
     hazard: 0.54,
     /** How much more of its audience a film everyone knows about draws in its first week. */
@@ -242,11 +250,12 @@ export const BAL = {
     /** People each satisfied viewer tells about a film, on top of the ones they bring along. */
     spreads: 2.2,
     /**
-     * What it is worth to give people a kind of film they have been missing. `memory`: weeks in which two thirds of a film's effect on the
-     * appetite for its own kind wears off. `usual`: what each genre's audience is normally given, and `want` how much more or less than that is enough when people care more or less than usual for a kind of film. `gain`: the most a gap adds to a film's audience. `pull`: how
-     * much keener those people also are, as a share of the same gap.
+     * What it is worth to give people a kind of film they have been missing, counted in tickets. `memory`: weeks in which two thirds of a film's effect on
+     * the appetite for its own kind wears off. `even`: how keen people are on an ordinary film of each genre, and `want` how much more or less is enough when
+     * they are keener or cooler than that. `gain`: the most of its own audience a film can add by filling a gap. `turn`: tickets sold for each person in a
+     * film's possible audience, which turns seats left unsold into people. `dated`: tickets the public expects per dollar of a film with a date.
      */
-    room: { memory: 34, usual: [2.2, 2.6, 2.6, 1.6, 2.2, 2.6, 0.9, 0.6], gain: { contained: 0.5, moderate: 0.55, epic: 0.16 }, pull: 0.9, want: 1.5 },
+    room: { memory: 34, gain: { contained: 0.7, moderate: 0.6, epic: 0.16 }, want: 1.5, turn: 0.1, dated: 0.1, even: [0.86, 1, 0.95, 1, 0.73, 1.1, 1.03, 0.42] },
     /** Share of a region's screens at which most willing viewers have a convenient showing. */
     accessK: 0.03,
     /** Direct and general substitution between films. */
@@ -264,7 +273,9 @@ export const BAL = {
   },
 
   /** What a digital service pays for a film that skips theatres, by scale, before its look, names and reviews count. */
-  digital: { contained: 1.1e6, moderate: 3.2e6, epic: 10.5e6 },
+  digital: { contained: 1.45e6, moderate: 4.2e6, epic: 12e6 },
+  /** What each genre is worth at home against an ordinary film: how many people look for one, and what it costs to make another. Documentaries are cheap to make, so services have plenty to choose from. */
+  home: { drama: 0.85, comedy: 1, action: 1.05, scifi: 1.05, thriller: 1, horror: 0.85, musical: 0.95, documentary: 0.45 },
 
   ancillary: {
     /**
@@ -293,12 +304,18 @@ export const BAL = {
   },
 
   franchise: {
+    /** What complete fatigue costs, in log-odds. */
+    tired: 1.25,
+    /** What a chapter everyone has been waiting for is worth: in how much people want it, and in how many people who seldom go come out for it. */
+    event: { pull: 0.5, crowd: 0.4 },
     /** Fatigue added by a chapter that follows too soon, and by each point the audience score fell or missed. */
     rush: 15,
     restYears: 1.6,
     decline: 11,
     poor: 12,
-    fatigueDecay: 0.985,
+    /** Fatigue added by a chapter for each one of its kind that came before it lately, past the second. */
+    again: 13,
+    fatigueDecay: 0.99,
     popularityDecay: 0.9988,
     awarenessDecay: 0.9994,
     hypeDecay: 0.97,

@@ -70,7 +70,7 @@ function Brief({ start, onDraft }: { start: { genre: Genre; theme: string } | nu
         {first && (
           <Section title="A small first film">
             <p className="dim" style={{ marginBottom: 12 }}>Films a new studio can afford, ready to change and add to the slate. None of them is a safe bet.</p>
-            <div className="starters">
+            <div className="starters" data-tour="starters">
               {FIRST_FILMS.map((x) => (
                 <button key={x.id} type="button" className="pick" onClick={() => onDraft(draftConcept(s, { ...x.pick, source: 'generated' }), x.total)}>
                   <span className="strong">{x.label}</span>
@@ -96,7 +96,7 @@ function Brief({ start, onDraft }: { start: { genre: Genre; theme: string } | nu
         )}
         <p className="small dim">{scope === 'contained' ? 'Few people and few places. The cheapest kind of film to make well.' : scope === 'moderate' ? 'Several locations and a full cast. It needs real money and a proper release.' : 'Spectacle on every page. It needs a very large budget, and a wide release to match.'}</p>
         <div className="actions">
-          <Button kind="primary" icon="dice" tour="generate" onClick={() => draft(false)}>Generate a concept</Button>
+          <Button kind="primary" icon="dice" tour={first && !genre ? undefined : 'generate'} onClick={() => draft(false)}>Generate a concept</Button>
           <Button icon="edit" disabled={!genre} why="Pick a genre first" onClick={() => draft(true)}>Write my own</Button>
         </div>
         <p className="small dim">Both open the same editor. A generated concept comes with a title, a premise and characters you can change. {!genre && 'Pick a genre to write your own.'}</p>
@@ -132,7 +132,7 @@ function Editor({ c, budget, chapter, onChange, onReset }: { c: Concept; budget:
       {c.crossId != null && s.franchises[c.crossId] && <p className="dim" style={{ marginBottom: 16 }}>{s.franchises[c.franchiseId!]!.name} meets {s.franchises[c.crossId]!.name}. Keep a real part for somebody from each.</p>}
       <div className="two">
         <div className="stack s28">
-          <div className="stack">
+          <div className="stack" data-tour="title">
             <Text label="Title" value={c.title} maxLength={60} placeholder="Untitled" onChange={(title) => set({ title })} />
             <Text label="Premise" area value={synopsisText(c.synopsis, c.characters)} maxLength={600} placeholder="Who wants what, and what stands in the way?" onChange={(text) => set({ synopsis: linkNames(text, c.characters) })} hint="Names stay in step with the characters below." />
             <div className="actions">
@@ -153,7 +153,7 @@ function Editor({ c, budget, chapter, onChange, onReset }: { c: Concept; budget:
         </div>
         <div className="stack s28">
           <Section title="Budget">
-            <div className="panel pad stack">
+            <div className="panel pad stack" data-tour="budget">
               <MoneyInput label="Production budget" value={total} min={MIN_BUDGET} max={MAX_BUDGET} onChange={setTyped} hint={typed !== null && typed !== usual ? 'What it costs to make. Marketing is separate.' : 'What a film like this usually costs to make. Marketing is separate.'} />
               <Notes list={[budgetNote(c, total)]} />
               <p className="small dim">The release is paid for later, by a distributor or by you. If you mean to do it yourself, keep money back.</p>
@@ -165,7 +165,7 @@ function Editor({ c, budget, chapter, onChange, onReset }: { c: Concept; budget:
             </Fold>
           </Section>
           <Section title="Who does the hiring">
-            <div className="panel pad stack s8">
+            <div className="panel pad stack s8" data-tour="hiring">
               <Segmented label="Who does the hiring" value={hire} onChange={setHire} options={[{ id: 'me', label: 'I do' }, { id: 'team', label: 'My team' }]} />
               <p className="small dim">{hire === 'team' ? 'Your team finds the writer, director and cast inside this budget, at the same prices you would get. The story, the greenlight and the release stay with you, and you can take over at any point.' : 'You meet each person and make the offers. You can hand over any part of it later.'}</p>
               {hire === 'team' && <><h3>What should they look for?</h3><Priority value={strategy} onChange={setStrategy} /></>}

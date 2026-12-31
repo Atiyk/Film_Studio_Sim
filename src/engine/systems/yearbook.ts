@@ -21,6 +21,7 @@ export function writeYearbook(s: GameState): void {
   const judged = seen.filter((f) => f.expected > 1e6);
   const overs = (f: Film) => sum(f.release!.weeks[0]!.gross) / f.expected;
   const surprise = judged.sort((a, b) => overs(b) - overs(a))[0];
+  const miss = judged.filter((f) => filmCost(f) > 60e6).sort((a, b) => overs(a) - overs(b) || a.id - b.id)[0];
   const actors = livingTalent(s, 'actor').filter((t) => t.prev[4] > 0 || t.debut > s.week - 52);
   const rise = (t: (typeof actors)[number]) => t.fame - t.prev[4];
   const breakout = actors.sort((a, b) => rise(b) - rise(a))[0];
@@ -43,6 +44,9 @@ export function writeYearbook(s: GameState): void {
     tickets: Math.round(y.tickets),
     films: y.films,
     top: top(films, gross, 10),
+    took: top(films, gross, 10).map((id) => Math.round(gross(s.films[id]!))),
+    over: [100e6, 250e6, 500e6, 1e9].map((x) => films.filter((f) => gross(f) >= x).length),
+    miss: miss && overs(miss) < 0.6 ? miss.id : null,
     critics: top(seen, (f) => f.reception!.critics + f.reception!.fans, 5),
     audience: top(seen, (f) => f.reception!.audience + f.reception!.fans / 10, 5),
     surprise: surprise && overs(surprise) > 1.4 ? surprise.id : null,

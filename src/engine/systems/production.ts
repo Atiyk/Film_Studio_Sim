@@ -1,10 +1,11 @@
 import { delayReasons, line } from '../config/lines';
 import { BAL } from '../config/balance';
 import { GENRE_DEFS } from '../config/genres';
-import { ARCHETYPES, IMPORTANCE, TONE_DEFS } from '../config/story';
+import { ARCHETYPES, IMPORTANCE, type Tone, TONE_DEFS } from '../config/story';
+import { REVISIONS } from '../config/revisions';
 import { bumpRel, news, newId, relOf, relValue, rngFor, spend, sum } from '../core';
 import { clamp, type Rng } from '../rng';
-import type { Decision, DecisionKind, DecisionOption, Film, GameState, Talent } from '../types';
+import type { Decision, DecisionKind, DecisionOption, Film, Focus, GameState, Talent } from '../types';
 import { addBooking, castChemistry, chemistry, compatibility, earliestFree, isFree, release, removeBooking, roleFit, shootPeople, shootWindow, talentCommitments } from './casting';
 import { usePact } from './agreements';
 import { absorb, approveMore, exposure } from './budget';
@@ -46,18 +47,51 @@ export function startWriting(s: GameState, f: Film, writer: Talent, fee: number)
   f.revision = false;
   spend(s, f, 'development', fee);
 }
-export const revisionCost = (f: Film) => Math.max(15_000, Math.round((f.script.writerFee * 0.3) / 1000) * 1000);
-export function startRevision(s: GameState, f: Film): number {
+export const revisionCost = (f: Film, focus: Focus = 'polish') => Math.max(15_000, Math.round((f.script.writerFee * 0.3 * REVISIONS[focus].cost) / 1000) * 1000);
+export function startRevision(s: GameState, f: Film, focus: Focus = 'polish', tone: Tone | null = null): number {
   const rng = rngFor(s, 'production');
   const writer = s.talent[f.script.writerId!]!;
-  const weeks = rng.int(...BAL.script.revisionWeeks);
+  const weeks = rng.int(...BAL.script.revisionWeeks) + REVISIONS[focus].weeks;
   const at = earliestFree(writer, s.week, weeks, f.id);
   if (at <= s.week) addBooking(writer, f.id, s.week, s.week + weeks);
   f.weeksLeft = Math.max(0, at - s.week) + weeks;
   f.revision = true;
+  f.focus = { id: focus, tone };
   f.stage = 'writing';
-  spend(s, f, 'development', revisionCost(f));
+  spend(s, f, 'development', revisionCost(f, focus));
   return f.weeksLeft;
+}
+/** What a draft changes on the page besides how good it is. Returns what that did to the script, and says it in plain words. */
+function reshape(s: GameState, f: Film, id: Focus, ability: number): { quality: number; text: string } {
+  const skill = (ability - 60) / 20;
+  if (id === 'tighten') {
+    const crowd = crowding(f);
+    const spare = f.characters.filter((c) => c.importance === 'minor' && c.actorId === null && c.originId === null);
+    const cut = f.characters.length > 3 ? spare[spare.length - 1] : undefined;
+    if (cut) {
+      f.characters = f.characters.filter((c) => c !== cut);
+      f.relations = f.relations.filter((r) => r.a !== cut.id && r.b !== cut.id);
+    }
+    const was = f.runtime;
+    f.runtime = Math.max(80, f.runtime - 10);
+    return { quality: Math.min(4, crowd * 2.6 + (was > 120 ? 1.2 : 0)), text: `${was - f.runtime} minutes shorter${cut ? `, and ${cut.name} is gone` : ''}.` };
+  }
+  if (id === 'tone' && f.focus?.tone) {
+    f.tone = f.focus.tone;
+    return { quality: -2.4 + skill * 1.2, text: `Now told as something ${TONE_DEFS[f.tone].label.toLowerCase()}.` };
+  }
+  if (id === 'smaller' || id === 'bigger') {
+    const order = ['contained', 'moderate', 'epic'] as const;
+    const at = clamp(order.indexOf(f.scope) + (id === 'bigger' ? 1 : -1), 0, 2);
+    f.scope = order[at]!;
+    recalcPlan(s, f);
+    return { quality: id === 'bigger' ? -2.6 + skill : -0.8 + skill * 0.6, text: `The story is ${f.scope} in scale now. The budget has not been changed to match.` };
+  }
+  if (id === 'broaden' || id === 'sharpen') {
+    f.aim = id === 'broaden' ? 'broad' : 'core';
+    return { quality: 0, text: id === 'broaden' ? 'Written for more kinds of moviegoers.' : 'Written for the people who love films like this.' };
+  }
+  return { quality: 0, text: 'Every scene looked at again.' };
 }
 function finishDraft(s: GameState, f: Film): void {
   const rng = rngFor(s, 'production');
@@ -72,9 +106,14 @@ function finishDraft(s: GameState, f: Film): void {
     f.script.originality = clamp(f.script.drafts > 0 ? (f.script.originality + novelty) / 2 : novelty, 5, 98);
   } else {
     // Each extra draft finds less to fix, and can sand off what worked.
-    const gain = (BAL.script.revisionGain * (0.45 + ability / 110) * (1 - f.script.quality / 112)) / Math.sqrt(f.script.drafts) + rng.normal(0, BAL.script.revisionNoise);
-    f.script.quality = clamp(f.script.quality + gain, 8, 97);
-    f.script.originality = clamp(f.script.originality - rng.range(0, 2.5), 5, 98);
+    const id = f.focus?.id ?? 'polish';
+    const F = REVISIONS[id];
+    const gain = (BAL.script.revisionGain * (0.45 + ability / 110) * (1 - f.script.quality / 112)) / Math.sqrt(f.script.drafts) * F.gain + rng.normal(0, BAL.script.revisionNoise);
+    const { quality, text } = reshape(s, f, id, ability);
+    f.script.quality = clamp(f.script.quality + gain + quality, 8, 97);
+    f.script.originality = clamp(f.script.originality + F.fresh + rng.range(-1.25, 1.25), 5, 98);
+    f.script.log.push({ week: s.week, focus: id, text });
+    f.focus = null;
   }
   f.script.quality = Math.round(f.script.quality * 10) / 10;
   f.script.originality = Math.round(f.script.originality);

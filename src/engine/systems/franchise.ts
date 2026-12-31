@@ -28,6 +28,7 @@ export function foundFranchise(s: GameState, f: Film): Franchise {
     theme2: f.theme2,
     popularity: Math.round(pop),
     awareness: Math.round(reachOf(gross)),
+    run: 0,
     hype: 0,
     regional: f.gross.map((g, r) => (gross > 0 ? Math.round(clamp(100 + (g / gross / [0.42, 0.2, 0.2, 0.06, 0.08, 0.04][r]! - 1) * 25, 60, 150)) : 100)) as Franchise['regional'],
     loyalty: Math.round(clamp(30 + ((f.reception?.audience ?? 6) - 6) * 14, 5, 80)),
@@ -112,6 +113,7 @@ function settleChapter(s: GameState, f: Film, fr: Franchise, part: number): void
     if (c.importance !== 'lead' || !o || !best || best.actorId === c.actorId || c.actorId === null) return 0;
     return bond(best) * clamp((76 - (c.perf ?? 50)) / 16, 0, 1) * (s.talent[best.actorId]?.retired !== null ? 0.35 : 1) * (f.mode === 'generation' ? 0.5 : 1);
   }));
+  const long = f.mode === 'reboot' ? 0 : Math.max(0, fr.films.filter((id) => { const x = s.films[id]; return !!x?.release && x.generation === f.generation && f.release!.week - x.release.week < 520; }).length - 2);
   fr.films.push(f.id);
   if (part === 1 && f.generation > fr.generation) fr.generation = f.generation;
   absorbCast(s, fr, f);
@@ -122,7 +124,10 @@ function settleChapter(s: GameState, f: Film, fr: Franchise, part: number): void
   fr.popularity = Math.round(clamp(fr.popularity + ((pull < 0 && aud >= 7 ? pull * 0.1 : pull * 0.45) + (aud - 6.6) * 2.5) * part, 4, 98));
   fr.awareness = Math.round(clamp(Math.max(fr.awareness, fr.awareness * 0.75 + reachOf(gross) * 0.4 * part), 4, 99));
   fr.loyalty = Math.round(clamp(fr.loyalty + (aud - 6.3) * 10 * (aud > 6.3 ? 1 - fr.loyalty / 160 : 1) * part + (f.mode === 'finale' && aud > 6.8 ? 4 : 0) - recast * 4, 0, 100));
-  fr.fatigue = Math.round(clamp(fr.fatigue + fatigueFrom(gap, aud, before, f.mode, recast, fr.fatigue, fresh) * part, 0, 100) * 10) / 10;
+  fr.fatigue = Math.round(clamp(fr.fatigue + fatigueFrom(gap, aud, before, f.mode, recast, fr.fatigue, fresh, f.mode === 'spinoff' ? long * 0.5 : long) * part, 0, 100) * 10) / 10;
+  // Trust compounds. Each loved chapter many people saw adds to it, less each time, and a poor one spends most of what was built.
+  const seen = clamp(Math.log10(Math.max(1, gross / 40e6)) / 1.2, 0, 1);
+  fr.run = Math.round(clamp(aud >= 6.9 ? fr.run + (1 - fr.run) * clamp((aud - 6.5) * 0.3, 0, 0.5) * seen * part : fr.run * (1 - clamp((7 - aud) * 0.45, 0.05, 0.85) * part), 0, 1) * 1000) / 1000;
   fr.hype = Math.round(fr.hype * 0.3);
   for (let r = 0; r < 6; r++) {
     const share = gross > 0 ? f.gross[r]! / gross / [0.42, 0.2, 0.2, 0.06, 0.08, 0.04][r]! : 1;
@@ -136,9 +141,10 @@ function settleChapter(s: GameState, f: Film, fr: Franchise, part: number): void
 /**
  * What one more chapter does to an audience's patience. Making films is not what tires people. Making them too
  * close together, worse than the last one, or with strangers in familiar parts is. A loved chapter after a rest wins some back.
- * `fresh`: how different a film it was from the last one.
+ * `fresh`: how different a film it was from the last one. `long`: chapters with the same people at the center that came out in the ten years before,
+ * past the second. The same evening for the fifth time tires even those who liked the fourth.
  */
-export function fatigueFrom(gap: number, aud: number, before: number, mode: FranchiseMode | null, recast: number, worn = 0, fresh = 0): number {
+export function fatigueFrom(gap: number, aud: number, before: number, mode: FranchiseMode | null, recast: number, worn = 0, fresh = 0, long = 0): number {
   const F = BAL.franchise;
   const rush = F.rush * clamp((F.restYears - gap) / F.restYears, 0, 1) * (1 - fresh * F.fresh);
   const decline = Math.max(0, before - aud - 0.3) * F.decline;
@@ -146,7 +152,8 @@ export function fatigueFrom(gap: number, aud: number, before: number, mode: Fran
   const joy = aud >= 7 && gap >= 1 ? 4 + (aud - 7) * 5 : 0;
   // A series people had given up on, done right again, is forgiven faster than it was condemned.
   const mended = aud >= 7 && aud > before + 0.8 ? Math.min(worn * 0.35, (aud - before) * 8) : 0;
-  return rush + decline + poor + recast * 5 - joy - mended;
+  const again = F.again * Math.min(long, 6) * (1 - fresh * 0.7);
+  return rush + decline + poor + recast * 5 + again - joy - mended;
 }
 /** Anticipation a coming chapter supports today, 0-100: how known and trusted the series is, who is back, and how near it is. */
 export function hypeTarget(s: GameState, fr: Franchise): number {

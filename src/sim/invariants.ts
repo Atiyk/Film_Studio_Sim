@@ -84,7 +84,7 @@ export function checkInvariants(s: GameState): string[] {
     }
   }
   say(new Set(s.yearbooks.map((y) => y.year)).size === s.yearbooks.length && new Set(s.views.map((x) => x.year)).size === s.views.length, 'a year was written up twice');
-  for (const id of s.active) say(!['library', 'abandoned', 'shelved'].includes(s.films[id]?.stage ?? 'abandoned'), `film ${id} is active but finished`);
+  for (const id of s.active) say(!['library', 'abandoned', 'shelved', 'held'].includes(s.films[id]?.stage ?? 'abandoned'), `film ${id} is active but finished`);
   return bad;
 }
 function scan(x: unknown, path: string, bad: string[]): void {

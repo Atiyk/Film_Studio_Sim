@@ -306,7 +306,7 @@ describe('market research', () => {
     const s = world('look', 1);
     const was = JSON.stringify(s);
     for (const g of ['horror', 'action', null] as const) for (const t of ['supernatural', 'space', null]) readMarket(s, g, t);
-    for (const scope of ['genre', 'theme', 'pair'] as const) for (const place of [null, 0, 3]) marketList(s, scope, place);
+    for (const scope of ['genre', 'theme'] as const) for (const place of [null, 0, 3]) marketList(s, scope, place);
     expect(JSON.stringify(s)).toBe(was);
   });
 });

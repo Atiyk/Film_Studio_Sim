@@ -55,3 +55,14 @@ export function regulars(s: GameState, studioId: number, least = 3): { t: Talent
   for (const f of Object.values(s.films)) if (f.studioId === studioId && isOut(f) && !f.archival) for (const id of new Set(people(f))) if (s.talent[id]) by.set(id, [...(by.get(id) ?? []), f]);
   return [...by].filter(([, films]) => films.length >= least).map(([id, films]) => ({ t: s.talent[id]!, films: films.sort((a, b) => outWeek(b) - outWeek(a)), gross: sum(films.map((f) => sum(f.gross))), won: films.reduce((n, f) => n + f.awards.filter((a) => a.won && (a.talentId === id || a.talentId === null)).length, 0) })).sort((a, b) => b.films.length - a.films.length || b.gross - a.gross);
 }
+
+export interface Found { t: Talent; film: Film; part: string }
+/** People whose very first film was one of the studio's, and who have since become a name. Told from credits alone. */
+export function discoveries(s: GameState, studioId: number, least = 40): Found[] {
+  return Object.values(s.talent)
+    .flatMap((t) => {
+      const film = t.fame >= least && t.films.length ? s.films[t.films[0]!] : undefined;
+      return film && film.studioId === studioId && isOut(film) && !film.archival ? [{ t, film, part: creditOf(film, t.id) }] : [];
+    })
+    .sort((a, b) => b.t.fame - a.t.fame || a.t.id - b.t.id);
+}

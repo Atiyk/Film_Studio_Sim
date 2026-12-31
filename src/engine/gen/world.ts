@@ -6,14 +6,15 @@ import { bumpRel, chainId, newId, rngFor, vec } from '../core';
 import { clamp, hashString, makeStreams, type Rng } from '../rng';
 import type { Difficulty, GameState, Studio } from '../types';
 import { newDepartments } from '../systems/departments';
+import { newServices } from '../systems/digital';
 import { newMarket } from '../systems/market';
 import { makeProperty } from '../systems/properties';
 import { makeTalent } from '../systems/talent';
 import { studioName } from './names';
 
-export const SCHEMA = 8;
+export const SCHEMA = 9;
 /** Raise this whenever the shared starting world changes, then run `npm run world`. */
-export const WORLD_VERSION = 5;
+export const WORLD_VERSION = 6;
 
 export interface NewGameOptions {
   seed: string;
@@ -68,6 +69,7 @@ export function emptyState(o: Pick<NewGameOptions, 'seed' | 'difficulty'>): Game
     research: null,
     dateNotices: {},
     digitalOffers: [],
+    services: newServices(),
     openings: [],
     feats: [],
     found: {},
@@ -149,6 +151,7 @@ export function makeStudio(s: GameState, rng: Rng, seed: StudioSeed, newcomer = 
       stance: 'steady',
       base: { slate: seed.slate, budgetMu: Math.log(seed.budget), range: [...seed.range] },
       rescues: 0,
+      season: { year: -1, begun: 0, spent: 0, films: 0, money: 0 },
     },
     distressWeeks: 0,
     recent: [],
