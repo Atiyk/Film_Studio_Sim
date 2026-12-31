@@ -56,4 +56,71 @@ Growing a studio should feel earned and worth it. Small and middle films should 
 | A test on films made for home | Rivals never made one | The plan judged the wrong price. A film or two a year is now meant for a service |
 | The first shape of a new game | A game built from the old world file stopped at the first proposal | The world file carries the new fields, with every person and company unchanged |
 | Reading old saves | Rival films without a buyer had audience scores | The upgrade files them as finished and never released |
+| Counting where the largest hits came from | Films under $5M passed $250M far too often once rivals crowded them less | A small film fills fewer theatres at once, and word abroad starts later |
+| The tutorial robot | It asked whether to keep the draft before the script was open | The question waits for the page it is about |
+| The same film opened every way, 20 times | A slow release had become the best choice for nearly everything | Circuits offer about half as many screens at once |
+
+## Results
+
+Two questions, answered apart. The tables are in [BALANCE.md](BALANCE.md).
+
+**Is the industry believable?** Mostly. Small and middle films lose money about four times in ten instead of six, near where 0.7 had them. Films over $100M still lose one time in four and as deeply. About five films a year pass $1B and one in three years passes $2B. Thirty-two worlds never used for tuning agree with the tuned ones to within about a point. Over 30 years no company closes, craft levels off, and series lose money 6% of the time in the first years and 16% in the last.
+
+**Is a studio worth running?** Better than it was, and perhaps too kind. Seven of eight fixed plans end six years ahead of 0.8, prestige dramas end level, and none closes. A studio that lasts 25 years can hold several times the richest rival's cash. Players that learn are spread wide: 26 of 36 grew, 10 did not. Larger studios keep growing, and at that size the biggest films fail more than any other.
+
+Everything here was played by programs. No person outside development has tried it, and a program does not get bored, confused or attached to a film.
+
+## Against the brief
+
+| Part | Result |
+| --- | --- |
+| 1 Small and middle films | Met. $5M to $15M loses 43% once settled, from 60%, and $15M to $40M 39%, from 51%. Worst cases are as deep |
+| 2 Rarer giants, possible $2B | Met for $2B, 0.3 a year. Fewer films pass $100M and $250M. Films past $500M fell only from 19.8 to 18.5 a year |
+| 3 Series risk | Partly met. Rivals' series lose about 7% in eight years and 16% after 25. A player can lose badly on one |
+| 4 Platform releases | Met. 2.7 a year from 1.6, a decision the player pays for, and best only for films people talk about |
+| 5 Rival cash | Met for most. The median rival holds $179M after 30 years. The richest still holds $6.2B, from $9.0B after 25 |
+| 6 Digital | Met. Unwanted films fell from 20 to 13 a year, and one or two a year are made for home |
+| 7 Commercial record | Met. Terms follow what was earned |
+| 8 What everybody knows | Met |
+| 9 Left alone | Nothing changed, as asked |
+| 10 Trade press | Met. Every story is tested against the record |
+| 11 Tutorial | Met. Four stops from nine. Time the player skips can pass the optional test screening, as before |
+| 12 Screens and audiences | Met |
+| 13 Rivals that rise and fall | Met over 30 years. The order changes, nobody is lost |
+| 14 Unknown talent | Met |
+| 15 Slates and proposals | Met. Up to 25 films |
+| 16 Very large films | Met. They need a reason and still fail |
+| 17 Rankings, the year, anticipated films | Met |
+| 18 Learners and larger starts | Met, reported apart |
+| 19 Checks | Met, except that Safari, Firefox and physical phones were not available |
+
+## Known limits
+
+- Studios grow well above 0.8 and 0.7. Whether that is fun or too easy needs real players.
+- Too many films still pass $500M each year against recent real years.
+- Rivals' series are safer than the player's, because rivals rest them in time.
+- The largest rival's cash still grows, more slowly.
+- Safari and Firefox were not available, nor physical phones or screen readers.
+
+## Exact commands
+
+```
+npm run typecheck && npm run lint && npm test && npm run build && npm run e2e -- --trace off
+npm run sim -- --years 8 --runs 32 --from 3000 --csv films.csv      # and --from 5000
+npm run sim -- --years 30 --runs 4 --from 2200 --csv long.csv
+npm run sim -- --bots --years 6 --runs 12 --from 2100
+npm run sim -- --bots --learners --years 8 --runs 12 --from 4100
+npm run sim -- --bots --stress --years 6 --runs 6 --from 2500
+npm run sim -- --bots --years 5 --runs 4 --from 2400 --difficulty easy   # and hard
+npm run sim -- --bots --stage emerging --plans "Learner, careful/Learner, ambitious/Diversified indie" --years 5 --runs 4 --from 4200
+npm run sim -- --bots --stage established --plans "Learner, careful/Learner, ambitious/Bigger mainstream" --years 5 --runs 4 --from 4200
+npm run sim -- --bots --stage major --plans "Learner, careful/Learner, ambitious/Franchise builder" --years 5 --runs 4 --from 4200
+npm run sim -- --bots --plans "Learner, careful/Learner, ambitious" --years 15 --runs 4 --from 4100
+npm run sim -- --bots --plans "Learner, careful/Learner, ambitious" --years 25 --runs 4 --from 4300
+npx tsx scripts/research.ts
+npx tsx scripts/effects.ts pairs 6      # and ratings 6, years 10
+npx tsx scripts/series.ts; npx tsx scripts/routes.ts; npx tsx scripts/spend.ts 4
+```
+
+The "before" side is commit `74f6d0c` with the same lines.
 
