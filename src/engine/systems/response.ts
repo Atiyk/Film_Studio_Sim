@@ -100,6 +100,8 @@ export function stepResponse(s: GameState, running: Film[]): void {
     const liked = top > 0 ? R.spark : 0;
     const sour = Math.max(0, -satisfaction(f) - R.sourAt) * 1.8;
     const loudest = Math.max(...rel.swell);
+    // Being loved by a few is not news anywhere else. It takes a country where most people have heard of the film.
+    const talked = clamp((f.awareness[rel.swell.indexOf(loudest)]! - R.abroad.known) / 0.4, 0, 1);
     for (let r = 0; r < REGIONS.length; r++) {
       const was = rel.swell[r]!;
       const age = s.week - opensAt(rel, r);
@@ -110,7 +112,7 @@ export function stepResponse(s: GameState, running: Film[]): void {
       }
       // A film the whole of one country is talking about is news in the next one, more so for the kind of story that travels. A success at home alone stays at home.
       if (loudest > R.abroad.from && loudest > was + 0.1) {
-        const news = R.abroad.rate * clamp((loudest - R.abroad.from) / 1.2, 0, 1) * travels(s, f, r) * Math.max(0, 0.92 - f.awareness[r]!);
+        const news = R.abroad.rate * talked * clamp((loudest - R.abroad.from) / 1.2, 0, 1) * travels(s, f, r) * Math.max(0, 0.92 - f.awareness[r]!);
         f.awareness[r] = f.awareness[r]! + news;
         reached(s, f, r, news);
       }

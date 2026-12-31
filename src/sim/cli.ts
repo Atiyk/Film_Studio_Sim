@@ -201,7 +201,7 @@ function package_(s: GameState, f: Film): number {
 type Run = IndustryReport & { seed: string; craft: number[] };
 type Row = Record<'seed' | 'plan' | 'end' | 'cash $M' | 'best $M', string> & Record<string, string | number | Milestones | FilmLine[]>;
 function table(rows: Row[]): void {
-  if (process.argv.includes('--rows')) console.table(rows.map(({ firsts: _, list: __, ...x }) => x));
+  if (process.argv.includes('--rows')) console.table(rows.map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'firsts' && k !== 'list'))));
   const at = (a: number[], q: number) => a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * q))]!.toFixed(1);
   const names = [...new Set(rows.map((r) => r.plan))];
   const num = (l: Row[], k: string) => l.map((r) => Number.parseFloat(String(r[k])));

@@ -82,6 +82,15 @@ export function compare(a: (s: GameState) => Lab, b: (s: GameState) => Lab, seed
     return { a: play(x, lab(x, a(x))), b: play(y, lab(y, b(y))) };
   });
 }
+/** What the same film grosses each time it is made, smallest first: `draws` films in each world that differ only in their luck. One hit can outweigh everything else in a sum, so use the middle of this for what usually happens. */
+export function grosses(make: (s: GameState) => Lab, draws: number, seeds = ['lab1', 'lab2', 'lab3', 'lab4']): number[] {
+  return seeds.flatMap((seed) => Array.from({ length: draws }, (_, i) => {
+    const s = world(seed);
+    s.nextId += i * 37;
+    return gross(play(s, lab(s, make(s))));
+  })).sort((a, b) => a - b);
+}
+export const middle = (sorted: number[]) => sorted[Math.floor(sorted.length / 2)]!;
 export const total = (list: { a: Film; b: Film }[], side: 'a' | 'b', get: (f: Film) => number = gross) => sum(list.map((x) => get(x[side])));
 /** Plays very cheap films people love, opened in the cities where they can be sold, until one has made a profit. Any single small film can still miss, and the tests that use this are not about that. */
 export function success(s: GameState, title = 'The Loud One'): Film {

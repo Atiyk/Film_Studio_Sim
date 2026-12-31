@@ -262,7 +262,7 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng, theatre
     const plan = planRelease(s, f, ALL, Math.min(limit, Math.max(3e5, Math.min(170e6, st.cash * 0.45 + creditLimit(s, st) * 0.3))), Math.exp(rng.normal(0, 0.22 * (1.3 - skill))) * lean * style.push);
     if (st.ai && f.homeFirst && !theatres) {
       const flat = digitalValue(s, f);
-      if (flat > productionCost(f) * 0.9 && plan.receipts - plan.marketing < flat * 1.35) return skipTheatres(s, f, 'meant');
+      if (flat > productionCost(f) * 0.6 && plan.receipts - plan.marketing < flat * 1.35) return skipTheatres(s, f, 'meant');
     }
     if (!theatres && (plan.receipts < (f.scope === 'contained' ? 0.2e6 : 0.5e6) || plan.receipts < plan.marketing * 1.05)) return skipTheatres(s, f, plan.receipts < 0.2e6 ? 'unwanted' : 'paid');
     spendPlan = Math.min(limit, plan.marketing * (st.isPlayer ? style.spend : 1));
@@ -285,7 +285,7 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng, theatre
     }
     const flat = digitalValue(s, f);
     // Made for home, and a service wants it at a price that pays for it. Theatres get it only when somebody there wants it more.
-    if (st.ai && f.homeFirst && !theatres && flat > productionCost(f) * 0.9 && v < flat * 1.35) return skipTheatres(s, f, 'meant', bids);
+    if (st.ai && f.homeFirst && !theatres && flat > productionCost(f) * 0.6 && v < flat * 1.35) return skipTheatres(s, f, 'meant', bids);
     // Theatres are the only place a small film can become a big one. Makers who know they have something hold out for them.
     // A film critics love is worth more to its makers on a screen than in a catalogue, and serious producers accept less money for that.
     const faith = 0.9 - clamp((f.craft!.crowd - 62) / 12, 0, 1) * 0.45 - (['drama', 'documentary'].includes(f.genre) ? clamp((f.reception!.critics - 66) / 20, 0, 1) * 0.3 * (st.ai?.taste ?? 0.5) : 0);

@@ -46,8 +46,11 @@ const inTheatres = (s: GameState, k: Sketch, thin: number) => {
   const P = BAL.slate;
   return P.back * (appetite(s, k) / P.usual) ** P.keen * SCOPE_DEFS[k.scope].event ** 0.3 * (k.total / 20e6) ** (P.size - 1) * thin ** 0.5;
 };
-/** Whether a small film is a better idea for people at home than for theatres: few would go out for it now, and a service should cover what it costs. */
-export const forHome = (s: GameState, k: Sketch): boolean => k.scope === 'contained' && atHome(s, k) > 0.95 && atHome(s, k) > inTheatres(s, k, 1) * 1.1;
+/**
+ * Whether a small film is developed for people at home: fewer than usual would go out for this kind of story now, and a service that likes the result could pay for most
+ * of it. It is a plan and not a sale. The finished film still has to be wanted by somebody, at home or in theatres.
+ */
+export const forHome = (s: GameState, k: Sketch): boolean => k.scope === 'contained' && atHome(s, k) > 0.4 && appetite(s, k) < BAL.slate.usual * 1.1;
 /** How much room digital services have left this year against the calendar, 0 to 1. The trade can see this. */
 const openings = (s: GameState) => clamp(1 - DIGITAL_BUYERS.reduce((a, _, i) => a + used(s, i), 0) / DIGITAL_BUYERS.length + weekOfYear(s.week) / 60, 0, 1);
 /** How a company sees it: the figure itself, read with error, less a charge for how much of its money would ride on one film. */

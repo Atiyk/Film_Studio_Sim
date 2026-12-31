@@ -20,7 +20,7 @@ import type { Film, GameState } from '../src/engine/types';
 import { decode, encode } from '../src/persistence/codec';
 import { checkInvariants } from '../src/sim/invariants';
 import { lessons } from '../src/ui/tour';
-import { actors, copy, gross, lab, must, play, run, success, total, compare, world } from './helpers';
+import { actors, copy, gross, grosses, lab, middle, must, play, run, success, world } from './helpers';
 
 const clean = (s: GameState) => expect(checkInvariants(s)).toEqual([]);
 const scored = (audience: number, genre: Film['genre'] = 'comedy') => ({ genre, reception: { audience } }) as Film;
@@ -40,11 +40,9 @@ describe('how much a score is worth', () => {
   });
   it('separates a good film from a poor one by a lot, and a great one from a good one by less', () => {
     const at = (crowd: number) => (s: GameState) => ({ marketing: 12e6, week: s.week + 12, quality: crowd, crowd, critics: 65 });
-    const seeds = ['lab1', 'lab2', 'lab3'];
-    const low = compare(at(50), at(72), seeds);
-    const high = compare(at(72), at(82), seeds);
-    const first = total(low, 'b') / total(low, 'a');
-    const second = total(high, 'b') / total(high, 'a');
+    const [poor, good, great] = [50, 72, 82].map((crowd) => middle(grosses(at(crowd), 5, ['lab1', 'lab2', 'lab3']))) as [number, number, number];
+    const first = good / poor;
+    const second = great / good;
     expect(first).toBeGreaterThan(1.3);
     expect(second).toBeGreaterThan(1);
     expect(first).toBeGreaterThan(second);

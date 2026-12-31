@@ -1,5 +1,5 @@
 import { BAL } from '../config/balance';
-import { GENRE_DEFS, GENRES } from '../config/genres';
+import { GENRES } from '../config/genres';
 import { news, newId, relOf, rngFor } from '../core';
 import { clamp, type Rng } from '../rng';
 import type { Film, Franchise, GameState, PactTerms, Property, Proposal, Studio, Talent } from '../types';
@@ -128,7 +128,3 @@ export function answerCounter(s: GameState, p: Proposal, base: number): 'agreed'
 }
 /** What they do, in a few words. */
 export const trade = (t: Talent): string => (t.kind === 'actor' ? 'Actor' : t.kind === 'director' ? 'Director' : 'Writer');
-export const storyLine = (s: GameState, p: Proposal): string | null => {
-  const x = p.propertyId !== null ? s.properties[p.propertyId] : undefined;
-  return x ? `${x.title}, ${GENRE_DEFS[x.genre].label.toLowerCase()}` : null;
-};
