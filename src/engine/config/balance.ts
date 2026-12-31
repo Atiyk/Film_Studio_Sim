@@ -199,7 +199,7 @@ export const BAL = {
      * hope for. `step`: how far circuits multiply a full run at once, with `extra` screens (North American) on top, and `most` the largest share of a region's screens they go to.
      * `perScreen`: dollars of campaign for each new screen at home. `times` and `apart`: how often the question comes up. `ask`: what a studio may try to get instead of what is offered.
      */
-    build: { hold: 0.6, wait: 2, ready: 0.62, step: 4.5, extra: 500, most: { contained: 0.036, moderate: 0.055, epic: 0.09 }, perScreen: 5500, times: 3, apart: 3, ask: 1.35 },
+    build: { hold: 0.6, wait: 2, ready: 0.62, step: 2.5, extra: 120, most: { contained: 0.036, moderate: 0.055, epic: 0.09 }, perScreen: 5500, times: 3, apart: 3, ask: 1.35 },
     /** What an only chance to see it adds to how much people want to go, in log-odds, for a film that is wholly an occasion. */ eventPull: 0.8, /** How much more of its audience a film sold as a few nights only draws in its first week, on top of how much of an occasion it is. */ eventRush: 1.2 },
   /**
    * What a company wants back before it commits another marketing dollar. Forecasts miss, its fee is a share of receipts, and money it cannot recover is its

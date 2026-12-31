@@ -34,7 +34,7 @@ import { checkInvariants } from '../src/sim/invariants';
 import { cohorts, linesOf, milestonesOf } from '../src/sim/milestones';
 import { shortlist, unsung } from '../src/ui/talentTools';
 import { interruptions, lessons } from '../src/ui/tour';
-import { copy, gross, lab, must, play, run, world } from './helpers';
+import { byFame, copy, gross, lab, luck, middle, must, play, run, world } from './helpers';
 
 const SEEDS = ['lab1', 'lab2', 'lab3'];
 const mean = (a: number[]) => sum(a) / a.length;
@@ -182,6 +182,16 @@ describe('a series and the day it opens', () => {
 });
 
 describe('a slow release', () => {
+  it('is for films people talk about, and not the best way to open everything', () => {
+    // The same film with the same luck, opened slowly and opened the usual way for its kind.
+    const [two, four] = [['lab1', 'lab2'], ['lab1', 'lab2', 'lab3', 'lab4']];
+    const half = (l: number[]) => middle([...l].sort((x, y) => x - y));
+    const many = (type: 'platform' | 'limited' | 'wide', x: Omit<Parameters<typeof lab>[1], 'week'>, worlds: string[], stars = false) => luck((s) => ({ ...x, type, week: s.week + 10, ...(stars ? { stars: byFame(s, -1).slice(5, 11) } : {}) }), 4, worlds);
+    const drama = { prefs: { genre: 'drama', theme: 'family', scope: 'moderate' }, quality: 82, crowd: 76, critics: 93 } as const;
+    expect(half(many('platform', { ...drama, marketing: 2.3e6 }, two))).toBeGreaterThan(half(many('limited', { ...drama, marketing: 4.5e6 }, two)));
+    const spectacle = { prefs: { genre: 'action', theme: 'revenge', scope: 'epic' }, quality: 72, crowd: 82, critics: 62 } as const;
+    expect(half(many('wide', { ...spectacle, marketing: 90e6 }, four, true))).toBeGreaterThan(half(many('platform', { ...spectacle, marketing: 15e6 }, four, true)));
+  }, 420_000);
   const slow = (seed: string, good: boolean) => {
     const s = world(seed);
     s.settings.tour.state = 'off';
