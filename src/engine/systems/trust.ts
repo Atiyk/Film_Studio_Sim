@@ -22,6 +22,11 @@ function profile(key: string): Parameters<typeof overlap>[0] {
 }
 /** How close a film has to be before people see a likeness, and where they stop telling the two apart. */
 const [FROM, TO] = [0.34, 0.92];
+/**
+ * How much of it a film can have for being like an earlier one without being one. At 0.8 a studio that only made small horror ended six years about twice as rich, because every new subject
+ * arrived nearly as trusted as the last. The genre and the theme already count for themselves in `knownPull()`.
+ */
+const NEAR = 0.45;
 export function trustIn(st: Studio, f: Film): number {
   const known = weekMemo.on && f.id !== undefined ? weekMemo.trust.get(f.id) : undefined;
   if (known !== undefined) return known;
@@ -29,9 +34,9 @@ export function trustIn(st: Studio, f: Film): number {
   let me: Parameters<typeof overlap>[0] | null = null;
   for (const key in st.identity.pair) {
     const strength = st.identity.pair[key]!;
-    if (strength * 0.8 <= best) continue;
+    if (strength * NEAR <= best) continue;
     me ??= { seg: segmentAppeal(f), genre: f.genre, genre2: f.genre2, theme: f.theme, theme2: f.theme2 };
-    best = Math.max(best, strength * 0.8 * clamp((overlap(profile(key), me) - FROM) / (TO - FROM), 0, 1));
+    best = Math.max(best, strength * NEAR * clamp((overlap(profile(key), me) - FROM) / (TO - FROM), 0, 1));
   }
   if (weekMemo.on && f.stage !== 'concept' && f.stage !== 'writing' && f.stage !== 'packaging') weekMemo.trust.set(f.id, best);
   return best;

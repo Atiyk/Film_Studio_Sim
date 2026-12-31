@@ -48,10 +48,10 @@ describe('what a studio is known for', () => {
     expect(one).toBeCloseTo(0.5, 5);
     // Four more reputations do not add up to a bigger one.
     expect(trustIn(known(s, { 'horror|supernatural': 0.5, 'horror|survival': 0.5, 'thriller|mystery': 0.5, 'comedy|family': 0.5, 'drama|family': 0.5 }), f)).toBeCloseTo(one, 5);
-    // The same kind told about something else is trusted a little less, and a film of another kind is neither helped nor punished.
+    // The same kind told about something else is trusted less than half as much, and a film of another kind is neither helped nor punished.
     const near = trustIn(known(s, { 'horror|survival': 0.5 }), f);
     expect(near).toBeGreaterThan(0.02);
-    expect(near).toBeLessThan(one);
+    expect(near).toBeLessThan(one / 2);
     expect(trustIn(known(s, { 'musical|music': 0.9 }), f)).toBeLessThan(0.1);
     expect(trustIn(known(s, {}), f)).toBe(0);
   });
