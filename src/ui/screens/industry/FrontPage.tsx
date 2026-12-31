@@ -34,7 +34,7 @@ export function News() {
   );
 }
 /** One sentence set as a headline has no full stop. Two sentences keep theirs. */
-const headline = (text: string): string => (/[.?!] /.test(text) ? text : text.replace(/\.$/, ''));
+export const headline = (text: string): string => (/[.?!] /.test(text) ? text : text.replace(/\.$/, ''));
 const Marked = ({ n }: { n: NewsItem }) => {
   const { s } = useGame();
   const names = followedIn(s, n);

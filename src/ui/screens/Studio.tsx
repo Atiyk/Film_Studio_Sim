@@ -2,24 +2,23 @@ import { debtRoom } from '../../engine/commands';
 import { player } from '../../engine/core';
 import { periods, statement } from '../../engine/insight/accounts';
 import { outlook as project, trouble } from '../../engine/insight/finance';
-import { commitments } from '../../engine/insight/slate';
+import { deadlines } from '../../engine/insight/home';
 import { milestones, regard } from '../../engine/insight/studio';
 import { nextDates, SHOWS } from '../../engine/systems/awards';
 import { weeklyPayroll, yearlyPayroll } from '../../engine/systems/departments';
-import { liveProposals } from '../../engine/systems/proposals';
 import { Icon } from '../components/Icon';
 import { Recap } from '../components/Recap';
 import { Quiet } from '../components/Skip';
 import { SlateList, slateRows, Stretched } from '../components/Slate';
-import { NewsList } from '../components/NewsList';
 import type { Film } from '../../engine/types';
 import { identityOf } from '../../engine/systems/brand';
-import { cx, LinkButton, Meter, Note, Section, SubTabs } from '../components/ui';
+import { cx, Meter, Note, Section, SubTabs } from '../components/ui';
 import { dateShort, plural, signed, usd } from '../format';
-import { Mark, myCatalogue, myFilms, profitTone } from '../lib';
+import { Mark, myFilms, profitTone } from '../lib';
 import { href, swap } from '../router';
 import { useGame } from '../store';
 import { Cash, owedTotal } from './studio/Cash';
+import { Desk, SmallAds, Stories } from './studio/Front';
 import { History } from './studio/History';
 import { Identity } from './studio/Identity';
 import { Relationships } from './studio/Relationships';
@@ -53,8 +52,6 @@ function Overview() {
   const { s } = useGame();
   const st = player(s);
   const films = myFilms(s);
-  const out = myCatalogue(s);
-  const offers = s.propertyOffers.filter((o) => o.status === 'open' || o.status === 'final');
   const burn = weeklyPayroll(s);
   const room = debtRoom(s);
   const h = films.length || burn || s.loans.length ? project(s) : null;
@@ -70,30 +67,30 @@ function Overview() {
     ...(burn > 0 ? [['Departments, a year', usd(yearlyPayroll(s))] as [string, React.ReactNode]] : []),
     ...(owed > 0 ? [['Debt', usd(owed)] as [string, React.ReactNode]] : []),
   ];
+  // The quiet line would be wrong beside something that goes away this week.
+  const pressing = deadlines(s).some((d) => d.week <= s.week + 1);
   const latest = milestones(s).slice(0, 3);
-  const heads = s.news.filter((n) => n.weight >= 3 && n.studioId !== s.playerId && s.week - n.week < 26).slice(-4).reverse();
   return (
     <div className="stack s28">
-      <div className="front">
-        <Recap />
-        <div className="purse">
+      <div className="front home">
+        <Stories />
+        <div className="purse stack s20">
           <a className="cashline" href={href('studio', 'cash')}>
             <span>Cash</span>
             <span className={cx('num big', st.cash < 0 && 'bad')}>{usd(st.cash)}</span>
             <Icon name="right" size={18} />
           </a>
           {facts.length > 0 && <dl className="account">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>}
+          <Desk />
         </div>
+        <Recap />
       </div>
       {st.cash < -room.limit ? <Note tone="bad">Past the credit limit. The studio closes if this lasts ten weeks. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : st.cash < 0 ? <Note tone="warn">Living on credit at {(room.interest * 5200).toFixed(0)}% a year. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : risk && h ? <Note tone={risk === 'limit' ? 'bad' : 'warn'}>{risk === 'limit' ? 'On current plans you run out of credit' : 'On current plans you go into credit'} around {dateShort(s, h.low.week)}. <a className="link" href={href('studio', 'cash')}>See commitments</a></Note> : null}
       <div className="two">
         <div className="stack s28">
-          <Quiet />
+          {!pressing && <Quiet />}
           {films.length > 0 && <Pipeline films={films} />}
-          {films.length === 0 && (
-            <div className="nextup"><h2>{out.length ? 'Nothing in development' : 'Make your first film'}</h2><p className="dim">{burn ? `Payroll costs ${usd(burn)} a week whether or not a film is moving.` : 'Start with an idea of your own, or read what agents have sent. Nothing costs money until you hire someone.'}</p><div className="actions"><LinkButton kind="primary" tour="new-film" to={href('new')}>Create a film</LinkButton>{offers.length > 0 && <LinkButton to={href('projects', 'incoming')}>Read {plural(offers.length, 'offer')}</LinkButton>}</div></div>
-          )}
-          {heads.length > 0 && <Section title="In the trades" action={<a className="link small" href={href('industry')}>All news</a>}><NewsList items={heads} /></Section>}
+          <SmallAds />
         </div>
         <div className="stack s28">
           <Ahead />
@@ -135,8 +132,6 @@ function Ahead() {
     if (f.stage === 'preproduction') rows.push({ week: f.plan.start, text: `${f.title} starts shooting`, to: href('film', f.id, 'budget') });
     else if (['writing', 'shooting', 'post'].includes(f.stage)) rows.push({ week: s.week + Math.max(1, f.weeksLeft), text: `${f.title}: ${f.stage === 'writing' ? 'script due' : f.stage === 'shooting' ? 'shoot wraps' : 'finished film'}`, to: href('film', f.id) });
   }
-  for (const c of commitments(s)) if (c.soon) rows.push({ week: c.until, text: `${c.who}: ${c.kind === 'option' ? 'option ends' : 'agreement ends'}`, to: href(c.to[0], c.to[1]) });
-  for (const p of liveProposals(s)) rows.push({ week: p.expires, text: `${s.talent[p.talentId]!.name} wants an answer`, to: href('projects', 'incoming') });
   for (const i of s.roadmap) if (i.status === 'planned' && s.franchises[i.franchiseId]?.ownerId === s.playerId && i.target - s.week < 70) rows.push({ week: i.target, text: `${i.title} is due. It needs to start soon`, to: href('series', i.franchiseId) });
   const won = s.years.some((y) => y.films > 0);
   if (won) for (const d of nextDates(s.week).slice(0, 2)) if (d.week - s.week <= 26) rows.push({ week: d.week, text: `${SHOWS[d.show].name}${d.what === 'nominations' ? ' nominations' : ''}`, to: href('library', 'awards') });

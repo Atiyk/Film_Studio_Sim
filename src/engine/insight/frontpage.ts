@@ -47,7 +47,7 @@ export interface FrontPage {
 }
 const LOOK = 8;
 /** What a story is about, so that one film or one person is on the page once. */
-const subject = (n: NewsItem): string => (n.filmId !== undefined ? `f${n.filmId}` : n.talentId !== undefined ? `t${n.talentId}` : n.franchiseId !== undefined ? `s${n.franchiseId}` : n.studioId !== undefined ? `c${n.studioId}` : `n${n.id}`);
+export const subject = (n: NewsItem): string => (n.filmId !== undefined ? `f${n.filmId}` : n.talentId !== undefined ? `t${n.talentId}` : n.franchiseId !== undefined ? `s${n.franchiseId}` : n.studioId !== undefined ? `c${n.studioId}` : `n${n.id}`);
 /** How much each kind of news is worth a headline, before how loud it was. Money trouble and moved dates are rarely the story of the week. */
 const PULL: Partial<Record<NewsItem['kind'], number>> = { record: 1.2, award: 1, hit: 0.8, breakout: 0.7, career: 0.5, franchise: 0.4, flop: 0.4, studio: 0.4, trend: 0.2, trouble: 0.1, dates: -0.4, delay: -0.3, deal: -0.1 };
 export function frontPage(s: GameState): FrontPage {
