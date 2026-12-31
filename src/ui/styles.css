@@ -255,6 +255,20 @@ tr.me td { background: var(--accent-soft); }
 
 .offers { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
 .offer .actions { margin-top: auto; }
+/* ---- big moments ---- */
+.scrim.full { padding: 0; place-items: stretch; }
+.sheet.full, .sheet.full.wide { max-width: none; max-height: none; width: 100%; height: 100dvh; border-radius: 0; box-shadow: none; animation: fade 220ms ease-out; }
+.sheet.full > header, .sheet.full > .body, .sheet.full > footer { padding-inline: max(18px, calc((100vw - 1080px) / 2)); }
+.sheet.full > .body > .opening:first-child, .sheet.full .opening { margin-inline: calc(-1 * max(18px, (100vw - 1080px) / 2)); padding-inline: max(18px, calc((100vw - 1080px) / 2)); }
+.risk { height: 8px; background: #4a423c; border-radius: var(--r); overflow: hidden; } .risk i { display: block; height: 100%; background: #e79aa9; }
+.people { display: grid; gap: 12px 18px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); } .people li { display: flex; gap: 12px; align-items: center; }
+.one-review { display: grid; align-content: center; gap: 18px; min-height: min(52dvh, 460px); padding-block: 26px; } .one-review blockquote { margin: 0; font: 400 clamp(29px, 5.4vw, 56px)/1.1 var(--display); text-wrap: balance; max-width: 20ch; } .one-review figcaption { font-size: 17px; }
+.verdict { font: 700 clamp(84px, 20vw, 150px)/0.82 var(--head); } .verdict small { font-size: 0.45em; }
+.desk { display: grid; gap: 28px; padding-block: 10px 20px; } .desk .pick { padding: 13px 15px; }
+.voice { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; padding-top: 14px; border-top: 2px solid var(--rule); } .voice blockquote { margin: 9px 0 8px; font: 400 21px/1.3 var(--display); }
+@media (min-width: 860px) { .desk { grid-template: 'ask people' auto 'answer people' 1fr / minmax(0, 1fr) minmax(0, 1fr); gap: 24px 48px; } .desk-ask { grid-area: ask; } .desk-answer { grid-area: answer; } .desk-people { grid-area: people; align-content: start; } }
+.band .halftone { mask-image: linear-gradient(90deg, transparent 22%, #000 78%); }
+
 /* ---- sheets, toasts ---- */
 [hidden] { display: none !important; }
 .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 40; display: grid; align-items: end; animation: fade 160ms ease-out; }

@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { screeningCost } from '../../../engine/systems/screening';
-import { bookTest, greenlight, greenlightCost, greenlightProblems, investorCash, investorTerms, MAX_BUDGET, overBudget, raiseBudget, setBudget, setBudgetTotal, setInvestors, setShootDate } from '../../../engine/commands';
-import { activeFilms, filmCost, player, spendable, sum } from '../../../engine/core';
+import { bookTest, greenlightCost, greenlightProblems, investorCash, investorTerms, MAX_BUDGET, overBudget, raiseBudget, setBudget, setBudgetTotal, setInvestors, setShootDate } from '../../../engine/commands';
+import { filmCost, player, spendable } from '../../../engine/core';
 import { budgetNote } from '../../../engine/insight/script';
 import { allocate, BUDGET_KEYS, BUDGET_LABEL, type BudgetKey, type BudgetPreset, budgetTotal, exposure, fullBudget, MIN_BUDGET, PRESETS, usualBudget } from '../../../engine/systems/budget';
 import { isFree, shootPeople, shootWindow, talentCommitments } from '../../../engine/systems/casting';
 import { productionNeeds } from '../../../engine/systems/filmmath';
 import { budgetPreview } from '../../../engine/systems/production';
 import type { Film } from '../../../engine/types';
+import { Greenlight } from '../../components/Greenlight';
 import { Icon } from '../../components/Icon';
-import { Button, Confirm, cx, Fold, KV, Meter, MoneyInput, Note, Section, Slider } from '../../components/ui';
-import { dateShort, exact, pct, usd, weeks } from '../../format';
+import { Button, cx, Fold, KV, Meter, MoneyInput, Note, Section, Slider } from '../../components/ui';
+import { dateShort, pct, usd, weeks } from '../../format';
 import { act, useGame } from '../../store';
 import { Moments } from './Campaign';
 import { Notes } from './Notes';
@@ -103,18 +104,8 @@ function Plan({ f }: { f: Film }) {
           </div>
         </Section>
       </div>
-      {sure && <Confirm title={`Greenlight ${f.title}?`} yes="Greenlight" tour="sure" onClose={() => setSure(false)} onYes={() => act((g) => greenlight(g, f.id), `${f.title} is a go.`)}><p>You are committing {exact(cost - theirs)}{frac > 0 && ` of your own money and ${exact(theirs)} from investors`}. It is paid out week by week. Marketing comes on top if you release the film yourself.</p>{(cost - theirs > room * 0.25 || total >= 100e6) && <Stakes f={f} own={cost - theirs} room={room} />}<p className="dim">Stopping later loses whatever has been spent and hurts your name with everyone involved.</p></Confirm>}
+      {sure && <Greenlight f={f} onClose={() => setSure(false)} />}
     </div>
-  );
-}
-/** What a big commitment means today, from what is already signed and public. It says nothing about what the film will take. */
-function Stakes({ f, own, room }: { f: Film; own: number; room: number }) {
-  const { s } = useGame();
-  const others = activeFilms(s).filter((x) => x.studioId === s.playerId && x.id !== f.id && ['preproduction', 'shooting', 'post'].includes(x.stage));
-  const left = sum(others.map((x) => Math.max(0, exposure(x).committed)));
-  const fr = f.franchiseId !== null ? s.franchises[f.franchiseId] : null;
-  return (
-    <Note tone="warn">This is {pct(own / Math.max(1, room))} of what you can reach{left > 0 && `, with ${usd(left)} still to pay on ${others.length === 1 ? 'another film' : `${others.length} other films`}`}. If nobody comes, it is gone. It will be ready about {dateShort(s, shootWindow(f)[1] + f.plan.postWeeks)}, and {fr ? `people may care more or less about ${fr.name} by then` : 'what people want may have changed by then'}.</Note>
   );
 }
 const FIX = { keep: 'You left the film as it was.', recut: 'It went back to the edit.', reshoot: 'New scenes were shot.' } as const;

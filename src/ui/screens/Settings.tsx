@@ -4,7 +4,8 @@ import type { SlotMeta } from '../../persistence/store';
 import { Back } from '../components/Back';
 import { TourSetting } from '../components/Tour';
 import { Button, Check, Confirm, Empty, KV, Section, Segmented, Text } from '../components/ui';
-import { act, closeGame, exportGame, getTheme, listSaves, manualSave, setShowsAtOnce, setTheme, showsAtOnce, toast, useApp, useGame } from '../store';
+import { setSound, soundOn } from '../sound';
+import { act, closeGame, exportGame, getTheme, listSaves, manualSave, moments, setMoments, setTheme, toast, useApp, useGame } from '../store';
 import { DIFFICULTY, ImportButton, SaveList } from './Start';
 import { yearAt } from '../format';
 import { Delegation } from './studio/Delegation';
@@ -15,6 +16,7 @@ export function SettingsScreen() {
   const a = useApp();
   const [saves, setSaves] = useState<SlotMeta[]>([]);
   const [label, setLabel] = useState('');
+  const [, setHeard] = useState(soundOn());
   const [leave, setLeave] = useState(false);
   const refresh = () => void listSaves().then(setSaves, () => setSaves([]));
   useEffect(refresh, [a.savedAt]);
@@ -41,7 +43,8 @@ export function SettingsScreen() {
           <Section title="Play">
             <div className="panel pad">
               <Check label="Autosave" note="Every four weeks, after anything important, and when you pause or leave." checked={s.settings.autosave} onChange={(v) => act((g) => setSettings(g, { autosave: v }))} />
-              <Check label="Show openings all at once" note="Without the reveal, one figure after another. The report is the same." checked={showsAtOnce()} onChange={setShowsAtOnce} />
+              <div className="stack s8" style={{ paddingBlock: 8 }}><h3>Big moments</h3><Segmented label="Big moments" value={moments()} onChange={setMoments} options={[{ id: 'full', label: 'One line at a time' }, { id: 'short', label: 'All at once' }, { id: 'off', label: 'In a window' }]} /><p className="small dim">A finished script, a greenlight, trouble on set, the first reviews and an opening. What they say is the same.</p></div>
+              <Check label="Sound" note="Three short sounds: a greenlight, the first reviews and an opening." checked={soundOn()} onChange={(v) => { setSound(v); setHeard(v); }} />
               <TourSetting />
             </div>
           </Section>

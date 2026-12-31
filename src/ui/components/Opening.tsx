@@ -8,12 +8,14 @@ import { FORECAST_LABEL, finalForecast, forecastRange } from '../../engine/syste
 import type { Film } from '../../engine/types';
 import { date, dateShort, num, plural, usd } from '../format';
 import { href } from '../router';
-import { act, ask, setShowsAtOnce, showsAtOnce, useGame } from '../store';
+import { act, ask, moments, useGame } from '../store';
 import { BottomLine } from './BottomLine';
 import { Halftone } from './Halftone';
+import { cue } from '../sound';
 import { Icon } from './Icon';
+import { Shorter } from './Moment';
 import { Poster } from './Poster';
-import { Button, Check, cx, Sheet } from './ui';
+import { Button, cx, Sheet } from './ui';
 
 /** A first or a record, said once and plainly. */
 export const Feat = ({ text }: { text: string }) => <p className="feat"><Icon name="award" size={20} /><span className="strong">{text}</span></p>;
@@ -43,7 +45,7 @@ function CountUp({ to, still }: { to: number; still: boolean }) {
  * decides what is visible. Every figure was settled before the page was drawn, and closing it early or never changes nothing.
  */
 const BEATS = [350, 1500, 2700, 3700, 4500];
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function useReveal(whole: boolean): [at: number, finish: () => void] {
   const [at, setAt] = useState(whole ? BEATS.length : 0);
   useEffect(() => {
@@ -58,8 +60,9 @@ function useReveal(whole: boolean): [at: number, finish: () => void] {
 export function OpeningEvent({ film, onClose, more = 0, again }: { film: Film; onClose: () => void; more?: number; again?: boolean }) {
   const { s } = useGame();
   const r = openingReport(s, film);
-  const [whole] = useState(() => !!again || showsAtOnce() || calm());
+  const [whole] = useState(() => !!again || moments() !== 'full' || calm());
   const [at, finish] = useReveal(whole);
+  useEffect(() => { if (!again) cue('opening'); }, [again]);
   if (!r) return <Licensed film={film} onClose={onClose} more={more} />;
   const done = at >= BEATS.length;
   const Beat = (n: number, children: ReactNode, name?: string) => <div className={cx('beat', at >= n && 'in', name)}>{children}</div>;
@@ -68,7 +71,7 @@ export function OpeningEvent({ film, onClose, more = 0, again }: { film: Film; o
   const forecast = mine ? finalForecast(film) : null;
   const facts = openingFacts(s, film, r);
   return (
-    <Sheet title={r.days ? 'Opening weekend' : 'Opening week'} wide onClose={onClose} footer={
+    <Sheet full={!again && moments() !== 'off'} title={r.days ? 'Opening weekend' : 'Opening week'} wide onClose={onClose} footer={
       <div className="actions">
         {done
           ? <Button kind="primary" onClick={onClose}>{more ? 'Next opening' : 'Continue'}</Button>
@@ -120,7 +123,7 @@ export function OpeningEvent({ film, onClose, more = 0, again }: { film: Film; o
           </div>
         ))}
         {mine && Beat(5, <BottomLine f={film} />)}
-        {Beat(5, <><Desk f={film} onClose={onClose} />{!again && <Check label="Show openings all at once from now on" checked={showsAtOnce()} onChange={setShowsAtOnce} />}</>)}
+        {Beat(5, <><Desk f={film} onClose={onClose} />{!again && <Shorter />}</>)}
       </div>
     </Sheet>
   );

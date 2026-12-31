@@ -60,6 +60,8 @@ import { currentForecast, noteForecast, track } from './systems/tracking';
 import { applyDecision, extensionAsk } from './systems/decisions';
 
 export interface Stop {
+  /** A moment worth stopping for on its own. */
+  moment?: 'script' | 'reviews';
   kind: 'milestone' | 'production' | 'reviews' | 'talent' | 'offers' | 'release' | 'run' | 'awards' | 'money' | 'decision' | 'offer' | 'expiring' | 'over';
   text: string;
   filmId?: number;
@@ -99,13 +101,14 @@ function runWeek(s: GameState): TickReport {
 
   // 3. Productions advance.
   for (const f of activeFilms(s)) {
+    const drafts = f.script.drafts;
     const note = stepProduction(s, f);
-    if (note && f.studioId === s.playerId) stop({ kind: 'production', text: note, filmId: f.id });
+    if (note && f.studioId === s.playerId) stop({ kind: 'production', text: note, filmId: f.id, ...(f.stage === 'packaging' && f.script.drafts > drafts ? { moment: 'script' as const } : {}) });
     if (f.stage === 'finished' && f.screened === null && f.weeksLeft-- <= 0) {
       criticsScreening(s, f);
       refreshInterest(s, f);
       if (f.studioId === s.playerId) {
-        stop({ kind: 'reviews', text: `First reviews: ${f.reception!.critics}% of critics approve of ${f.title}.`, filmId: f.id });
+        stop({ kind: 'reviews', text: `First reviews: ${f.reception!.critics}% of critics approve of ${f.title}.`, filmId: f.id, moment: 'reviews' });
         if (!f.delegate.release) {
           const bids = bidsFor(s, f, rngFor(s, 'offers'));
           s.distributionOffers.push(...bids);
