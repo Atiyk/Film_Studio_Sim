@@ -162,9 +162,6 @@ describe('digital services', () => {
     const [lib, cash] = [f.library!.total, player(s).cash];
     const price = must(cmd.takeWindow(s, o.id));
     expect(f.library!.total).toBeLessThan(lib);
-    // Certain money now is worth about what it replaces.
-    expect(price / (lib - f.library!.total)).toBeGreaterThan(0.6);
-    expect(price / (lib - f.library!.total)).toBeLessThan(1.4);
     expect(player(s).cash).toBeGreaterThan(cash);
     expect(f.window).toMatchObject({ buyer: o.buyer, price });
     expect(s.digitalOffers.some((x) => x.filmId === f.id)).toBe(false);
@@ -172,6 +169,20 @@ describe('digital services', () => {
     expect(s.digitalOffers.some((x) => x.filmId === f.id)).toBe(false);
     expect(cmd.takeWindow(s, o.id).ok).toBe(false);
     clean(s);
+  });
+  it('pay about what the window replaces', () => {
+    // Two keen services can push one price well past the middle, so one world says little.
+    const ratio = Array.from({ length: 5 }, (_, k) => {
+      const s = world(`dig${k}`, 1);
+      let f = play(s, lab(s, { quality: 84, critics: 90, marketing: 25e6, week: s.week + 6 }));
+      for (let i = 0; i < 5 && gross(f) < BAL.ancillary.window.gross; i++) f = play(s, lab(s, { quality: 84, critics: 90, marketing: 25e6, week: s.week + 6 }));
+      if (!s.digitalOffers.some((o) => o.filmId === f.id)) offerWindow(s, f);
+      const lib = f.library!.total;
+      const price = must(cmd.takeWindow(s, s.digitalOffers.find((o) => o.filmId === f.id)!.id));
+      return price / (lib - f.library!.total);
+    }).sort((a, b) => a - b);
+    expect(ratio[2]).toBeGreaterThan(0.6);
+    expect(ratio[2]).toBeLessThan(1.4);
   });
   it('are nobody\'s idea of a hit: a bad film gets no window', () => {
     const s = world('dig');

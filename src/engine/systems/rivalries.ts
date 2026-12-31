@@ -8,7 +8,7 @@ import { overlap, segmentAppeal } from './filmmath';
  * and costs nobody anything.
  */
 /** How long a meeting is remembered, how many in how many weeks make a story, and how long without one before it is over. */
-export const RIVALRY = { remembers: 260, within: 208, named: 5, over: 130, keeps: 14 } as const;
+export const RIVALRY = { remembers: 260, within: 260, named: 3, over: 130, keeps: 14 } as const;
 type Meeting = Rivalry['meetings'][number];
 
 const between = (s: GameState, a: number, b: number): Rivalry | undefined => s.rivalries.find((x) => relKey(x.a, x.b) === relKey(a, b));

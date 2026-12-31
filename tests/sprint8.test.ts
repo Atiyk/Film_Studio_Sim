@@ -608,9 +608,16 @@ describe('somebody with several films in mind', () => {
     expect(p.terms.base).toBeLessThan(was);
     expect(p.terms.signing).toBeLessThan(was * p.terms.films);
     expect(cmd.counterProposal(s, p.id, p.least - 1).ok).toBe(false);
-    must(cmd.passProposal(s, p.id));
-    expect(player(s).cash).toBe(cash);
-    expect(s.talent[p.talentId]!.pact).toBeNull();
+    // With nobody else asking they go home. When another company had asked to hear it too, it is the one that signs.
+    for (const other of [null, p.rival]) {
+      const z = JSON.parse(JSON.stringify(s)) as GameState;
+      z.proposals.find((x) => x.id === p.id)!.rival = other;
+      must(cmd.passProposal(z, p.id));
+      expect(player(z).cash).toBe(cash);
+      const pact = z.talent[p.talentId]!.pact;
+      if (other) expect(pact === null ? null : z.agreements[pact]!.studioId).toBe(pact === null ? null : other.studioId);
+      else expect(pact).toBeNull();
+    }
     const low = wanted('lab3');
     must(cmd.counterProposal(low.s, low.p.id, Math.round(low.p.least * 0.4)));
     expect(low.p.status).toBe('ended');
@@ -632,14 +639,14 @@ describe('a year worth remembering', () => {
     run(s, 52 * 2 + 3);
     const b = s.yearbooks.at(-1)!;
     expect(b.facts.length).toBeGreaterThan(0);
-    expect(b.facts.length).toBeLessThanOrEqual(6);
+    expect(b.facts.length).toBeLessThanOrEqual(7);
     const lines = reviewLines(s, b);
     expect(lines.length).toBeGreaterThan(0);
     for (const l of lines) expect(l.text).not.toMatch(/undefined|NaN|\$0\b/);
     const was = JSON.stringify([b.facts, lines]);
     run(s, 20);
     expect(JSON.stringify([s.yearbooks.at(-1)!.facts, reviewLines(s, s.yearbooks.at(-1)!)])).toBe(was);
-    expect(factsOf(s, [], 1).length).toBeLessThanOrEqual(6);
+    expect(factsOf(s, [], 1).length).toBeLessThanOrEqual(7);
   });
   it('tells new stories from the next chapter', () => {
     const s = world('lab1');

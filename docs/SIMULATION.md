@@ -256,7 +256,7 @@ A rival still needs a real film with an open part, the money and the dates. If i
 
 **Resting a series.** Once a year a company looks at each of its series the way an outsider could: what the last chapters took and cost, how scores moved, how tired people are of it. One that is losing people is put away for a year and a half to three years, and the trades say so. The judgment has error in it, and a bold company talks itself into one more. A chapter nobody has been hired for can be stopped, and what it cost is gone. One with people under contract is made.
 
-**Rivalries** (`systems/rivalries.ts`) are a record and not a force. Two studios meet when they open films for the same people on the same weekend, when one wins the main prize over the other, when somebody chooses one of them over the other, or when two series share a date. Five meetings of more than one kind in four years make a story, or eight of one kind. Two and a half years without one ends it. Nothing in the business reads it.
+**Rivalries** (`systems/rivalries.ts`) are a record and not a force. Two studios meet when they open films for the same people on the same weekend, when one wins the main prize over the other, when somebody chooses one of them over the other, or when two series share a date. Three meetings of more than one kind in five years make a story, or six of one kind. Two and a half years without one ends it. Nothing in the business reads it.
 
 ## Festivals
 

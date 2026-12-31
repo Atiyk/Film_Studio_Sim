@@ -69,7 +69,7 @@ The shared start, the three starting amounts, exact budgets, weekly play, five s
 | Pay far past what a story needs | 2 to 4 times the need | Fair | Every extra dollar is lost. `scripts/spend.ts` |
 | Send one film to a festival again until it says yes | Same festival twice, or two at once | Closed | One answer, fixed when the film is finished. "take a film once, are paid once" |
 | Open a film while a festival has it, to get both | | Closed | It is withdrawn and the fee is gone. "lose the film when it opens first" |
-| Festivals as certain profit | {FESTSHORT} | Fair | {FESTVERDICT} |
+| Festivals as certain profit | 48 films sent or not sent, same worlds | Fair | Better in 20 of 48, middle result a small loss. No certain profit |
 | Sell the world and then parts of it, in any order | Contracts signed in every order | Closed | Each signature takes its places out of every other offer. "never sells a place twice" |
 | Collect a growing guarantee twice | Pass the bar again, reload | Closed | "pays a larger guarantee once" |
 | Bid up a guarantee and keep the later rise as well | Counter for more up front | **Fault**, found in review | The rise is dropped once what is up front comes near it. "never offers a bonus smaller than what has just been agreed" |
@@ -86,6 +86,8 @@ The shared start, the three starting amounts, exact budgets, weekly play, five s
 | Rivals reading the player's cash | $400M given to the player | Closed | Every rival decision is the same. "cannot see how much money the player has" |
 | Swap a loved lead, or restart a tired series at once | `scripts/series.ts`, `scripts/effects.ts` | Fair | It costs what the audience had put into them, and a fresh start only part of the way |
 | Widen a slow release for ever | | Closed | One offer, one charge, only screens that exist. "asks before it goes wider, books what it offered and charges once" |
+
+The strongest finding came from comparing careers and not from pressing buttons. Making many small horror films, each on a new subject, had become worth about twice what it was in 0.9, because each arrived nearly as trusted as the last. **Fault**, corrected in `trust.ts`, with a test that a film which is only similar gets less than half the trust.
 
 One command, a bid for a rival's finished film, was never reached by the random presses, because no studio in them had its own distribution arm at the right moment. It is covered by "needs a distribution arm, then competes with a real offer".
 
@@ -104,15 +106,43 @@ Besides the faults above, reading the whole change once more as a reviewer found
 
 ## Results
 
-{RESULTS}
+**Is the industry believable?** As much as in 0.9, which was the aim. Over 32 worlds of 8 years on the same seeds, each size of film loses money as often to within about a point. $500M, $1B and $2B films come 18.6, 5.1 and 0.32 times a year, from 18.4, 5.1 and 0.29. Over 25 years no company closes and craft levels off.
+
+**Is a studio worth running?** Yes, by several roads, and still kindly. All eight fixed plans stay open and at least two thirds of their careers grow. The first version of audience trust made small horror studios twice as rich. That was found by comparing 18 careers with 0.9, traced to one number and corrected.
+
+**Do the new things happen?** In worlds of 8 years with no player, rivals show 27 to 41 films at festivals and are turned down 7 to 14 times, 6 to 22 people reinvent themselves, and two or three rivalries earn a name. The first rule for a rivalry was so strict that none ever did, which was found the same way.
+
+The tables are in [BALANCE.md](BALANCE.md). Everything here was played by programs.
 
 ## Against the brief
 
-{AGAINST}
+| Part | Result |
+| --- | --- |
+| 2 Late game | Met in mechanism. Rivals gain nerve from their own films. Whether it feels harder needs players |
+| 3 Studio identities | Met. Paths differ, and prestige is the leanest |
+| 4 Bigger budgets | Partly met by what was there. Money pays where the story has a use for it, and mostly does not by itself |
+| 5 Box office distribution | Unchanged, as asked |
+| 6 Series | Met. Rests, recasting and recovery work. Eight-year risk is level with 0.9 |
+| 7 Own films and delegation | Met |
+| 8 Shared knowledge | Met. Demand is exactly right 74% of the time without a team, and more than one word out 1% |
+| 9 Talent | Met |
+| 10 Distribution | Met. A festival helps fewer than half of the films sent |
+| 11 Art direction | Met on all main surfaces, light and dark, phone and desktop |
+| 12 Opening weekend | Met |
+| 13 No explanations | Met. The page that explained results is deleted |
+| 14 Guided or unrestricted | Met |
+| 15 Animation | Unchanged, as asked |
+| 16 A living industry | Met |
+| 17 Exploit tests | Met. See above |
+| 18 Checks | Partly met. The owner asked for a short set at the end in place of the whole suite. [TESTING.md](TESTING.md) says what ran |
 
 ## Known limits
 
-{LIMITS}
+- The last whole run of every engine and browser test was not made for this version, by the owner's decision. What ran is listed in [TESTING.md](TESTING.md).
+- Players that learn, one-kind plans and larger starting studios were not measured again after the last change to trust.
+- Easy, Normal and Hard rest on four careers a plan.
+- Nobody outside development has played this version. Safari, Firefox, physical phones and screen readers were not available.
+- Small horror is still the kindest start.
 
 ## Exact commands
 
@@ -122,8 +152,6 @@ npm run sim -- --years 8 --runs 16 --from 3000 --csv films.csv      # and --from
 npm run sim -- --years 25 --runs 4 --from 2200
 npm run sim -- --bots --years 6 --runs 6 --from 2100
 npm run sim -- --bots --years 6 --runs 12 --from 2600 --plans "Low-budget horror/Bigger mainstream"
-npm run sim -- --bots --learners --years 8 --runs 4 --from 4100
-npm run sim -- --bots --stress --years 6 --runs 4 --from 2500
 npm run sim -- --bots --years 5 --runs 4 --from 2400 --difficulty easy   # and normal, hard
 npx tsx scripts/research.ts
 npx tsx scripts/effects.ts pairs 4
