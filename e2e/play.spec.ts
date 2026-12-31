@@ -18,7 +18,7 @@ async function pickDate(g: Game, opener: string | RegExp, n: number) {
 /** A film whose run is over belongs to the library. */
 const finished = (g: Game) => async () => (!/Dated|In theatres/.test(await g.page.locator('.hero').innerText()) && (await g.page.locator('nav [aria-current=page]').filter({ visible: true, hasText: 'Library' }).count()) > 0);
 
-test('A: a first romantic comedy, from a blank page to the analysis, saved and reopened', async ({ page }) => {
+test('A: a first romantic comedy, from a blank page to the last week of its run, saved and reopened', async ({ page }) => {
   const g = new Game(page);
   await g.found('alpha');
 
@@ -105,7 +105,7 @@ test('A: a first romantic comedy, from a blank page to the analysis, saved and r
     if (await confirm.count()) await confirm.click();
     await expect(g.main).toContainText('Dated');
   });
-  await test.step('opening, run, money and what went right or wrong', async () => {
+  await test.step('opening, run and money', async () => {
     await g.tab('Overview');
     const seen = await g.until('the end of the run', finished(g), 60);
     expect(seen.some((x) => /Opening weekend/i.test(x))).toBe(true);
@@ -114,9 +114,9 @@ test('A: a first romantic comedy, from a blank page to the analysis, saved and r
     await g.tab('Box office');
     await expect(g.main).toContainText('Domestic opening weekend');
     await g.fits();
-    await g.tab('Analysis');
-    for (const x of ['Against the forecast', 'Why it did what it did', 'Screenplay', 'Direction', 'Pacing']) await expect(g.main).toContainText(x);
-    await g.fits();
+    // The game gives the figures and leaves the reasons to the player.
+    await expect(page.getByRole('tab', { name: 'Analysis' })).toHaveCount(0);
+    await expect(g.main).not.toContainText('Why it did what it did');
     await g.tab('Profit and loss');
     await expect(g.main).toContainText('Costs paid by the studio');
     await g.fits();

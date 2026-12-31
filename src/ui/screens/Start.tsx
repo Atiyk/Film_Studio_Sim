@@ -4,31 +4,34 @@ import { STUDIO_COLORS } from '../../engine/config/studios';
 import { ACCENT } from '../../engine/gen/world';
 import type { Difficulty } from '../../engine/types';
 import type { SlotMeta } from '../../persistence/store';
+import { Halftone } from '../components/Halftone';
 import { Icon } from '../components/Icon';
 import { StudioMark } from '../components/Logo';
 import { type Look, LogoPicker, SECOND } from '../components/LogoPicker';
 import { Button, Confirm, Note, Sheet, Text } from '../components/ui';
 import { plural, usd, yearText } from '../format';
-import { cancelBuild, getTheme, importFile, setTheme, load, removeSave, startGame, toast, useApp, listSaves } from '../store';
+import { cancelBuild, getStart, getTheme, keepStart, importFile, setTheme, load, removeSave, startGame, toast, useApp, listSaves, type StartMode } from '../store';
 import { TITLE } from '../title';
 
-/** Money and nothing else. The world, the people and every price are the same at each level. */
+/** Your money, and how hard the competition plays. The world, the people, the audience and every price are the same at each level. */
 export const DIFFICULTY: Record<Difficulty, { label: string; note: string }> = {
-  easy: { label: 'Easy', note: 'Room for a few mistakes. Lenders and investors are generous.' },
-  normal: { label: 'Normal', note: 'Two or three small films before one has to work.' },
-  hard: { label: 'Hard', note: 'One film, perhaps two. Credit is short and costs more.' },
+  easy: { label: 'Easy', note: 'Room for a few mistakes. Lenders are generous and rivals leave you alone more often.' },
+  normal: { label: 'Normal', note: 'Two or three small films before one has to work. Rivals go after what they want.' },
+  hard: { label: 'Hard', note: 'One film, perhaps two. Credit is short, and successful rivals press harder.' },
 };
+const START: { id: StartMode; label: string; note: string }[] = [
+  { id: 'guided', label: 'Guided sandbox', note: 'Points out the next control on the real screens until your first film has its results. You choose everything, and can pause it at any time.' },
+  { id: 'free', label: 'Unrestricted sandbox', note: 'No pointers and nothing over the screens. Look around and start where you like.' },
+];
 export function Start() {
   const { building } = useApp();
   const [setup, setSetup] = useState(false);
   if (building) return <Building />;
   return setup ? <Setup onBack={() => setSetup(false)} /> : <Welcome onNew={() => setSetup(true)} />;
 }
-/** The line in the title, drawn: a beam from a projector crossing the page and stopping at the rule. */
-const Beam = () => <div className="beam" aria-hidden="true"><i /><i /><i /></div>;
 function Building() {
   return (
-    <main className="title-page"><Beam />
+    <main className="title-page"><Halftone />
       <div className="title-in"><h1 className="title-word small">Opening the doors</h1><hr /><p>Setting up the industry, its people and the films already in production.</p><div><Button kind="quiet" onClick={cancelBuild}>Cancel</Button></div></div>
     </main>
   );
@@ -41,9 +44,9 @@ function Welcome({ onNew }: { onNew: () => void }) {
   useEffect(() => void refresh(), []);
   const last = saves?.[0];
   return (
-    <main className="title-page"><Beam />
+    <main className="title-page"><Halftone />
       <div className="title-in">
-        <h1 className="title-word">{TITLE.split(' ').map((w) => <span key={w}>{w} </span>)}</h1>
+        <h1 className="title-word">{TITLE}</h1>
         <hr />
         {/* The place for the buttons is held while saves are read, so nothing jumps. */}
         <div className="title-go" style={saves ? undefined : { visibility: 'hidden' }}>
@@ -129,6 +132,7 @@ function Setup({ onBack }: { onBack: () => void }) {
   const [name, setName] = useState('');
   const [look, setLook] = useState<Look>(() => ({ mark: 20, color: STUDIO_COLORS[0]!, accent: SECOND[1] ?? ACCENT, initials: '' }));
   const [difficulty, setDifficulty] = useState<Difficulty>('normal');
+  const [mode, setMode] = useState(getStart());
   const [bad, setBad] = useState(false);
   const field = useRef<HTMLDivElement>(null);
   const begin = () => {
@@ -137,17 +141,18 @@ function Setup({ onBack }: { onBack: () => void }) {
       field.current?.querySelector('input')?.focus();
       return;
     }
-    startGame({ seed: luck(), studioName: name.trim(), color: look.color, mark: look.mark, accent: look.accent, initials: look.initials, difficulty }).catch((e: Error) => toast(e.message, 'bad'));
+    keepStart(mode);
+    startGame({ seed: luck(), studioName: name.trim(), color: look.color, mark: look.mark, accent: look.accent, initials: look.initials, difficulty, guided: mode === 'guided' }).catch((e: Error) => toast(e.message, 'bad'));
   };
   return (
     <form className="welcome stack s28" style={{ maxWidth: 760 }} onSubmit={(e) => { e.preventDefault(); begin(); }}>
-      <div className="row"><button type="button" className="iconbtn" aria-label="Back" onClick={onBack}><Icon name="left" /></button><h1 style={{ fontSize: 44, letterSpacing: 0 }}>Found a studio</h1></div>
+      <div className="row"><button type="button" className="iconbtn" aria-label="Back" onClick={onBack}><Icon name="left" /></button><h1>Found a studio</h1></div>
       <div className="row top wrap">
         <div className="grow" style={{ minWidth: 220 }} ref={field}><Text label="Studio name" value={name} maxLength={32} placeholder="Low Tide Pictures" onChange={(v) => { setName(v); setBad(false); }} />{bad && <p className="small bad" role="alert">Give the studio a name.</p>}</div>
         <div style={{ paddingTop: 26 }}><Button icon="dice" onClick={() => { setName(`${pick(NAMES)} ${pick(ENDINGS)}`); setBad(false); }}>Suggest</Button></div>
       </div>
       <fieldset className="stack s8">
-        <legend><h2>Starting money</h2></legend>
+        <legend><h2>Difficulty</h2></legend>
         <div className="picks3" role="radiogroup" aria-label="Difficulty">
           {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (
             <button key={d} type="button" role="radio" aria-checked={d === difficulty} className="pick" onClick={() => setDifficulty(d)}>
@@ -156,7 +161,19 @@ function Setup({ onBack }: { onBack: () => void }) {
             </button>
           ))}
         </div>
-        <p className="small dim">Only the money changes. The industry, its people and its prices are the same.</p>
+        <p className="small dim">Audiences, prices and luck are the same at every level, and so are the companies and people you start among.</p>
+      </fieldset>
+      <fieldset className="stack s8">
+        <legend><h2>First film</h2></legend>
+        <div className="picks3" role="radiogroup" aria-label="First film">
+          {START.map((x) => (
+            <button key={x.id} type="button" role="radio" aria-checked={x.id === mode} className="pick" onClick={() => setMode(x.id)}>
+              <span className="strong">{x.label}</span>
+              <span className="small dim">{x.note}</span>
+            </button>
+          ))}
+        </div>
+        <p className="small dim">The game is the same either way. The guide can be turned on or off later in Settings.</p>
       </fieldset>
       <section className="stack">
         <h2>Logo</h2>

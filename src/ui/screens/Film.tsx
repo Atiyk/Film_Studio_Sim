@@ -27,7 +27,7 @@ import { BudgetTab } from './film/Budget';
 import { CastTab } from './film/Cast';
 import { ReleaseTab } from './film/Release';
 import { MoneyTab } from './film/Pnl';
-import { AnalysisTab, RunTab } from './film/Results';
+import { RunTab } from './film/Results';
 import { RatingsTab } from './film/Ratings';
 import { roleLine, ScriptTab } from './film/Script';
 import { Quotes } from './Report';
@@ -48,7 +48,6 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
         ...(['finished', 'scheduled', 'shelved'].includes(f.stage) ? [{ id: 'release', label: 'Release' }] : []),
         ...(f.reception ? [{ id: 'ratings', label: 'Ratings' }] : []),
         ...(f.release?.weeks.length ? [{ id: 'results', label: 'Box office' }] : []),
-        ...(f.craft && f.reception ? [{ id: 'analysis', label: 'Analysis' }] : []),
         ...(filmCost(f) > 0 ? [{ id: 'money', label: 'Profit and loss' }] : []),
       ];
   // With no part of the page asked for, it opens on the work waiting there, or on the box office while the film is playing.
@@ -88,7 +87,6 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
       {at === 'release' && <ReleaseTab f={f} />}
       {at === 'ratings' && <RatingsTab f={f} />}
       {at === 'results' && <RunTab f={f} />}
-      {at === 'analysis' && <AnalysisTab f={f} />}
       {at === 'money' && <MoneyTab f={f} />}
     </>
   );

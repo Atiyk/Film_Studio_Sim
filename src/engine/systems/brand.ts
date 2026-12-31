@@ -65,8 +65,7 @@ export function settleBrands(s: GameState): void {
     const was = st.brand;
     st.brand = now;
     if (!now || now === was || (!was && st.ai)) continue;
-    const kind = now === 'Broad studio' ? 'a studio that makes a bit of everything' : now.toLowerCase();
-    news(s, { kind: 'studio', text: was ? `${st.name} used to mean ${was.toLowerCase()}. These days it means ${kind}.` : `People have started to associate ${st.name} with ${kind}.`, studioId: st.id, weight: st.isPlayer ? 3 : 1 });
+    news(s, { kind: 'studio', text: `The trade has a new label for ${st.name}: ${now.toLowerCase()}.${was ? ` It was ${was.toLowerCase()} before.` : ''}`, studioId: st.id, weight: st.isPlayer ? 3 : 1 });
   }
 }
 /** Once a quarter a company that has put nothing out for a year is thought of a little less. Nothing is lost for trying something new. */

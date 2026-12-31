@@ -226,9 +226,9 @@ A crossover needs two series the studio owns and a real part for someone from ea
 
 Rivals pick projects from their taste, budget and reading of the market, develop and shoot them, hire through the same calendar, book the same screens and pay from their own cash. Companies without distribution sell finished films to those that have it, within each distributor's yearly capacity. A film counts once toward domestic share, for the company that released it. The same chart can count films by who made them instead.
 
-**Identity.** After three releases a company is known for what it actually makes, in one or two of ten or so descriptions. It is settled at year end, helps a little with that audience, and fades after a year without a film. Trying something new costs nothing.
+**Identity.** After three releases a company is known for what it actually makes, in one or two of ten or so descriptions. It is settled at year end, helps a little with that audience, and fades after a year without a film. Trust carries to films near the ones people enjoyed: the same genre with a new subject, or the same subject told another way (`trustIn()`). Only the nearest counts, so being known for five things is worth no more on one film than being known for that one. Trying something new costs nothing.
 
-`config/studios.ts` gives each company a plan, a budget range, a yearly slate and an expected share. The share is shown before anybody has opened a film. Nothing reads it to steer a result. Difficulty does not touch rivals at all.
+`config/studios.ts` gives each company a plan, a budget range, a yearly slate and an expected share. The share is shown before anybody has opened a film. Nothing reads it to steer a result.
 
 A company judges itself by its films and not by all its income, because income from an old library would hide a bad slate. Rivals also go back to their own hits: a popular franchise with rested fans is usually their next big film. They let a tired one wait. They try kinds of film nobody is making when it suits their taste, lean toward what has worked for them, and spend more or less on campaigns as results come in. When one of the player's people breaks out, rivals notice and offer them work. A company that runs out of money is refinanced, on terms that hurt.
 
@@ -237,6 +237,42 @@ A company judges itself by its films and not by all its income, because income f
 **Following a hit.** A film that takes many times what such films cost is noticed by everybody (`systems/follow.ts`). From two months to two years afterward other companies want one like it, each in its own way: some chase, some avoid the crowd. They see gross and an outside guess at the cost, never what the owner kept. They still need most of a year to have a film ready, so a gap closes slowly.
 
 **Growing and shrinking.** At each year end a company compares the return on three years of films with an ordinary one, and blends the answer with what it thought last year. Long success brings more and bigger films, up to 25% more and 35% bigger than its usual size. Long failure brings fewer and cheaper ones, down to 60% of the slate and half the budget. Its usual size moves too: 7% of the distance each year on the way up and 9% on the way down. A producer whose films keep paying can become a large company, and a major can become a smaller one. Nothing pulls either of them back to where it was founded, and nothing pushes them. Refinancing costs standing with audiences and talent, and each time buys less. The public sees the direction in words, never the money.
+
+**Confidence.** A company whose own films have paid for several years is surer of itself (`confidence()`). It sketches one more idea before it picks, puts a little more of its own money behind one film, and reaches further for the right person. A company with no record, or a poor one, has none. Nobody gains any because the player is doing well.
+
+**What rivals know about the player.** What anybody can read in the charts. `visible()` is the share of ticket sales the player's films took over the last year and a half. A studio everybody can see finds that a rival turns up in its talks with people more often. Nothing reads the player's cash, and a test checks that.
+
+**Difficulty** changes the player's starting money and how rivals compete (`BAL.rivalry`): how often they come for somebody the player is talking to, how much their own success emboldens them, how firmly they hold a release date, and how well they read the market. It never touches films, audiences, prices, chances, people or the world a game starts from.
+
+| | Easy | Normal | Hard |
+| --- | --- | --- | --- |
+| Come for somebody the player is talking to | 0.30 | 0.42 | 0.54 |
+| How far their own success emboldens them | 0.5 | 1 | 1.4 |
+| Stand their ground on a date, with the stronger film | 0.3 | 0.55 | 0.75 |
+| Error when they read the market | 1.15 | 1 | 0.8 |
+| Notice a studio that is all over the charts | 0.08 | 0.20 | 0.30 |
+
+A rival still needs a real film with an open part, the money and the dates. If it has none of those, nobody comes, on any setting.
+
+**Resting a series.** Once a year a company looks at each of its series the way an outsider could: what the last chapters took and cost, how scores moved, how tired people are of it. One that is losing people is put away for a year and a half to three years, and the trades say so. The judgment has error in it, and a bold company talks itself into one more. A chapter nobody has been hired for can be stopped, and what it cost is gone. One with people under contract is made.
+
+**Rivalries** (`systems/rivalries.ts`) are a record and not a force. Two studios meet when they open films for the same people on the same weekend, when one wins the main prize over the other, when somebody chooses one of them over the other, or when two series share a date. Three meetings of more than one kind in five years make a story, or six of one kind. Two and a half years without one ends it. Nothing in the business reads it.
+
+## Festivals
+
+A finished film can be shown at one of four invented festivals before it is sold (`systems/festivals.ts`). It pays a fee to be sent and travel if it is chosen, and above all it waits. The programmers read reviews, how new the idea is and what kind of film it is. Their answer is fixed when the film is finished, so asking again changes nothing. A film goes to each festival once, to three at most, and has one first showing.
+
+The room is the first public to see the film. A warm one leaves a little awareness and makes buyers who had not answered yet surer. A cool one brings nobody. There are no prizes and no promises, and a rival chooses to go by the same rules.
+
+## Selling a film in parts
+
+A distributor that works at home and abroad will often also bid for home alone. When a contract is signed, every other offer loses the places it covers, with the part of its money that was meant for them (`narrow()`), and an offer with nothing left is withdrawn. No place is sold twice, in whatever order the contracts are signed.
+
+Some guarantees can grow. The offer names the gross that brings the larger figure, starts a little lower in return, and pays the difference once. It counts against what the film earns, like any guarantee, so it moves money forward and does not make any.
+
+## Who signs
+
+A new studio's team asks before it signs. When a release or campaign is handed over, it lays out the contracts, places and money and waits up to three weeks. Approving carries out exactly that plan. If a contract in it has lapsed nothing is signed and the team looks again. Saying nothing signs nothing. A studio can tell its team to go ahead without asking, which is how careers from before 0.10 carry on.
 
 ## Balancing decisions
 

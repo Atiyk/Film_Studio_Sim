@@ -30,7 +30,7 @@ export function Proposals() {
           {list.map((x) => { const t = s.talent[x.talentId]!; return (
             <button key={x.id} type="button" className="item" onClick={() => setOpen(x.id)}>
               <Portrait s={s} t={t} size={44} />
-              <span className="grow"><span className="strong clip" style={{ display: 'block' }}>{t.name}</span><span className="small dim" style={{ display: 'block' }}>{trade(t)}, {plural(x.terms.films, 'film')} over {plural(x.terms.years, 'year')}</span><span className="small dim">Until {dateShort(s, x.expires)}</span></span>
+              <span className="grow"><span className="strong clip" style={{ display: 'block' }}>{t.name}</span><span className="small dim" style={{ display: 'block' }}>{trade(t)}, {plural(x.terms.films, 'film')} over {plural(x.terms.years, 'year')}</span><span className={x.rival ? 'small warn' : 'small dim'}>{x.rival ? `${s.studios[x.rival.studioId]!.name} has heard about it. They choose by ${dateShort(s, x.rival.by)}` : `Until ${dateShort(s, x.expires)}`}</span></span>
               <span className="num strong" style={{ textAlign: 'right' }}>{usd(x.terms.signing)}<span className="small dim" style={{ display: 'block', fontWeight: 400 }}>to sign</span></span>
             </button>
           ); })}
@@ -66,7 +66,9 @@ function ProposalSheet({ p, onClose }: { p: Proposal; onClose: () => void }) {
       <div className="stack s20">
         <div className="row" style={{ gap: 14 }}><Portrait s={s} t={t} size={64} /><div><div className="strong"><TalentLink t={t} /></div><div className="dim">{p.why}</div></div></div>
         {p.note && <Note tone={live ? 'good' : 'bad'}>{p.note}</Note>}
+        {live && p.rival && <Note tone="warn">{s.studios[p.rival.studioId]!.name} would make the same films. {t.name} answers them by {dateShort(s, p.rival.by)}, unless you sign first.</Note>}
         {story && <div className="panel pad"><div className="small dim">They bring the first one with them</div><div className="strong">{story.title}</div><div className="small dim">{genreName(story)}. It joins your films in development when you sign. You still choose its budget and whether to make it.</div></div>}
+        {p.partnerId !== null && s.talent[p.partnerId] && <p>They hope to make the first one with <TalentLink t={s.talent[p.partnerId]!} />. That is a wish and not a condition.</p>}
         <KV items={[
           ['What it covers', forWhat(s, x)],
           ['Films', `${x.films}, started by ${dateShort(s, s.week + x.years * 52)}`],

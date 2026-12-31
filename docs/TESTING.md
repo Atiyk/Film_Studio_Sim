@@ -2,13 +2,28 @@
 
 ## Suites
 
-| Command | Covers | Last result |
-| --- | --- | --- |
-| `npm run typecheck`, `npm run lint` | Strict TypeScript, ESLint | Clean |
-| `npm test` | 378 engine and save tests in 22 files, about 16 minutes on four cores | All pass |
-| `npm run e2e -- --trace off` | 63 scenarios in the production build, each at phone (390 x 844) and desktop (1280 x 860) | All 126 pass |
+For 0.10 the owner asked for a short set of checks before the merge in place of the whole suite. This is what ran.
 
-In the last whole engine run 376 passed, with two other heavy jobs on the same four cores. One test ran past its limit of three minutes, and passes alone in two. The limit is now five. The other judged a documentary better than any that was ever made in a long run, and now judges one as good as the best. Both were run again and pass, and no game code changed after that run.
+| Command | Covers | Result for 0.10 |
+| --- | --- | --- |
+| `npm run typecheck`, `npm run lint`, `npm run build` | Strict TypeScript, ESLint, the production build | Clean |
+| 13 engine test files: sprint9, exploits, saves, contracts, commands, casting, release, insight, sprint4, sprint8, review, business, determinism | The new rules and everything that handles money, contracts, saves and dates | 214 of 218 passed. The other four were older tests that did not know the new rules, listed below. They were changed and pass alone |
+| Seven more: sprint, sprint5, sprint6, people, loopholes, world, career | Delegation, series, people and the start | 113 of 114 passed. The last was a fifth of those older tests, changed and passing alone |
+| `e2e/sprint9.spec.ts` | Nine scenarios for what is new, at phone and desktop | All 18 pass |
+| `npx tsx scripts/exploits.ts hammer` | Every command twice at random, about thirty careers | Nothing gave way, before the last change to trust |
+
+**Not run for 0.10:** four engine files (sprint3, sprint7, market, longrun) and the older browser scenarios in the final code. The older browser scenarios last ran during the sprint: 122 of 126 passed, and the four were fixed and passed alone. In 0.9 the whole suite was 378 engine tests and 126 browser runs.
+
+Five older tests changed because the rules did:
+
+- A new studio's team now asks before it signs, so handing over a release is tested both ways, and so is opening in theatres after a digital sale is turned down.
+- A plan you pass on can go to another studio that had asked to hear it, so passing is tested with and without one.
+- A yearbook has room for seven things that stood out, from six.
+- What a service pays for a window is judged by the middle of five worlds. The price code is the same as in 0.9, where one world in eight also fell outside the old limit.
+
+`tests/sprint9.test.ts` and `tests/exploits.test.ts` are new. They cover trust, festivals, territories, guarantees that grow, plans that wait for a yes, the opening weekend's chart, follows, careers, rivalries, what rivals can see, difficulty, own films as competition, research that never changes its mind, a real 0.9 save, and every exploit in [SPRINT_9.md](SPRINT_9.md).
+
+An accessibility check (axe, WCAG 2 A and AA with best practice) of 27 pages, light and dark, phone and desktop, found no contrast fault. It found missing page regions, small links on the awards page and an empty table heading, all fixed.
 
 `npm run e2e` reuses a server already running on port 4173. If one is running, rebuild first or it will test old code.
 
@@ -45,6 +60,8 @@ An automated accessibility check (axe, WCAG 2.1 A and AA) on nine new or changed
 `src/sim/invariants.ts` runs inside the long simulations and the bots. It checks for double-booked people, oversold screens or seats, ratings out of range, gross that does not match its weeks, receipts that do not add up, overpaid contracts or investors, and any `NaN` or `undefined`. Since 0.7 also yearly and studio totals that do not add up, crowds that do not match tickets, a shared film counted twice, and records out of order.
 
 ## Industry runs
+
+The 0.10 runs are in [BALANCE.md](BALANCE.md). Invariants hold in all 36 worlds of the final economy and in all 168 careers. The tables below are 0.9.
 
 No player, final economy. Invariants hold in all 68 runs. The first two columns are the same 32 seeds, 3001 to 3032. The third is 32 seeds never used while tuning, 5001 to 5032. The long runs are 2201 to 2204. A changed number reshuffles every world, so compare the averages and not single films.
 

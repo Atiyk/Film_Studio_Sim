@@ -6,24 +6,13 @@ import { go, useRoute } from '../router';
 import { act, useGame } from '../store';
 import { interruptions, type Lesson, lessons, tourFilm } from '../tour';
 import { Icon } from './Icon';
-import { Button, cx, Sheet } from './ui';
+import { Button, cx } from './ui';
 
 export const setTour = (p: Partial<GameState['settings']['tour']>, done?: string) => act((g) => setSettings(g, { tour: { ...g.settings.tour, ...p } }), done);
 export const startTour = (fresh: boolean) => setTour({ state: 'on', ...(fresh ? { seen: [], filmId: null } : {}) });
 
 const note = (id: string) => act((g) => setSettings(g, { tour: { ...g.settings.tour, seen: g.settings.tour.seen.includes(id) ? g.settings.tour.seen : [...g.settings.tour.seen, id] } }));
 
-/** Asked once, right after founding. */
-export function TourOffer() {
-  const { s } = useGame();
-  if (s.settings.tour.state !== 'offer') return null;
-  const skip = () => setTour({ state: 'off' });
-  return (
-    <Sheet title="Your studio is open" onClose={skip} footer={<div className="actions"><Button kind="primary" onClick={() => { startTour(true); go('studio'); }}>Learn by making your first film</Button><Button onClick={skip}>Skip tutorial</Button></div>}>
-      <p>Every step is pointed out on the real screens, one press at a time, from the first idea to the opening weekend. The choices and the money are yours. You can stop at any point and pick it up again in Settings.</p>
-    </Sheet>
-  );
-}
 /** What to point at now. With a dialog open only what is inside it can be used, so nothing behind it is pointed at. */
 interface Spot { el: HTMLElement; mark: string; say: string; id?: string | undefined; keep?: string | undefined; host: HTMLElement | null }
 function find(s: GameState, l: Lesson | undefined): Spot | null {

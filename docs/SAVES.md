@@ -1,10 +1,25 @@
 # Saves and upgrades
 
-A save is the whole game as JSON, compressed, with a checksum. The current format is 10. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
+A save is the whole game as JSON, compressed, with a checksum. The current format is 11. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
 
 The game saves at least every four weeks and whenever a week brings something that needs you. It also saves when you pause for two and a half seconds. A long career is tens of megabytes, so ordinary autosaves are put together between frames (`encodeGently()`) and never hold up the page. If the game moves on before one is whole it is dropped and started again, and after twelve weeks without one the plain autosave runs. Leaving the tab, closing the game and saving by hand always write at once.
 
 The first time an older game is opened, the original file is copied to its own slot before anything is written, so it can always be reached again.
+
+## What format 11 changed
+
+This is the step for games begun in version 0.9 (format 10). No cash moves, and no contract, person, offer, score or date changes.
+
+| Part of the game | After the upgrade |
+| --- | --- |
+| Cash, films, budgets, people, agreements, offers on the table, talks under way, dates, series, awards and history | Exactly as they were |
+| Opening weekends already recorded | Unchanged. The rest of that weekend's chart was not kept, so an old opening shows the film’s own weekend and no top three |
+| Offers and contracts | None carries a growing guarantee, because none was agreed |
+| Festivals | No film has been to one |
+| Rivalries, rests and people followed | Start empty. Who met whom before the upgrade was not written down |
+| Plans from sought-after people | Stay on the table as they were, with no companion and no other studio |
+| Your team | Goes ahead without asking, as it was told to. You can change that under Studio, Delegation |
+| The guide | One in progress carries on. One nobody had answered is off, and can be started in Settings |
 
 ## What format 10 changed
 

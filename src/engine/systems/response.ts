@@ -201,7 +201,7 @@ export function talkWord(f: Film): { word: string; good: boolean; note: string }
   if (f.stage !== 'released') return null;
   const x = swellOf(f);
   if (x >= 0.9) return { word: 'A phenomenon', good: true, note: 'People who never go to the movies are going to this one.' };
-  if (x >= 0.45) return { word: 'Catching fire', good: true, note: 'Every week brings people the campaign never reached.' };
+  if (x >= 0.45) return { word: 'Catching fire', good: true, note: 'More people are talking about it every week.' };
   if (x >= 0.18) return { word: 'Building', good: true, note: 'People are telling their friends.' };
   if (x <= -0.55) return { word: 'Rejected', good: false, note: 'Audiences are warning each other off it, and circuits have noticed.' };
   if (x <= -0.2) return { word: 'Souring', good: false, note: 'People who saw it are not recommending it.' };

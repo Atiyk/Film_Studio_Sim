@@ -1,3 +1,5 @@
+import { festivalWord } from './festivals';
+import { trustIn } from './trust';
 import { BAL } from '../config/balance';
 import { GENRE_DEFS, NS } from '../config/genres';
 import { ANGLE_IDS, ANGLE_SEG, CHANNELS, CHANNEL_IDS } from '../config/marketing';
@@ -153,8 +155,9 @@ export function baseAwareness(s: GameState, f: Film, r: number): number {
   for (const c of f.characters) if (c.actorId !== null) followers += s.talent[c.actorId]!.followers * (c.importance === 'lead' ? 1 : 0.4);
   // Reviews are news in themselves for the kind of film people choose by its reviews.
   const press = f.reception ? 0.026 * clamp((f.reception.critics - 60) / 32, 0, 1) * (SERIOUS.includes(f.genre) ? 1 : 0.4) : 0;
+  const shown = festivalWord(f, r);
   const social = 0.035 * (1 - Math.exp(-followers / 22e6));
-  return clamp(0.006 + star ** 2.2 * 0.13 + ((d?.fame ?? 0) / 100) ** 2 * 0.05 + (fr ? ((((fr.awareness / 100) ** 1.6 * 0.38 * inherits(f, fr) + (fr.hype / 100) * 0.08) * fr.regional[r]!) / 100) : 0) + (studio.recognition / 100) * (0.025 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.02) + press + social, 0, 0.7);
+  return clamp(0.006 + star ** 2.2 * 0.13 + ((d?.fame ?? 0) / 100) ** 2 * 0.05 + (fr ? ((((fr.awareness / 100) ** 1.6 * 0.38 * inherits(f, fr) + (fr.hype / 100) * 0.08) * fr.regional[r]!) / 100) : 0) + (studio.recognition / 100) * (0.025 + trustIn(studio, f) * 0.02) + press + shown + social, 0, 0.7);
 }
 /** Small releases speak only to the people most likely to come, so the same money goes further and stops sooner. */
 export function awarenessFrom(reach: number, r: number, f: Pick<Film, 'releaseType' | 'scope'>): number {
@@ -231,7 +234,7 @@ export function knownPull(s: GameState, f: Film, r: number, campaign: Campaign |
   let x = BAL.boxOffice.interest;
   x += star * 1.15 + match * 0.35 + ((d?.fame ?? 0) / 100) * 0.3;
   x += Math.log(SCOPE_DEFS[f.scope].event) * 0.6 + reachOf(f) * BAL.marketing.scale.pull;
-  x += ((studio.regional[r]! * studio.recognition) / 1e4) * 0.18 + (studio.identity.genre[g] ?? 0) * 0.14 + (studio.identity.theme[f.theme] ?? 0) * 0.06 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.2;
+  x += ((studio.regional[r]! * studio.recognition) / 1e4) * 0.18 + (studio.identity.genre[g] ?? 0) * 0.14 + (studio.identity.theme[f.theme] ?? 0) * 0.06 + trustIn(studio, f) * 0.2;
   x += productionPull(f) + eventPower(f) * BAL.marketing.event.pull - repeatDrag(s, f);
   if (f.releaseType !== 'wide') x += BAL.marketing.targeted.pull;
   // A night that will not come again is a reason to go, if the film is that kind of night.

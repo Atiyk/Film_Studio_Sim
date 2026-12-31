@@ -98,7 +98,8 @@ The survey keeps its numbers inside the save. No screen shows them, and tests ch
 - **One place for theatre money.** `settle()` in `systems/boxoffice.ts` splits a gross between circuits, distributor, investors and studio. Payments are cumulative against what the contract allows, so nothing is paid twice.
 - **One set of rules for everyone.** Rivals and delegated staff call the same functions as the player, at the same prices.
 - **Repeatable chance.** Nine named random streams live in the state. The same start and the same actions give the same game, across saves and reloads.
-- **Difficulty is money.** `BAL.difficulty` holds starting cash, credit, interest and investor terms. No other formula reads it.
+- **Difficulty is money and nerve.** `BAL.difficulty` holds starting cash, credit, interest and investor terms. `BAL.rivalry` holds how often rivals go after the same people, how much a good run emboldens them, how readily they keep a date and how well they read the calendar. No film, audience, price, chance or starting fact reads either. A test builds the same world at all three settings and compares them.
+- **Rivals see what is public.** Their confidence comes from their own results. What they notice about the player comes from the charts. A test gives the player $400M and finds every rival decision unchanged.
 
 ## Drawing the interface
 

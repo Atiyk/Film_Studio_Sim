@@ -12,7 +12,11 @@ import { campaignFrom, planBrief } from './systems/brief';
 import { stepLoans } from './systems/loans';
 import { effect, stepDepartments } from './systems/departments';
 import { stepDigital } from './systems/digital';
-import { acceptLate, lateBids } from './systems/late';
+import { acceptLate, festivalBids, lateBids } from './systems/late';
+import { stepFestivals } from './systems/festivals';
+import { fadeRivalries, meetOnDate } from './systems/rivalries';
+import { coolPartners } from './systems/partners';
+import { FESTIVAL } from './config/festivals';
 import { fadeBrands, settleBrands } from './systems/brand';
 import { writeYearbook } from './systems/yearbook';
 import { makeStudio } from './gen/world';
@@ -35,7 +39,7 @@ import { stepMoments } from './systems/moments';
 import { stepResearch } from './systems/research';
 import { noteSupply, noteTickets, stepMarket } from './systems/market';
 import { refreshInterest, stepCampaign } from './systems/marketing';
-import { ask, missingRoles, revisionCost, startRevision, stepProduction } from './systems/production';
+import { ask, missingRoles, money, revisionCost, startRevision, stepProduction } from './systems/production';
 import { ANSWER } from './systems/bidding';
 import { stepProposals } from './systems/proposals';
 import { stepProperties } from './systems/properties';
@@ -110,6 +114,16 @@ function runWeek(s: GameState): TickReport {
     }
   }
 
+  const fest = stepFestivals(s);
+  for (const { film: f, run } of fest.heard) stop({ kind: 'reviews', text: run.status === 'chosen' ? `${FESTIVAL[run.id]!.name} has chosen ${f.title}.` : run.status === 'shown' ? `${f.title} has been shown at ${FESTIVAL[run.id]!.name}.` : run.status === 'withdrawn' ? `${f.title} is no longer going to ${FESTIVAL[run.id]!.name}.` : `${FESTIVAL[run.id]!.name} passed on ${f.title}.`, filmId: f.id });
+  for (const f of fest.shown) {
+    if (f.studioId !== s.playerId || f.stage !== 'finished' || f.delegate.release) continue;
+    const bids = festivalBids(s, f, rngFor(s, 'offers'));
+    if (!bids.length) continue;
+    s.distributionOffers.push(...bids);
+    stop({ kind: 'offers', text: `${bids.length === 1 ? 'A distributor' : `${bids.length} distributors`} saw ${f.title} at ${FESTIVAL[f.festivals.at(-1)!.id]!.name} and made an offer.`, filmId: f.id });
+  }
+
   // 4. Campaigns run and dated films open.
   for (const f of activeFilms(s)) {
     autoBeats(s, f);
@@ -159,6 +173,7 @@ function runWeek(s: GameState): TickReport {
     const wanted = s.digitalOffers.filter((o) => o.filmId === f.id).length;
     if (wanted) stop({ kind: 'offers', text: `${wanted === 1 ? 'A digital service wants' : `${wanted} digital services want`} ${f.title} for its first years at home.`, filmId: f.id });
   }
+  meetOnDate(s, running.filter((f) => f.release!.weeks.length === 1));
   recordWeek(s, running);
   recordNotices(s, stepRecords(s, running, done));
   stepCoverage(s, running);
@@ -181,7 +196,7 @@ function runWeek(s: GameState): TickReport {
   }
   // Several milestones reached by one film in one week are one piece of news.
   for (const x of stepFeats(s)) stop({ kind: 'milestone', text: x.text, ...(x.filmId !== null ? { filmId: x.filmId } : {}) });
-  for (const f of running) if (f.studioId === s.playerId && f.release!.weeks.length === 1) f.release!.opening = noteOpening(s, f);
+  for (const f of running) if (f.studioId === s.playerId && f.release!.weeks.length === 1) f.release!.opening = noteOpening(s, f, running);
   for (const o of s.distributionOffers) if ((o.status === 'open' || o.status === 'final') && o.expires < s.week) o.status = 'withdrawn';
   for (const o of s.exhibitionOffers) refreshOffer(s, o);
   if (w % 13 === 0) {
@@ -258,6 +273,11 @@ export function delegateCampaign(s: GameState, f: Film): boolean {
   if (!f.release?.selfReleased.length || (f.stage !== 'finished' && f.stage !== 'scheduled') || f.campaign) return false;
   const p = planBrief(s, f, f.brief.budget, f.brief.objective);
   if (spendable(s, s.studios[f.studioId]!) < p.budget) return false;
+  // Told how much it may spend, the team gets on with it. Without a figure it names one and waits.
+  if (s.settings.signoff && f.brief.budget === null && f.studioId === s.playerId) {
+    if (!s.decisions.some((d) => d.kind === 'plan' && d.filmId === f.id)) ask(s, { kind: 'plan', film: f, title: `Your team has a campaign for ${f.title}`, body: `It would spend ${money(p.budget)} of the studio's money on it, up to and after opening day.`, options: [{ id: 'go', label: `Approve ${money(p.budget)}`, detail: 'The team runs the campaign and stays inside this figure.' }, { id: 'keep', label: 'I will run it', detail: 'Nothing is spent until you set a campaign.' }], fallback: 'keep', weeks: 3, data: { campaign: p.budget } });
+    return false;
+  }
   f.campaign = campaignFrom(s, f, p);
   refreshInterest(s, f);
   noteForecast(s, f, f.release.bookings.length ? 'booked' : 'plan');
@@ -361,6 +381,8 @@ function endYear(s: GameState): void {
   const mine = me?.yearly.find((y) => y.year === calendarYear(s));
   if (me && mine) mine.standing = { prestige: Math.round(me.prestige), commercial: Math.round(me.commercial), recognition: Math.round(me.recognition), known: knownFor(me) };
   yearlyTalent(s);
+  coolPartners(s);
+  fadeRivalries(s);
   settleBrands(s);
   adaptRivals(s);
   reviewCapacity(s);

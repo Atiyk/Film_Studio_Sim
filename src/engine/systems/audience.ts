@@ -74,6 +74,5 @@ export function receptionNote(f: Film): { text: string; good: boolean } | null {
   if (mine !== null && mine >= 7.5 && loud >= 0.15) return { text: 'Strong word of mouth among the audience it was made for.', good: true };
   if (mine !== null && others !== null && mine >= 7.3 && mine - others >= 0.7) return { text: 'Its own audience loves it. Other people less so.', good: true };
   if (score >= 7.8 && f.tickets < 1.5e6) return { text: 'Loved by the few who have seen it.', good: true };
-  if ((f.campaign?.mismatch ?? 0) > 0.45 && score < 6.4) return { text: 'People say it is not the film they were sold.', good: false };
   return null;
 }

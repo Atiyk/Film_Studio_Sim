@@ -38,6 +38,7 @@ export function foundFranchise(s: GameState, f: Film): Franchise {
     hunger: BAL.franchise.hunger.start,
     generation: 0,
     lastRelease: f.release?.week ?? s.week,
+    rest: null,
     history: [],
     concluded: false,
   };
@@ -136,6 +137,7 @@ function settleChapter(s: GameState, f: Film, fr: Franchise, part: number): void
     fr.regional[r] = Math.round(clamp(fr.regional[r]! + clamp(share - 1, -0.7, 1.5) * 10, 45, 175));
   }
   fr.lastRelease = f.release!.week;
+  fr.rest = null;
   if (f.mode === 'finale') fr.concluded = true;
   if (fr.fatigue > 62) news(s, { kind: 'franchise', text: line(s, 'worn', fr.id, { name: fr.name }), franchiseId: fr.id, filmId: f.id, weight: 2 });
 }

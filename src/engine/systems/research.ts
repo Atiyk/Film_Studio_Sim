@@ -1,3 +1,4 @@
+import { BAL } from '../config/balance';
 import { RESEARCH } from '../config/departments';
 import { NG } from '../config/genres';
 import { NR, REGIONS } from '../config/regions';
@@ -63,12 +64,12 @@ export function survey(s: GameState): Research {
   if (past) Object.assign(t, { genre: past.genre.slice(), theme: past.theme.slice() });
   return {
     ...t,
-    genre: t.genre.map((x, i) => r3(x + miss(1, i))),
+    genre: t.genre.map((x, i) => r3(x + miss(1, i, t.level < RESEARCH.covered.until ? (BAL.market.usualLoad[i]! >= RESEARCH.covered.load ? RESEARCH.covered.major : RESEARCH.covered.minor) : 1))),
     theme: t.theme.map((x, i) => r3(x + miss(4, i))),
     taste: Array.from({ length: NR }, (_, r) => Array.from({ length: NG }, (_, g) => r3(t.taste[r]![g]! + miss(7 + r, g, 0.8)))),
     heat: {},
     // The calendar is printed in the trade papers. Reading how much of it is really after the same people is where a small team goes wrong.
-    crowd: { genre: t.crowd!.genre.map((row, p) => row.map((x, i) => r3(x * Math.exp(miss(20 + p, i, 2.6))))), theme: t.crowd!.theme.map((row, p) => row.map((x, i) => r3(x * Math.exp(miss(30 + p, i, 2.6))))) },
+    crowd: { genre: t.crowd!.genre.map((row, p) => row.map((x, i) => r3(x * Math.exp(miss(20 + p, i, RESEARCH.crowd))))), theme: t.crowd!.theme.map((row, p) => row.map((x, i) => r3(x * Math.exp(miss(30 + p, i, RESEARCH.crowd))))) },
   };
 }
 /** Orders a new survey when the last one is old enough, or as soon as a better team is in place. */

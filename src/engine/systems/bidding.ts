@@ -4,6 +4,7 @@ import type { GameState, Property, PropertyOffer, Studio } from '../types';
 import { adoptScript } from './ai';
 import { nice } from './casting';
 import { genreIdx, productionNeeds } from './filmmath';
+import { confidence } from './rivals';
 import { appraise, season } from './slate';
 
 /** How long the player has to answer another studio. */
@@ -37,10 +38,11 @@ export function stepBidding(s: GameState): void {
     const g = genreIdx(p.genre);
     const pool = Object.values(s.studios).filter((st) => st.ai && st.closed === null && st.ai.genreBias[g]! > 0.25 && canPay(st, o.ask * 1.05) && room(s, st));
     if (!pool.length) continue;
-    const st = rng.weighted(pool, (x) => x.ai!.genreBias[g]! * (0.4 + x.ai!.adapt));
+    // A company on a good run is quicker to reach for the next script of the kind it does well.
+    const st = rng.weighted(pool, (x) => x.ai!.genreBias[g]! * (0.4 + x.ai!.adapt) * (1 + confidence(s, x) * 0.8));
     const total = Math.max(Math.exp(st.ai!.budgetMu), costOf(p));
     if (appraise(s, st, { genre: p.genre, theme: p.theme, scope: p.scope, total }, rng) < 1) continue;
-    o.rival = { studioId: st.id, price: nice(o.ask * rng.range(1.04, 1.3)), by: s.week + ANSWER };
+    o.rival = { studioId: st.id, price: nice(o.ask * rng.range(1.04, 1.3) * (1 + confidence(s, st) * 0.08)), by: s.week + ANSWER };
     o.expires = Math.max(o.expires, o.rival.by);
     o.status = 'final';
     o.countered = true;

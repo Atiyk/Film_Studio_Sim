@@ -13,6 +13,7 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - `npx tsx scripts/effects.ts pairs 6` measures what one decision is worth on the same film. `years 10` counts how often things happen
 - `npm run sim -- --years 10 --seeds a,b` and `npm run sim -- --bots --years 6 --seeds a` (`--difficulty hard`, `--stage emerging|established|major`, `--learners` for plans that change with what they learn, `--stress` for plans that make one kind of film)
 - `npx tsx scripts/outcomes.ts films.csv` turns a `--csv` run into tables by budget, package and kind. `npx tsx scripts/effects.ts ratings 6` measures what a tenth of a point is worth. `npx tsx scripts/spend.ts 4` measures what more money does for a film of each size
+- `npx tsx scripts/exploits.ts hammer 4 40 60` presses every command at random, twice, and reports what gave way. Add new commands to `src/sim/hammer.ts`
 - `npx tsx scripts/series.ts` puts one film into healthy, tired and burned series. `npx tsx scripts/routes.ts` sells or opens the same film every way out
 
 ## Layout
@@ -25,7 +26,7 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
   - `data/world.json` is generated and is one very long line. Do not print it or edit it by hand.
   - `config/` holds every tuning number and content table.
 - `src/persistence/` is the save format, migrations and IndexedDB slots.
-- `src/sim/` is the headless runner, bots, metrics and invariants.
+- `src/sim/` is the headless runner, bots, metrics, invariants and the random presser.
 - `src/ui/` is the interface. `store.ts` is the only place that holds the game.
 
 ## Rules
@@ -34,7 +35,10 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - Commands return `Result<T>` with a plain-language reason on failure. The UI calls them through `act()` and never edits state itself.
 - Reading a screen must not change state or draw random numbers. A test enforces this.
 - Rivals and delegated staff use the same functions, prices and limits as the player.
-- Difficulty is money only: starting cash, credit, interest and investor terms. No other formula may read it.
+- Difficulty is money (`BAL.difficulty`: starting cash, credit, interest, investor terms) and how boldly rivals compete (`BAL.rivalry`: what they try, how well they read, whether they keep a date). It never touches films, audiences, prices, odds, people or the starting world. Until 0.9 it was money only; the ninth brief changed that on purpose.
+- Rivals react to what anybody could read, such as charts and their own results. Nothing may read the player's cash.
+- A result is told, never explained. No screen says why a film did what it did or what to do next time.
+- Read `docs/DESIGN_SYSTEM.md` before changing a screen.
 - Market screens speak in words. No cost, gross, return, chance or hidden score may appear on one, and the words come from `classify()` in `insight/intel.ts`.
 - Physical facilities are out of scope: no stages, buildings, construction or rent.
 - Unknown is not zero. Screens show a new studio's reputation as unknown until there is a record, and formulas use neutral values.

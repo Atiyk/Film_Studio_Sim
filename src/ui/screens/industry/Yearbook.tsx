@@ -43,7 +43,7 @@ export function YearbookScreen({ sub }: { sub: string }) {
         <div style={{ width: 160 }}><Select label="Yearbook" hideLabel value={b.year} onChange={(y) => swap('industry', 'yearbook', y)} options={[...s.yearbooks].reverse().map((x) => ({ id: x.year, label: yearText(x.year) }))} /></div>
       </div>
       {lead && (
-        <a className="cover panel" href={href('film', lead.id)}>
+        <a className="cover" href={href('film', lead.id)}>
           <Poster f={lead} width={128} />
           <div className="stack s8"><span className="small dim">Biggest film of the year. {genreName(lead)}</span><span className="cover-title">{lead.title}</span><span>{s.studios[lead.studioId]!.name} took {usd(had(lead))} worldwide{b.took.length > 0 && ' by the end of the year'}{top[1] && `, ahead of ${top[1].title} on ${usd(had(top[1]))}`}.</span></div>
         </a>

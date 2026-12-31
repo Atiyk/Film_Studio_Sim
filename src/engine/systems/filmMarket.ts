@@ -14,7 +14,9 @@ export function showToPlayer(s: GameState, st: Studio, f: Film): boolean {
   if (!canAcquire(s) || st.distributorId !== null) return false;
   const listed = s.filmMarket.find((x) => x.filmId === f.id);
   if (listed) return s.week < listed.closes;
-  if (s.week - (f.screened ?? s.week) > 1) return false;
+  // A film that went to a festival first comes to market when that is over.
+  const ready = Math.max(f.screened ?? s.week, ...f.festivals.map((x) => (x.status === 'shown' ? x.week : x.status === 'passed' ? x.answer : 0)));
+  if (s.week - ready > 1) return false;
   s.filmMarket.push({ filmId: f.id, listed: s.week, closes: s.week + VIEWING, bid: null });
   return true;
 }
@@ -33,7 +35,7 @@ export function bidAsOffer(s: GameState, f: Film): DistributionOffer | null {
   const plan = planRelease(s, f, regions, Math.max(1e5, m.bid.marketing), 1);
   const reach: DistributionOffer['terms']['reach'] = [0, 0, 0, 0, 0, 0];
   for (const r of regions) reach[r] = idealScreens(plan.opening[r]!, r, d.leverage);
-  return { id: newId(s), filmId: f.id, distributorId: d.id, terms: { regions, feePct: m.bid.feePct, marketing: m.bid.marketing, recoupPct: 1, minimumGuarantee: m.bid.minimumGuarantee, reach, timing: 'distributor', format: 'wide', rightsYears: 12 }, limitFee: 0, limitMarketing: 0, limitMg: 0, countered: false, status: 'open', expires: s.week + 1, note: '' };
+  return { id: newId(s), filmId: f.id, distributorId: d.id, terms: { regions, feePct: m.bid.feePct, marketing: m.bid.marketing, recoupPct: 1, minimumGuarantee: m.bid.minimumGuarantee, reach, timing: 'distributor', format: 'wide', rightsYears: 12, raise: null }, limitFee: 0, limitMarketing: 0, limitMg: 0, countered: false, status: 'open', expires: s.week + 1, note: '' };
 }
 /** Clears a film off the market and says how the player's bid went. */
 export function closeListing(s: GameState, f: Film): void {

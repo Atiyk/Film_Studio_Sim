@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { standings } from '../../engine/insight/trades';
 import { studioWeek } from '../../engine/insight/weekly';
-import { player } from '../../engine/core';
 import { dateShort, pct, usd, weekNo, yearAt } from '../format';
 import { href } from '../router';
 import { useApp, useGame } from '../store';
@@ -23,10 +22,7 @@ export function Recap({ slim }: { slim?: boolean }) {
   const mine = s.decisions.length ? null : waitingFilms(s)[0];
   return (
     <section className={cx('recap', slim && 'slim')} aria-label={many ? 'The weeks just gone' : 'Last week'}>
-      <div className="row between base">
-        <span className="strong">{many ? `${r.to - r.from + 1} weeks to ${dateShort(s, s.week)}` : `Week ${weekNo(r.to)}, ${yearAt(s, r.to)}`}</span>
-        {!slim && <span className="small dim clip">{player(s).name}</span>}
-      </div>
+      <h2>{many ? `${r.to - r.from + 1} weeks to ${dateShort(s, s.week)}` : `Week ${weekNo(r.to)}, ${yearAt(s, r.to)}`}</h2>
       {r.gross !== null && (
         <div className="recap-gross">
           <b className="num">{usd(r.gross)}</b>

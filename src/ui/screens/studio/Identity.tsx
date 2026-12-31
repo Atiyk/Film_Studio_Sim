@@ -4,6 +4,7 @@ import { GENRE_DEFS, GENRE_LIST, GENRES } from '../../../engine/config/genres';
 import { REGIONS } from '../../../engine/config/regions';
 import { THEME_DEFS } from '../../../engine/config/themes';
 import { player, regionalScore } from '../../../engine/core';
+import { followings } from '../../../engine/systems/trust';
 import { Bars } from '../../components/charts';
 import { StudioMark } from '../../components/Logo';
 import { type Look, LogoPicker } from '../../components/LogoPicker';
@@ -31,7 +32,7 @@ export function Identity() {
   const st = player(s);
   const [edit, setEdit] = useState(false);
   const themes = Object.entries(st.identity.theme).filter(([k, v]) => v >= 0.05 && THEME_DEFS[k]).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const loyal = GENRES.map((g, i) => ({ g, v: st.identity.genre[i]! })).filter((x) => x.v >= 0.12);
+  const loyal = followings(st);
   const past = st.yearly.filter((y) => y.standing);
   return (
     <div className="two">
@@ -41,7 +42,7 @@ export function Identity() {
           <div className="panel pad stack">{themes.length ? themes.map(([k, v]) => <Meter key={k} label={THEME_DEFS[k]!.label} value={v * 100} />) : <p className="dim">None yet.</p>}</div>
         </Section>
         <Section title="Following">
-          <div className="panel pad"><p>{loyal.length ? `${loyal.map((x) => GENRE_DEFS[x.g].label).join(' and ')} audiences look out for your next film. More of them show up when you make what they expect, and fewer when they get the same thing again too soon.` : <span className="dim">No audience follows the studio yet. Films people like, more than once, build one.</span>}</p></div>
+          {loyal.length ? <div className="stack s8"><ul className="panel rows">{loyal.map((x) => <li key={x.genre + x.theme} className="item"><span className="grow strong">{THEME_DEFS[x.theme]?.label ?? x.theme} {GENRE_DEFS[x.genre].label.toLowerCase()}</span><span className="small dim">{x.strong ? 'A loyal audience' : 'A growing audience'}</span></li>)}</ul><p className="small dim">These people turn out for a film like the ones they enjoyed, and fewer do when it comes again too soon. A film of another kind is judged on its own, and costs you nothing here.</p></div> : <div className="panel pad"><p className="dim">No audience follows the studio yet. Films people like build one.</p></div>}
         </Section>
         <Section title="How it has changed">
           <div className="panel">{past.length ? <Table label="Reputation by year" rows={[...past].reverse()} id={(y) => y.year} columns={[

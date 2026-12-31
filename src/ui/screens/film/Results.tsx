@@ -3,7 +3,6 @@ import { DAY_NAMES } from '../../../engine/config/calendar';
 import { REGIONS } from '../../../engine/config/regions';
 import { sum } from '../../../engine/core';
 import { byCountry } from '../../../engine/insight/countries';
-import { postmortem } from '../../../engine/insight/postmortem';
 import { FORECAST_LABEL, finalForecast, forecastRange } from '../../../engine/systems/tracking';
 import type { Film, WeekResult } from '../../../engine/types';
 import { Bars, Columns, LineChart } from '../../components/charts';
@@ -18,7 +17,6 @@ import { sinceOpening } from '../../../engine/insight/weekly';
 import { receptionNote } from '../../../engine/systems/audience';
 import { talkWord } from '../../../engine/systems/response';
 import { CampaignLog, Forecasts, range, TrackingCharts } from './Forecasts';
-import { Notes } from './Notes';
 import { Boost, LateOffers } from './Release';
 
 export function RunTab({ f }: { f: Film }) {
@@ -39,7 +37,7 @@ export function RunTab({ f }: { f: Film }) {
   return (
     <div className="stack s28">
       <Facts tour="results" items={[['Worldwide', usd(all)], ['Domestic', usd(f.gross[0]!)], ['International', usd(all - f.gross[0]!)], ['Domestic opening weekend', usd(rel.openingWeekend)], ['Domestic opening day', usd(rel.openingDay)], ...(mult > 0 && f.stage === 'library' ? [['Multiple', `${mult.toFixed(1)}x`] as [string, string]] : [])]} />
-      {fc && w[0] ? <p className="prose">The {FORECAST_LABEL[fc.kind].toLowerCase()} was {range(forecastRange(fc))} worldwide in the first week. It made {usd(sum(w[0].gross))}. {w.length > 2 && holdNote(f)}</p> : w.length > 2 && <p className="prose">{holdNote(f)}</p>}
+      {fc && w[0] ? <p className="prose">The {FORECAST_LABEL[fc.kind].toLowerCase()} was {range(forecastRange(fc))} worldwide in the first week. It made {usd(sum(w[0].gross))}.</p> : null}
       {(talk || (f.stage === 'released' && rel.build) || turns.length > 0 || (mine && w.length > 0)) && (
         <Section title="Since it opened" action={mine && w.length > 0 ? <Button small onClick={() => setEvent(true)}>Opening weekend</Button> : undefined}>
           <div className="panel pad stack s8">
@@ -47,11 +45,11 @@ export function RunTab({ f }: { f: Film }) {
             {talk && <p><span className={`strong ${talk.good ? 'good' : 'bad'}`}>{talk.word}.</span> {talk.note}</p>}
             {crowd && <p className="row s6"><span className={crowd.good ? 'good' : 'warn'}><Icon name={crowd.good ? 'up' : 'down'} size={16} /></span>{crowd.text}</p>}
             {turns.map((x) => <p key={x.text} className="row s6"><span className={x.good ? 'good' : 'warn'}><Icon name={x.good ? 'up' : 'down'} size={16} /></span>{x.text}</p>)}
-            {!talk && !crowd && !turns.length && <p className="dim">{w.length < 2 ? 'The second week will say more than the first.' : 'An ordinary run. No surprises either way.'}</p>}
+            {!talk && !crowd && !turns.length && <p className="dim">{w.length < 2 ? 'One week in theatres so far.' : 'No sharp turn in the weekly figures so far.'}</p>}
           </div>
         </Section>
       )}
-      {event && <OpeningEvent film={f} onClose={() => setEvent(false)} />}
+      {event && <OpeningEvent film={f} again onClose={() => setEvent(false)} />}
       <div className="two even">
         {w.length > 1 && <Section title="Week by week"><div className="panel pad"><Columns label="Weekly gross, domestic and international" show={usd} labels={w.map((_, i) => String(i + 1))} series={[{ name: 'Domestic', color: 'var(--c0)', points: w.map((x) => x.gross[0]!) }, { name: 'International', color: 'var(--c1)', points: w.map((x) => sum(x.gross) - x.gross[0]!) }]} /></div></Section>}
         {w.length > 1 && <Section title="Screens"><div className="panel pad"><LineChart label="Screens by week" show={num} labels={w.map((_, i) => String(i + 1))} series={[{ name: 'Domestic', color: 'var(--c0)', points: w.map((x) => x.screens[0]!) }, { name: 'International', color: 'var(--c1)', points: w.map((x) => sum(x.screens) - x.screens[0]!) }]} /></div></Section>}
@@ -69,7 +67,7 @@ export function RunTab({ f }: { f: Film }) {
             { id: 'h', label: 'Domestic', show: (x) => usd(x.gross[0]!) },
             { id: 't', label: 'So far', hide: true, show: (x) => usd(sum(w.slice(0, x.i + 1).map((y) => sum(y.gross)))) },
             { id: 's', label: 'Screens', show: (x) => num(sum(x.screens)) },
-            { id: 'e', label: '', left: true, hide: true, show: (x) => <span className="small dim">{arrivals(w, x.i)}</span> },
+            { id: 'e', label: 'Opened', left: true, hide: true, show: (x) => <span className="small dim">{arrivals(w, x.i)}</span> },
             { id: 'p', label: 'Tickets per screen a day', hide: true, show: (x) => (sum(x.screens) ? num(sum(x.tickets) / 7 / sum(x.screens)) : '') },
           ]} />
         </div>
@@ -100,38 +98,4 @@ function arrivals(w: WeekResult[], i: number): string {
   if (!i) return '';
   const now = REGIONS.flatMap((x, r) => (w[i]!.screens[r]! > 0 && !w.slice(0, i).some((y) => y.screens[r]! > 0) ? [x.name] : []));
   return now.length ? `Opened in ${now.join(', ')}` : '';
-}
-function holdNote(f: Film): string {
-  const w = f.release!.weeks;
-  const second = sum(w[1]!.gross) / Math.max(1, sum(w[0]!.gross));
-  const a = f.reception!.audience;
-  if (second > 0.75) return `It held unusually well in week two, helped by word of mouth (${a.toFixed(1)} out of 10).`;
-  if (second < 0.42) return a < 5.8 ? 'It fell hard in week two as word got around.' : 'It burned through its core audience in the first week.';
-  return 'It held about as well as most films do.';
-}
-
-/** What worked, what did not, and what to take into the next film. */
-export function AnalysisTab({ f }: { f: Film }) {
-  const { s } = useGame();
-  const x = postmortem(s, f);
-  return (
-    <div className="two">
-      <div className="stack s28">
-        {x.forecast && (
-          <Section title="Against the forecast">
-            <div className="panel pad stack s8">
-              <p><span className={`strong ${x.forecast.tone}`}>{x.forecast.word}.</span> The first week was forecast at {range([x.forecast.low, x.forecast.high])} and made {usd(x.forecast.actual)}.</p>
-            </div>
-          </Section>
-        )}
-        {f.release?.weeks.length ? (
-          <Section title="Why it did what it did">
-            {x.commercial.length ? <ul className="panel rows">{x.commercial.map((c) => <li key={c.text} className="item" style={{ minHeight: 46 }}><span className={c.good ? 'good' : 'bad'}><Icon name={c.good ? 'up' : 'down'} size={18} /></span><span className="grow">{c.text}</span></li>)}</ul> : <p className="dim">Nothing stood out. It did about what a film like this does.</p>}
-          </Section>
-        ) : null}
-        {x.marketing.length > 0 && <Section title="Marketing"><div className="panel pad"><Notes list={x.marketing} after={<p className="small dim">North America, in the week it opened.</p>} /></div></Section>}
-      </div>
-      <Section title="The film itself"><div className="panel pad"><Notes list={x.creative} after={<p className="small dim">Your team's view, after seeing it with an audience. Some of what makes a film work is luck, and nobody can point to it.</p>} /></div></Section>
-    </div>
-  );
 }

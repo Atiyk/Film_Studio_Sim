@@ -379,7 +379,7 @@ describe('partners in different territories', () => {
     // Good enough to play long enough to spend it all.
     const f = lab(s, { quality: 80, marketing: 0, week: s.week + 14, regions: [] });
     const [a, b] = Object.keys(s.distributors).map(Number);
-    const terms = { feePct: 0.25, recoupPct: 1, minimumGuarantee: 0, timing: 'mutual' as const, format: 'wide' as const, receipts: 0, paidToProducer: 0, ancillary: 0, signedWeek: s.week, rightsYears: 10, reach: [1, 1, 1, 1, 1, 1] as RegionVec };
+    const terms = { feePct: 0.25, raise: null, recoupPct: 1, minimumGuarantee: 0, timing: 'mutual' as const, format: 'wide' as const, receipts: 0, paidToProducer: 0, ancillary: 0, signedWeek: s.week, rightsYears: 10, reach: [1, 1, 1, 1, 1, 1] as RegionVec };
     f.deals = [
       { ...terms, distributorId: a!, regions: [1, 2, 3, 4, 5], marketing: 2e6, marketingSpent: 2e6 },
       { ...terms, distributorId: b!, regions: [0], marketing: 3e6, marketingSpent: 0 },

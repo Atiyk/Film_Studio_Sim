@@ -5,7 +5,7 @@ import type { ExhibitionOffer, Film, GameState } from '../types';
 import { BAL } from '../config/balance';
 import { bookingLeverage, extendRun, screensOpen } from './distribution';
 import { endPact, pactTerms, signPact } from './agreements';
-import { autoRelease, goDigital } from './ai';
+import { answerPlan, autoRelease, goDigital } from './ai';
 import { absorb } from './budget';
 import { answerCampaign } from './buzz';
 import { answerTalent } from './events';
@@ -39,6 +39,14 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
       else if (choice === 'theatres') autoRelease(s, s.studios[f!.studioId]!, f!, rngFor(s, 'ai'), true);
       else f!.delegate.release = false;
       return;
+    case 'plan':
+      if (d.data.campaign) {
+        // The figure on the page is the figure that is approved. The team never raises it by itself.
+        if (choice === 'go') f!.brief = { ...f!.brief, budget: d.data.campaign };
+        else f!.delegate.marketing = false;
+        return;
+      }
+      return answerPlan(s, f!, d.data as Record<string, number>, choice);
     case 'onset':
       if (f!.stage === 'shooting') applyDispute(s, f!, d.data.a!, d.data.b!, choice);
       return;

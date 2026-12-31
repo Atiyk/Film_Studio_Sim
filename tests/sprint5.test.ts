@@ -271,6 +271,9 @@ describe('a first film', () => {
     // Either a real route was found and the film is dated, or nothing was sold behind the player's back.
     expect(f.digitalOnly ?? false).toBe(false);
     expect(player(s).cash).toBeGreaterThanOrEqual(cash - 1);
+    // The plan for theatres waits for a yes like any other.
+    const plan = s.decisions.find((d) => d.kind === 'plan' && d.filmId === f.id)!;
+    applyDecision(s, plan.id, 'go');
     expect(f.stage).toBe('scheduled');
     run(s, 40);
     expect(gross(f)).toBeGreaterThan(0);

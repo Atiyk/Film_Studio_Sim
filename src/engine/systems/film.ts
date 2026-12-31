@@ -79,6 +79,7 @@ export function createFilm(s: GameState, studioId: number, c: Concept): Film {
     crossId: c.mode === 'crossover' ? (c.crossId ?? null) : null,
     mode: c.mode ?? null,
     baseTitle: c.baseTitle ?? null,
+    festivals: [],
     awards: [],
     awardPush: 0,
     purse: 0,

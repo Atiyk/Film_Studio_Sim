@@ -102,7 +102,7 @@ export function AwardsRace() {
       <div className="two even">
         {p.races.map((r) => (
           <Section key={r.category} title={r.category}>
-            <ul className="panel rows">{r.picks.map((x) => (
+            <ul className="panel rows race">{r.picks.map((x) => (
               <li key={`${x.film.id}-${x.talentId}`} className="item"><span className="grow">{x.talentId !== null && s.talent[x.talentId] ? <><TalentLink t={s.talent[x.talentId]!} /><a className="small dim clip" style={{ display: 'block' }} href={href('film', x.film.id)}>{x.film.title}</a></> : <a className="strong" href={href('film', x.film.id)}>{x.film.title}</a>}</span><span className={`small nowrap ${x.word === 'Front runner' ? 'strong' : 'dim'}`}>{x.word}</span></li>
             ))}</ul>
           </Section>

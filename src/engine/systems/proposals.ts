@@ -1,10 +1,14 @@
 import { BAL } from '../config/balance';
 import { GENRES } from '../config/genres';
-import { news, newId, relOf, rngFor } from '../core';
+import { bumpRel, news, newId, relOf, rngFor } from '../core';
 import { clamp, type Rng } from '../rng';
 import type { Film, Franchise, GameState, PactTerms, Property, Proposal, Studio, Talent } from '../types';
-import { pactInterest, pactTerms } from './agreements';
-import { marketRate, nice } from './casting';
+import { pactInterest, pactTerms, signPact } from './agreements';
+import { adoptScript } from './ai';
+import { isFree, marketRate, nice } from './casting';
+import { partnersOf } from './partners';
+import { meet } from './rivalries';
+import { season } from './slate';
 import { makeProperty } from './properties';
 import { livingTalent } from './talent';
 
@@ -25,7 +29,11 @@ export function stepProposals(s: GameState): Proposal | null {
   if (!me) return null;
   for (const p of liveProposals(s)) {
     const t = s.talent[p.talentId];
-    if (s.week < p.expires && t && t.retired === null && t.pact === null) continue;
+    if (s.week < p.expires && t && t.retired === null && t.pact === null) {
+      // A company that has run short of money or room since then is no longer waiting for an answer.
+      if (p.rival && !couldTake(s, p.rival.studioId, p.terms)) p.rival = null;
+      continue;
+    }
     close(s, p, 'ended', t?.pact != null ? 'They signed with another studio.' : t?.retired != null ? 'They have retired.' : 'They did not hear back in time.');
   }
   s.proposals = s.proposals.filter((p) => p.status === 'open' || p.status === 'final' || s.week - p.week < K.memory);
@@ -74,17 +82,44 @@ function propose(s: GameState, rng: Rng, me: Studio, t: Talent, terms: PactTerms
   const best = before.sort((a, b) => b.reception!.audience - a.reception!.audience)[0];
   const fr = terms.franchiseId !== null ? s.franchises[terms.franchiseId] : undefined;
   const story = t.kind !== 'actor' && rng.chance(K.story) ? storyOf(s, rng, t) : null;
+  const mate = story ? companion(s, t) : null;
+  if (story && mate) story.attached.push({ talentId: mate.id, role: mate.kind === 'director' ? 'director' : 'lead', status: 'interested', budget: null, fee: 0, until: s.week + 60 });
+  const other = suitorFor(s, rng, t, terms);
   const p: Proposal = {
-    id: newId(s), talentId: t.id, week: s.week, expires: s.week + rng.int(8, 11), status: 'open', countered: false, terms,
+    id: newId(s), talentId: t.id, week: s.week, expires: s.week + (other ? rng.int(5, 7) : rng.int(8, 11)), status: 'open', countered: false, terms,
     propertyId: story?.id ?? null,
+    partnerId: mate?.id ?? null,
+    rival: null,
     // How far they would come down is their business. It is fixed when they walk in, so asking twice changes nothing.
     least: nice(terms.base * rng.range(0.78, 0.94)),
     why: fr ? `They want to see ${fr.name} through.` : best ? `You made ${best.title} together, and they want to keep going.` : 'They have watched what your studio makes and want to be part of it.',
     note: '',
   };
+  if (other) p.rival = { studioId: other.id, by: p.expires };
   s.proposals.push(p);
-  news(s, { kind: 'deal', text: `${t.name} has come to ${me.name} with a plan for ${terms.films} films.`, talentId: t.id, studioId: me.id, weight: 2 });
+  news(s, { kind: 'deal', text: `${t.name} has come to ${me.name} with a plan for ${terms.films} films.${other ? ` ${other.name} has asked to hear it too.` : ''}`, talentId: t.id, studioId: me.id, weight: 2 });
   return p;
+}
+/** Somebody they have made films with, know well and would bring along, if that person is free and wants this kind of work. A writer brings a director, and a director an actor. */
+function companion(s: GameState, t: Talent): Talent | null {
+  for (const x of partnersOf(s, t.id)) {
+    const o = s.talent[x.id];
+    if (o && o.retired === null && o.kind === (t.kind === 'writer' ? 'director' : 'actor') && o.pact === null && isFree(o, s.week + 14, s.week + 34)) return o;
+  }
+  return null;
+}
+/** Whether a company could really sign these terms today: it has the money, and room in its year for another film. */
+function couldTake(s: GameState, id: number, terms: PactTerms): boolean {
+  const st = s.studios[id];
+  if (!st?.ai || st.closed !== null || terms.floor > st.cash * 0.06) return false;
+  const y = season(s, st);
+  return y.begun < y.films && y.spent < y.money;
+}
+/** Another company that has heard about the plan, would pay for it and is one they would work for. Often there is none, and then nobody pretends there is. */
+function suitorFor(s: GameState, rng: Rng, t: Talent, terms: PactTerms): Studio | null {
+  if (terms.franchiseId !== null || !rng.chance(K.rival)) return null;
+  const pool = Object.values(s.studios).filter((st) => couldTake(s, st.id, terms) && pactInterest(s, t, st, 'multi', 1.1, terms).willing);
+  return pool.length ? rng.weighted(pool, (st) => (st.commercial + 10) * (1 + (relOf(s, t.id, st.id)?.n ?? 0))) : null;
 }
 /** The film they would make first. It belongs to nobody else while they wait for an answer. */
 function storyOf(s: GameState, rng: Rng, t: Talent): Property {
@@ -102,6 +137,21 @@ export function close(s: GameState, p: Proposal, status: 'signed' | 'ended', not
   p.status = status;
   p.note = note;
   const story = p.propertyId !== null ? s.properties[p.propertyId] : undefined;
+  const t = s.talent[p.talentId];
+  if (status === 'ended' && p.rival && t && t.retired === null && t.pact === null && couldTake(s, p.rival.studioId, p.terms)) {
+    // The other company was real. It signs the terms the player saw, and makes the film they came with.
+    const st = s.studios[p.rival.studioId]!;
+    signPact(s, st, t, p.terms);
+    bumpRel(s, t.id, st.id, 4);
+    p.note = `${note} They took it to ${st.name}.`;
+    meet(s, s.playerId, st.id, 'talent', null);
+    if (story && story.ownerId === null) {
+      story.optionUntil = null;
+      const f = adoptScript(s, st, story, story.ask);
+      news(s, { kind: 'deal', text: `${st.name} will make ${f.title}, which ${t.name} had offered to ${s.studios[s.playerId]!.name} first.`, talentId: t.id, filmId: f.id, studioId: st.id, weight: 2 });
+    }
+    return;
+  }
   if (status === 'ended' && story && story.ownerId === null) {
     // They take their story with them.
     delete s.properties[story.id];

@@ -29,6 +29,7 @@ export const LINES = {
   breakoutDirector: ['Every studio is reading scripts with {name} in mind after {film}.', '{film} has put {name} on every list of directors to call.', '{name} walked into {film} unknown and walked out in demand.'],
   acclaim: ['Critics keep coming back to {name} in their reviews of {film}.', 'If one name comes out of {film} with a better reputation, it is {name}.', '{name} has the best notices of their career for {film}.'],
   newGenre: ['Nobody had {name} down for {kind}. After {film}, they do.', '{name} turns out to be very good at {kind}. See {film}.', '{film} shows a side of {name} that {kind} audiences will want more of.'],
+  reinvents: ['{name} spent years being known for something else. {film} puts them among the names in {kind}.', '{name} starts a second act in {kind} with {film}.', 'A change of direction for {name}: {film} brings good notices in {kind}.'],
   comeback: ['Casting directors are talking about {name} again. Could be a comeback.', '{name} is getting calls again.', 'The name coming up in casting meetings this month is {name}.'],
   retires: ['{name} is retiring after {n} films.', '{name} bows out after {n} films.', 'One last bow for {name}, who retires with {n} films behind them.'],
   up: ['{kind} has been gaining ground for a year.', 'More people are turning out for {kind} than a year ago.', 'A good year for {kind}, and no sign of it stopping.'],

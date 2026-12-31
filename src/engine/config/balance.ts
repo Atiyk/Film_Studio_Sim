@@ -9,10 +9,21 @@ export const BAL = {
   world: { actors: 470, directors: 96, writers: 120, properties: 34, /** Weeks of quiet development that fill the opening pipeline. Nothing is released in them. */ pipelineWeeks: 66, /** Weeks over which films finished before Year 1 may start looking for a date. */ openingSpread: 14 },
 
   difficulty: {
-    // Money and access to money. Nothing else: the world, the people, the audience and every price are the same.
+    // Money and access to money. The world, the people, the audience and every price are the same. How bold rivals are is the only other thing that differs: see `rivalry` below.
     easy: { cash: 15e6, credit: 1.3, interest: 0.0014, investors: 0.04 },
     normal: { cash: 10e6, credit: 1, interest: 0.0018, investors: 0 },
     hard: { cash: 5e6, credit: 0.75, interest: 0.0023, investors: -0.04 },
+  } satisfies Record<Difficulty, Record<string, number>>,
+  /**
+   * How hard other companies compete. It changes what they try and never what anything is worth: films, audiences, prices, odds and money are the same for everybody.
+   * `court`: how often a rival casting over the same dates goes after somebody in open talks with the player. `drive`: how much of an earned good run a company turns into bolder
+   * offers, scripts and plans. `hold`: how readily a company with the stronger film keeps its date. `read`: error in how it reads the calendar and an idea, against its usual one. `notice`: how
+   * much more often it goes after people in talks with a studio everybody can see is doing well.
+   */
+  rivalry: {
+    easy: { court: 0.3, drive: 0.5, hold: 0.3, read: 1.15, notice: 0.08 },
+    normal: { court: 0.42, drive: 1, hold: 0.55, read: 1, notice: 0.2 },
+    hard: { court: 0.54, drive: 1.4, hold: 0.75, read: 0.8, notice: 0.3 },
   } satisfies Record<Difficulty, Record<string, number>>,
 
   talent: {
@@ -189,6 +200,11 @@ export const BAL = {
      * fee and on its advance. It never changes what the film itself is expected to sell.
      */
     proof: { bar: 0.35, appetite: 0.24, fee: 0.026, advance: 0.16 },
+    /**
+     * A guarantee that grows with the film, from companies that would rather pay for a success than for a hope. `often`: how many work this way. `at`: the gross that brings it, against what they expect.
+     * `less`: how much smaller the first guarantee is for it, and `more` the share of what they would still pay that it adds.
+     */
+    raise: { often: 0.4, at: 1.4, less: 0.25, more: 0.75 },
     /** Part of the campaign a distributor carries itself. `from`: how keen it has to be. `often`: how many companies work this way. `price`: how much of it they ask back in a larger fee. */
     share: { from: 0.24, often: 0.45, most: 0.5, rate: 1.1, price: 0.55 },
   },
@@ -310,7 +326,7 @@ export const BAL = {
    * `apart`: weeks between one and the next. `memory`: weeks before the same person tries again. `price`: what they ask against the usual fee, for the least and the best known.
    * `signing`: share of all the fees paid on the day. `penalty`: share of the first fee owed for each film never made. `story`: how often they bring the first one with them.
    */
-  proposals: { chance: 0.03, known: 0.14, most: 0.14, films: 2, stature: 48, stranger: 90, cash: 0.3, apart: 20, memory: 130, price: [1.05, 1.45], signing: 0.18, penalty: 0.4, story: 0.6 },
+  proposals: { chance: 0.03, known: 0.14, most: 0.14, films: 2, stature: 48, stranger: 90, cash: 0.3, apart: 20, memory: 130, price: [1.05, 1.45], signing: 0.18, penalty: 0.4, story: 0.6, /** How often another company has heard about the plan as well. */ rival: 0.45 },
   ancillary: {
     /**
      * Producer-side home, streaming and television value. `perGross` follows the box office. `base` is what buyers

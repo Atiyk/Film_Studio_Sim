@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { adviseAngle, askCircuits, bookingFee, boostCampaign, confirmRelease, recut, recutCost, refuseExhibition, refuseWindow, releaseProblems, rescheduleCost, sellDigital, setCampaign, setReleaseDate, setSelfRelease, setTerritoryWait, shelve, suggestedMix, takeExhibition, takeWindow, uncovered, unshelve } from '../../../engine/commands';
+import { pending } from '../../../engine/systems/festivals';
 import { HOLIDAYS, weekOfYear } from '../../../engine/config/calendar';
 import { ANGLE_IDS, ANGLES, CHANNEL_IDS, CHANNELS } from '../../../engine/config/marketing';
 import { REGIONS } from '../../../engine/config/regions';
 import { player, spendable, sum } from '../../../engine/core';
 import { adviseDates, crowdWord, type DateAdvice, lookAt, VERDICT } from '../../../engine/insight/dates';
-import { liveOffers, regionNames } from '../../../engine/insight/offers';
+import { liveOffers, raiseText, regionNames } from '../../../engine/insight/offers';
 import { campaignWord, channelValues } from '../../../engine/insight/marketing';
 import { opensAt } from '../../../engine/systems/boxoffice';
 import { isTentpole, passedOver, planRelease, rebooking, scoreWeek } from '../../../engine/systems/distribution';
@@ -21,6 +22,7 @@ import { FilmLink, genreName } from '../../lib';
 import { act, useGame } from '../../store';
 import { Counter } from '../Report';
 import { Brief, Format, FORMATS, Moments } from './Campaign';
+import { Festivals } from './Festivals';
 import { Offers } from './Offers';
 import { CampaignLog, Forecasts, TrackingCharts } from './Forecasts';
 
@@ -63,12 +65,13 @@ function Planning({ f }: { f: Film }) {
           )}
         </Section>
       )}
+      <Festivals f={f} />
       <SelfRelease f={f} />
       {fresh && (
         <Section title="Other ways out">
           <div className="panel pad stack">
             <p className="dim">These close the door on theatres, or send the film back to the edit.</p>
-            <div className="actions"><Digital f={f} /><Button disabled={f.recut} why="It has already been recut" onClick={() => setGone('recut')}>Recut for {usd(recutCost(f))}</Button><Button onClick={() => setGone('shelve')}>Shelve it</Button></div>
+            <div className="actions"><Digital f={f} /><Button disabled={f.recut || !!pending(f)} why={f.recut ? 'It has already been recut' : 'A festival has this cut'} onClick={() => setGone('recut')}>Recut for {usd(recutCost(f))}</Button><Button onClick={() => setGone('shelve')}>Shelve it</Button></div>
           </div>
         </Section>
       )}
@@ -128,7 +131,7 @@ function Deals({ f }: { f: Film }) {
         {f.deals.map((d) => (
           <div key={d.distributorId} className="pad stack s8">
             <div className="row between base"><h3>{s.distributors[d.distributorId]!.name}</h3><span className="tag good">Signed</span></div>
-            <KV items={[['Territories', regionNames(d.regions)], ['Fee', pct(d.feePct, 1)], ['Marketing they pay for', usd(d.marketing)], d.minimumGuarantee > 0 && ['Guarantee, already paid', usd(d.minimumGuarantee)], ['Opens', FORMATS[d.format].label], ['Release date', d.timing === 'distributor' ? 'They choose' : 'You choose']]} />
+            <KV items={[['Territories', regionNames(d.regions)], ['Fee', pct(d.feePct, 1)], ['Marketing they pay for', usd(d.marketing)], d.minimumGuarantee > 0 && ['Guarantee, already paid', usd(d.minimumGuarantee)], d.raise && ['If it takes enough there', raiseText(d.raise, d.minimumGuarantee)], ['Opens', FORMATS[d.format].label], ['Release date', d.timing === 'distributor' ? 'They choose' : 'You choose']]} />
           </div>
         ))}
       </div>
@@ -251,7 +254,7 @@ function WeekDetail({ f, advice, onPick }: { f: Film; advice: DateAdvice; onPick
         ['Season', x.suits ? `${x.suits} suits this film` : 'No special season for this film'],
         ['North American screens still free', num(x.screens)],
       ]} />
-      {x.rivals.length > 0 && <div className="stack s4"><h3>Opening around then</h3>{[...x.rivals].filter((r) => r.film.stage !== 'released').sort((a, b) => b.overlap - a.overlap).slice(0, 5).map((r) => <div key={r.film.id} className="row between base"><span className="grow">{r.film.title} <span className="small dim">{genreName(r.film).toLowerCase()}{isTentpole(s, r.film) && ', tentpole'}, {hype(s.films[r.film.id]!)}</span></span><span className="small dim">{dateShort(s, r.film.release!.week)}, {crowdWord(r.overlap)}</span></div>)}</div>}
+      {x.rivals.length > 0 && <div className="stack s4"><h3>Opening around then</h3>{[...x.rivals].filter((r) => r.film.stage !== 'released').sort((a, b) => b.overlap - a.overlap).slice(0, 5).map((r) => <div key={r.film.id} className="row between base"><span className="grow">{r.film.title} {r.film.studioId === s.playerId && <span className="small warn">your own film, </span>}<span className="small dim">{genreName(r.film).toLowerCase()}{isTentpole(s, r.film) && ', tentpole'}, {hype(s.films[r.film.id]!)}</span></span><span className="small dim">{dateShort(s, r.film.release!.week)}, {crowdWord(r.overlap)}</span></div>)}</div>}
       {x.holdovers.length > 0 && <div className="stack s4"><h3>Still playing strongly</h3>{x.holdovers.slice(0, 3).map((h) => <div key={h.film.id} className="row between base"><span>{h.film.title}</span><span className="small dim">{crowdWord(h.overlap)}</span></div>)}</div>}
       {cost > 0 && <Note tone="warn">Moving costs {usd(cost)} and annoys your partners.</Note>}
       {moved.length > 0 && <Note tone={lost.length ? 'warn' : 'good'}>{lost.length ? `Theatres cannot move every booking. ${lost.map((b) => `${REGIONS[b.region]!.name} drops from ${num(b.had)} to ${num(b.open)} screens`).join(', ')}.` : 'Every theatre booking moves with you in full.'}</Note>}
@@ -359,7 +362,7 @@ function Dated({ f }: { f: Film }) {
       <Section title={`Opens ${dateShort(s, rel.week)}`} action={boss ? undefined : <Button small onClick={() => setMove(true)}>Move the date</Button>}>
         <div className="panel pad stack">
           <p>{plural(rel.week - s.week, 'week')} to go. {w.season > 1.12 ? 'Big crowds are expected that week.' : w.season < 0.92 ? 'It is a quiet week for theatres.' : 'An average week for theatres.'}</p>
-          {w.rivals.length > 0 ? <div className="stack s4"><h3>Fighting for the same audience</h3>{w.rivals.sort((a, b) => b.overlap - a.overlap).slice(0, 5).map((r) => <div key={r.film.id} className="row between"><FilmLink f={r.film} /><span className="small dim">{dateShort(s, r.film.release!.week)}, {crowdWord(r.overlap)}</span></div>)}</div> : <p className="dim">No direct rivals so far.</p>}
+          {w.rivals.length > 0 ? <div className="stack s4"><h3>Opening near it for the same audience</h3>{w.rivals.sort((a, b) => b.overlap - a.overlap).slice(0, 5).map((r) => <div key={r.film.id} className="row between"><span><FilmLink f={r.film} />{r.film.studioId === s.playerId && <span className="small warn"> your own film</span>}</span><span className="small dim">{dateShort(s, r.film.release!.week)}, {crowdWord(r.overlap)}</span></div>)}</div> : <p className="dim">No direct rivals so far.</p>}
           {boss && <p className="small dim">Your distributor controls the date.</p>}
         </div>
       </Section>
@@ -377,6 +380,7 @@ function Dated({ f }: { f: Film }) {
         {f.campaign && campaignWord(s, f) && <p style={{ marginTop: 8 }}><span className="strong">{campaignWord(s, f)!.word}.</span> <span className="dim">{campaignWord(s, f)!.note}</span></p>}
         {f.campaign && <p className="small dim" style={{ marginTop: 8 }}>Campaign: {usd(f.campaign.spent)} of {usd(f.campaign.budget)} spent, selling {ANGLES[f.campaign.angle].label.toLowerCase()}.</p>}
       </Section>
+      <Festivals f={f} />
       <Moments f={f} />
       <TrackingCharts f={f} />
       <Forecasts f={f} />

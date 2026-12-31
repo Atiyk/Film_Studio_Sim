@@ -56,7 +56,7 @@ const openings = (s: GameState) => clamp(1 - DIGITAL_BUYERS.reduce((a, _, i) => 
 /** How a company sees it: the figure itself, read with error, less a charge for how much of its money would ride on one film. */
 export function appraise(s: GameState, st: Studio, k: Sketch, rng: Rng): number {
   const ai = st.ai!;
-  const read = promise(s, k) * Math.exp(rng.normal(0, 0.3 * (1.35 - ai.skill)));
+  const read = promise(s, k) * Math.exp(rng.normal(0, 0.3 * (1.35 - ai.skill) * BAL.rivalry[s.difficulty].read));
   const purse = Math.max(1, st.cash + creditLimit(s, st) * 0.5);
   const risk = clamp(k.total / purse, 0, 1) * (1.1 - ai.risk);
   // A company that makes films to be proud of accepts less money for the kind of film critics take seriously.

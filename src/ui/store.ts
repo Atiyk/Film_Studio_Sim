@@ -286,3 +286,19 @@ export function applyTheme(t: Theme = getTheme()): void {
   if (t === 'system') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = t;
 }
+
+// ---------------------------------------------------------------- habits of this device, never of a game
+
+const read = (key: string): string | null => { try { return localStorage.getItem(`above-the-line:${key}`); } catch { return null; } };
+const keep = (key: string, value: string): void => { try { localStorage.setItem(`above-the-line:${key}`, value); } catch { /* the choice then lasts for this visit */ } };
+export type StartMode = 'guided' | 'free';
+export const getStart = (): StartMode => (read('start') === 'free' ? 'free' : 'guided');
+export const keepStart = (m: StartMode) => keep('start', m);
+/** Openings are shown whole at once, without the reveal. */
+let instant = read('openings') === 'now';
+export const showsAtOnce = () => instant;
+export function setShowsAtOnce(v: boolean): void {
+  instant = v;
+  keep('openings', v ? 'now' : 'staged');
+  set({});
+}

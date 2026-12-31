@@ -1,8 +1,9 @@
 import { BAL } from '../config/balance';
-import { activeFilms, book, creditLimit, filmCost, filmProfit, libraryLeft, news, rngFor, sum } from '../core';
+import { activeFilms, book, creditLimit, filmCost, filmProfit, isOut, libraryLeft, news, rngFor, sum } from '../core';
 import { clamp } from '../rng';
 import { weeklyPayroll } from './departments';
 import type { Film, GameState, Stance, Studio } from '../types';
+import { cancelFilm } from './ai';
 import { supplyGap, trackRecord } from './brand';
 
 /** What the public can see of a company's direction. Nothing here speaks of its money. */
@@ -18,6 +19,23 @@ export function recentForm(s: GameState, st: Studio): number | null {
   const back = sum(films.map((f) => (filmProfit(f) + libraryLeft(f)) * weight(f))) / Math.max(1, cost);
   // A producer who sells each film to somebody keeps less of every dollar than a company with its own distribution, in good years too.
   return clamp((back - (st.distributorId === null ? BAL.ai.parIndie : BAL.ai.par)) / BAL.ai.spread, -1.5, 1.5);
+}
+/**
+ * How sure of itself a company has a right to be, 0 to about 1.4. It comes from several years of its own results and nothing else, so a new company and one that keeps missing
+ * have none, and nobody gains any because of how the player is doing.
+ */
+export const confidence = (s: GameState, st: Studio): number => (st.ai ? clamp(st.ai.form, 0, 1) * BAL.rivalry[s.difficulty].drive : 0);
+/** How visible a studio is to the trade, 0 to 1: the place its films took in the last year of charts, which everybody can read. */
+export function visible(s: GameState, studioId: number): number {
+  let own = 0;
+  let all = 0;
+  for (const f of Object.values(s.films)) {
+    if (!f.release || f.digitalOnly || s.week - f.release.week > 78 || !isOut(f)) continue;
+    const g = sum(f.gross);
+    all += g;
+    if (f.studioId === studioId) own += g;
+  }
+  return all > 0 ? clamp((own / all) * 12, 0, 1) : 0;
 }
 const releasedAt = (f: Film) => f.release?.week ?? f.library?.start ?? f.screened ?? f.created;
 
@@ -58,6 +76,35 @@ export function adaptRivals(s: GameState): void {
     // Success breeds more of the same.
     st.identity.genre.forEach((x, i) => (ai.genreBias[i] = Math.max(0.01, ai.genreBias[i]! * (0.9 + x * 0.3))));
     if (ai.stance !== was) announceStance(s, st, was);
+    reviewSeries(s, st);
+  }
+}
+/** Weeks a series is put away for: long enough for people to want it again. */
+const REST = [78, 156] as const;
+/**
+ * Once a year a company looks at each of its series the way anybody outside could: what the last chapters took and cost, what audiences said, and how long ago it was. One that is
+ * tiring or losing people is put away for a while. The judgement is made with error, and a bold company talks itself into one more.
+ */
+function reviewSeries(s: GameState, st: Studio): void {
+  const rng = rngFor(s, 'ai');
+  for (const fr of Object.values(s.franchises)) {
+    if (fr.ownerId !== st.id) continue;
+    if (fr.rest) {
+      if (s.week >= fr.rest.until) fr.rest = null;
+      continue;
+    }
+    const last = s.films[fr.films.at(-1)!];
+    if (!last?.reception || fr.films.length < 2 || s.week - fr.lastRelease > 104) continue;
+    const before = s.films[fr.films.at(-2)!];
+    const fell = before?.reception ? Math.max(0, before.reception.audience - last.reception.audience) : 0;
+    const back = (filmProfit(last) + libraryLeft(last)) / Math.max(1, filmCost(last));
+    const worry = clamp(-back, -0.6, 0.8) + fell * 0.35 + clamp((6.4 - last.reception.audience) * 0.3, -0.3, 0.6) + (fr.fatigue - 40) / 90 + rng.normal(0, 0.24 * (1.4 - st.ai!.skill));
+    if (worry < 0.35 + st.ai!.risk * 0.35) continue;
+    fr.rest = { since: s.week, until: s.week + rng.int(REST[0], REST[1]) };
+    // A chapter nobody has been hired for yet can still be stopped, and what it cost so far is gone. One with people under contract goes ahead.
+    const early = activeFilms(s).find((f) => f.franchiseId === fr.id && f.studioId === st.id && ['concept', 'writing', 'packaging'].includes(f.stage) && f.directorId === null && f.characters.every((c) => c.actorId === null));
+    if (early) cancelFilm(s, early);
+    if (fr.awareness > 40) news(s, { kind: 'franchise', text: early ? `${st.name} has stopped work on ${early.title} and is giving ${fr.name} a rest.` : `${st.name} is giving ${fr.name} a rest after ${last.title}.`, studioId: st.id, franchiseId: fr.id, filmId: last.id, weight: fr.awareness > 65 ? 2 : 1 });
   }
 }
 

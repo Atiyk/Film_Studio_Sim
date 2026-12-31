@@ -36,11 +36,13 @@ import { crossBlock, partOf } from './systems/series';
 import { angleMismatch, autoMix, dealFor, leadWeeks, jointCampaign, refreshInterest } from './systems/marketing';
 import { beginPreproduction, missingRoles, moveShoot, recalcPlan, revisionCost, startRevision, startWriting, writingWeeks } from './systems/production';
 import { honour } from './systems/attached';
+import { FESTIVAL } from './config/festivals';
+import { festivalBlock, pending, sendTo } from './systems/festivals';
 import { priceToWin } from './systems/bidding';
-import { developProperty, OPTION_WEEKS, optionPrice } from './systems/properties';
+import { developProperty, OPTION_WEEKS, optionPrice, scriptWorth } from './systems/properties';
 import { premiereOffers, sellWindow } from './systems/digital';
 import { book as bookScreening, screeningCost } from './systems/screening';
-import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Direction, Film, FilmDelegation, Focus, Franchise, FranchiseMode, GameState, Loan, Negotiation, Objective, ReleaseStyle, ReleaseType, RoadmapItem, Settings, DepartmentId, Talent } from './types';
+import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Direction, Film, FilmDelegation, Focus, Franchise, FranchiseMode, GameState, Loan, Negotiation, Objective, ReleaseStyle, ReleaseType, RoadmapItem, Settings, DepartmentId, Talent, FestivalRun, Follow } from './types';
 
 export type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
@@ -249,11 +251,11 @@ function blocked(s: GameState, f: Film, t: Talent, c: Character | null): string 
   return null;
 }
 export function offer(s: GameState, filmId: number, talentId: number, characterId: number | null, amount: number): Result<{ accepted: boolean; negotiation: Negotiation }> {
+  if (!Number.isFinite(amount) || amount <= 0) return no('Enter an offer.');
   const talks = approach(s, filmId, talentId, characterId);
   if (!talks.ok) return talks;
   const n = talks.value.negotiation;
   if (!n || !talks.value.willing || n.status !== 'open') return no(n?.status === 'dead' ? 'These talks are over for this film.' : 'They will not discuss it.');
-  if (!Number.isFinite(amount) || amount <= 0) return no('Enter an offer.');
   amount = Math.round(amount);
   const f = mine(s, filmId);
   const t = s.talent[talentId]!;
@@ -566,7 +568,9 @@ export function abandon(s: GameState, filmId: number): Result {
 export function projectValue(s: GameState, f: Film): number {
   // A buyer pays for the script. Readings for a cast that never signed are worth nothing to anyone else.
   const script = f.costs.rights + f.costs.development - sum(f.auditions.map((x) => x.cost));
-  return Math.round(script * clamp(0.35 + (f.script.quality - 45) / 55, 0.1, 1.5) * (0.85 + noise01(s.seedNum, f.id, 5) * 0.3) * 0.001) * 1000;
+  const paid = script * clamp(0.35 + (f.script.quality - 45) / 55, 0.1, 1.5) * (0.85 + noise01(s.seedNum, f.id, 5) * 0.3);
+  // A bargain can be sold for what such a script fetches anywhere. Paying a writer far too much does not make the script worth more to anybody else.
+  return Math.round(Math.min(paid, Math.max(script * 0.9, scriptWorth(f.script.quality, f.scope))) * 0.001) * 1000;
 }
 export function sellProject(s: GameState, filmId: number): Result<number> {
   const f = mine(s, filmId);
@@ -609,6 +613,7 @@ export function haggleDistribution(s: GameState, offerId: number, ask: { feePct:
   const o = openOffer(s.distributionOffers, offerId);
   if (!o || o.status !== 'open') return no('There is no counteroffer left to make.');
   mine(s, o.filmId);
+  if (![ask.feePct, ask.marketing, ask.minimumGuarantee].every(Number.isFinite)) return no('Enter an amount.');
   counterDistribution(s, o, { feePct: clamp(ask.feePct, 0.05, 0.5), marketing: Math.max(0, ask.marketing), minimumGuarantee: Math.max(0, ask.minimumGuarantee) });
   return ok(o.note);
 }
@@ -764,6 +769,7 @@ export function haggleExhibition(s: GameState, offerId: number, ask: { screens: 
   const o = openOffer(s.exhibitionOffers, offerId);
   if (!o || o.status !== 'open') return no('There is no counteroffer left to make.');
   const f = mine(s, o.filmId);
+  if (![ask.screens, ask.share, ask.weeks, ask.floor ?? 0].every(Number.isFinite)) return no('Enter an amount.');
   const answer = counterExhibition(s, o, ask);
   if (answer === 'withdrawn' && o.kind === 'extension') {
     declineExtension(s, o);
@@ -916,6 +922,7 @@ export function recut(s: GameState, filmId: number): Result {
   if (f.stage !== 'finished' || f.screened === null) return no('There is no finished film to recut.');
   if (f.recut) return no('This film has already been recut once.');
   if (f.deals.length) return no('The version you sold is the version they get.');
+  if (pending(f)) return no('A festival has this cut. Wait until it has answered and played.');
   const cost = recutCost(f);
   if (!affordable(s, cost)) return broke(s, cost);
   const rng = rngFor(s, 'production');
@@ -940,6 +947,8 @@ export function shelve(s: GameState, filmId: number): Result {
   const f = mine(s, filmId);
   if (f.stage !== 'finished' || f.screened === null) return no('Only a finished film can be shelved.');
   if (f.deals.length) return no('A distributor is waiting for this film.');
+  const away = pending(f);
+  if (away) away.status = 'withdrawn';
   f.stage = 'shelved';
   f.release = null;
   f.campaign = null;
@@ -1338,6 +1347,28 @@ export function decide(s: GameState, decisionId: number, option: string): Result
   const o = d.kind === 'extension' && option === 'accept' ? s.exhibitionOffers.find((x) => x.id === d.data.offerId) : undefined;
   if (o && refreshOffer(s, o)) return no(o.note);
   applyDecision(s, decisionId, option);
+  return fine;
+}
+/** Offers a finished film to a festival. The entry fee is paid now and the travel only if it is chosen. */
+export function sendToFestival(s: GameState, filmId: number, id: FestivalRun['id']): Result<FestivalRun> {
+  const f = mine(s, filmId);
+  const x = FESTIVAL[id];
+  if (!x) return no('There is no such festival.');
+  const block = festivalBlock(s, f, x);
+  if (block) return no(block);
+  if (!affordable(s, x.fee + x.travel)) return broke(s, x.fee + x.travel);
+  return ok(sendTo(s, f, x));
+}
+/** Follows somebody or something in the trades, or stops. It changes what the player is shown and nothing about the business. */
+export function toggleFollow(s: GameState, kind: Follow['kind'], id: number): Result {
+  if (s.follows.some((x) => x.kind === kind && x.id === id)) {
+    s.follows = s.follows.filter((x) => x.kind !== kind || x.id !== id);
+    return fine;
+  }
+  if (!{ talent: s.talent, studio: s.studios, franchise: s.franchises }[kind][id]) return no('There is nothing there to follow.');
+  if (kind === 'studio' && id === s.playerId) return no('You will hear about your own studio anyway.');
+  if (s.follows.length >= 80) return no('Eighty is the limit. Stop following something first.');
+  s.follows.push({ kind, id, since: s.week });
   return fine;
 }
 /** Marks opening reports as read, so a loaded game does not play them again. The reports themselves stay on each film's page. */

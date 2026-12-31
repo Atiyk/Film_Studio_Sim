@@ -120,6 +120,8 @@ export function offerProperty(s: GameState, rng: Rng, p: Property): PropertyOffe
   return o;
 }
 
+/** The most a finished script with no readers of its own is offered at. */
+export const scriptWorth = (quality: number, scope: Film['scope']) => 16_000 * Math.exp((quality - 50) * 0.052) * 1.9 * (scope === 'epic' ? 1.8 : scope === 'moderate' ? 1.25 : 0.8) * 1.4;
 export const optionPrice = (ask: number) => nice(ask * 0.12);
 export const OPTION_WEEKS = 52;
 

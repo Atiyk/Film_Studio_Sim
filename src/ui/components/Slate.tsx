@@ -85,7 +85,7 @@ export function SlateList({ rows, tools = rows.length > 3 }: { rows: SlateRow[];
                   <MiniPoster f={f} />
                   <span className="stack s4"><span className="strong clip">{f.title}</span><span className="small dim">{STAGE_LABEL[f.stage]}. {progressOf(s, f)}</span>{packed && <span className="small dim clip">{packageOf(s, f)}</span>}<Track f={f} /></span>
                 </a>
-                <div className="slate-date small"><span className="dimmer">Opens </span><span className={f.release ? 'num' : 'dimmer'}>{opens(s, f)}</span></div>
+                <div className="slate-date small">{f.release && f.stage !== 'released' && <span className="dimmer">Opens </span>}<span className={f.release ? 'num' : 'dimmer'}>{opens(s, f)}</span></div>
                 <div className="slate-act"><StepButton f={f} step={step} small /></div>
                 {watch.length > 0 && <ul className="slate-watch small">{watch.slice(0, 2).map((w) => <li key={w.key}><a href={href('film', f.id, w.tab)} className="row s6"><span className={w.tone}><Icon name="alert" size={15} /></span><span>{w.text}.</span></a></li>)}</ul>}
               </div>

@@ -423,10 +423,10 @@ describe('a commercial record', () => {
       for (let i = 0; i < 5; i++) past(s, s.playerId, paid, 40 + i * 20);
       const f = lab(s, { marketing: 1e6, week: s.week + 20, quality: 70, crowd: 72 });
       f.release = null; f.campaign = null; f.stage = 'finished'; f.releaseType = 'wide';
-      return Array.from({ length: 6 }, () => bidsFor(s, f, rngFor(s, 'ai')).map((o) => o.terms)).flat();
+      return Array.from({ length: 6 }, () => { const all = bidsFor(s, f, rngFor(s, 'ai')); return all.filter((o) => !all.some((x) => x !== o && x.distributorId === o.distributorId && x.terms.regions.length > o.terms.regions.length)).map((o) => o.terms); }).flat();
     });
     const [yes, no] = [terms(true), terms(false)];
-    // More companies want it, and between them they risk more of their own money, up front or in the campaign.
+    // A company that would also take home alone is still one company. More of them want it, and between them they risk more of their own money, up front or in the campaign.
     expect(yes.length).toBeGreaterThan(no.length);
     const risked = (list: typeof yes) => sum(list.map((x) => x.minimumGuarantee + x.marketing * (1 - x.recoupPct)));
     expect(risked(yes)).toBeGreaterThan(risked(no) * 1.1);
@@ -608,9 +608,16 @@ describe('somebody with several films in mind', () => {
     expect(p.terms.base).toBeLessThan(was);
     expect(p.terms.signing).toBeLessThan(was * p.terms.films);
     expect(cmd.counterProposal(s, p.id, p.least - 1).ok).toBe(false);
-    must(cmd.passProposal(s, p.id));
-    expect(player(s).cash).toBe(cash);
-    expect(s.talent[p.talentId]!.pact).toBeNull();
+    // With nobody else asking they go home. When another company had asked to hear it too, it is the one that signs.
+    for (const other of [null, p.rival]) {
+      const z = JSON.parse(JSON.stringify(s)) as GameState;
+      z.proposals.find((x) => x.id === p.id)!.rival = other;
+      must(cmd.passProposal(z, p.id));
+      expect(player(z).cash).toBe(cash);
+      const pact = z.talent[p.talentId]!.pact;
+      if (other) expect(pact === null ? null : z.agreements[pact]!.studioId).toBe(pact === null ? null : other.studioId);
+      else expect(pact).toBeNull();
+    }
     const low = wanted('lab3');
     must(cmd.counterProposal(low.s, low.p.id, Math.round(low.p.least * 0.4)));
     expect(low.p.status).toBe('ended');
@@ -632,14 +639,14 @@ describe('a year worth remembering', () => {
     run(s, 52 * 2 + 3);
     const b = s.yearbooks.at(-1)!;
     expect(b.facts.length).toBeGreaterThan(0);
-    expect(b.facts.length).toBeLessThanOrEqual(6);
+    expect(b.facts.length).toBeLessThanOrEqual(7);
     const lines = reviewLines(s, b);
     expect(lines.length).toBeGreaterThan(0);
     for (const l of lines) expect(l.text).not.toMatch(/undefined|NaN|\$0\b/);
     const was = JSON.stringify([b.facts, lines]);
     run(s, 20);
     expect(JSON.stringify([s.yearbooks.at(-1)!.facts, reviewLines(s, s.yearbooks.at(-1)!)])).toBe(was);
-    expect(factsOf(s, [], 1).length).toBeLessThanOrEqual(6);
+    expect(factsOf(s, [], 1).length).toBeLessThanOrEqual(7);
   });
   it('tells new stories from the next chapter', () => {
     const s = world('lab1');

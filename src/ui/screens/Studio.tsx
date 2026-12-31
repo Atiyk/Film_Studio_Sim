@@ -14,7 +14,7 @@ import { SlateList, slateRows, Stretched } from '../components/Slate';
 import { NewsList } from '../components/NewsList';
 import type { Film } from '../../engine/types';
 import { identityOf } from '../../engine/systems/brand';
-import { cx, Facts, LinkButton, Meter, Note, Section, SubTabs } from '../components/ui';
+import { cx, LinkButton, Meter, Note, Section, SubTabs } from '../components/ui';
 import { dateShort, plural, signed, usd } from '../format';
 import { Mark, myCatalogue, myFilms, profitTone } from '../lib';
 import { href, swap } from '../router';
@@ -34,7 +34,7 @@ export function StudioScreen({ tab, sub = '' }: { tab: string; sub?: string }) {
     <>
       <header className="pagehead">
         <Mark st={st} size={44} />
-        <div className="grow" style={{ minWidth: 0 }}><h1 className="clip">{st.name}</h1><Known /></div>
+        <div className="grow" style={{ minWidth: 0 }}><h1>{st.name}</h1><Known /></div>
         <a className="iconbtn" href={href('help')} aria-label="How the business works"><Icon name="help" /></a>
         <a className="iconbtn" href={href('settings')} aria-label="Settings and saves"><Icon name="settings" /></a>
       </header>
@@ -74,13 +74,17 @@ function Overview() {
   const heads = s.news.filter((n) => n.weight >= 3 && n.studioId !== s.playerId && s.week - n.week < 26).slice(-4).reverse();
   return (
     <div className="stack s28">
-      <Recap />
-      <a className="cashline" href={href('studio', 'cash')}>
-        <span className="dim">Cash</span>
-        <span className={cx('num big', st.cash < 0 && 'bad')}>{usd(st.cash)}</span>
-        <Icon name="right" size={18} />
-      </a>
-      {facts.length > 0 && <Facts items={facts} />}
+      <div className="front">
+        <Recap />
+        <div className="purse">
+          <a className="cashline" href={href('studio', 'cash')}>
+            <span>Cash</span>
+            <span className={cx('num big', st.cash < 0 && 'bad')}>{usd(st.cash)}</span>
+            <Icon name="right" size={18} />
+          </a>
+          {facts.length > 0 && <dl className="account">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>}
+        </div>
+      </div>
       {st.cash < -room.limit ? <Note tone="bad">Past the credit limit. The studio closes if this lasts ten weeks. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : st.cash < 0 ? <Note tone="warn">Living on credit at {(room.interest * 5200).toFixed(0)}% a year. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : risk && h ? <Note tone={risk === 'limit' ? 'bad' : 'warn'}>{risk === 'limit' ? 'On current plans you run out of credit' : 'On current plans you go into credit'} around {dateShort(s, h.low.week)}. <a className="link" href={href('studio', 'cash')}>See commitments</a></Note> : null}
       <div className="two">
         <div className="stack s28">

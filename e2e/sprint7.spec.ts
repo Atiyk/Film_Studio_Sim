@@ -87,10 +87,10 @@ test('it covers handing the hiring to a team, releasing the film yourself, and a
   // Closing and reopening the game with a question on screen comes back to the same step and pays for nothing twice.
   await page.locator('.coached').click();
   await pointing(page, 'sure');
-  const cash = await page.evaluate(() => document.querySelector('.when .num, .side .num')!.textContent);
+  const cash = await page.evaluate(() => document.querySelector('.masthead .num, .when .num')!.textContent);
   await g.reopen();
   await expect(async () => expect(['greenlight', 'tab-budget', '']).toContain((await look(page))!.mark)).toPass();
-  expect(await page.evaluate(() => document.querySelector('.when .num, .side .num')!.textContent)).toBe(cash);
+  expect(await page.evaluate(() => document.querySelector('.masthead .num, .when .num')!.textContent)).toBe(cash);
   // Turn every distributor down and go it alone.
   const no: Step[] = await follow(g, {
     until: (x) => x.title === 'That is the whole business', pick: { ...PICK, offers: /^Decline/, 'own-release': /^Pick a date/ },

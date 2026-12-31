@@ -91,17 +91,17 @@ There are no levels or locked content. You can approach the biggest star in week
 
 ## Difficulty
 
-Easy starts with $15M, Normal with $10M and Hard with $5M. Easy also has more credit, cheaper interest and slightly kinder investors, and Hard the reverse. The world, the people, the audience, every price and every rival are the same.
+Easy starts with $15M, Normal with $10M and Hard with $5M. Easy also has more credit, cheaper interest and slightly kinder investors, and Hard the reverse. Rivals are bolder on Hard and calmer on Easy: they go after people in talks with you more or less often, keep a contested date more or less readily, and read the calendar better or worse. The world, the people, the audience and every price are the same, and a film takes the same money at every setting.
 
 There are no running costs until you hire someone. The game is still meant to be hard at the start. A new studio that only presses the recommended option at every step tends to lose money. Begin with contained films at $1M to $3M, and keep cash for the next one.
 
 ## Delegation
 
-Writing, casting, production problems, marketing and release can each be handed over from the first film. The studio has a default for each, and every film can differ, inside limits you set. Your people follow the same rules as rivals, are competent rather than brilliant, and get better with the right department. They never go over a budget, sell the film for good or spend past a limit without asking. Time can move by a week, to the next decision, or to a chosen point in one film, and stops for anything that needs you.
+Writing, casting, production problems, marketing and release can each be handed over from the first film. The studio has a default for each, and every film can differ, inside limits you set. Your people follow the same rules as rivals, are competent rather than brilliant, and get better with the right department. They never go over a budget, sell the film for good or spend past a limit without asking, and unless you turn it off they bring a release or an unpriced campaign to you before anything is signed. Time can move by a week, to the next decision, or to a chosen point in one film, and stops for anything that needs you.
 
 ## Starting out
 
-Ten presets, such as a workplace comedy or a survival story, fill in a concept you can then change. They carry no bonus. A tutorial, offered once, follows a real first film. It points at every press, moves on when the thing has happened by whatever route, and can be stopped and resumed.
+Ten presets, such as a workplace comedy or a survival story, fill in a concept you can then change. They carry no bonus. A new studio is either a guided or an unrestricted sandbox, chosen beside its name. Guided points at every press of a real first film, moves on when the thing has happened by whatever route, and can be stopped and resumed. Unrestricted puts nothing over the screens and never asks again. Money, people and rules are the same in both.
 
 A concept hangs together: the title, premise, place, characters and structure come from one idea. Change one part and the generated parts follow. Anything you chose or wrote stays as it is.
 

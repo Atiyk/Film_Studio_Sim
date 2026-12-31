@@ -31,8 +31,8 @@ export function Handoff({ f }: { f: Film }) {
     writing: `They stay inside the ${usd(f.people.development)} script budget and ask for another draft if the first is weak.`,
     casting: `They stay inside ${usd(f.people.director)} for the director and ${usd(f.people.cast)} for the cast. Same people, offers and dates as you. You still greenlight.`,
     production: 'Disputes, injuries, overruns and test results are settled from the contingency.',
-    release: 'They take the strongest deal or book it themselves, set the date and run the campaign. They ask before selling to digital.',
-    marketing: 'They spend inside your campaign budget. You keep the date and the theatres.',
+    release: s.settings.signoff ? 'They compare the offers, plan the dates and the campaign, and bring you one plan to approve. Nothing is signed before that.' : 'They take the strongest deal or book it themselves, set the date and run the campaign. They ask before selling to digital.',
+    marketing: s.settings.signoff && f.brief.budget === null ? 'They work out a campaign and ask you before any of it is spent. You keep the date and the theatres.' : 'They spend inside your campaign budget. You keep the date and the theatres.',
   };
   return (
     <div className="handoff">

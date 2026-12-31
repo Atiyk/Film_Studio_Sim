@@ -2,7 +2,7 @@ import { type ReactNode, useState, useSyncExternalStore } from 'react';
 import { haggleDistribution, refuseDistribution, takeDistribution } from '../../../engine/commands';
 import { GENRE_DEFS } from '../../../engine/config/genres';
 import { sum } from '../../../engine/core';
-import { comparables, leftAfter, recouped, regionNames, tagsFor, waterfall } from '../../../engine/insight/offers';
+import { byGround, comparables, GROUND, leftAfter, raiseText, recouped, regionNames, tagsFor, waterfall } from '../../../engine/insight/offers';
 import { dealings, pitchOf } from '../../../engine/systems/distribution';
 import type { DistributionOffer, Film, GameState } from '../../../engine/types';
 import { Button, Confirm, Fold, KV, MoneyInput, neat, Note, Sheet, Slider } from '../../components/ui';
@@ -15,9 +15,10 @@ const wide = '(min-width: 900px)';
 /** One layout at a time, so nothing is read out twice. */
 const useWide = () => useSyncExternalStore((f) => { const m = matchMedia(wide); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, () => matchMedia(wide).matches);
 type Line = [label: string, show: (o: DistributionOffer) => ReactNode, note?: string];
-const linesFor = (s: GameState, f: Film): Line[] => [
+const linesFor = (s: GameState, f: Film, list: DistributionOffer[]): Line[] => [
   ['Territories', (o) => regionNames(o.terms.regions)],
   ['Guarantee, paid to you today', (o) => (o.terms.minimumGuarantee ? usd(o.terms.minimumGuarantee) : 'None')],
+  ...(list.some((o) => o.terms.raise) ? [['And if it does well', (o: DistributionOffer) => (o.terms.raise ? raiseText(o.terms.raise, o.terms.minimumGuarantee) : 'Nothing more')] as Line] : []),
   ['Their fee', (o) => pct(o.terms.feePct, 1), 'Of what theatres pay in, after theatres keep their share'],
   ['Marketing, paid by them', (o) => usd(o.terms.marketing)],
   ['They recover first', (o) => (recouped(o) > 0 ? `${usd(recouped(o))}${o.terms.recoupPct < 0.995 ? `, ${pct(o.terms.recoupPct)} of it` : ''}` : 'Nothing'), 'The marketing they get back, out of the film’s income and never out of your cash'],
@@ -28,18 +29,29 @@ const linesFor = (s: GameState, f: Film): Line[] => [
   ['Answer by', (o) => dateShort(s, o.expires)],
 ];
 
-/** Every live offer for a film, line against line on a wide screen and one card each on a phone. It never says which to take. */
+/** Offers for the same ground are read together. With one kind on the table there is nothing to sort. */
 export function Offers({ f, offers }: { f: Film; offers: DistributionOffer[] }) {
+  const groups = byGround(f, offers);
+  if (groups.length < 2) return <Ground f={f} offers={offers} />;
+  return (
+    <div className="stack s28">
+      <p className="dim">Sell everything to one company, or home to one and the rest to another. Two contracts never cover the same place, and signing ends any offer that would.</p>
+      {groups.map((x) => <div key={x.ground} className="stack s8"><div><h3 className="ground">{GROUND[x.ground].label}</h3><p className="small dim">{GROUND[x.ground].note}</p></div><Ground f={f} offers={x.list} /></div>)}
+    </div>
+  );
+}
+/** Every live offer for a film, line against line on a wide screen and one card each on a phone. It never says which to take. */
+function Ground({ f, offers }: { f: Film; offers: DistributionOffer[] }) {
   const { s } = useGame();
   const big = useWide();
   const [all, setAll] = useState(false);
   const most = big ? 5 : 4;
   const list = offers.slice(0, all ? undefined : most);
   const more = offers.length > most && !all && <div><Button onClick={() => setAll(true)}>Show {plural(offers.length - most, 'more offer')}</Button></div>;
-  const lines = linesFor(s, f);
+  const lines = linesFor(s, f, list);
   if (big && list.length > 1) return (
     <div className="stack">
-      <div className="panel tablewrap" tabIndex={0} role="region" aria-label="Offers side by side">
+      <div className="panel tablewrap" tabIndex={0} role="region" aria-label={`Offers side by side: ${regionNames(list[0]!.terms.regions)}`}>
         <table className="bids">
           <thead><tr><td />{list.map((o) => <th key={o.id} scope="col"><Who o={o} f={f} all={offers} /></th>)}</tr></thead>
           <tbody>
@@ -56,7 +68,7 @@ export function Offers({ f, offers }: { f: Film; offers: DistributionOffer[] }) 
     <div className="stack">
       <div className="offers">
         {list.map((o) => (
-          <article key={o.id} className="panel pad stack offer">
+          <article key={o.id} className="contract stack offer">
             <Who o={o} f={f} all={offers} />
             <p>{pitchOf(s.distributors[o.distributorId]!, f, dealings(s, s.distributors[o.distributorId]!, f.studioId, f))}</p>
             <KV items={lines.map(([label, show]) => [label, show(o)])} />

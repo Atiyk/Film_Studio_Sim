@@ -7,7 +7,7 @@ import { comboDemand, GENRE_DEMAND, THEME_DEMAND, themeRegion } from '../config/
 import { CHAINS, CHAINS_BY_REGION, NC, NR, REGIONS } from '../config/regions';
 import { SCOPE_DEFS } from '../config/story';
 import { THEME_DEFS, themeIndex } from '../config/themes';
-import { activeFilms, chainId, receive, relValue, rngFor, sum, vec } from '../core';
+import { activeFilms, chainId, news, receive, relValue, rngFor, sum, vec } from '../core';
 import { clamp } from '../rng';
 import type { Deal, Film, GameState, Release, WeekResult } from '../types';
 import { castFame, genreIdx, overlap, reachOf, seasonBoost, segmentAppeal, occasion } from './filmmath';
@@ -458,6 +458,11 @@ export function settle(s: GameState, f: Film, res: WeekResult): void {
  */
 export const entitlement = (d: Deal, final = false) => Math.max(d.minimumGuarantee, d.receipts * (1 - d.feePct) - (final ? d.marketingSpent : Math.max(d.marketing, d.marketingSpent)) * d.recoupPct, 0);
 export function payProducer(s: GameState, f: Film, d: Deal, final = false): void {
+  // The larger guarantee is the same advance grown, so it is still paid only against what the film would have earned its producer anyway.
+  if (d.raise && d.minimumGuarantee < d.raise.to && sum(d.regions.map((r) => f.gross[r]!)) >= d.raise.gross) {
+    d.minimumGuarantee = d.raise.to;
+    if (f.studioId === s.playerId) news(s, { kind: 'deal', text: `${f.title} has taken $${Math.round(d.raise.gross / 1e5) / 10}M for ${s.distributors[d.distributorId]!.name}, which raises its guarantee.`, filmId: f.id, studioId: f.studioId, weight: 2 });
+  }
   const due = Math.floor(entitlement(d, final) - d.paidToProducer);
   if (due <= 0) return;
   d.paidToProducer += due;
