@@ -82,7 +82,7 @@ export function anticipated(s: GameState, n = 15, scale: 'any' | 'small' = 'any'
       ].filter((x): x is string => x !== null);
       return { film: f, heat, much: heat >= MUCH, why: why.length ? why.slice(0, 3) : [`${GENRE_DEFS[f.genre].label} from ${s.studios[f.studioId]!.name}`] };
     })
-    .sort((a, b) => b.heat - a.heat).slice(0, n).map((x, i) => ({ ...x, much: x.much && i < 8 }));
+    .sort((a, b) => b.heat - a.heat).slice(0, n).map((x, i) => ({ ...x, much: x.much && i < 4 }));
 }
 
 export interface Standing extends Company {
