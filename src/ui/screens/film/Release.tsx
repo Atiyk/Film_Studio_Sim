@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { adviseAngle, askCircuits, bookingFee, boostCampaign, confirmRelease, recut, recutCost, refuseExhibition, refuseWindow, releaseProblems, rescheduleCost, sellDigital, setCampaign, setReleaseDate, setSelfRelease, shelve, suggestedMix, takeExhibition, takeWindow, uncovered, unshelve } from '../../../engine/commands';
+import { adviseAngle, askCircuits, bookingFee, boostCampaign, confirmRelease, recut, recutCost, refuseExhibition, refuseWindow, releaseProblems, rescheduleCost, sellDigital, setCampaign, setReleaseDate, setSelfRelease, setTerritoryWait, shelve, suggestedMix, takeExhibition, takeWindow, uncovered, unshelve } from '../../../engine/commands';
 import { HOLIDAYS, weekOfYear } from '../../../engine/config/calendar';
 import { ANGLE_IDS, ANGLES, CHANNEL_IDS, CHANNELS } from '../../../engine/config/marketing';
 import { REGIONS } from '../../../engine/config/regions';
@@ -7,10 +7,11 @@ import { player, spendable, sum } from '../../../engine/core';
 import { adviseDates, crowdWord, type DateAdvice, lookAt, VERDICT } from '../../../engine/insight/dates';
 import { liveOffers, regionNames } from '../../../engine/insight/offers';
 import { campaignWord, channelValues } from '../../../engine/insight/marketing';
+import { opensAt } from '../../../engine/systems/boxoffice';
 import { isTentpole, passedOver, planRelease, rebooking, scoreWeek } from '../../../engine/systems/distribution';
 import { angleFit, dealFor, leadWeeks, plannedAwareness } from '../../../engine/systems/marketing';
 import { DIGITAL_BUYERS } from '../../../engine/config/digital';
-import { premiereOffers } from '../../../engine/systems/digital';
+import { premiereOffers, serviceMood, used } from '../../../engine/systems/digital';
 import type { Angle, Channel, Film } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { Button, Confirm, cx, Empty, KV, MoneyInput, neat, Note, Section, Select, Sheet, Slider, Table } from '../../components/ui';
@@ -73,15 +74,15 @@ function Digital({ f }: { f: Film }) {
   const { s } = useGame();
   const [ask, setAsk] = useState<number | null>(null);
   const list = premiereOffers(s, f);
-  if (!list.length) return <p className="small dim">No digital service wants it.</p>;
+  if (!list.length) return <p className="small dim">No digital service wants it. {DIGITAL_BUYERS.every((_, i) => used(s, i) >= 0.999) ? 'They have all bought what they can this year.' : ''}</p>;
   const x = list.find((o) => o.buyer === ask);
   return (
     <div className="stack s8" style={{ width: '100%' }}>
       <h3>Sell it straight to a digital service</h3>
       <div className="panel rows">
-        {list.map((o) => <div key={o.buyer} className="item"><span className="grow"><span className="strong" style={{ display: 'block' }}>{DIGITAL_BUYERS[o.buyer]!.name}</span><span className="small dim">{DIGITAL_BUYERS[o.buyer]!.note} {o.years} years.</span></span><span className="strong num">{usd(o.price)}</span><Button small onClick={() => setAsk(o.buyer)}>Sell</Button></div>)}
+        {list.map((o) => <div key={o.buyer} className="item"><span className="grow"><span className="strong" style={{ display: 'block' }}>{DIGITAL_BUYERS[o.buyer]!.name}</span><span className="small dim">{DIGITAL_BUYERS[o.buyer]!.note} {o.years} years. {serviceMood(s, o.buyer)}.</span></span><span className="strong num">{usd(o.price)}</span><Button small onClick={() => setAsk(o.buyer)}>Sell</Button></div>)}
       </div>
-      {x && <Confirm title="Skip theatres?" yes={`Take ${usd(x.price)}`} onClose={() => setAsk(null)} onYes={() => act((g) => sellDigital(g, f.id, x.buyer), (v) => `Sold for ${usd(v)}.`)}><p>{DIGITAL_BUYERS[x.buyer]!.name} pays once and has the film to itself for {x.years} years. There is no box office, and very little home income afterwards. It does little for your name with theatres.</p></Confirm>}
+      {x && <Confirm tour="sign-digital" title="Skip theatres?" yes={`Take ${usd(x.price)}`} onClose={() => setAsk(null)} onYes={() => act((g) => sellDigital(g, f.id, x.buyer), (v) => `Sold for ${usd(v)}.`)}><p>{DIGITAL_BUYERS[x.buyer]!.name} pays once and has the film to itself for {x.years} years. There is no box office, and very little home income afterwards. It does little for your name with theatres.</p></Confirm>}
     </div>
   );
 }
@@ -147,10 +148,11 @@ function SelfRelease({ f }: { f: Film }) {
           {!sold && <Format f={f} />}
           <div className="row between wrap"><div><div className="small dim">Opening</div><div className="strong" style={{ fontSize: 18 }}>{rel ? dateShort(s, rel.week) : 'No date yet'}</div></div>{!boss ? <Button kind={rel ? '' : 'primary'} icon="calendar" tour="date" onClick={() => setPick(true)}>{rel ? 'Change date' : 'Pick a date'}</Button> : <span className="small dim">Set by your distributor</span>}</div>
           {rel && !sold && (
-            <fieldset className="stack s4">
+            <fieldset className="stack s4" data-tour="places">
               <legend className="flabel">Your territories</legend>
               <div className="chips">{free.map((r) => <button key={r} type="button" className="chip" aria-pressed={own.includes(r)} onClick={() => act((g) => setSelfRelease(g, f.id, own.includes(r) ? own.filter((x) => x !== r) : [...own, r]))}>{own.includes(r) && <Icon name="check" size={16} />}{REGIONS[r]!.name}</button>)}</div>
               <p className="small dim">Start where the film has a crowd. Every territory needs its own money to be noticed.</p>
+              {own.length > 1 && <Later f={f} own={own} />}
             </fieldset>
           )}
         </div>
@@ -170,6 +172,22 @@ function SelfRelease({ f }: { f: Film }) {
     </>
   );
 }
+/** Some places can wait, so that word travels ahead of the film or a crowded week goes by. Money and theatres there wait with it. */
+function Later({ f, own }: { f: Film; own: number[] }) {
+  const { s } = useGame();
+  const wait = f.release!.wait;
+  const [open, setOpen] = useState(own.some((r) => wait[r]));
+  if (!open) return <div><Button small onClick={() => setOpen(true)}>Open some places later</Button></div>;
+  return (
+    <div className="stack s8">
+      <h3>When each one opens</h3>
+      <div className="fields">
+        {own.map((r) => <Select key={r} label={REGIONS[r]!.name} value={wait[r] ?? 0} onChange={(w) => act((g) => setTerritoryWait(g, f.id, r, w))} options={[...new Set([0, 2, 4, 6, 8, 12, wait[r] ?? 0])].sort((a, b) => a - b).map((w) => ({ id: w, label: w ? `${dateShort(s, f.release!.week + w)}, ${w} weeks later` : 'With the first' }))} />)}
+      </div>
+      <p className="small dim">Places that wait hear how it did elsewhere first, good or bad. Theatres have to be booked again for the new week.</p>
+    </div>
+  );
+}
 const TONE_OF = { recommended: 'good', favorable: 'good', mixed: 'warn', difficult: 'bad' } as const;
 /** The word, the mark and the color say the same thing, so none of them has to be seen to read the calendar. */
 const MARK_OF = { recommended: 'star', favorable: 'check', mixed: 'minus', difficult: 'alert' } as const;
@@ -184,7 +202,7 @@ function DatePicker({ f, onClose }: { f: Film; onClose: () => void }) {
   return (
     <Sheet title="Pick a release date" wide onClose={onClose}>
       <p className="small dim">For {f.title}. {level === 0 ? 'Without a Marketing department this is a rough reading of the calendar.' : level < 5 ? 'The calendar is exact. How well a week suits the film is your marketing team\'s judgement.' : 'Your marketing team knows exactly how today\'s calendar suits the film.'} An easier week is not a promise.</p>
-      <div className="panel rows">
+      <div className="panel rows" data-tour="week">
         {list.map((w) => {
           const woy = weekOfYear(w.week);
           const now = f.release?.week === w.week;
@@ -229,7 +247,7 @@ function WeekDetail({ f, advice, onPick }: { f: Film; advice: DateAdvice; onPick
       {x.holdovers.length > 0 && <div className="stack s4"><h3>Still playing strongly</h3>{x.holdovers.slice(0, 3).map((h) => <div key={h.film.id} className="row between base"><span>{h.film.title}</span><span className="small dim">{crowdWord(h.overlap)}</span></div>)}</div>}
       {cost > 0 && <Note tone="warn">Moving costs {usd(cost)} and annoys your partners.</Note>}
       {moved.length > 0 && <Note tone={lost.length ? 'warn' : 'good'}>{lost.length ? `Theatres cannot move every booking. ${lost.map((b) => `${REGIONS[b.region]!.name} drops from ${num(b.had)} to ${num(b.open)} screens`).join(', ')}.` : 'Every theatre booking moves with you in full.'}</Note>}
-      <div><Button kind="primary" onClick={onPick}>{now ? 'Keep this date' : `Open ${dateShort(s, week)}`}</Button></div>
+      <div><Button kind="primary" tour="pick-week" onClick={onPick}>{now ? 'Keep this date' : `Open ${dateShort(s, week)}`}</Button></div>
     </div>
   );
 }
@@ -245,7 +263,7 @@ function CampaignEditor({ f, own, advised }: { f: Film; own: number[]; advised: 
     const start = neat(Math.max(60_000, Math.min(advised || 200_000, Math.max(60_000, cash * 0.8))));
     return (
       <Section title="Campaign">
-        <div className="panel pad stack"><p className="dim">Few people will hear about the film unless you tell them. Circuits also want to see a plan. Give your team a brief, or set every part yourself.</p><Brief f={f} most={cash} /><div><Button kind="primary" onClick={() => act((g) => setCampaign(g, f.id, { budget: start, angle: adviseAngle(g, f), mix: suggestedMix(g, f, start), holdback: 0.12 }))}>Plan it myself from {usd(start)}</Button></div></div>
+        <div className="panel pad stack" data-tour="campaign"><p className="dim">Few people will hear about the film unless you tell them. Circuits also want to see a plan. Give your team a brief, or set every part yourself.</p><Brief f={f} most={cash} /><div><Button kind="primary" onClick={() => act((g) => setCampaign(g, f.id, { budget: start, angle: adviseAngle(g, f), mix: suggestedMix(g, f, start), holdback: 0.12 }))}>Plan it myself from {usd(start)}</Button></div></div>
       </Section>
     );
   }
@@ -298,7 +316,7 @@ function Circuits({ f, own }: { f: Film; own: number[] }) {
   return (
     <Section title="Theatres">
       <div className="stack">
-        {left.length > 0 && <div className="panel pad stack"><p className="dim">Circuits make one offer per territory for this film, based on the date and campaign as they stand. {refused.length ? 'You can ask again wherever they turned you down flat.' : 'Settle those first.'}</p><div><Button kind="primary" onClick={() => act((g) => askCircuits(g, f.id))}>{refused.length ? 'Ask again in' : 'Ask circuits in'} {left.length === own.length ? 'your territories' : left.map((r) => REGIONS[r]!.name).join(', ')}</Button></div></div>}
+        {left.length > 0 && <div className="panel pad stack"><p className="dim">Circuits make one offer per territory for this film, based on the date and campaign as they stand. {refused.length ? 'You can ask again wherever they turned you down flat.' : 'Settle those first.'}</p><div><Button kind="primary" tour="circuits" onClick={() => act((g) => askCircuits(g, f.id))}>{refused.length ? 'Ask again in' : 'Ask circuits in'} {left.length === own.length ? 'your territories' : left.map((r) => REGIONS[r]!.name).join(', ')}</Button></div></div>}
         {own.map((r) => {
           const b = f.release!.bookings.find((x) => x.region === r);
           const o = offers.find((x) => x.region === r);
@@ -310,7 +328,7 @@ function Circuits({ f, own }: { f: Film; own: number[] }) {
                 <>
                   <KV items={[['Screens', num(o.screens)], ['Your share of the gross', pct(o.share, 1)], ['Guaranteed run', weeks(o.weeks)], ['Screens they cannot take back', num(o.floor)], ['Booking costs', bookingFee(s, o.screens) ? usd(bookingFee(s, o.screens)) : 'None, your arm books it']]} />
                   {o.note && <Note tone="good">{o.note}</Note>}
-                  <div className="actions"><Button kind="primary" small onClick={() => act((g) => takeExhibition(g, o.id), (n) => `Booked on ${num(n)} screens.`)}>Accept</Button><Button kind="quiet" small onClick={() => act((g) => refuseExhibition(g, o.id))}>Decline</Button></div>
+                  <div className="actions" data-tour="booking"><Button kind="primary" small onClick={() => act((g) => takeExhibition(g, o.id), (n) => `Booked on ${num(n)} screens.`)}>Accept</Button><Button kind="quiet" small onClick={() => act((g) => refuseExhibition(g, o.id))}>Decline</Button></div>
                   {o.status === 'open' && <Counter o={o} />}
                 </>
               ) : <p className="dim">{o?.note || 'You turned them down. A different opening date would restart the talks.'}</p>}
@@ -341,6 +359,7 @@ function Dated({ f }: { f: Film }) {
         <div className="panel">
           <Table label="Awareness and interest by region" rows={REGIONS.map((_, r) => r).filter((r) => own.includes(r) || dealFor(f, r))} id={(r) => r} columns={[
             { id: 'r', label: 'Territory', left: true, show: (r) => REGIONS[r]!.name },
+            { id: 'o', label: 'Opens', hide: true, show: (r) => dateShort(s, opensAt(rel, r)) },
             { id: 'w', label: 'Handled by', left: true, hide: true, show: (r) => (own.includes(r) ? 'You' : s.distributors[dealFor(f, r)!.distributorId]!.name) },
             { id: 'a', label: 'Know it', show: (r) => pct(f.awareness[r]!) },
             { id: 'i', label: 'Want it', show: (r) => pct(f.interest[r]!) },

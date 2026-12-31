@@ -5,6 +5,7 @@ import { clamp, noiseN } from '../rng';
 import { isAdapted, isLight, SHOWS } from '../systems/awards';
 import { isTentpole } from '../systems/distribution';
 import type { Film, GameState } from '../types';
+import { type Company, companyOf, releasedBy } from '../systems/shares';
 import { reportedBudget } from './market';
 
 /**
@@ -66,6 +67,58 @@ export function anticipated(s: GameState, n = 15): Anticipated[] {
     .sort((a, b) => b.heat - a.heat).slice(0, n);
 }
 
+export interface Standing extends Company {
+  domestic: number;
+  worldwide: number;
+  films: number;
+  rank: number;
+  /** Places gained since the week before. Null when the company had nothing in theatres then. */
+  moved: number | null;
+}
+/**
+ * Every company with a film in theatres last week, by what those films took. `made` credits the studio that produced a film and `released` whoever
+ * put it into theatres in each territory. Either way each ticket is counted once.
+ */
+export function standings(s: GameState, by: 'made' | 'released', week = s.week - 1): Standing[] {
+  const tally = (at: number) => {
+    const rows = new Map<number, { domestic: number; worldwide: number; films: Set<number> }>();
+    for (const f of Object.values(s.films)) {
+      const list = f.release?.weeks;
+      if (!list?.length || list[0]!.week > at || list[list.length - 1]!.week < at) continue;
+      const w = list.find((x) => x.week === at);
+      if (!w) continue;
+      for (let r = 0; r < w.gross.length; r++) {
+        const g = w.gross[r]!;
+        if (g <= 0) continue;
+        const key = by === 'made' ? f.studioId : releasedBy(s, f, r);
+        const row = rows.get(key) ?? { domestic: 0, worldwide: 0, films: new Set<number>() };
+        if (r === 0) row.domestic += g;
+        row.worldwide += g;
+        row.films.add(f.id);
+        rows.set(key, row);
+      }
+    }
+    return [...rows].sort((a, b) => b[1].worldwide - a[1].worldwide || a[0] - b[0]);
+  };
+  const before = new Map(tally(week - 1).map(([k], i) => [k, i + 1]));
+  return tally(week).map(([k, x], i) => ({ ...companyOf(s, k), domestic: x.domestic, worldwide: x.worldwide, films: x.films.size, rank: i + 1, moved: before.has(k) ? before.get(k)! - i - 1 : null }));
+}
+export interface OwnWeek { film: Film; no: number; weekend: number | null; worldwide: number; total: number; change: number | null; screens: number; added: number | null; rank: number; moved: number | null }
+/** The player's films in theatres last week, from the weekly record alone. `weekend` is Friday to Sunday in North America. */
+export function ownWeek(s: GameState): OwnWeek[] {
+  return playing(s).filter((f) => f.studioId === s.playerId).map((f) => {
+    const [now, was] = [last(f)!, last(f, 2)];
+    const days = f.release!.daily;
+    return {
+      film: f, no: f.release!.weeks.length, worldwide: sum(now.gross), total: all(f), rank: now.rank, screens: sum(now.screens),
+      weekend: now.gross[0] > 0 && days.length >= 7 ? sum(days.slice(-7, -4)) : null,
+      change: was && sum(was.gross) > 0 ? sum(now.gross) / sum(was.gross) - 1 : null,
+      added: was ? sum(now.screens) - sum(was.screens) : null,
+      moved: was && was.rank > 0 && now.rank > 0 ? was.rank - now.rank : null,
+    };
+  }).sort((a, b) => b.worldwide - a.worldwide);
+}
+
 export interface Recap { week: number; total: number; before: number | null; lines: { text: string; film: Film | null }[] }
 /** Last week at the box office, in sentences. Null before anything has opened. */
 export function recap(s: GameState): Recap | null {
@@ -86,8 +139,17 @@ export function recap(s: GameState): Recap | null {
   if (worst && worst.c < -0.58 && worst !== held[0]) lines.push({ film: worst.f, text: `${worst.f.title} fell hardest, down ${pct(worst.c)}.` });
   const abroad = [...films].sort((a, b) => sum(last(b)!.gross) - last(b)!.gross[0] - (sum(last(a)!.gross) - last(a)!.gross[0]))[0];
   if (abroad && abroad !== top && sum(last(abroad)!.gross) - last(abroad)!.gross[0] > 1e6) lines.push({ film: abroad, text: `${abroad.title} led abroad with ${usd(sum(last(abroad)!.gross) - last(abroad)!.gross[0])}.` });
+  // A big film that opens far below its price is news on the day, and so is a small one that theatres fight over.
+  for (const f of films) {
+    if (lines.length > 7 || f.release!.weeks.length !== 1 || lines.some((l) => l.film === f && f !== top)) continue;
+    const cost = reportedBudget(s, f);
+    if (cost > 90e6 && sum(last(f)!.gross) < cost * 0.22) lines.push({ film: f, text: `${f.title}, reported to have cost about ${usd(cost)}, opened to only ${usd(sum(last(f)!.gross))} worldwide.` });
+  }
+  const grown = dom.filter((f) => { const [a, b] = [last(f)!.screens[0], last(f, 2)?.screens[0] ?? 0]; return f.release!.weeks[0]!.screens[0] > 0 && f.release!.weeks[0]!.screens[0] < 900 && a > b * 1.35 && a - b >= 60 && !lines.some((l) => l.film === f); })[0];
+  if (grown) lines.push({ film: grown, text: `${grown.title}, which opened on ${grown.release!.weeks[0]!.screens[0].toLocaleString('en-US')} screens, is now on ${last(grown)!.screens[0].toLocaleString('en-US')}.` });
+  const moved = s.news.filter((x) => x.week === s.week - 1 && (x.kind === 'dates' || x.kind === 'deal' || x.kind === 'trend') && x.weight >= 2 && x.filmId !== undefined && s.films[x.filmId]).slice(0, 1);
+  for (const x of moved) lines.push({ film: s.films[x.filmId!]!, text: x.text });
   for (const f of films) for (const mark of [1e9, 5e8, 1e8]) if (all(f) >= mark && all(f) - sum(last(f)!.gross) < mark) { lines.push({ film: f, text: `${f.title} passed ${usd(mark)} worldwide.` }); break; }
-  for (const f of films) if (f.studioId === s.playerId && !lines.some((l) => l.film === f)) lines.push({ film: f, text: `${f.title} took ${usd(sum(last(f)!.gross))} worldwide, ${usd(all(f))} in all.` });
   return { week: s.week - 1, total: sum(now.gross), before: prev, lines };
 }
 

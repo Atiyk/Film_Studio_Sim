@@ -52,7 +52,7 @@ export const STAGE_LABEL: Record<Stage, string> = {
   scheduled: 'Dated',
   released: 'In theatres',
   library: 'Library',
-  shelved: 'Shelved',
+  held: 'On hold', shelved: 'Shelved',
   abandoned: 'Abandoned',
 };
 /** A genre or theme label inside a sentence. */

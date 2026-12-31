@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { GENRE_DEFS, type Genre } from '../../../engine/config/genres';
 import { THEME_DEFS } from '../../../engine/config/themes';
+import { sum } from '../../../engine/core';
 import { showName } from '../../../engine/systems/awards';
 import type { Film } from '../../../engine/types';
 import { Bars } from '../../components/charts';
@@ -20,10 +21,16 @@ export function YearbookScreen({ sub }: { sub: string }) {
   const b = s.yearbooks.find((x) => x.year === Number(sub)) ?? s.yearbooks[s.yearbooks.length - 1]!;
   const before = s.yearbooks.find((x) => x.year === b.year - 1);
   const list = (ids: number[]) => ids.flatMap((id) => (s.films[id] ? [s.films[id]!] : []));
-  const top = list(b.top).sort((a, b) => worldwide(b) - worldwide(a));
+  const took = new Map(b.top.map((id, i) => [id, b.took[i]]));
+  const top = list(b.top).sort((a, b) => (took.get(b.id) ?? worldwide(b)) - (took.get(a.id) ?? worldwide(a)));
   const lead = top[0];
   const film = (id: number | null) => (id !== null ? s.films[id] : undefined);
   const person = (id: number | null) => (id !== null ? s.talent[id] : undefined);
+  const had = (f: Film) => took.get(f.id) ?? worldwide(f);
+  const miss = film(b.miss);
+  // Only shifts big enough to notice, and only when there is a year to compare with.
+  const part = (x: typeof b, id: string) => (x.genres.find((g) => g.id === id)?.gross ?? 0) / Math.max(1, sum(x.genres.map((g) => g.gross)));
+  const shifts = before ? b.genres.map((g) => ({ id: g.id, now: part(b, g.id), was: part(before, g.id) })).filter((x) => Math.abs(x.now - x.was) >= 0.025).sort((x, y) => Math.abs(y.now - y.was) - Math.abs(x.now - x.was)).slice(0, 3) : [];
   const [surprise, breakout, director] = [film(b.surprise), person(b.breakout), person(b.director)];
   const won = s.awards.filter((a) => a.year === b.year).flatMap((a) => a.categories.flatMap((c) => { const n = c.nominees[c.winner]; return n && c === a.categories[0] && s.films[n.filmId] ? [{ show: showName(a.show), c: c.name, f: s.films[n.filmId]! }] : []; }));
   const grew = before ? b.worldwide / Math.max(1, before.worldwide) - 1 : null;
@@ -36,17 +43,23 @@ export function YearbookScreen({ sub }: { sub: string }) {
       {lead && (
         <a className="cover panel" href={href('film', lead.id)}>
           <Poster f={lead} width={128} />
-          <div className="stack s8"><span className="small dim">Biggest film of the year. {genreName(lead)}</span><span className="cover-title">{lead.title}</span><span>{s.studios[lead.studioId]!.name} took {usd(worldwide(lead))} worldwide{top[1] && `, ahead of ${top[1].title} on ${usd(worldwide(top[1]))}`}.</span></div>
+          <div className="stack s8"><span className="small dim">Biggest film of the year. {genreName(lead)}</span><span className="cover-title">{lead.title}</span><span>{s.studios[lead.studioId]!.name} took {usd(had(lead))} worldwide{b.took.length > 0 && ' by the end of the year'}{top[1] && `, ahead of ${top[1].title} on ${usd(had(top[1]))}`}.</span></div>
         </a>
       )}
       <Facts items={[['Worldwide', <>{usd(b.worldwide)}{grew !== null && <span className={`small ${grew >= 0 ? 'good' : 'bad'}`}> &nbsp;{grew >= 0 ? '+' : ''}{pct(grew)}</span>}</>], ['Domestic', usd(b.domestic)], ['Tickets sold', `${(b.tickets / 1e9).toFixed(2)}B`], ['Films in theatres', num(b.films)]]} />
+      {(b.over.length > 0 || shifts.length > 0) && (
+        <ul className="panel rows">
+          {b.over.length > 0 && <li className="item"><span className="grow">{b.over[0] ? `${plural(b.over[0], 'film')} of the year passed $100M worldwide${b.over[2] ? `, ${num(b.over[2])} passed $500M` : ''}${b.over[3] ? ` and ${num(b.over[3])} passed $1B` : ''}.` : 'No film of the year passed $100M worldwide.'}</span></li>}
+          {shifts.map((x) => <li key={x.id} className="item"><span className="grow">{GENRE_DEFS[x.id as Genre].label} films took {pct(x.now)} of domestic ticket money, {x.now > x.was ? 'up' : 'down'} from {pct(x.was)} the year before.</span></li>)}
+        </ul>
+      )}
       {b.player && (
         <Section title="Your year">
           <p className="panel pad">{b.player.films ? <>You released {plural(b.player.films, 'film')} that took {usd(b.player.gross)} worldwide.{film(b.player.best) && <> The biggest was <FilmLink f={film(b.player.best)!} />.</>}</> : 'You did not release a film this year.'} The studio ended the year with {usd(b.player.cash)}.</p>
         </Section>
       )}
       <div className="two even">
-        <Ranked title="Top ten worldwide" films={top} value={(f) => usd(worldwide(f))} />
+        <Ranked title="Top ten worldwide" films={top} value={(f) => usd(had(f))} />
         <div className="stack s28">
           <Ranked title="Best reviewed" films={list(b.critics)} value={(f) => `${f.reception!.critics}%`} />
           <Ranked title="Most loved" films={list(b.audience)} value={(f) => f.reception!.audience.toFixed(1)} />
@@ -55,6 +68,7 @@ export function YearbookScreen({ sub }: { sub: string }) {
       <Section title="Names to remember">
         <div className="cards">
           {surprise && <Honor title="Surprise of the year" art={<Poster f={surprise} width={52} />}><FilmLink f={surprise} /> opened far above what the trade expected.</Honor>}
+          {miss && <Honor title="Disappointment of the year" art={<Poster f={miss} width={52} />}><FilmLink f={miss} /> opened far below what the trade expected.</Honor>}
           {breakout && <Honor title="Breakthrough" art={<Portrait s={s} t={breakout} size={52} />}><TalentLink t={breakout} /> became a name this year.</Honor>}
           {director && <Honor title="Director of the year" art={<Portrait s={s} t={director} size={52} />}><TalentLink t={director} /> made the strongest film.</Honor>}
           {won.map((x) => <Honor key={x.show + x.c} title={x.c} art={<span className="warn"><Icon name="award" size={28} /></span>}><FilmLink f={x.f} />, {x.show}</Honor>)}

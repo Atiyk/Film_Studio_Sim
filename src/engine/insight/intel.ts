@@ -3,11 +3,11 @@
  * It comes from research, which is only as good as the Marketing department behind it. At the top level the words are exactly right.
  * What the studio has not looked into is unknown. It is never guessed from something else.
  */
-import { comboDemand, GENRE_DEMAND, THEME_DEMAND, themeRegion } from '../config/demand';
+import { GENRE_DEMAND, THEME_DEMAND, themeRegion } from '../config/demand';
 import { RESEARCH } from '../config/departments';
 import { type Genre, GENRES, GENRE_FILMS } from '../config/genres';
 import { REGIONS } from '../config/regions';
-import { GENRE_THEMES, THEME_DEFS, THEME_IDS, themeIndex } from '../config/themes';
+import { THEME_DEFS, THEME_IDS, themeIndex } from '../config/themes';
 import { activeFilms, isPublic, sum } from '../core';
 import { levelOf } from '../systems/departments';
 import { genreIdx } from '../systems/filmmath';
@@ -22,11 +22,18 @@ export type Confidence = (typeof RESEARCH.confidence)[number];
 /** A region, or null for the whole world. */
 export type Place = number | null;
 
+/** Emptiest first. */
+export const CROWDS = ['Very light', 'Light', 'Moderate', 'Heavy', 'Very heavy'] as const;
+export const crowdTier = (t: Tier | null): string => (t === null ? 'Unknown' : CROWDS[t - 1]!);
+
+/** Two separate answers about one kind of film. They are never added up into one. */
 export interface Read {
   genre: Genre | null;
   theme: string | null;
-  /** Null when nobody at the studio has looked into it. */
+  /** How many people want to see such films in theatres there. Null when nobody at the studio has looked into it. */
   tier: Tier | null;
+  /** How much else is playing or announced for the same people. Null when nobody has looked into it. */
+  crowd: Tier | null;
 }
 /** How far to trust a view of the market. */
 export interface Quality {
@@ -50,37 +57,58 @@ export function quality(s: GameState, d = research(s)): Quality {
   return { confidence: RESEARCH.confidence[level]!, week: d.week, stale: s.week - d.week >= 10, exact: RESEARCH.error[level] === 0 };
 }
 const POPULATION = REGIONS.map((r) => r.population / sum(REGIONS.map((x) => x.population)));
-/** Where one word ends and the next begins, by kind of question. Pairings range more widely than genres or themes alone. */
-const EDGES = { one: [0.84, 0.95, 1.06, 1.17], pair: [0.85, 0.97, 1.14, 1.3] } as const;
+/** Where one word ends and the next begins, by kind of question. Demand is absolute: a kind of film few people leave home for is weak however rare or cheap it is. */
+const EDGES = { genre: [0.7, 0.93, 1.05, 1.18], theme: [0.84, 0.95, 1.06, 1.17] } as const;
+const CROWD_EDGES = { genre: [0.15, 0.34, 0.65, 1.15], theme: [0.012, 0.05, 0.13, 0.28] } as const;
 
 /** The level a team needs before it can answer this question. */
 export function needs(genre: Genre | null, theme: string | null, place: Place): number {
-  if (genre && theme) return place === null ? RESEARCH.pairs : RESEARCH.all;
-  if (theme) return place === null ? RESEARCH.themes : RESEARCH.pairs;
-  return place === null ? 0 : RESEARCH.regions;
+  if (theme) return place === null ? RESEARCH.themes : RESEARCH.themeRegions;
+  return place === null || !genre ? 0 : RESEARCH.regions;
 }
-/** The word for one kind of film, given what a survey says. The same rules read the truth at the top level. */
+/** The word for demand for one genre or one theme, given what a survey says. The same rules read the truth at the top level. */
 export function classify(d: Research, genre: Genre | null, theme: string | null, place: Place = null, level = d.level): Tier | null {
-  if ((!genre && !theme) || level < needs(genre, theme, place)) return null;
+  // A genre and a theme are two questions. Nobody is told how the two go together: that is the studio's own judgment to make.
+  if ((!genre && !theme) || (genre && theme) || level < needs(genre, theme, place)) return null;
   const g = genre ? genreIdx(genre) : -1;
-  const gv = genre ? GENRE_DEMAND[genre] * d.genre[g]! : 1;
-  const tv = theme ? (THEME_DEMAND[theme] ?? 1) * d.theme[themeIndex[theme]!]! : 1;
-  let index = genre && theme ? gv * (0.4 + tv * 0.6) * comboDemand(genre, theme) * (1 + (d.heat[`${genre}|${theme}`] ?? 0)) : gv * tv;
-  if (place !== null) {
-    const local = REGIONS.map((_, r) => (genre ? d.taste[r]![g]! : 1) * (theme ? themeRegion(theme, r) : 1));
-    index *= local[place]! / sum(local.map((x, r) => x * POPULATION[r]!));
-  }
-  const edges = genre && theme ? EDGES.pair : EDGES.one;
-  return (1 + edges.filter((e) => index >= e).length) as Tier;
+  const local = REGIONS.map((_, r) => (genre ? d.taste[r]![g]! : themeRegion(theme!, r)));
+  const index = (genre ? GENRE_DEMAND[genre] * d.genre[g]! : (THEME_DEMAND[theme!] ?? 1) * d.theme[themeIndex[theme!]!]!) * (place === null ? sum(local.map((x, r) => x * POPULATION[r]!)) : local[place]!);
+  return (1 + EDGES[genre ? 'genre' : 'theme'].filter((e) => index >= e).length) as Tier;
 }
-export const readMarket = (s: GameState, genre: Genre | null, theme: string | null, place: Place = null, d = research(s)): Read => ({ genre, theme, tier: classify(d, genre, theme, place, known(s, d)) });
+/** The word for competition, from films that are playing or announced. It says nothing about how many people want them. */
+export function crowded(d: Research, genre: Genre | null, theme: string | null, place: Place = null, level = d.level): Tier | null {
+  if (!d.crowd || (!genre && !theme) || (genre && theme) || level < needs(genre, theme, place)) return null;
+  const row = place === null ? 0 : place + 1;
+  const x = genre ? d.crowd.genre[row]![genreIdx(genre)]! : d.crowd.theme[row]![themeIndex[theme!]!]!;
+  return (1 + CROWD_EDGES[genre ? 'genre' : 'theme'].filter((e) => x >= e).length) as Tier;
+}
+export const readMarket = (s: GameState, genre: Genre | null, theme: string | null, place: Place = null, d = research(s)): Read => ({ genre, theme, tier: classify(d, genre, theme, place, known(s, d)), crowd: crowded(d, genre, theme, place, known(s, d)) });
 
-export type Scope = 'genre' | 'theme' | 'pair';
+export type Scope = 'genre' | 'theme';
 /** Every kind of film in one scope, known or not, in name order. */
 export function marketList(s: GameState, scope: Scope, place: Place = null): Read[] {
   const d = research(s);
-  const kinds: [Genre | null, string | null][] = scope === 'genre' ? GENRES.map((g) => [g, null]) : scope === 'theme' ? THEME_IDS.map((t) => [null, t]) : GENRES.flatMap((g) => GENRE_THEMES[g]!.map((t): [Genre, string] => [g, t]));
+  const kinds: [Genre | null, string | null][] = scope === 'genre' ? GENRES.map((g) => [g, null]) : THEME_IDS.map((t) => [null, t]);
   return kinds.map(([g, t]) => readMarket(s, g, t, place, d)).sort((a, b) => kindName(a.genre, a.theme).localeCompare(kindName(b.genre, b.theme)));
+}
+/** What the studio knows about the audience of one region, in words. Each list is null when the team cannot answer that yet, never empty by accident. */
+export function regionProfile(s: GameState, r: number): { likes: Genre[] | null; cool: Genre[] | null; themes: string[] | null; coolThemes: string[] | null; size: string; season: string } {
+  const d = research(s);
+  const level = known(s, d);
+  const mean = (g: number) => sum(REGIONS.map((_, i) => d.taste[i]![g]! * POPULATION[i]!));
+  const lean = GENRES.map((g, i) => ({ g, x: d.taste[r]![i]! / mean(i) })).sort((a, b) => b.x - a.x);
+  const subjects = THEME_IDS.map((t) => ({ t, x: themeRegion(t, r) })).sort((a, b) => b.x - a.x);
+  const g = level >= RESEARCH.regions;
+  const t = level >= RESEARCH.themeRegions;
+  const k = POPULATION[r]!;
+  return {
+    likes: g ? lean.filter((x) => x.x > 1.04).slice(0, 3).map((x) => x.g) : null,
+    cool: g ? lean.filter((x) => x.x < 0.95).slice(-3).reverse().map((x) => x.g) : null,
+    themes: t ? subjects.filter((x) => x.x > 1.05).slice(0, 4).map((x) => x.t) : null,
+    coolThemes: t ? subjects.filter((x) => x.x < 0.92).slice(-4).reverse().map((x) => x.t) : null,
+    size: k > 0.27 ? 'One of the two largest audiences' : k > 0.18 ? 'A large audience' : k > 0.08 ? 'A mid-sized audience' : 'A small audience',
+    season: REGIONS[r]!.seasonality >= 0.75 ? 'Follows the North American calendar closely' : REGIONS[r]!.seasonality >= 0.5 ? 'Follows the North American calendar in part' : 'Keeps a calendar of its own',
+  };
 }
 
 /** Films everyone knows are playing or on the way, soonest first. A fact, whoever is asking. */
@@ -99,24 +127,18 @@ export const kindName = (genre: Genre | null, theme: string | null): string => {
   if (!theme) return GENRE_FILMS[genre];
   return ABOUT[theme] ? `${GENRE_FILMS[genre]} about ${ABOUT[theme]}` : `${themeWord(theme)} ${GENRE_FILMS[genre]}`;
 };
-/**
- * The closest question the team can answer about one film: the pairing if anyone has studied pairings, otherwise the genre alone,
- * and it says which. A reading about a genre is never passed off as one about the story.
- */
-export function viewOf(s: GameState, genre: Genre, theme: string): { read: Read; of: string; partial: boolean } {
-  const pair = readMarket(s, genre, theme);
-  if (pair.tier !== null) return { read: pair, of: kindName(genre, theme), partial: false };
-  return { read: readMarket(s, genre, null), of: kindName(genre, null), partial: true };
-}
-
 /** What the studio had on file about one kind of film at the end of an earlier year. Null when it had not studied it, or kept nothing. */
-export function pastTier(s: GameState, year: number, genre: Genre | null, theme: string | null, place: Place = null): Tier | null {
-  const line = s.views.find((x) => x.year === year)?.tiers[place === null ? 0 : place + 1];
-  // A file from a time when there were other kinds of film to ask about cannot be read by today's list.
-  if (!line || line.length !== KINDS.length) return null;
+export function past(s: GameState, year: number, genre: Genre | null, theme: string | null, place: Place = null): { tier: Tier | null; crowd: Tier | null } {
+  const file = s.views.find((x) => x.year === year);
   const i = KINDS.findIndex(([g, t]) => g === genre && t === theme);
-  const n = i < 0 ? 0 : Number(line[i]);
-  return n ? (n as Tier) : null;
+  const row = place === null ? 0 : place + 1;
+  // Files from before version 0.8 list pairings after the genres and themes, so the front of the line reads the same.
+  const at = (lines: string[] | null | undefined): Tier | null => {
+    const n = i < 0 || !lines?.[row] || lines[row]!.length < KINDS.length ? 0 : Number(lines[row]![i] ?? 0);
+    return n ? (n as Tier) : null;
+  };
+  return { tier: at(file?.tiers), crowd: at(file?.crowds) };
 }
+export const pastTier = (s: GameState, year: number, genre: Genre | null, theme: string | null, place: Place = null): Tier | null => past(s, year, genre, theme, place).tier;
 /** The years with something on file, newest first. */
 export const pastYears = (s: GameState): number[] => s.views.map((x) => x.year).reverse();

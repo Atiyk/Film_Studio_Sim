@@ -18,7 +18,6 @@ import type { Talent } from '../../engine/types';
 import { StarButton } from './Compare';
 import { Icon } from './Icon';
 import { Portrait } from './Portrait';
-import { Tip } from './Tour';
 import { Button, Facts, Meter, MoneyInput, neat, Note, Sheet, Slider } from './ui';
 
 /** Three offers, each refusal dearer than the last. The same table for writers, directors and actors. */
@@ -51,10 +50,10 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
   return (
     <Sheet title={role ? `${role.name}: ${t.name}` : t.name} onClose={onClose} footer={open ? (
       <div className="stack s8">
-        <div className="actions"><Button kind="primary" onClick={send}>Offer {exact(amount)}</Button><Button onClick={() => setBid(n.ask)} disabled={amount === n.ask}>Match the ask</Button></div>
+        <div className="actions"><Button kind="primary" tour="offer" onClick={send}>Offer {exact(amount)}</Button><Button onClick={() => setBid(n.ask)} disabled={amount === n.ask}>Match the ask</Button></div>
         <span className="small dim">{plural(3 - n.attempts, 'offer')} left. A refusal raises the price.</span>
       </div>
-    ) : <Button onClick={onClose}>Close</Button>}>
+    ) : <Button tour="no-talks" onClick={onClose}>Close</Button>}>
       <div className="stack s20">
         <div className="row" style={{ gap: 14 }}>
           <Portrait s={s} t={t} size={72} />
@@ -71,7 +70,6 @@ export function Negotiate({ t, job, onClose, onSigned }: { t: Talent; job: Job; 
         {r.ok && n?.status === 'dead' && <Note tone="bad">Talks broke down. {t.name} will not discuss this film again.</Note>}
         {r.ok && !r.value.willing && n?.status !== 'dead' && <Note tone="warn">{t.name} is not interested in this one.</Note>}
         {open && rival && s.films[rival.filmId] && <Note tone="warn">{s.studios[rival.studioId]!.name} wants {t.name} for <i>{s.films[rival.filmId]!.title}</i> over the same dates, at about {usd(rival.offer)}. They will choose {rival.until <= s.week ? 'this week' : `by ${dateShort(s, rival.until)}`}.</Note>}
-        {open && <Tip mark="offer" />}
         {open && (
           <div className="stack">
             <div className="row between base"><span className="dim">{n.attempts ? 'Now asking' : 'Asking'}</span><b style={{ font: '700 30px/1 var(--head)' }} className="num">{usd(n.ask)}</b></div>

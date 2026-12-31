@@ -1,3 +1,4 @@
+import { attachedPull } from './attached';
 import { line } from '../config/lines';
 import { BAL } from '../config/balance';
 import { GENRE_DEFS } from '../config/genres';
@@ -155,6 +156,8 @@ export function interest(s: GameState, t: Talent, f: Film, studio: Studio, c: Ch
   }
   const mate = [f.directorId, f.script.writerId, ...f.characters.map((x) => x.actorId)].find((id) => id !== null && id !== t.id && isPartnership(s, id, t.id));
   if (mate != null) score += add(5, `Works well with ${s.talent[mate]!.name}`, '');
+  const came = attachedPull(s, f, t);
+  if (came.x) score += add(came.x, 'Came with the script', `Wants to see $${Math.max(0.1, came.short / 1e6).toFixed(1).replace(/\.0$/, '')}M more behind the film`);
   const rel = relValue(s, t.id, studio.id);
   score += add(rel * (t.traits.includes('loyal') ? 0.5 : 0.36), 'Good history with your studio', 'Bad blood with your studio');
   if (f.franchiseId) score += add(((s.franchises[f.franchiseId]?.popularity ?? 0) - 40) * 0.12, 'The franchise is a draw', 'Wary of the franchise');
@@ -361,10 +364,11 @@ export const traitNote = (t: Talent) => t.traits.map((x) => TRAITS[x].label).joi
  * Returns the person signed, or null if nobody suitable could be agreed.
  */
 /** Everyone still in the business. A long game has thousands who are not, so a week's hiring looks them over once. */
-function working(s: GameState): Talent[] {
-  if (weekMemo.on && weekMemo.working) return weekMemo.working;
-  const out = Object.values(s.talent).filter((t) => t.retired === null);
-  if (weekMemo.on) weekMemo.working = out;
+function working(s: GameState, kind: TalentKind): Talent[] {
+  const kept = weekMemo.on ? weekMemo.working.get(kind) : undefined;
+  if (kept) return kept;
+  const out = Object.values(s.talent).filter((t) => t.kind === kind && t.retired === null);
+  if (weekMemo.on) weekMemo.working.set(kind, out);
   return out;
 }
 export function autoHire(
@@ -381,16 +385,21 @@ export function autoHire(
   const blind = (1.05 - opts.skill) * 26 + 3;
   const strat = opts.strategy;
   // Everybody reads the same reviews. Whoever has just been wonderful in something is on every list for a while.
-  const talked = (t: Talent) => (t.log.some((l) => (l.kind === 'breakout' || l.kind === 'acclaim') && s.week - l.week < 78) ? 9 : 0);
+  const talked = (t: Talent) => {
+    for (let i = t.log.length - 1; i >= 0 && s.week - t.log[i]!.week < 78; i--) if (t.log[i]!.kind === 'breakout' || t.log[i]!.kind === 'acclaim') return 9;
+    return 0;
+  };
+  const pay = c ? IMPORTANCE[c.importance].pay : 1;
   const scored: { t: Talent; v: number }[] = [];
-  for (const t of opts.pool ?? working(s)) {
+  for (const t of opts.pool ?? working(s, kind)) {
     if (t.kind !== kind || t.retired !== null || opts.avoid?.has(t.id)) continue;
+    // What anyone can see at a glance comes first: who is out of reach on price is never looked at twice.
+    const rate = marketRate(t) * pay;
+    if (rate * 0.4 > opts.cap) continue;
     if (!isFree(t, a, b) || heldElsewhere(s, t, studio.id)) continue;
     if (s.negotiations[negKey(f.id, t.id)]?.status === 'dead') continue;
     const fit = kind === 'actor' ? roleFit(s, t, c!, f) : t.skills[0] * 0.55 + t.skills[1] * 0.15 + (kind === 'director' ? t.skills[2] * 0.1 : 0) + t.prof[g]! * 0.2;
     if (fit <= 0) continue;
-    const rate = marketRate(t) * (c ? IMPORTANCE[c.importance].pay : 1);
-    if (rate * 0.4 > opts.cap) continue;
     const star = kind === 'writer' ? 0 : t.fame * (strat === 'stars' ? 0.62 : strat === 'craft' ? 0.12 : strat === 'discovery' ? -0.3 : strat === 'thrift' ? 0.16 : 0.32) * (c ? IMPORTANCE[c.importance].weight ** 0.5 : 1);
     const price = (rate / opts.cap) * (strat === 'thrift' ? 34 : strat === 'discovery' ? 24 : 18);
     const v = fit * (strat === 'craft' ? 1.25 : 1) + star - price + relValue(s, t.id, studio.id) * 0.12 + (f.directorId !== null && kind === 'actor' ? relValue(s, t.id, f.directorId) * 0.06 : 0) + rng.normal(0, blind) + talked(t) + (c && isOriginalActor(s, t, c, f) ? 45 : 0);

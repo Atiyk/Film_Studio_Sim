@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { buyProperty, exerciseOption, haggleProperty, optionProperty, optionsHeld, refuseProperty } from '../../engine/commands';
+import { priceToWin } from '../../engine/systems/bidding';
+import { Attached } from '../components/Attached';
 import { KIND_LABEL, optionPrice } from '../../engine/systems/properties';
 import { synopsisText } from '../../engine/gen/synopsis';
 import { SCOPE_DEFS, TONE_DEFS } from '../../engine/config/story';
@@ -22,16 +24,17 @@ export function Projects({ tab }: { tab: string }) {
   const films = myFilms(s);
   const active = films.filter((f) => GREENLIT.includes(f.stage));
   const early = films.filter((f) => !GREENLIT.includes(f.stage));
+  const parked = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage === 'held').length;
   const offers = s.propertyOffers.filter((o) => o.status === 'open' || o.status === 'final');
   const bids = s.distributionOffers.filter((o) => (o.status === 'open' || o.status === 'final') && s.films[o.filmId]?.studioId === s.playerId).length;
   const count = (label: string, n: number) => (n ? `${label} (${n})` : label);
   const tabs = [{ id: 'active', label: count('Active', active.length) }, { id: 'development', label: count('Development', early.length) }, { id: 'incoming', label: count('Incoming', offers.length) }, { id: 'schedule', label: 'Schedule' }, { id: 'releases', label: count('Releases', bids) }];
-  const t = tabs.some((x) => x.id === tab) ? tab : active.length || !early.length ? 'active' : 'development';
+  const t = tabs.some((x) => x.id === tab) ? tab : active.length || !(early.length + parked) ? 'active' : 'development';
   return (
     <>
       <header className="pagehead"><h1 className="grow">Projects</h1><LinkButton kind="primary" tour="new-film" to={href('new')}><Icon name="plus" size={18} />New film</LinkButton></header>
       <SubTabs label="Projects" value={t} onChange={(x) => swap('projects', x)} tabs={tabs} />
-      {t === 'active' && <Active films={active} early={early.length} />}
+      {t === 'active' && <Active films={active} early={early.length + parked} />}
       {t === 'development' && <Development films={early} />}
       {t === 'incoming' && <Incoming offers={offers} />}
       {t === 'schedule' && <Schedule films={films} />}
@@ -47,6 +50,7 @@ function Active({ films, early }: { films: Film[]; early: number }) {
 function Development({ films }: { films: Film[] }) {
   const { s } = useGame();
   const shelved = myCatalogue(s).filter((f) => f.stage === 'shelved');
+  const waiting = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage === 'held');
   const plans = seriesPlans(s);
   const held = optionsHeld(s);
   return (
@@ -56,6 +60,7 @@ function Development({ films }: { films: Film[] }) {
       </div>}
       {held.length > 0 && <Options held={held} />}
       {plans.length > 0 && <Section title="Planned franchise films"><div className="panel rows">{plans.map((p) => <a key={p.id} className="item" href={href('series', p.franchiseId)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{p.title}</span><span className="small dim">{s.franchises[p.franchiseId]!.name}</span></span><span className="small dim nowrap">Aiming for {dateShort(s, p.target)}</span><Icon name="right" size={16} /></a>)}</div></Section>}
+      {waiting.length > 0 && <Section title="On hold"><SlateList rows={slateRows(s, waiting)} tools={false} /></Section>}
       {shelved.length > 0 && <Section title="On the shelf"><SlateList rows={slateRows(s, shelved)} tools={false} /></Section>}
     </div>
   );
@@ -169,9 +174,9 @@ function Incoming({ offers }: { offers: PropertyOffer[] }) {
                 <div className="grow">
                   <div className="strong clip">{p.title}</div>
                   <div className="small dim">{KIND_LABEL[p.kind]}, {genreName(p).toLowerCase()}</div>
-                  <div className="small dim">From {x.from}. Until {dateShort(s, x.expires)}</div>
+                  <div className="small dim">From {x.from}. {x.rival ? <span className="warn">{s.studios[x.rival.studioId]!.name} wants it. Until {dateShort(s, x.rival.by)}</span> : <>Until {dateShort(s, x.expires)}</>}</div>
                 </div>
-                <div className="num strong">{usd(x.ask)}</div>
+                <div className="num strong">{usd(priceToWin(x))}</div>
               </button>
             );
           })}
@@ -216,8 +221,8 @@ function OfferSheet({ o, onClose }: { o: PropertyOffer; onClose: () => void }) {
   return (
     <Sheet title={p.title} onClose={onClose} footer={live ? (
       <div className="actions">
-        <Button kind="primary" onClick={buy}>Buy for {usd(o.ask)}</Button>
-        {p.kind !== 'franchise' && <Button onClick={() => { if (act((g) => optionProperty(g, o.id), `Optioned for a year at ${usd(optionPrice(o.ask))}.`)) onClose(); }}>Option for {usd(optionPrice(o.ask))}</Button>}
+        <Button kind="primary" onClick={buy}>{o.rival ? 'Outbid them for' : 'Buy for'} {usd(priceToWin(o))}</Button>
+        {p.kind !== 'franchise' && !o.rival && <Button onClick={() => { if (act((g) => optionProperty(g, o.id), `Optioned for a year at ${usd(optionPrice(o.ask))}.`)) onClose(); }}>Option for {usd(optionPrice(o.ask))}</Button>}
         <Button kind="quiet" onClick={() => setNo(true)}>Pass</Button>
       </div>
     ) : <Button onClick={onClose}>Close</Button>}>
@@ -231,6 +236,8 @@ function OfferSheet({ o, onClose }: { o: PropertyOffer; onClose: () => void }) {
           </div>
         </div>
         <p className="prose">{synopsisText(p.synopsis, p.characters ?? [])}</p>
+        {live && o.rival && <Note tone="warn">{s.studios[o.rival.studioId]!.name} has offered {usd(o.rival.price)}. They buy it on {dateShort(s, o.rival.by)} unless you beat that first. The sellers will take the first better offer.</Note>}
+        <Attached list={p.attached} />
         <div className="stack s8">
           {(p.kind === 'screenplay' || p.kind === 'turnaround') && <Meter label="Script reader's score, give or take a few points" value={p.reader} />}
           <Meter label="Originality" value={p.originality} />

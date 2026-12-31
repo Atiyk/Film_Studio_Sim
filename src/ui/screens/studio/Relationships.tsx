@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { player, relOf } from '../../../engine/core';
+import { outWeek, player, relOf } from '../../../engine/core';
+import { discoveries } from '../../../engine/insight/partnerships';
 import { businessTies, type Tie } from '../../../engine/insight/studio';
 import { partnersOf } from '../../../engine/systems/partners';
 import { Button, Empty, Section } from '../../components/ui';
-import { plural } from '../../format';
+import { plural, yearAt } from '../../format';
 import { Mark, relationWord, TalentItem } from '../../lib';
 import { href } from '../../router';
 import { useGame } from '../../store';
@@ -14,6 +15,7 @@ export function Relationships() {
   const ties = businessTies(s);
   const people = Object.values(s.talent).filter((t) => t.retired === null).map((t) => ({ t, r: relOf(s, t.id, s.playerId) })).filter((x) => x.r && (x.r.n > 0 || Math.abs(x.r.v) >= 8)).sort((a, b) => b.r!.v - a.r!.v);
   const partners = new Set(partnersOf(s, s.playerId).map((p) => p.id));
+  const found = discoveries(s, s.playerId).slice(0, 6);
   const shown = people.length > 8 ? [...people.slice(0, 5), ...people.slice(-3)] : people;
   return (
     <div className="two even">
@@ -21,12 +23,15 @@ export function Relationships() {
         <Partners title="Distributors" list={ties.filter((x) => x.kind === 'distributor')} none="Nobody has done business with you yet. Distributors see your film once critics have." />
         <Partners title="Theatre circuits" list={ties.filter((x) => x.kind === 'circuit')} none="No circuit has booked a film of yours. They keep more screens for people whose films fill seats." />
       </div>
+      <div className="stack s28">
+      {found.length > 0 && <Section title="They started with you"><div className="panel rows">{found.map((x) => <TalentItem key={x.t.id} s={s} t={x.t} sub={`${x.part} in ${x.film.title}, ${yearAt(s, outWeek(x.film))}`} right={<span className="num">Fame {Math.round(x.t.fame)}</span>} />)}</div></Section>}
       <Section title="People" action={<a className="link small" href={href('talent', 'relationships')}>All relationships</a>}>
         <div className="panel rows">
           {shown.map(({ t, r }) => <TalentItem key={t.id} s={s} t={t} sub={partners.has(t.id) ? 'Regular partner of the studio' : r!.n ? `${plural(r!.n, 'film')} together` : 'No films together'} right={<span className={tone(r!.v)}>{relationWord(r!.v)}</span>} />)}
           {!shown.length && <Empty title="No history with anyone">People remember how they were paid, how the shoot went, and how the film did.</Empty>}
         </div>
       </Section>
+      </div>
     </div>
   );
 }

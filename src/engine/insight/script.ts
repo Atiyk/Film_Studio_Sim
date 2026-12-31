@@ -1,6 +1,3 @@
-import { comboDemand } from '../config/demand';
-import type { Genre } from '../config/genres';
-import { GENRE_THEMES } from '../config/themes';
 import { clamp, noiseN } from '../rng';
 import { suggestedTotal } from '../systems/budget';
 import { complexity, crowding, type FilmShape, teamCapacity } from '../systems/filmmath';
@@ -47,11 +44,8 @@ export function readerReport(s: GameState, f: Film): Assessment[] {
 }
 /** The parts of a report that need only the idea, not a draft. */
 export function shapeNotes(f: FilmShape): Assessment[] {
-  const combo = comboDemand(f.genre, f.theme);
-  const usual = GENRE_THEMES[f.genre as Genre]?.includes(f.theme) ?? false;
   const cx = complexity(f);
   return [
-    { key: 'fit', label: 'Genre and theme', score: null, word: combo >= 1.06 ? 'A natural pair' : combo < 0.93 ? 'A hard sell' : usual ? 'Comfortable' : 'Unusual', tone: combo >= 1.06 ? 'good' : combo < 0.93 ? 'warn' : '', note: combo >= 1.06 ? 'Audiences have a habit of liking these together.' : combo < 0.93 ? 'It has been done, rarely with success.' : usual ? 'Nobody will be confused by it.' : 'Few films try this. That cuts both ways.' },
     { key: 'ensemble', label: 'Ensemble', score: null, word: cx >= 9.5 ? 'Very complex' : cx >= 7 ? 'Complex' : cx >= 4.5 ? 'Balanced' : 'Simple', tone: cx >= 9.5 ? 'warn' : '', note: `${f.characters.length} characters and ${f.relations.length} relationships. ${cx >= 7 ? 'Rewarding in good hands, a muddle in others.' : 'Easy to follow.'}` },
   ];
 }

@@ -1,11 +1,12 @@
-import { anticipated, predictions, recap, trending } from '../../../engine/insight/trades';
+import { useMemo, useState } from 'react';
+import { anticipated, ownWeek, predictions, recap, standings, trending } from '../../../engine/insight/trades';
 import { nextDates, SHOWS } from '../../../engine/systems/awards';
 import type { Film } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { Poster } from '../../components/Poster';
-import { Empty, Section } from '../../components/ui';
-import { dateShort, pct, usd, yearText } from '../../format';
-import { genreName, isMine, TalentLink } from '../../lib';
+import { Empty, Section, Segmented, Table } from '../../components/ui';
+import { dateShort, num, pct, usd, yearText } from '../../format';
+import { FilmLink, genreName, isMine, StudioLink, TalentLink } from '../../lib';
 import { href } from '../../router';
 import { useGame } from '../../store';
 
@@ -21,7 +22,10 @@ const Row = ({ f, line, right }: { f: Film; line: React.ReactNode; right?: React
 };
 /** Last week in sentences, for anyone who does not want the table. */
 export function Recap() {
-  const { s } = useGame();
+  const { s, v } = useGame();
+  const [by, setBy] = useState<'made' | 'released'>('released');
+  const board = useMemo(() => standings(s, by), [s, v, by]); // eslint-disable-line react-hooks/exhaustive-deps
+  const own = useMemo(() => ownWeek(s), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
   const r = recap(s);
   if (!r) return <div className="panel"><Empty title="No box office yet">The first recap comes the week after a film opens.</Empty></div>;
   const change = r.before ? r.total / r.before - 1 : null;
@@ -29,11 +33,35 @@ export function Recap() {
     <Section title={`Week of ${dateShort(s, r.week)}`}>
       <div className="stack">
         <p className="prose">Theatres took {usd(r.total)} worldwide{change === null ? '' : Math.abs(change) < 0.02 ? ', level with the week before' : `, ${change > 0 ? 'up' : 'down'} ${pct(Math.abs(change))} on the week before`}.</p>
+        {own.length > 0 && (
+          <div className="stack s8">
+            <h3>Your films</h3>
+            <div className="panel"><Table label="Your films last week" rows={own} id={(x) => x.film.id} columns={[
+              { id: 't', label: 'Film', left: true, main: true, show: (x) => <><FilmLink f={x.film} /><div className="small dim">Week {x.no}{x.rank > 0 && `, No. ${x.rank} worldwide`}</div></> },
+              { id: 'e', label: 'Domestic weekend', hide: true, show: (x) => (x.weekend === null ? '' : usd(x.weekend)) },
+              { id: 'w', label: 'Worldwide week', show: (x) => <>{usd(x.worldwide)}<div className="small dim">{x.change === null ? 'New' : `${x.change > 0 ? '+' : ''}${pct(x.change)}`}</div></> },
+              { id: 's', label: 'Screens', hide: true, show: (x) => <>{num(x.screens)}{x.added ? <span className="small dim"> {x.added > 0 ? '+' : ''}{num(x.added)}</span> : null}</> },
+              { id: 'a', label: 'Total', hide: true, show: (x) => usd(x.total) },
+            ]} /></div>
+          </div>
+        )}
         <ul className="panel rows">{r.lines.map((l, i) => <li key={i}>{l.film ? <a className="item" href={href('film', l.film.id)}><span className="grow">{l.text}</span><Icon name="right" size={16} /></a> : <div className="item">{l.text}</div>}</li>)}</ul>
+        <div className="stack s8">
+          <div className="row between wrap"><h3>Studios this week</h3><div className="narrow"><Segmented label="Count films by" value={by} onChange={setBy} options={[{ id: 'released', label: 'Who released it' }, { id: 'made', label: 'Who made it' }]} /></div></div>
+          <div className="panel"><Table label="Studios this week" rows={board} step={12} id={(x) => x.key} me={(x) => x.studioId === s.playerId} columns={[
+            { id: 'n', label: '', left: true, show: (x) => <span className="num">{x.rank}<Moved by={x.moved} /></span> },
+            { id: 't', label: 'Studio', left: true, main: true, show: (x) => (x.studioId !== null && s.studios[x.studioId] ? <StudioLink st={s.studios[x.studioId]!} /> : x.name) },
+            { id: 'd', label: 'Domestic', show: (x) => (x.domestic ? usd(x.domestic) : '') },
+            { id: 'w', label: 'Worldwide', show: (x) => usd(x.worldwide) },
+            { id: 'f', label: 'Films', hide: true, show: (x) => x.films },
+          ]} /></div>
+        </div>
       </div>
     </Section>
   );
 }
+/** Places won or lost since the week before, in a sign and a number. */
+const Moved = ({ by }: { by: number | null }) => (by === null ? <span className="small dim"> new</span> : by === 0 ? null : <span className={`small ${by > 0 ? 'good' : 'dim'}`}> {by > 0 ? '+' : ''}{by}<span className="sr"> places</span></span>);
 export function Trending() {
   const { s } = useGame();
   const list = trending(s);

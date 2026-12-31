@@ -65,7 +65,7 @@ function Plan({ f }: { f: Film }) {
           </div>
         </Section>
         <Section title="Shoot dates">
-          <div className="panel pad stack">
+          <div className="panel pad stack" data-tour="dates">
             <Slider label="Cameras roll" value={Math.max(min, a)} min={min} max={min + 78} onChange={(x) => { if (x !== f.plan.start) act((g) => setShootDate(g, f.id, x)); }} show={(x) => dateShort(s, x)} note={held ? `${held} ${held === 1 ? 'person has' : 'people have'} promised these dates. A new date has to suit them all.` : undefined} />
             {a < min && f.stage === 'packaging' && <Note tone="warn">The planned start, {dateShort(s, a)}, is too soon. {early !== undefined ? <button type="button" className="link" onClick={() => act((g) => setShootDate(g, f.id, early))}>Move it to {dateShort(s, early)}</button> : 'Somebody will have to be replaced to make any later date work.'}</Note>}
             <KV items={[['Preparation', weeks(f.plan.preWeeks)], ['Photography', `${weeks(f.plan.shootWeeks)}, to ${dateShort(s, z)}`], ['Edit', weeks(f.plan.postWeeks)], ['Finished about', dateShort(s, Math.max(a, min) + f.plan.shootWeeks + f.plan.postWeeks)]]} />
@@ -74,7 +74,7 @@ function Plan({ f }: { f: Film }) {
       </div>
       <div className="stack s28">
         <Section title="Investors">
-          <div className="panel pad stack">
+          <div className="panel pad stack" data-tour="investors">
             {f.stage === 'packaging' ? (
               <>
                 <Slider label="Share of the cost they cover, before contingency" value={frac} min={0} max={Math.floor(terms.maxShare * 100) / 100} step={0.01} onChange={(x) => act((g) => setInvestors(g, f.id, x))} show={pct} />
@@ -90,13 +90,13 @@ function Plan({ f }: { f: Film }) {
               ['The film as planned', usd(f.costs.development + cost), 'total'], ['Approved', usd(total)], [over > 0 ? 'Over the approved budget' : 'Not yet allotted', <span key="o" className={over > 0 ? 'bad' : ''}>{usd(over > 0 ? over : total - f.costs.development - cost)}</span>],
             ]} />
             <KV items={[['To commit at greenlight', usd(cost), 'total'], frac > 0 && ['Investors', `-${usd(theirs)}`], frac > 0 && ['From you', usd(cost - theirs), 'total'], ['You can reach', <span key="r" className={cx(cost - theirs > room && 'bad')}>{usd(room)}</span>]]} />
-            {over > 0 && <Button small onClick={() => act((g) => setBudget(g, f.id, { ...fullBudget(f), director: Math.max(f.people.director, f.directorFee), cast: Math.max(f.people.cast, talentCommitments(f) - f.directorFee), development: Math.max(f.people.development, f.costs.development) }), 'The approved budget now covers everyone who has signed.')}>Raise the budget to cover it</Button>}
+            {over > 0 && <Button small tour="raise" onClick={() => act((g) => setBudget(g, f.id, { ...fullBudget(f), director: Math.max(f.people.director, f.directorFee), cast: Math.max(f.people.cast, talentCommitments(f) - f.directorFee), development: Math.max(f.people.development, f.costs.development) }), 'The approved budget now covers everyone who has signed.')}>Raise the budget to cover it</Button>}
             {f.stage === 'packaging' && problems.length > 0 && <ul className="stack s4">{problems.map((x) => <li key={x} className="row s6 top"><span className="warn" style={{ paddingTop: 2 }}><Icon name="alert" size={16} /></span>{x}</li>)}</ul>}
             {f.stage === 'packaging' ? <Button kind="primary" full disabled={problems.length > 0} why={problems[0]} tour="greenlight" onClick={() => setSure(true)}>Greenlight</Button> : <p className="small dim">You can greenlight once there is a script, a director and a cast.</p>}
           </div>
         </Section>
       </div>
-      {sure && <Confirm title={`Greenlight ${f.title}?`} yes="Greenlight" onClose={() => setSure(false)} onYes={() => act((g) => greenlight(g, f.id), `${f.title} is a go.`)}><p>You are committing {exact(cost - theirs)}{frac > 0 && ` of your own money and ${exact(theirs)} from investors`}. It is paid out week by week. Marketing comes on top if you release the film yourself.</p><p className="dim">Stopping later loses whatever has been spent and hurts your name with everyone involved.</p></Confirm>}
+      {sure && <Confirm title={`Greenlight ${f.title}?`} yes="Greenlight" tour="sure" onClose={() => setSure(false)} onYes={() => act((g) => greenlight(g, f.id), `${f.title} is a go.`)}><p>You are committing {exact(cost - theirs)}{frac > 0 && ` of your own money and ${exact(theirs)} from investors`}. It is paid out week by week. Marketing comes on top if you release the film yourself.</p><p className="dim">Stopping later loses whatever has been spent and hurts your name with everyone involved.</p></Confirm>}
     </div>
   );
 }

@@ -39,7 +39,7 @@ const casting = (s: GameState, prefs = {}): Film => {
   Object.assign(player(s), { prestige: 60, commercial: 60, talentStanding: 60 });
   const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'action', theme: 'heist', ...prefs })));
   f.stage = 'packaging';
-  f.script = { quality: 78, originality: 60, drafts: 1, writerId: null, writerFee: 0 };
+  f.script = { quality: 78, originality: 60, drafts: 1, writerId: null, writerFee: 0, log: [] };
   return f;
 };
 
@@ -148,9 +148,10 @@ describe('market research', () => {
     for (let level = 0; level <= 5; level++) {
       s.departments.marketing = { level, plan: null, pay: null };
       s.research = survey(s);
-      for (const scope of ['genre', 'theme', 'pair'] as const) for (const r of marketList(s, scope)) {
-        expect(Object.keys(r).sort()).toEqual(['genre', 'theme', 'tier']);
+      for (const scope of ['genre', 'theme'] as const) for (const r of marketList(s, scope)) {
+        expect(Object.keys(r).sort()).toEqual(['crowd', 'genre', 'theme', 'tier']);
         expect(r.tier === null || TIERS[r.tier - 1] !== undefined).toBe(true);
+        expect(r.crowd === null || TIERS[r.crowd - 1] !== undefined).toBe(true);
       }
     }
   });

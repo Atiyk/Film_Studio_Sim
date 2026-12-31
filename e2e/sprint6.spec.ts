@@ -107,6 +107,8 @@ test('3. offers are compared term by term, one is countered, one signed, and onl
   } else await expect(page.locator('article.offer')).toHaveCount(Math.min(4, s.distributionOffers.length));
   // Nothing tells the player which one is best or what the film will take.
   expect(await g.text()).not.toMatch(/recommended|best offer|expected gross/i);
+  const more = g.button(/^Show \d+ more offer/);
+  if (await more.count()) await more.first().click();
   const before = await g.button('Accept').count();
   await g.button('Negotiate').first().click();
   await expect(g.dialog).toContainText('One counteroffer');

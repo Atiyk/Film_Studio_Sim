@@ -18,7 +18,7 @@ export const CANON_SEED = 'above-the-line/world/1';
  * company in second place. `npm run world -- --compare 8` measures run-ups and this names the one whose first year sits closest to how the industry is
  * described. It is chosen once, offline. Nothing in play knows about it.
  */
-export const RUN_UP = 4;
+export const RUN_UP = 3;
 /** How many people nobody has heard of are very good at the job on the first day, out of about 560 actors, 105 directors and 125 writers. */
 export const HIDDEN = { actor: 24, director: 6, writer: 8 };
 

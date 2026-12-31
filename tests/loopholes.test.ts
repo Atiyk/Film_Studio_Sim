@@ -16,7 +16,7 @@ import { actors, lab, must, play, run, world } from './helpers';
 const options = ['support', 'postpone', 'recast', 'continue'].map((id) => ({ id, label: id, detail: '' }));
 function staffed(s: GameState): Film {
   const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama', scope: 'contained' }), 3e6));
-  f.script = { quality: 65, originality: 55, drafts: 1, writerId: null, writerFee: 0 };
+  f.script = { quality: 65, originality: 55, drafts: 1, writerId: null, writerFee: 0, log: [] };
   f.stage = 'packaging';
   f.directorId = Object.values(s.talent).find((t) => t.kind === 'director')!.id;
   f.characters.forEach((c, i) => (c.actorId = actors(s)[i]!.id));
@@ -54,7 +54,7 @@ it('a retired writer stays on record while their script is unmade', () => {
   const s = world();
   const w = Object.values(s.talent).find((t) => t.kind === 'writer' && t.films.length === 0)!;
   const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama', scope: 'contained' })));
-  f.script = { quality: 65, originality: 55, drafts: 1, writerId: w.id, writerFee: 0 };
+  f.script = { quality: 65, originality: 55, drafts: 1, writerId: w.id, writerFee: 0, log: [] };
   f.stage = 'packaging';
   w.retired = s.week;
   run(s, 110);

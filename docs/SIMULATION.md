@@ -35,41 +35,58 @@ For each region and each of eight audience segments:
 
 ```
 heat     = genre x theme x pairing x trend x recent oversupply
-ceiling  = people x taste x heat x travel x appeal to the segment
-pool     = ceiling x awareness x interest
+ceiling  = people x taste x going out x heat x travel x appeal to the segment
+room     = 1 + the smaller of (a share of the ceiling, seats still wanted / ceiling)
+pool     = ceiling x room x awareness x interest
 demand   = pool x weekly pull x season x access to screens x noise
 served   = demand / (1 + competing demand for the same segment / occasions available)
 tickets  = served, by day, up to 250 per screen
 ```
 
+### A film from idea to receipts
+
+Each step happens in one place, so nothing is multiplied in twice.
+
+1. **Who might come.** Genre, theme, region and the kinds of moviegoer a story suits: `audienceCeiling()`. A draft written broader or closer to its core changes this and nothing else.
+2. **Whether they are waiting.** `roomFor()` counts tickets sold to films like it lately against what such an audience usually wants. This is the only place a shortage counts.
+3. **Who has heard.** Awareness: campaign, series, stars.
+4. **Who of those wants to go.** Interest: `knownPull()`, with everything that can be known in advance.
+5. **Who gets in.** Days, seats and every other film in the same week.
+6. **What they make of it, and whom they tell.** `systems/response.ts`, week by week.
+7. **Whether circuits keep it.** Extensions, new screens, territories that open later.
+8. **Who is paid.** `settle()`, once per ticket.
+
 ### Where the starting numbers come from
 
-`config/demand.ts` sets how large the audience for each genre, theme and pairing is on day one. It was calibrated against the share of domestic gross that [The Numbers](https://www.the-numbers.com/market/2025/genres) publishes by genre for [2024](https://www.the-numbers.com/market/2024/genres) and 2025.
+The audience a game starts with is worked out in `config/calibration.ts` from published yearly totals, retrieved in December 2026. It is a start and nothing more. No code that runs during a career reads those figures, and a test checks that. Two seeds are visibly different after two years.
 
-| Published genre | 2024 share, films | 2025 share, films | Counted here as |
-| --- | --- | --- | --- |
-| Action | 29.4%, 84 | 31.2%, 69 | Action, some science fiction |
-| Adventure | 19.9%, 75 | 22.0%, 59 | Split over action, science fiction, comedy and musical by theme |
-| Horror | 9.8%, 53 | 15.5%, 64 | Horror |
-| Musical | 13.4%, 20 | 9.2%, 20 | Musical |
-| Drama | 9.0%, 194 | 7.3%, 183 | Drama |
-| Comedy, with black and romantic | 11.6%, 109 | 7.9%, 117 | Comedy |
-| Thriller | 5.9%, 68 | 5.8%, 73 | Thriller |
-| Documentary | 0.4%, 80 | 0.7%, 82 | Documentary |
+**What was read.** Years 2023, 2024, 2025 and 2026 up to week 51, weighted 20, 25, 27 and 28%.
 
-Mapped, that gives a reference mix of action 35, science fiction 15, horror 13, comedy 12, drama 9, musical 8, thriller 7 and documentary 1%. The mix is only used to check simulations. The multipliers are audience sizes, close to 1, and were adjusted until the free-running industry landed near the reference. How Adventure is split, the theme and pairing multipliers, and every regional lean are judgement, not data.
+- The Numbers, domestic gross, tickets and films by genre: [market](https://www.the-numbers.com/market/), [2023](https://www.the-numbers.com/market/2023/summary), [2024](https://www.the-numbers.com/market/2024/summary), [2025](https://www.the-numbers.com/market/2025/genres), [2026](https://www.the-numbers.com/market/2026/summary), [genres of 2023](https://www.the-numbers.com/market/2023/genres), documentaries of [2023](https://www.the-numbers.com/market/2023/genre/Documentary) and [2024](https://www.the-numbers.com/market/2024/genre/Documentary).
+- Worldwide films past $100M to $2B: The Numbers, films released in [2024](https://www.the-numbers.com/movie/records/worldwide/2024), [2025](https://www.the-numbers.com/box-office-records/worldwide/all-movies/cumulative/released-in-2025) and [2026](https://www.the-numbers.com/box-office-records/worldwide/all-movies/cumulative/released-in-2026), and Box Office Mojo for [2023](https://www.boxofficemojo.com/year/world/2023/).
+- Wikipedia, for checking the largest films: [2020s in film](https://en.wikipedia.org/wiki/2020s_in_film), [2026 in film](https://en.wikipedia.org/wiki/2026_in_film), [highest-grossing documentaries](https://en.wikipedia.org/wiki/List_of_highest-grossing_documentary_films).
+
+| | 2023 | 2024 | 2025 | 2026 |
+| --- | --- | --- | --- | --- |
+| Tickets, North America | 819M | 761M | 729M | 868M |
+| Gross | $8.96B | $8.61B | $8.72B | $10.38B |
+| Documentaries: films, share of gross | 86, 0.3% | 80, 0.4% | 82, 0.7% | 87, 1.5% |
+
+**What was assumed.** Published lists have genres this game does not, such as Adventure, Concert and Western. How each is divided is written out in `CROSSWALK` and is a judgment. So is splitting a genre's audience into how many people like it (`interest`) and how ready they are to leave home for it (`goes`). Documentaries are liked by many and seen in theatres by few: that is `goes` at 0.66, and the reason they are a home genre and not a gold mine. Every regional lean, theme and pairing is judgment too.
+
+**What was missing.** The 2024 to 2026 tables printed no figure for some small genres, and those are left empty. Budgets, net results and what services pay are not published in a usable form. They are design choices.
 
 ### How it moves
 
-- **Long drift.** Each genre and theme has a target that wanders over years and is pulled gently home, inside fixed limits.
-- **Fatigue.** Demand sinks under more wide releases than a genre normally has, and recovers with rest.
+- **Long drift.** Each genre and theme has a target that wanders over years, inside fixed limits. What counts as normal follows it slowly, by about a tenth of the gap a year, so a kind of film that has grown for ten years is not pulled back to where it began.
+- **Fatigue.** Demand sinks when more tickets are sold to a genre than it normally sells, and recovers with rest. It is counted in tickets, not in films.
 - **Pairings.** A recent run of the same genre and theme thins the audience for the next one. A hit warms it for a few months.
 - **Seasons.** Eight windows, such as horror in October, are worth 6 to 15% to matching genres and themes, on top of how many people go out that week.
 
 ### Rules that follow
 
 - **Competition** happens in one place, the shared occasions. Films wanted by the same segments, or sharing a genre or theme, count more against each other. Nothing is penalised twice.
-- **Room.** A kind of film people have not been given lately has more people wanting it, and they are keener. It is judged on the main genre and theme against everything that opened in the last year or so and what is announced, weighted by how good and how widely seen it was. Small films gain most.
+- **Room.** A kind of film people have not been given lately has more people wanting it. The gap is a number of tickets. Twenty small films nobody saw leave as many people waiting as none at all. A film can add only a share of its own audience this way, and never more people than are waiting, so a rare kind of film with a small following stays small however rare it is.
 - **Word of mouth** refills the pool from people who saw it. It is strongest for well-liked films few had heard of, which is where sleepers come from.
 - **Sameness.** People who have just had a film like this want the next one less. It counts how alike the films are (genre, theme, tone, size), who made them, how good they were and how long ago, so a specialist who varies the work keeps its followers and a studio that copies itself does not. One more is easily forgiven, a third and fourth are not. It levels off, because some people always want another.
 - **Awareness** follows a diminishing curve. **Interest** mostly comes from the film, its cast, its reviews, what it looks like against what the story needs, and whether the pitch fits. Genres sold on spectacle gain from money on screen. Others do not.
@@ -113,13 +130,16 @@ Seventeen circuits share 50,000 domestic and 100,000 international screens. The 
 
 **Offers from distributors.** A company bids on what it expects to earn, on its taste, and on what it has really done with films of that kind (`systems/houses.ts`). Only finished runs count, for ten years, and each one once. Companies after the same territories know about each other and open closer to their own limit (`compete()`). Nobody goes past it, so what competition wins is no longer there to be bargained for. A company knows its own trade better: a specialist's marketing finds the audience for that genre more cheaply.
 
-### Three ways to open
+### Four ways to open
 
 | | Theatres | Advertising | Then |
 | --- | --- | --- | --- |
 | Wide | As many as will take it | Bought everywhere | Falls each week, slower when people like it |
 | Limited | Up to 1.2% of a region's screens for a small film, 2.7% for a middle-sized one, 4.5% for an epic | Bought only where it plays. A small film pays a tenth of the usual price, a middle-sized one a fifth, an epic a third | Holds longer, with a low ceiling |
 | Platform | A handful | As limited, with 40% held back | Grows up to five times a week while rooms are full. If they are not, it stays put and the unspent money is saved |
+| Event | Up to 3.5% for a small film, 7% and 10% for larger ones | As limited | Two weeks and no more, unless the rooms are still full. People who would have put it off come now. That is worth a lot for a concert, a dance or a big match and nearly nothing for a film that is not an occasion |
+
+A studio releasing a film itself can hold any territory back by up to twelve weeks. What people there already knew fades a little, and they have heard how the film did elsewhere. A success arrives as one, and so does a film everybody has been warned about.
 
 ### Campaigns
 
@@ -163,11 +183,11 @@ Setting up a level costs half of what it adds to the yearly cost. Shrinking take
 
 **Distributors remember.** Before bidding, a company reads its own contracts with the studio: how many films, of what kind, and what was left after it paid for the campaign. A good record makes it easier to get through the door, better at judging the next film and a little better on terms. Old results fade. Specialists also reach the audience of a small film more cheaply than a large company does. None of this multiplies a gross.
 
-**Digital services.** Four companies want different films and judge them differently. Before theatres, one can buy the film outright. After a run, one can buy a first window of two or three years. That price replaces part of what the library would have paid, so nothing is sold twice.
+**Digital services.** Four companies want different films and judge them differently. Each has a number of places and an amount of money for the calendar year (`Services`), shared by everybody who sells to it. One that has spent its year buys nothing until January, and one ahead of its plan pays less. Before theatres, one can buy the film outright. After a run, one can buy a first window of two or three years. That price replaces part of what the library would have paid, so nothing is sold twice.
 
 **Franchises.** Returning people ask for their market price, a premium for how much the franchise needs them, and part of what the studio itself made last time, never more than 2.5 times their market price. A multi-picture deal fixes the price before the first hit. It can name a series and the part, run for one to four films over three to six years, and is called in from the Cast page when the next chapter needs them.
 
-**Series.** A direct chapter inherits all of the name, a side story what its own lead has earned, a new start part of the memory. Each release spends appetite, which comes back by about half in a year and a half. Bringing loved characters back with the same faces helps, and recasting or leaving them out costs more than that. Attachment comes from how a part was played, not from how famous the actor is. Recasting is judged by how much of the series that part carried, so a supporting role costs little and a loved lead a lot. A run of films people liked builds loyalty that makes the next opening surer. A series people had given up on is forgiven when a chapter is clearly better than the last.
+**Series.** A direct chapter inherits all of the name, a side story what its own lead has earned, a new start part of the memory. Each release spends appetite, which comes back by about half in a year and a half. Bringing loved characters back with the same faces helps, and recasting or leaving them out costs more than that. Attachment comes from how a part was played, not from how famous the actor is. Recasting is judged by how much of the series that part carried, so a supporting role costs little and a loved lead a lot. A run of films people liked builds loyalty that makes the next opening surer. A series people had given up on is forgiven when a chapter is clearly better than the last. Repetition wears one out as well: from the fourth chapter with the same people at the center inside ten years, each adds to the fatigue even if it was liked, less when it is really a different film, and time or a new generation undoes it. The other way, a run of loved chapters with an audience that is waiting makes a chapter of full size an event for people who seldom go out (`eventful()`).
 
 ## Characters and series
 
@@ -179,9 +199,19 @@ A crossover needs two series the studio owns and a real part for someone from ea
 
 ## Records and the year
 
-`systems/records.ts` keeps who held each record and when it passed on. Scores count only once a run is over and enough people have judged it. `systems/yearbook.ts` writes one page about the studio on the last night of each year, from the films, awards and box office of that year. `keepView()` stores what research said that night, word for word, and nothing changes it later.
+`systems/records.ts` keeps who held each record and when it passed on. Scores count only once a run is over and enough people have judged it. `systems/yearbook.ts` writes one page about the studio on the last night of each year, from the films, awards and box office of that year. What the ten biggest films had taken by then is written down with it, so later tickets never change an old book. `keepView()` stores what research said that night, word for word, and nothing changes it later.
+
+## Scripts
+
+**Revisions** (`config/revisions.ts`) ask for one thing: a polish, a tighter story, another tone, something smaller or bigger, broader or closer to its core. Each gives something and takes something, costs weeks and money, and is worth less each time. The result is drawn once, when the draft is handed in. Putting a project on hold and taking it up again changes nothing in it.
+
+**Other studios** read the same scripts (`systems/bidding.ts`). One that wants the genre, has room in its year and can pay makes a real offer. The player has three weeks to beat it by 5%. If not, that studio pays and makes the film.
+
+**Attached people** (`systems/attached.ts`) are interested, conditional or signed. Interest and conditions make a person easier to hire and promise nothing. Only a signed contract comes with the script, at its own price, and only if the person is free.
 
 ## Rivals
+
+**A year is planned.** In January each company sets how many films to begin and how much to commit (`season()` in `systems/slate.ts`). For each opening it sketches several ideas and judges them by what such a film usually returns in the market as it stands, with error, less a charge for how much of its money would ride on it. It knows nothing of plans that have not been announced, and nothing of how a film will turn out.
 
 Rivals pick projects from their taste, budget and reading of the market, develop and shoot them, hire through the same calendar, book the same screens and pay from their own cash. Companies without distribution sell finished films to those that have it, within each distributor's yearly capacity. A film counts once toward domestic share, for the company that released it. The same chart can count films by who made them instead.
 

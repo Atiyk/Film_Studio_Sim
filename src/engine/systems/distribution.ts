@@ -5,8 +5,8 @@ import { CHAINS_BY_REGION, NR, REGIONS } from '../config/regions';
 import { activeFilms, bumpRel, chainId, filmsOf, isPublic, newId, news, productionCost, relValue, rngFor, sum, vec } from '../core';
 import { clamp, noise01, noiseN, type Rng } from '../rng';
 import type { Deal, DealTerms, DistributionOffer, Distributor, ExhibitionOffer, Film, GameState, RegionBooking, Release, ReleaseType } from '../types';
-import { forecast, formatCap, marketHeat, payProducer, seasonDemand, splitAcrossCircuits } from './boxoffice';
-import { genreIdx, overlap, roundMoney, seasonBoost, segmentAppeal } from './filmmath';
+import { forecast, formatCap, marketHeat, payProducer, seasonDemand, splitAcrossCircuits, opensAt } from './boxoffice';
+import { genreIdx, occasion, overlap, roundMoney, seasonBoost, segmentAppeal } from './filmmath';
 import { awarenessFrom, baseAwareness, combineAwareness, dealFor, effectiveSpend, autoMix, interestFor, leadWeeks, makeCampaign, partnerEdge, SERIOUS } from './marketing';
 
 import { effect } from './departments';
@@ -58,7 +58,9 @@ export function bestFormat(s: GameState, f: Film, regions: number[], maxMarketin
   if (f.scope === 'epic' || f.franchiseId !== null || f.budget.physical > 30e6) return 'wide';
   let best: ReleaseType = 'wide';
   let v = -Infinity;
-  for (const t of ['wide', 'limited', 'platform'] as const) {
+  for (const t of ['wide', 'limited', 'platform', 'event'] as const) {
+    // An occasion has to be one: a concert, a dance, a great game, or a true story people want to see together.
+    if (t === 'event' && occasion(f) < 0.5) continue;
     // Word of mouth takes too long to fill the seats an expensive crowd-pleaser needs.
     if (t === 'platform' && (cr < 68 || (f.budget.physical > 12e6 && !SERIOUS.includes(f.genre)))) continue;
     f.releaseType = t;
@@ -393,13 +395,15 @@ export function announce(s: GameState, f: Film, week: number): Release {
     f.release.week = week;
     // Only a date the trade has been told about counts as moved.
     if (f.stage === 'scheduled') f.release.moves++;
-  } else f.release = { week, announced: s.week, moves: 0, bookings: [], chainScreens: new Array<number>(17).fill(0), promised: new Array<number>(17).fill(0), weeks: [], daily: [], openingDay: 0, openingWeekend: 0, pool: [], unserved: 0, selfReleased: [], late: 0, joined: {}, swell: vec(), opening: null };
+  } else f.release = { week, announced: s.week, moves: 0, bookings: [], chainScreens: new Array<number>(17).fill(0), promised: new Array<number>(17).fill(0), weeks: [], daily: [], wait: {}, openingDay: 0, openingWeekend: 0, pool: [], unserved: 0, selfReleased: [], late: 0, joined: {}, swell: vec(), opening: null };
   return f.release;
 }
 
 // ---------------------------------------------------------------- theatre circuits
 
 export function guaranteeWeeks(f: Film, screens: number, r: number): number {
+  // An event is sold as a few nights only. Circuits set aside two weeks and no more.
+  if (f.releaseType === 'event') return BAL.formats.eventWeeks;
   const share = screens / REGIONS[r]!.screens;
   const base = share < 0.004 ? 1.5 : share < 0.02 ? 2.3 : share < 0.07 ? 3 : share < 0.16 ? 4 : 5;
   return Math.round(clamp(base + (f.franchiseId && share > 0.1 ? 1 : 0), 1, 8));
@@ -419,11 +423,11 @@ export const screensOpen = (s: GameState, f: Film, r: number, week: number, week
 /** Books a region outright. Used for distributors and AI studios, and to execute an accepted offer. */
 export function bookRegion(s: GameState, f: Film, r: number, screens: number, share: number, weeks: number, floor = Math.floor(screens * BAL.exhibition.guaranteeFloor)): number {
   const rel = f.release!;
-  const split = splitAcrossCircuits(s, f, r, screens, rel.week, weeks);
+  const split = splitAcrossCircuits(s, f, r, screens, opensAt(rel, r), weeks);
   CHAINS_BY_REGION[r]!.forEach((c, i) => (rel.promised[c] = split[i]!));
   const got = sum(split);
   rel.bookings = rel.bookings.filter((b) => b.region !== r);
-  if (got > 0) rel.bookings.push({ region: r, share, openingScreens: got, guaranteeWeeks: weeks, until: rel.week + weeks, base: got, fullWeek: rel.week, floor: Math.min(got, floor), closed: false });
+  if (got > 0) rel.bookings.push({ region: r, share, openingScreens: got, guaranteeWeeks: weeks, until: opensAt(rel, r) + weeks, base: got, fullWeek: opensAt(rel, r), floor: Math.min(got, floor), closed: false });
   return got;
 }
 /** Books every region that has a seller. Returns the share of the wanted domestic screens that was available. */
@@ -466,7 +470,7 @@ export function circuitOffers(s: GameState, f: Film): ExhibitionOffer[] {
     const ideal = idealScreens(fc.opening[r]! * read, r, lev, f);
     const weeks = guaranteeWeeks(f, ideal, r);
     // Only screens that are free for the whole run are put on the table.
-    const room = Math.min(Math.round(ideal * 1.35), screensOpen(s, f, r, rel.week, weeks + 2));
+    const room = Math.min(Math.round(ideal * 1.35), screensOpen(s, f, r, opensAt(rel, r), weeks + 2));
     const [lo, hi] = REGIONS[r]!.domestic ? BAL.exhibition.shareBounds.domestic : BAL.exhibition.shareBounds.international;
     const limitShare = clamp(REGIONS[r]!.distributorShare + (lev - 0.3) * 0.11, lo, hi);
     const base = { id: newId(s), filmId: f.id, region: r, kind: 'opening' as const, countered: false, expires: rel.week, note: '' };
@@ -573,7 +577,8 @@ export function reviewRuns(s: GameState, running: Film[], askPlayer: (f: Film, r
     const per = screens > 0 ? last.tickets[r]! / 7 / screens : 0;
     const talk = rel.swell[r]!;
     const trend = holdOf(f, r);
-    if (per * trend < E.dropTickets || last.gross[r]! < BAL.boxOffice.minRunGross * (r === 0 ? 1 : 0.4) || s.week - rel.week > 26 + Math.max(0, talk) * 14) {
+    // A run sold as a few nights only comes back for more when the rooms were full.
+    if ((f.releaseType === 'event' && per * trend < E.targetTickets * 0.9) || per * trend < E.dropTickets || last.gross[r]! < BAL.boxOffice.minRunGross * (r === 0 ? 1 : 0.4) || s.week - rel.week > 26 + Math.max(0, talk) * 14) {
       b.closed = true;
       continue;
     }

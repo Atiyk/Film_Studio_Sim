@@ -105,7 +105,7 @@ function Answer({ f, o }: { f: Film; o: DistributionOffer }) {
         <Button small kind="quiet" onClick={() => act((g) => refuseDistribution(g, o.id))}>Decline</Button>
       </div>
       {sure && (
-        <Confirm title={`Sign with ${d.name}?`} yes="Sign" onClose={() => setSure(false)} onYes={() => act((g) => takeDistribution(g, o.id), `${d.name} has ${f.title}.`)}>
+        <Confirm title={`Sign with ${d.name}?`} yes="Sign" tour="sign" onClose={() => setSure(false)} onYes={() => act((g) => takeDistribution(g, o.id), `${d.name} has ${f.title}.`)}>
           <div className="stack">
             <p>{regionNames(t.regions)} for {t.rightsYears} years, exclusive.{t.minimumGuarantee > 0 && ` ${exact(t.minimumGuarantee)} is paid today.`} {f.stage === 'released' ? 'It opens there as soon as theatres have room.' : t.timing === 'distributor' ? 'They set the date and run the campaign.' : 'You set the date. They run the campaign.'}</p>
             <ol className="stack s4">{waterfall(o).map((x, i) => <li key={x}>{i + 1}. {x}</li>)}</ol>

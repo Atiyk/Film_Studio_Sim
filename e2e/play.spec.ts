@@ -86,7 +86,7 @@ test('A: a first romantic comedy, from a blank page to the analysis, saved and r
   await test.step('compare what distributors offer, then choose', async () => {
     await g.tab('Release');
     if (await g.button('Accept').count()) {
-      await expect(g.main).toContainText('Guarantee, paid on signing');
+      await expect(g.main).toContainText('Guarantee, paid to you today');
       await expect(g.main).toContainText('Their fee');
       await g.button('Accept').first().click();
       await g.dialog.getByRole('button', { name: 'Sign' }).click();
@@ -198,7 +198,7 @@ test('B: a self-released film: exact campaign, compared dates, bargained theatre
   await g.button('Confirm the release').click();
   await expect(g.main).toContainText('Dated');
   await test.step('word spreads as the campaign runs', async () => {
-    const know = async () => Number(/North America[^\d%]*(\d+)%/.exec((await g.main.getByRole('region', { name: 'Awareness and interest by region' }).innerText()).replace(/\s+/g, ' '))![1]);
+    const know = async () => Number(/North America.*?(\d+)%/.exec((await g.main.getByRole('region', { name: 'Awareness and interest by region' }).innerText()).replace(/\s+/g, ' '))![1]);
     const before = await know();
     for (let i = 0; i < 8; i++) {
       await g.button('Next week').first().click();
@@ -338,7 +338,7 @@ test('E: the industry moves on: fast-forward, awards, records, rivals and changi
   await g.open('industry/boxoffice/share');
   await expect(g.main).toContainText('Crownlight');
   await g.open('industry/market');
-  await expect(g.main).toContainText('What audiences want');
+  await expect(g.main).toContainText('Demand and competition');
   await g.open('industry/calendar');
   await expect(g.main).toContainText('Announced openings');
   await page.keyboard.press('/');

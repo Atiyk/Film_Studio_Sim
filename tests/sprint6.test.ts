@@ -263,7 +263,7 @@ describe('a team with something to look for', () => {
         player(s).cash = 80e6;
         const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'thriller', scope: 'moderate' }), 30e6));
         f.stage = 'packaging';
-        f.script = { quality: 66, originality: 55, drafts: 1, writerId: null, writerFee: 0 };
+        f.script = { quality: 66, originality: 55, drafts: 1, writerId: null, writerFee: 0, log: [] };
         must(cmd.setDelegation(s, f.id, { casting: true }, { strategy }));
         for (let i = 0; i < 6 && (missingRoles(f).length || f.directorId === null); i++) castStep(s, f, f.people.cast + f.people.director, 0.7);
         for (const c of f.characters) if (c.actorId !== null && c.importance !== 'minor') { out.fame += s.talent[c.actorId]!.fame; out.fees += c.salary; out.n++; }
@@ -397,8 +397,8 @@ describe('what research said before', () => {
     s.research = null;
     keepView(s);
     const year = pastYears(s)[0]!;
-    for (const r of [...marketList(s, 'genre', null), ...marketList(s, 'theme', 2), ...marketList(s, 'pair', 4).slice(0, 40)]) {
-      const at = marketList(s, 'genre', null).includes(r) ? null : r.genre && r.theme ? 4 : r.theme ? 2 : null;
+    for (const r of [...marketList(s, 'genre', null), ...marketList(s, 'theme', 2)]) {
+      const at = r.theme ? 2 : null;
       expect(pastTier(s, year, r.genre, r.theme, at)).toBe(readMarket(s, r.genre, r.theme, at).tier);
     }
     const before = JSON.stringify(s.views);

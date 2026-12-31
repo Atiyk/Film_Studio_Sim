@@ -5,7 +5,7 @@ import type { NewGameOptions } from '../engine/gen/world';
 import type { Stop } from '../engine/tick';
 import type { Result } from '../engine/commands';
 import type { GameState } from '../engine/types';
-import { decode, deleteSave, encode, listSaves, readSave, type SlotMeta, writeSave } from '../persistence/store';
+import { decode, deleteSave, encode, listSaves, readSave, type SlotMeta, writeSave, prepareSave } from '../persistence/store';
 import WorldWorker from './worldWorker?worker';
 
 export interface Toast {
@@ -62,7 +62,7 @@ export function act<T>(run: (s: GameState) => Result<T>, done?: string | ((value
     toast(r.error, 'bad');
     return null;
   }
-  dirty = true;
+  changed();
   rest();
   if (done) toast(typeof done === 'function' ? done(r.value) : done, 'good');
   else set({});
@@ -70,7 +70,7 @@ export function act<T>(run: (s: GameState) => Result<T>, done?: string | ((value
 }
 /** For small direct edits that have no command, such as text being typed. */
 export const touch = () => {
-  dirty = true;
+  changed();
   rest();
   set({});
 };
@@ -82,7 +82,7 @@ export function advance(goal: Goal): void {
   if (s.gameOver) return;
   const from = s.week;
   const stops: Stop[] = advanceTo(s, goal).flatMap((r) => r.stops);
-  dirty = true;
+  changed();
   set({ digest: { from, to: s.week, stops } });
   if (s.settings.autosave && (s.week - lastAuto >= 4 || stops.some((x) => x.kind !== 'production') || s.gameOver)) saveSoon(s);
   else rest();
@@ -91,27 +91,31 @@ export function advance(goal: Goal): void {
 // ---------------------------------------------------------------- saves
 
 let dirty = false;
+/** Goes up with every change and every full save, so a save being put together in the background knows that it is out of date. */
+let edits = 0;
+let full = 0;
+function changed(): void {
+  dirty = true;
+  edits++;
+}
 let waiting: ReturnType<typeof setTimeout> | undefined;
 /** Packing a long career takes a moment, so the new week is drawn first. Until then `dirty` keeps it from being lost. */
 function saveSoon(s: GameState): void {
   clearTimeout(waiting);
   waiting = setTimeout(() => {
-    if (app.game === s && dirty) void autosave();
+    if (app.game === s && dirty) void quietSave();
   }, 120);
 }
 let lastAuto = 0;
 let resting: ReturnType<typeof setTimeout> | undefined;
-/** Milliseconds the last save took. */
-let took = 0;
 /**
- * A pause is a good moment to save, so closing the tab a little later loses nothing. A career long enough to be slow to write
- * waits for a longer one.
+ * A pause is a good moment to save, so closing the tab a little later loses nothing.
  */
 function rest(): void {
   clearTimeout(resting);
   resting = setTimeout(() => {
-    if (dirty && app.game?.settings.autosave && app.saving !== 'failed') void autosave();
-  }, Math.min(10_000, Math.max(2500, took * 10)));
+    if (dirty && app.game?.settings.autosave && app.saving !== 'failed') void quietSave();
+  }, 2500);
 }
 let writing: Promise<unknown> = Promise.resolve();
 export const autoId = (career: string) => `auto-${career}`;
@@ -120,31 +124,70 @@ export function autosave(): Promise<boolean> {
   if (!s) return Promise.resolve(true);
   lastAuto = s.week;
   dirty = false;
+  edits++;
+  full++;
   return save({ id: autoId(app.career), career: app.career, kind: 'auto', label: 'Autosave' });
+}
+/** Hands the page back when 12 milliseconds have gone, which leaves time to draw a frame. A message arrives sooner than a timer would. */
+let since = 0;
+const line = new MessageChannel();
+let woken: (() => void) | null = null;
+line.port1.onmessage = () => {
+  since = performance.now();
+  woken?.();
+};
+const breathe = (): Promise<void> => (performance.now() - since < 12 ? Promise.resolve() : new Promise((r) => { woken = r; line.port2.postMessage(0); }));
+let quiet = false;
+/**
+ * The autosave of ordinary play. A long career is tens of megabytes, and writing it out in one go would stop the page for a third of a second,
+ * so it is written between frames. Pressing on makes it start again, and after twelve weeks without one the plain autosave runs.
+ */
+async function quietSave(): Promise<void> {
+  const s = app.game;
+  if (!s) return;
+  if (s.week - lastAuto >= 12) return void autosave();
+  if (quiet) return rest();
+  quiet = true;
+  const [at, others] = [edits, full];
+  const week = s.week;
+  try {
+    const write = await prepareSave(s, { id: autoId(app.career), career: app.career, kind: 'auto', label: 'Autosave' }, () => app.game !== s || edits !== at, breathe);
+    // Whatever overtook it has asked for a save of its own, and an older state must never land on a newer one.
+    if (!write || app.game !== s || full !== others) return;
+    if (edits === at) dirty = false;
+    lastAuto = week;
+    await settle(write);
+  } catch (e) {
+    failed(e);
+  } finally {
+    quiet = false;
+  }
 }
 /** False when the save could not be written. The reason has been shown by then. */
 export async function save(slot: Pick<SlotMeta, 'id' | 'career' | 'kind' | 'label'>): Promise<boolean> {
   const s = app.game;
   if (!s) return false;
+  return settle(() => writeSave(s, slot));
+}
+async function settle(write: () => Promise<unknown>): Promise<boolean> {
   set({ saving: 'saving' });
   // Writes queue behind each other so an older state can never land last.
-  const mine = writing.then(async () => {
-    const from = performance.now();
-    await writeSave(s, slot);
-    took = performance.now() - from;
-  });
+  const mine = writing.then(write);
   writing = mine.catch(() => undefined);
   try {
     await mine;
     set({ saving: 'saved', savedAt: Date.now(), saveError: null });
     return true;
   } catch (e) {
-    dirty = true;
-    const text = e instanceof Error ? e.message : 'The save could not be written.';
-    if (app.saveError !== text) toast(text, 'bad');
-    set({ saving: 'failed', saveError: text });
+    failed(e);
     return false;
   }
+}
+function failed(e: unknown): void {
+  dirty = true;
+  const text = e instanceof Error ? e.message : 'The save could not be written.';
+  if (app.saveError !== text) toast(text, 'bad');
+  set({ saving: 'failed', saveError: text });
 }
 export const manualSave = (label: string) => save({ id: `m-${app.career}-${Date.now().toString(36)}`, career: app.career, kind: 'manual', label });
 document.addEventListener('visibilitychange', () => {

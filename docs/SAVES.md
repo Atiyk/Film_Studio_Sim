@@ -1,10 +1,26 @@
 # Saves and upgrades
 
-A save is the whole game as JSON, compressed, with a checksum. The current format is 8. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
+A save is the whole game as JSON, compressed, with a checksum. The current format is 9. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
 
-The game saves at least every four weeks and whenever a week brings something that needs you. It also saves when you pause: after two and a half seconds, or up to ten in a career long enough to be slow to write.
+The game saves at least every four weeks and whenever a week brings something that needs you. It also saves when you pause for two and a half seconds. A long career is tens of megabytes, so ordinary autosaves are put together between frames (`encodeGently()`) and never hold up the page. If the game moves on before one is whole it is dropped and started again, and after twelve weeks without one the plain autosave runs. Leaving the tab, closing the game and saving by hand always write at once.
 
 The first time an older game is opened, the original file is copied to its own slot before anything is written, so it can always be reached again.
+
+## What format 9 changed
+
+This is the step for games begun in version 0.7 (format 8). No cash moves, and no contract, film, person, offer or date changes. The market goes on from where the save left it. It is not reset to the new starting audience.
+
+| Part of the game | After the upgrade |
+| --- | --- |
+| Cash, films, budgets, people, agreements, offers on the table, films with a date, series, credits, awards and history | Exactly as they were |
+| Demand | Today's level of each genre and theme becomes what people are used to |
+| Films in the works | Carry on. A draft being rewritten counts as a polish, which is what every rewrite was. What earlier drafts changed is not known, so the log is empty |
+| Films with a date | Open everywhere on the day they had. Nothing is held back unless you choose it |
+| Series | How long a run of loved chapters has been is read from the scores of the films themselves |
+| Market research, now and in past years | What it said about demand stays word for word. Nobody counted competition then, so it shows as Unknown |
+| Old yearbooks | Unchanged. What films had taken on the last day of a year was not written down, so those pages show what the films have taken since |
+| Scripts on offer | Keep their price and date. No rival bid or attached person is added to them |
+| Digital services | Begin the year with nothing bought |
 
 ## What format 8 changed
 

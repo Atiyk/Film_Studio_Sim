@@ -6,8 +6,8 @@ import { money } from './production';
 import { clamp, noiseN } from '../rng';
 import type { Film, GameState } from '../types';
 import { breadthOf } from './audience';
+import { opensAt } from './boxoffice';
 import { holderOf } from './records';
-import { roomFor } from './room';
 
 /**
  * Three things decide what a film takes, and they are kept apart on purpose.
@@ -69,8 +69,6 @@ export function holdOf(f: Film, r: number): number {
   const seen = before > 0 ? 0.42 + clamp(last / before, 0.2, 1.3) * 0.45 : 0.67 + satisfaction(f) * 0.1;
   return clamp(seen + f.release!.swell[r]! * 0.1, 0.3, 1.05);
 }
-/** Whether the film is what some audience has been waiting for, 0 to 1. People who are rarely served tell each other when they are. */
-const hungry = (s: GameState, f: Film): number => clamp(Math.max(...REGIONS.map((_, r) => (roomFor(s, f, r) - 1) / BAL.boxOffice.room.gain[f.scope])), 0, 1);
 /**
  * How much of the film people carry out with them: a performance to imitate, an ending to argue over, an idea they have not seen before.
  * It sets how far word of mouth can go once it starts, and it is worth nothing unless people liked the film. A film with something for
@@ -80,7 +78,7 @@ export function carry(s: GameState, f: Film): number {
   const loved = devotion(f);
   if (loved <= 0) return 0;
   const best = Math.max(0, ...f.characters.filter((c) => c.importance !== 'minor').map((c) => c.perf ?? 0));
-  const x = clamp((breadthOf(f) - 0.62) / 0.25, -1, 1) * R.wide + clamp((f.script.originality - 52) / 28, -0.8, 1.2) * R.fresh + clamp((best - 72) / 16, -1, 1) * R.performance + hungry(s, f) * R.hungry + (f.franchiseId !== null ? -0.15 : R.find[f.scope]) + clamp(noiseN(s.seedNum, f.id, 51), -2.2, 2.6) * R.spread * R.scope[f.scope];
+  const x = clamp((breadthOf(f) - 0.62) / 0.25, -1, 1) * R.wide + clamp((f.script.originality - 52) / 28, -0.8, 1.2) * R.fresh + clamp((best - 72) / 16, -1, 1) * R.performance + (f.franchiseId !== null ? -0.15 : R.find[f.scope]) + clamp(noiseN(s.seedNum, f.id, 51), -2.2, 2.6) * R.spread * R.scope[f.scope];
   return clamp(R.carry * loved * Math.exp(x), 0, R.most * R.scope[f.scope]);
 }
 
@@ -100,7 +98,7 @@ export function stepResponse(s: GameState, running: Film[]): void {
     const loudest = Math.max(...rel.swell);
     for (let r = 0; r < REGIONS.length; r++) {
       const was = rel.swell[r]!;
-      const age = s.week - (rel.joined[r] ?? rel.week);
+      const age = s.week - opensAt(rel, r);
       if (!last.screens[r]) {
         // Not playing there. The news still arrives.
         rel.swell[r] = r3(loudest > was ? was + (loudest * 0.5 - was) * 0.2 : was * 0.9);

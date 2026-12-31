@@ -42,7 +42,7 @@ export function ReportSheet({ digest, onClose, onDecide }: { digest: Digest; onC
   const films = (l: Stop[]) => [...new Set(l.map((x) => x.filmId))].filter((x): x is number => x !== undefined).map((id) => s.films[id]!);
   const title = awards && night ? showName(night.show) : reviews.length ? 'The reviews are in' : feats.length === 1 && rest.length === 0 ? 'A milestone' : has('run').length ? 'End of the run' : `Week of ${dateShort(s, digest.to)}`;
   return (
-    <Sheet title={title} wide={awards} onClose={onClose} footer={<div className="actions">{decisions > 0 ? <Button kind="primary" onClick={onDecide}>See {decisions === 1 ? 'the decision' : `${decisions} decisions`}</Button> : <Button kind={reviews.length ? '' : 'primary'} onClick={onClose}>Continue</Button>}{decisions > 0 && <Button onClick={onClose}>Later</Button>}</div>}>
+    <Sheet title={title} wide={awards} onClose={onClose} footer={<div className="actions">{decisions > 0 ? <Button kind="primary" tour="carry-on" onClick={onDecide}>See {decisions === 1 ? 'the decision' : `${decisions} decisions`}</Button> : <Button kind={reviews.length ? '' : 'primary'} tour="carry-on" onClick={onClose}>Continue</Button>}{decisions > 0 && <Button onClick={onClose}>Later</Button>}</div>}>
       <div className="stack s20">
         {awards && night && <AwardsTable rec={night} />}
         {films(reviews).map((f) => <Reviews key={f.id} f={f} onClose={onClose} />)}
@@ -78,7 +78,7 @@ function Reviews({ f, onClose }: { f: Film; onClose: () => void }) {
         </div>
       </div>
       <Quotes list={criticQuotes(s, f, 4)} />
-      <a className="btn primary" href={href('film', f.id, 'release')} onClick={onClose}>Plan the release</a>
+      <a className="btn primary" data-tour="carry-on" href={href('film', f.id, 'release')} onClick={onClose}>Plan the release</a>
     </div>
   );
 }
@@ -110,7 +110,7 @@ function Closed({ onClose }: { onClose: () => void }) {
 
 export function DecisionsSheet({ onClose }: { onClose: () => void }) {
   const { s } = useGame();
-  if (!s.decisions.length) return <Sheet title="Decisions" onClose={onClose} footer={<Button kind="primary" onClick={onClose}>Done</Button>}><p className="dim">All settled.</p></Sheet>;
+  if (!s.decisions.length) return <Sheet title="Decisions" onClose={onClose} footer={<Button kind="primary" tour="carry-on" onClick={onClose}>Done</Button>}><p className="dim">All settled.</p></Sheet>;
   return (
     <Sheet title={s.decisions.length === 1 ? 'A decision to make' : `${s.decisions.length} decisions to make`} onClose={onClose}>
       <div className="stack s28">{s.decisions.map((d) => <DecisionCard key={d.id} d={d} />)}</div>
@@ -128,7 +128,7 @@ function DecisionCard({ d }: { d: Decision }) {
         {f && <div className="small"><FilmLink f={f} /></div>}
       </div>
       <p className="prose">{d.body}</p>
-      <div className="stack s8">
+      <div className="stack s8" data-tour="decide">
         {d.options.map((o) => (
           <button key={o.id} type="button" className="pick" onClick={() => act((g) => decide(g, d.id, o.id))}>
             <span className="strong">{o.label}</span>

@@ -1,6 +1,7 @@
 import { BAL } from '../config/balance';
 import { DAY_SHAPE_HOLD, DAY_SHAPE_OPENING, SEASON_DEMAND, weekOfYear } from '../config/calendar';
 import { GENRE_DEFS, NS } from '../config/genres';
+import { GOES_REGION } from '../config/calibration';
 import { COUNTRIES_BY_REGION } from '../config/countries';
 import { comboDemand, GENRE_DEMAND, THEME_DEMAND, themeRegion } from '../config/demand';
 import { CHAINS, CHAINS_BY_REGION, NC, NR, REGIONS } from '../config/regions';
@@ -8,13 +9,14 @@ import { SCOPE_DEFS } from '../config/story';
 import { THEME_DEFS, themeIndex } from '../config/themes';
 import { activeFilms, chainId, receive, relValue, rngFor, sum, vec } from '../core';
 import { clamp } from '../rng';
-import type { Deal, Film, GameState, WeekResult } from '../types';
-import { castFame, genreIdx, overlap, reachOf, seasonBoost, segmentAppeal } from './filmmath';
-import { dealFor, plannedAwareness, eventPower, pitchTilt } from './marketing';
+import type { Deal, Film, GameState, Release, WeekResult } from '../types';
+import { castFame, genreIdx, overlap, reachOf, seasonBoost, segmentAppeal, occasion } from './filmmath';
+import { dealFor, interestFor, plannedAwareness, eventPower, pitchTilt } from './marketing';
 import { driftRatings } from './reception';
 import { admit, coreShare } from './audience';
 import { holdOf, pleasedBy, satisfaction, turnout } from './response';
 import { roomFor } from './room';
+import { eventful } from './series';
 import { screensIn, screensOf } from './screens';
 
 /** Share of each region's moviegoers in each audience segment. */
@@ -58,8 +60,10 @@ export function audienceCeiling(s: GameState, f: Film, r: number, seg = segmentA
   const more = reachOf(f);
   const travel = reg.domestic ? 1 : GENRE_DEFS[f.genre].travel * (th.travel ?? 1) * (f.format === 'animation' ? 1.12 : 1) * (SCOPE_DEFS[f.scope].event * 0.45 + 0.52 + more * BAL.marketing.scale.travel);
   const home = f.origin ? (f.origin === r ? 1.45 : r === 0 ? 0.72 : 0.9) : 1;
-  const k = reg.population * SCOPE_DEFS[f.scope].breadth * (1 + more * BAL.marketing.scale.breadth) * home * themeRegion(f.theme, r) * s.market.taste[r]![g]! * marketHeat(s, f) * roomFor(s, f, r, seg) * travel;
-  return seg.map((x, i) => k * SEG_SHARE[i]! * Math.min(1, x));
+  const k = reg.population * SCOPE_DEFS[f.scope].breadth * (1 + more * BAL.marketing.scale.breadth) * home * themeRegion(f.theme, r) * s.market.taste[r]![g]! * GOES_REGION[r]! * marketHeat(s, f) * travel * (1 + eventful(s, f) * BAL.franchise.event.crowd);
+  const out = seg.map((x, i) => k * SEG_SHARE[i]! * Math.min(1, x));
+  const room = roomFor(s, f, r, seg, sum(out));
+  return room === 1 ? out : out.map((x) => x * room);
 }
 
 /** Rough lifetime tickets per region for a planned release. The same estimate is used by distributors, circuits, AI studios and the player's advisor. */
@@ -70,7 +74,7 @@ export function forecast(s: GameState, f: Film, week: number, opts: { awareness?
   const crowd = f.craft ? (f.craft.crowd * 0.5 + (f.reception ? 40 + f.reception.critics * 0.35 : 60) * 0.5 - 60) / 10 : 0;
   for (let r = 0; r < NR; r++) {
     const aware = opts.awareness?.[r] ?? (f.campaign ? Math.max(f.awareness[r]!, plannedAwareness(s, f, f.campaign, r)) : f.awareness[r]!);
-    const rush = GENRE_DEFS[f.genre].rush * known(aware);
+    const rush = GENRE_DEFS[f.genre].rush * known(aware) * nights(f);
     const want = opts.interest?.[r] ?? f.interest[r]!;
     const pool = sum(audienceCeiling(s, f, r, seg)) * aware * want;
     const season = seasonDemand(week, r) * seasonBoost(f, week);
@@ -90,6 +94,7 @@ export function forecast(s: GameState, f: Film, week: number, opts: { awareness?
     // A platform release earns its screens later, if the reviews hold up. A limited one is given more only as its theatres fill, so just a part of what it might grow to is counted.
     const wider = full * screenAccess(ideal, r) * legs * clamp(0.85 + ((f.reception?.critics ?? 55) - 75) / 45, 0.35, 1.3);
     if (f.releaseType === 'platform') total.push(Math.max(o * legs, wider * BAL.planning.build));
+    else if (f.releaseType === 'event') total.push(o * Math.min(1.45, legs));
     else total.push(f.releaseType === 'limited' ? o * legs * 1.25 + Math.max(0, wider - o * legs * 1.25) * 0.25 : o * legs);
   }
   return { opening, total };
@@ -104,6 +109,10 @@ export function learnFrom(s: GameState, f: Film): void {
   if (f.releaseType === 'platform' || f.expected < 1e5) return;
   s.market.hindsight = Math.round(clamp(s.market.hindsight * clamp(got / f.expected, 0.4, 2.2) ** L.rate, L.min, L.max) * 10_000) / 10_000;
 }
+/** The week a film reaches a region: with everybody else, or later if the studio holds it back or somebody buys it there after it opened. */
+export const opensAt = (rel: Release, r: number): number => rel.joined[r] ?? rel.week + (rel.wait[r] ?? 0);
+/** A few nights only gets people out the same week who would otherwise have put it off. It works for an occasion and does little for a film that is not one. */
+const nights = (f: Film) => (f.releaseType === 'event' ? 1 + BAL.formats.eventRush * occasion(f) : 1);
 /** Most screens a release plan opens on in a region. */
 export const formatCap = (f: Pick<Film, 'releaseType' | 'scope'>, r: number): number => (f.releaseType === 'wide' ? Infinity : Math.max(BAL.exhibition.minScreens, Math.round(REGIONS[r]!.screens * BAL.formats[f.releaseType][f.scope])));
 /** A film everybody has heard of is seen at once by the people who want it. One they have not is found slowly. */
@@ -119,7 +128,7 @@ export const screenAccess = (screens: number, r: number) => 1 - Math.exp(-Math.s
 export function commitment(f: Film, chain: number, week: number): number {
   const rel = f.release!;
   const b = rel.bookings.find((x) => x.region === CHAINS[chain]!.region);
-  if (!b || b.closed || week < rel.week || week >= b.until) return 0;
+  if (!b || b.closed || week < opensAt(rel, CHAINS[chain]!.region) || week >= b.until) return 0;
   const p = rel.promised[chain] ?? 0;
   if (week === b.fullWeek) return p;
   // Rounded up in every circuit, so the region never falls below the minimum it agreed to.
@@ -195,7 +204,7 @@ export function allocateScreens(s: GameState, running: Film[]): void {
     for (const f of running) {
       const rel = f.release!;
       const b = rel.bookings.find((x) => x.region === region);
-      if (!b || b.closed) {
+      if (!b || b.closed || s.week < opensAt(rel, region)) {
         want.push(0);
         owed.push(0);
         continue;
@@ -255,12 +264,26 @@ interface Entry {
 /** Talk around a film against what is usual by opening. */
 const heat = (f: Film, r: number) => (f.campaign ? f.campaign.momentum[r]! - BAL.marketing.momentum.usual : 0);
 
+/**
+ * A territory the studio held back gets the film. What people there already knew has faded a little, and what they have heard since counts: a success
+ * arrives as one, and so does a film everybody has been warned about.
+ */
+function arrive(s: GameState, f: Film, r: number): void {
+  const rel = f.release!;
+  const talk = Math.max(...rel.swell);
+  const sour = Math.min(...rel.swell.filter((_, i) => rel.weeks.some((w) => w.tickets[i]! > 0)), 0);
+  const news = talk > 0.1 ? Math.max(...f.awareness) * clamp(0.1 + talk * 0.25, 0, 0.4) : 0;
+  f.awareness[r] = clamp(1 - (1 - f.awareness[r]! * 0.985 ** (s.week - rel.week)) * (1 - news), 0, 0.97);
+  f.interest[r] = clamp(interestFor(s, f, r) * (1 + clamp(talk, 0, 1.5) * 0.16 + sour * 0.35), 0.02, 0.72);
+  rel.pool[r] = openPool(s, f, r);
+}
 export function runBoxOffice(s: GameState): Film[] {
   const B = BAL.boxOffice;
   const P = BAL.response;
   const rng = rngFor(s, 'market');
   const running = activeFilms(s).filter((f) => f.stage === 'released');
   if (!running.length) return running;
+  for (const f of running) for (const r in f.release!.wait) if (f.release!.joined[r] === s.week && s.week > f.release!.week) arrive(s, f, Number(r));
   allocateScreens(s, running);
   const list: Entry[] = running.map((f) => {
     const seg = segmentAppeal(f);
@@ -281,7 +304,7 @@ export function runBoxOffice(s: GameState): Film[] {
     const raw: number[][] = list.map((e, i) => {
       if (!screens[i]) return new Array<number>(NS).fill(0);
       const g = GENRE_DEFS[e.f.genre];
-      const h = Math.min(0.88, B.hazard * (s.week === (e.f.release!.joined[r] ?? e.f.release!.week) ? g.rush * (e.f.franchiseId ? 1.1 : 1) * (1 + (castFame(e.f, s.talent, r) / 100) * BAL.marketing.star.rush) * known(e.f.awareness[r]!) * (1 + heat(e.f, r) * BAL.marketing.momentum.rush) : 1) * season * seasonBoost(e.f, s.week));
+      const h = Math.min(0.88, B.hazard * (s.week === opensAt(e.f.release!, r) ? g.rush * nights(e.f) * (e.f.franchiseId ? 1.1 : 1) * (1 + (castFame(e.f, s.talent, r) / 100) * BAL.marketing.star.rush) * known(e.f.awareness[r]!) * (1 + heat(e.f, r) * BAL.marketing.momentum.rush) : 1) * season * seasonBoost(e.f, s.week));
       const luck = Math.exp(rng.normal(0, B.noise * (e.age === 0 ? 1.35 : 0.6)));
       const access = screenAccess(screens[i]!, r);
       return e.f.release!.pool[r]!.map((p) => p * h * luck * access);
@@ -338,6 +361,7 @@ export function runBoxOffice(s: GameState): Film[] {
       res.tickets[r] = tickets[i]!;
       res.gross[r] = tickets[i]! * reg.ticketPrice;
       res.screens[r] = screens[i]!;
+      if (s.week < opensAt(e.f.release!, r)) continue;
       const pool = e.f.release!.pool[r]!;
       const crowd = e.f.reception!.crowd;
       const ceiling = audienceCeiling(s, e.f, r, e.seg);

@@ -1,34 +1,23 @@
+import { AUDIENCE_BASE, publicMix } from './calibration';
 import { GENRES, type Genre } from './genres';
 import type { RegionVec } from './regions';
 import { GENRE_THEMES } from './themes';
 
 /**
- * Starting audience demand, version 1. Calibrated against aggregate North American results for 2024 and
- * 2025 (The Numbers, genre and creative-type tables). docs/SIMULATION.md lists the source figures, how
- * they were mapped to this game's genres and themes, and what was assumed.
+ * Starting audience demand, version 2. The size of each genre's audience comes from `config/calibration.ts`, which holds the public figures, how they
+ * were mapped to this game's genres and what was assumed. Theme, pairing and regional figures are judgments, kept close to 1.
  *
- * These are multipliers on audience size, 1 = an average film. They are not box office shares: a genre's
- * share also depends on how many films are made, for how much, and how well.
+ * These are sizes of audiences, 1 = an average film. They are not box office shares: a genre's share also depends on how many films are made, for how
+ * much, and how well. They describe week one. From there audiences move with what they are given, and nothing pulls them back here.
  */
-export const DEMAND_VERSION = 1;
+export const DEMAND_VERSION = 2;
 
 /** What the mapped sources suggest the industry's gross mix looks like. Used only to check simulations. */
-export const REFERENCE_MIX: Record<Genre, number> = { action: 0.35, scifi: 0.15, horror: 0.13, comedy: 0.12, drama: 0.09, musical: 0.08, thriller: 0.07, documentary: 0.01 };
-/** The published figures behind the mapping: share of domestic gross and number of films. */
-export const REFERENCE_SOURCE: { genre: string; y2024: [number, number]; y2025: [number, number] }[] = [
-  { genre: 'Action', y2024: [0.2937, 84], y2025: [0.3122, 69] },
-  { genre: 'Adventure', y2024: [0.1992, 75], y2025: [0.2198, 59] },
-  { genre: 'Horror', y2024: [0.0984, 53], y2025: [0.1552, 64] },
-  { genre: 'Musical', y2024: [0.1337, 20], y2025: [0.0915, 20] },
-  { genre: 'Drama', y2024: [0.0897, 194], y2025: [0.0725, 183] },
-  { genre: 'Thriller', y2024: [0.0585, 68], y2025: [0.0582, 73] },
-  { genre: 'Comedy', y2024: [0.1028, 94], y2025: [0.0456, 79] },
-  { genre: 'Black comedy', y2024: [0.0036, 6], y2025: [0.0265, 20] },
-  { genre: 'Romantic comedy', y2024: [0.01, 9], y2025: [0.0069, 18] },
-  { genre: 'Documentary', y2024: [0.0044, 80], y2025: [0.0068, 82] },
-];
-
-export const GENRE_DEMAND: Record<Genre, number> = { drama: 1.12, comedy: 1.0, action: 1.1, scifi: 1.03, thriller: 0.86, horror: 0.92, musical: 0.93, documentary: 1.1 };
+export const REFERENCE_MIX: Record<Genre, number> = publicMix();
+/** How many people theatres can sell each genre to. */
+export const GENRE_DEMAND = Object.fromEntries(GENRES.map((g) => [g, AUDIENCE_BASE[g].interest * AUDIENCE_BASE[g].goes])) as Record<Genre, number>;
+/** How many would watch it at home. */
+export const HOME_DEMAND = Object.fromEntries(GENRES.map((g) => [g, AUDIENCE_BASE[g].interest])) as Record<Genre, number>;
 
 /** Themes that start above or below average. Anything missing starts at 1. */
 export const THEME_DEMAND: Record<string, number> = {
@@ -46,7 +35,11 @@ const COMBOS: Record<string, number> = {
   'action|superhero': 1.15, 'action|adventure': 1.14, 'action|espionage': 1.08, 'action|revenge': 1.06, 'action|war': 1.04, 'action|fantasy': 1.06, 'action|mythology': 1.05, 'action|disaster': 1.05, 'action|heist': 1.05, 'action|western': 0.92, 'action|marriage': 0.86,
   'horror|supernatural': 1.14, 'horror|survival': 1.06, 'horror|school': 1.05, 'horror|family': 1.04, 'horror|mythology': 1.02, 'horror|space': 1.02, 'horror|romance': 0.88, 'horror|sports': 0.86, 'horror|christmas': 0.98,
   'musical|fantasy': 1.16, 'musical|romance': 1.08, 'musical|music': 1.08, 'musical|animals': 1.12, 'musical|family': 1.12, 'musical|war': 0.86, 'musical|crime': 0.9, 'musical|ambition': 1.05,
-  'documentary|music': 1.18, 'documentary|animals': 1.12, 'documentary|crime': 1.08, 'documentary|sports': 1.08, 'documentary|historical': 1.04, 'documentary|superhero': 0.8,
+  // A documentary most people would wait for at home becomes a night out when the subject is an occasion.
+  'documentary|music': 1.75, 'documentary|animals': 1.45, 'documentary|sports': 1.2, 'documentary|exploration': 1.2, 'documentary|political': 1.15, 'documentary|war': 1.02, 'documentary|crime': 0.95, 'documentary|historical': 0.92, 'documentary|survival': 1.12, 'documentary|dance': 0.9, 'documentary|ambition': 0.78, 'documentary|medical': 0.68, 'documentary|superhero': 0.7,
+  'thriller|medical': 1.02, 'thriller|heist': 1.04, 'thriller|revenge': 1.05, 'thriller|ambition': 0.98, 'thriller|dance': 0.86, 'thriller|animals': 0.92, 'horror|mystery': 1.05, 'horror|animals': 1.04, 'horror|medical': 1.03, 'horror|legal': 0.82, 'horror|dance': 0.92,
+  'drama|marriage': 1.03, 'drama|political': 0.97, 'drama|medical': 1.02, 'drama|redemption': 1.03, 'drama|western': 0.95, 'drama|disaster': 0.92, 'comedy|summer': 1.05, 'comedy|music': 1.04, 'comedy|holiday': 1.05, 'comedy|war': 0.88, 'comedy|political': 0.94,
+  'scifi|survival': 1.05, 'scifi|exploration': 1.06, 'scifi|rebellion': 1.03, 'scifi|legal': 0.84, 'scifi|sports': 0.88, 'action|mob': 1.03, 'action|crime': 1.04, 'action|space': 1.03, 'action|rebellion': 1.03, 'action|legal': 0.82, 'action|medical': 0.88, 'musical|dance': 1.06, 'musical|school': 1.05, 'musical|legal': 0.82, 'musical|space': 0.92,
 };
 /** Pairs without a figure of their own fall back to whether the genre commonly uses the theme. Unusual is not doomed. */
 export const comboDemand = (genre: string, theme: string): number => COMBOS[`${genre}|${theme}`] ?? (GENRE_THEMES[genre]?.includes(theme) ? 1 : 0.95);
@@ -72,3 +65,8 @@ export const THEME_REGION: Record<string, RegionVec> = {
 };
 export const themeRegion = (theme: string, r: number): number => THEME_REGION[theme]?.[r] ?? 1;
 export const genreRegion = (g: number, r: number): number => GENRE_REGION[GENRES[g]!][r]!;
+/**
+ * Tickets that leave North America satisfied with a kind of film, counted over the same fading memory and overlap as `systems/room.ts` counts supply.
+ * Measured from the first years of the free-running industry, so that ordinary supply is just about enough.
+ */
+export const USUAL_TICKETS: Record<Genre, number> = { drama: 26e6, comedy: 23e6, action: 36e6, scifi: 26e6, thriller: 14e6, horror: 22e6, musical: 17e6, documentary: 1.6e6 };

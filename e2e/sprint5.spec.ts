@@ -43,7 +43,9 @@ test('a first film from a starter idea, made with a team, reaches the end in a f
     else if (await g.button('Take me there').count()) await press(g.button('Take me there').first());
     // The film's own button names what comes next, and moves time when that is all there is to do.
     else if (await page.locator('main [data-tour="skip"]').filter({ visible: true }).count()) await press(page.locator('main [data-tour="skip"]').filter({ visible: true }).first());
-    else await press(page.locator('.handoff').getByText('My team').first());
+    else if (await page.locator('.handoff').getByText('My team').count()) await press(page.locator('.handoff').getByText('My team').first());
+    // Otherwise the tutorial has lit the control it means.
+    else await press(page.locator('.coached').filter({ visible: true }).first());
   }
   await expect(coach).toContainText('That is the whole business');
   test.info().annotations.push({ type: 'presses', description: String(presses) });

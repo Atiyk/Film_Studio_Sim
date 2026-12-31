@@ -32,7 +32,7 @@ export function Hire({ job, onClose }: { job: Job; onClose: () => void }) {
             <h3>Recommended</h3>
             <div className="chips" role="group" aria-label="Look for">{lensesFor(job).map((l) => <button key={l.id} type="button" className="chip" aria-pressed={lens === l.id} onClick={() => setLens(l.id)}>{l.label}</button>)}</div>
             {best.length > 0 && (
-              <div className="panel rows">
+              <div className="panel rows" data-tour="pick">
                 {best.map(({ row, why }) => (
                   <button key={row.t.id} type="button" className="item" onClick={() => setWho(row.t)}>
                     <Portrait s={s} t={row.t} size={48} />
@@ -44,7 +44,7 @@ export function Hire({ job, onClose }: { job: Job; onClose: () => void }) {
             )}
             {best.length === 0 && <Note tone="warn">{lens === 'all' ? 'Nobody suitable is free, willing and affordable right now. Move the shoot, change the role, or look through everyone below.' : 'Nobody fits that and is free and willing right now.'}</Note>}
           </div>
-          <div className="stack s8">
+          <div className="stack s8" data-tour={best.length ? undefined : 'everyone'}>
             <h3>Everyone</h3>
             <TalentBrowser kind={job.kind} job={job} onPick={(r) => setWho(r.t)} />
           </div>

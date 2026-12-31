@@ -118,6 +118,7 @@ describe('what stops time around an opening', () => {
   it('says so when no theatre has booked a film, instead of running on', () => {
     const s = start();
     const f = player(s, dated(s, 3));
+    s.settings.autoEvents = true;
     f.delegate.release = false;
     f.release!.bookings = [];
     const due = f.release!.week;

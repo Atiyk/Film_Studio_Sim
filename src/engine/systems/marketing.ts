@@ -12,8 +12,8 @@ import { provenAt } from './houses';
 import { crossPull, inherits, seriesPull } from './series';
 import { breadthOf } from './audience';
 import { resonance } from './response';
-import { roomFor, sated } from './room';
-import { castFame, genreIdx, productionNeeds, reachOf, segmentAppeal, spectacleOf, usable, weekMemo } from './filmmath';
+import { sated } from './room';
+import { castFame, genreIdx, productionNeeds, reachOf, segmentAppeal, spectacleOf, usable, weekMemo, occasion } from './filmmath';
 
 // ---------------------------------------------------------------- positioning
 
@@ -233,10 +233,10 @@ export function knownPull(s: GameState, f: Film, r: number, campaign: Campaign |
   x += star * 1.15 + match * 0.35 + ((d?.fame ?? 0) / 100) * 0.3;
   x += Math.log(SCOPE_DEFS[f.scope].event) * 0.6 + reachOf(f) * BAL.marketing.scale.pull;
   x += ((studio.regional[r]! * studio.recognition) / 1e4) * 0.18 + (studio.identity.genre[g] ?? 0) * 0.14 + (studio.identity.theme[f.theme] ?? 0) * 0.06 + (studio.identity.pair[`${f.genre}|${f.theme}`] ?? 0) * 0.2;
-  // People who have been left waiting do not just exist. They turn up.
-  x += Math.log(roomFor(s, f, r)) * BAL.boxOffice.room.pull;
   x += productionPull(f) + eventPower(f) * BAL.marketing.event.pull - repeatDrag(s, f);
   if (f.releaseType !== 'wide') x += BAL.marketing.targeted.pull;
+  // A night that will not come again is a reason to go, if the film is that kind of night.
+  if (f.releaseType === 'event') x += occasion(f) * BAL.formats.eventPull;
   if (fr) x += seriesPull(s, f, fr, r) + crossPull(s, f, r);
   if (f.reception) x += (f.reception.critics - 52) * 0.0062 * (['drama', 'documentary', 'thriller'].includes(f.genre) ? 1.5 : 0.9);
   if (f.source === 'book' || f.source === 'graphic' || f.source === 'remake') x += 0.12;

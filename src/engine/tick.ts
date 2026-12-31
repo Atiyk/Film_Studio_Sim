@@ -32,9 +32,10 @@ import { spendHunger, stepFranchises } from './systems/franchise';
 import { recordNews, stepResponse } from './systems/response';
 import { stepMoments } from './systems/moments';
 import { stepResearch } from './systems/research';
-import { noteSupply, stepMarket } from './systems/market';
+import { noteSupply, noteTickets, stepMarket } from './systems/market';
 import { refreshInterest, stepCampaign } from './systems/marketing';
 import { ask, missingRoles, revisionCost, startRevision, stepProduction } from './systems/production';
+import { ANSWER } from './systems/bidding';
 import { stepProperties } from './systems/properties';
 import { audienceVerdict, criticsScreening } from './systems/reception';
 import { catalogueLift, closeRun, libraryValue, openingNews, stepLibrary } from './systems/results';
@@ -185,6 +186,7 @@ function runWeek(s: GameState): TickReport {
   s.week++;
   stepResearch(s);
   for (const d of s.decisions) if (!known.has(d.id)) stop({ kind: 'decision', text: d.title, ...(d.filmId !== null ? { filmId: d.filmId } : {}) });
+  for (const o of s.propertyOffers) if (o.rival && o.rival.by === s.week + ANSWER) stop({ kind: 'offer', text: `${s.studios[o.rival.studioId]!.name} wants to buy ${s.properties[o.propertyId]!.title} too.` });
   for (const o of s.propertyOffers) if (o.id > knownOffers) stop({ kind: 'offer', text: `New material: ${s.properties[o.propertyId]!.title}.` });
   if (me && had >= 0 && me.cash < 0) stop({ kind: 'money', text: 'The studio has run out of cash and is living on credit.' });
   // The last week an answer still counts.
@@ -214,6 +216,7 @@ function open(s: GameState, f: Film, stop: (x: Stop) => void): void {
   audienceVerdict(s, f);
   // Results are judged against this: the plan as it really stood on opening day, with real tracking and real screens.
   f.expected = f.studioId === s.playerId ? noteForecast(s, f, 'final').opening : currentForecast(s, f, 'final').opening;
+  for (const r in rel.wait) if (rel.wait[r]! > 0) rel.joined[r] = rel.week + rel.wait[r]!;
   openPools(s, f);
   noteSupply(s, f);
   spendHunger(s, f);
@@ -258,6 +261,7 @@ function recordWeek(s: GameState, running: Film[]): void {
     const res = f.release!.weeks[f.release!.weeks.length - 1]!;
     for (let r = 0; r < 6; r++) gross[r]! += res.gross[r]!;
     tickets += sum(res.tickets);
+    noteTickets(s, f, sum(res.tickets));
     screens += res.screens[0]!;
   }
   s.market.totalHistory.push({ week: s.week, gross, tickets, util: Math.round((screens / screensIn(s, 0)) * 1000) / 1000 });

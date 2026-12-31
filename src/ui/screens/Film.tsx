@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { abandon, projectValue, sellProject, startFranchise } from '../../engine/commands';
+import { abandon, holdCost, holdProject, projectValue, sellProject, startFranchise } from '../../engine/commands';
 import { DIRECTIONS } from '../../engine/config/direction';
 import { TONE_DEFS } from '../../engine/config/story';
 import { filmCost, player } from '../../engine/core';
@@ -66,8 +66,8 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
           <h1>{f.title}</h1>
           <p className="dim">{genreName(f)}. {themeName(f)}. {f.runtime} min, {f.rating}</p>
           <p><StudioLink st={s.studios[f.studioId]!} />{f.release && !['concept', 'writing', 'packaging'].includes(f.stage) && <span className="dim">, {f.release.weeks.length ? 'opened' : 'opens'} {date(s, f.release.week)}</span>}</p>
-          {mine && !out && f.stage !== 'shelved' && f.stage !== 'abandoned' && <StageBar f={f} />}
-          {(f.stage === 'shelved' || f.stage === 'abandoned' || (!mine && !out)) && <div><span className="tag">{STAGE_LABEL[f.stage]}</span></div>}
+          {mine && !out && f.stage !== 'shelved' && f.stage !== 'held' && f.stage !== 'abandoned' && <StageBar f={f} />}
+          {(f.stage === 'shelved' || f.stage === 'held' || f.stage === 'abandoned' || (!mine && !out)) && <div><span className="tag">{STAGE_LABEL[f.stage]}</span></div>}
           {f.awards.some((a) => a.won) && <div className="row s6 warn small strong"><Icon name="award" size={18} />{f.awards.filter((a) => a.won).length} won, {f.awards.length} nominated</div>}
         </div>
       </div>
@@ -95,16 +95,20 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
 }
 function FilmMenu({ f }: { f: Film }) {
   const { s } = useGame();
-  const [ask, setAsk] = useState<'abandon' | 'sell' | 'series' | null>(null);
-  const developing = f.stage === 'packaging' && f.script.drafts > 0 && !f.franchiseId;
+  const [ask, setAsk] = useState<'abandon' | 'sell' | 'series' | 'hold' | null>(null);
+  const early = f.stage === 'concept' || f.stage === 'packaging';
+  const cost = early ? holdCost(s, f) : 0;
+  const developing = (f.stage === 'packaging' || f.stage === 'held') && f.script.drafts > 0 && !f.franchiseId;
   const can = !isOut(f) && f.stage !== 'shelved' && !f.deals.length;
   return (
     <>
       {canFound(s, f) && <Button small onClick={() => setAsk('series')}>Create a sequel</Button>}
       {f.franchiseId !== null && <LinkButton small to={href('series', f.franchiseId)}>Franchise</LinkButton>}
+      {early && <Button small onClick={() => setAsk('hold')}>Put on hold</Button>}
       {developing && <Button small onClick={() => setAsk('sell')}>Sell project</Button>}
       {can && <button type="button" className="iconbtn" aria-label="Abandon this film" title="Abandon this film" onClick={() => setAsk('abandon')}><Icon name="trash" size={18} /></button>}
       {ask === 'abandon' && <Confirm title={`Abandon ${f.title}?`} yes="Abandon the film" danger onClose={() => setAsk(null)} onYes={() => { if (act((g) => abandon(g, f.id), `${f.title} is over.`)) go('projects'); }}><p>{filmCost(f) > 0 ? `The ${usd(filmCost(f))} spent so far is gone.` : 'Nothing has been spent yet.'} {f.directorId !== null || f.characters.some((c) => c.actorId !== null) ? 'Everyone attached is released and will remember it.' : ''}</p></Confirm>}
+      {ask === 'hold' && <Confirm title={`Put ${f.title} on hold?`} yes={cost > 0 ? `Pay ${usd(cost)} and hold` : 'Put it on hold'} onClose={() => setAsk(null)} onYes={() => { if (act((g) => holdProject(g, f.id), `${f.title} is on hold.`)) go('projects', 'development'); }}><p>The script stays as it is and costs nothing while it waits. Pick it up again whenever you like.</p>{cost > 0 && <p>Everyone who has signed is let go with a tenth of their fee, and they will remember it.</p>}</Confirm>}
       {ask === 'sell' && <Confirm title={`Sell ${f.title}?`} yes={`Sell for ${usd(projectValue(s, f))}`} onClose={() => setAsk(null)} onYes={() => { if (act((g) => sellProject(g, f.id), (v) => `Sold for ${usd(v)}.`)) go('projects'); }}><p>The script goes to whoever wants it. You have put {usd(filmCost(f))} into it so far. A rival may make it.</p></Confirm>}
       {ask === 'series' && <Confirm title={`Make ${f.title} a franchise?`} yes="Start the sequel" onClose={() => setAsk(null)} onYes={() => { const r = act((g) => startFranchise(g, f.id), 'The franchise is yours to build.'); if (r) go('new', `${r.value.id}-${modesFor(s, r.value).includes('sequel') ? 'sequel' : 'standalone'}`); }}><p>Its characters carry over, with their fates and the actors who played them. Audiences bring their feelings about this film to the next one.</p></Confirm>}
     </>

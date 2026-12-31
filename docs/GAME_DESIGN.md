@@ -10,12 +10,12 @@ A turn is one week. You can advance one week, or skip ahead until something need
 
 1. **Find it.** Write an original concept, generate one and edit it, buy or option a script, pitch, book, graphic novel, remake or abandoned project, or continue a series you own.
 2. **Shape it.** Up to two genres and two themes, plus tone, rating, runtime, scope, structure, characters and the relationships between them. More characters add depth until the runtime or the team cannot carry them.
-3. **Write it.** Hire a writer. Order revisions, with diminishing returns. Choose a creative direction: balanced, for a crowd, artistic, built on characters, spectacle, or the filmmaker's own. Each gives something and takes something.
+3. **Write it.** Hire a writer. Order a revision if you want one: polish it, tighten it, change its tone, make it smaller or bigger, or aim it at more people or at its own crowd. Each says what it gives up, each new draft gains less, and some do harm. Put a script on hold and take it up later as it was. Choose a creative direction: balanced, for a crowd, artistic, built on characters, spectacle, or the filmmaker's own. Each gives something and takes something.
 4. **Package it.** Hire a director, cast the roles, set the budget and shoot dates, and take on investors if you need them.
 5. **Shoot it.** The approved budget is a promise. Trouble is paid from the reserve, then cut from the film, unless you raise the total. Injuries, disputes and breakthroughs can ask for a decision, and two people who both care may disagree about how to do it.
 6. **Screen it.** Show a cut to an invited audience while it can still change, then recut it, reshoot or leave it alone. Critics see the finished film next.
 7. **Sell it.** Distributors bid, or nobody does. Take a deal, release it yourself territory by territory, combine the two, license it digitally, or shelve it.
-8. **Release it.** Open wide, limited or on a platform. Compare dates, set the campaign by channel and message or hand it to your team with a budget and an objective, and book circuits for an exact number of screens. Tracking updates a dated forecast. Audience scores arrive on opening. Circuits move screens each week and may ask to extend. A film that catches on can keep growing for weeks, and distributors may ask to open it where nobody has.
+8. **Release it.** Open wide, limited, on a platform, or as an event for a few nights. Hold back a territory for later if you like. Compare dates, set the campaign by channel and message or hand it to your team with a budget and an objective, and book circuits for an exact number of screens. Tracking updates a dated forecast. Audience scores arrive on opening. Circuits move screens each week and may ask to extend. A film that catches on can keep growing for weeks, and distributors may ask to open it where nobody has.
 9. **Learn from it.** The analysis ranks what helped and what hurt, against the last forecast. Home release pays for five years, and a digital service may buy the first window. Characters can become a series, and the results change what people think of you.
 
 ## Decisions and what they trade
@@ -31,6 +31,9 @@ A turn is one week. You can advance one week, or skip ahead until something need
 | Investors | Less of your cash at risk | A share of every receipt |
 | A share of the profit | A lower fee now | Up to 10% each and 30% together, paid only when the film makes money |
 | Platform release | A small bill, and a long run if critics love it | It stops where it opened if they do not |
+| Event release | A rush for a concert, a dance or a match | Two weeks and it is over, which wastes an ordinary film |
+| Outbidding a studio for a script | The script, and it does not get to make it | More than it was worth to them |
+| Another revision | A better or a different draft | Money, weeks, and a small chance it is worse |
 | Late offers for a hit | New territories without paying to open them | The distributor's fee. The longer you wait, the less talk is left |
 | A digital window after theatres | Cash now | A share of what the library would have paid slowly |
 | Test screening | A chance to fix what does not work | A little money and a week or more, and a room can be wrong |
@@ -58,9 +61,9 @@ A profile says where someone is in their career, such as emerging, breaking out,
 
 ## Research
 
-Market research speaks in words: how much people want a kind of film, as one of five words from Very weak to Very strong. One list covers genres, themes and the two together, worldwide or in one region. It never gives a price, a gross, a return or a chance of success, because nobody has those.
+Market research answers two questions in words. Demand is how many people go out for such films, from Very weak to Very strong. Competition is what is playing or announced for the same people, from Very light to Very heavy. A genre and a theme each get their own two answers, worldwide or in one region. Nothing adds them up or says whether a genre and a theme go together: that is for the player to judge. A small audience nobody is serving is still a small audience. Research never gives a price, a gross, a return or a chance of success, because nobody has those.
 
-How often the words are right depends on your Marketing department. Without one you read the trade papers, which cover genres only and are often late. A better team covers themes, regions and pairings, looks more often and is wrong less. A World-class team is always right about the market as it is today. It still cannot tell you whether your film will be good.
+How often the words are right depends on your Marketing department. Without one you read the trade papers, which cover genres only and are often late. A better team covers themes and regions, looks more often and is wrong less. A World-class team is always right about the market as it is today. It still cannot tell you whether your film will be good.
 
 Release dates are advised for each film: recommended, favorable, mixed or difficult, with the reasons. Any date can be picked. If a rival moves a film like yours next to it, or an event lands on it, you are told once.
 
@@ -94,7 +97,7 @@ Writing, casting, production problems, marketing and release can each be handed 
 
 ## Starting out
 
-Ten presets, such as a workplace comedy or a survival story, fill in a concept you can then change. They carry no bonus. A tutorial, offered once, follows a real first film. It points at the next control, moves on when the thing has happened, and can be stopped and resumed.
+Ten presets, such as a workplace comedy or a survival story, fill in a concept you can then change. They carry no bonus. A tutorial, offered once, follows a real first film. It points at every press, moves on when the thing has happened by whatever route, and can be stopped and resumed.
 
 A concept hangs together: the title, premise, place, characters and structure come from one idea. Change one part and the generated parts follow. Anything you chose or wrote stays as it is.
 

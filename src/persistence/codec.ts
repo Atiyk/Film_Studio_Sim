@@ -19,8 +19,51 @@ export function crc32(data: Uint8Array): number {
 }
 
 /** The state is serialised before the first await, so the game may move on while compression runs. */
-export function encode(s: GameState): Promise<Uint8Array> {
-  const json = strToU8(JSON.stringify(s));
+export const encode = (s: GameState): Promise<Uint8Array> => pack(strToU8(JSON.stringify(s)));
+
+/** Entries of one table written between two pauses. */
+const PIECE = 40;
+/**
+ * The same bytes as `encode`, worked out a little at a time so that a long career never freezes the page. `pause` hands the page back between
+ * pieces. A save must be one moment of the game, so as soon as `moved` says that the state has changed this gives up and returns null.
+ */
+export async function encodeGently(s: GameState, moved: () => boolean, pause: () => Promise<void>): Promise<Uint8Array | null> {
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  const write = (text: string) => {
+    const bytes = strToU8(text);
+    parts.push(bytes);
+    size += bytes.length;
+  };
+  let first = true;
+  for (const [key, value] of Object.entries(s)) {
+    if (value === undefined) continue;
+    const head = `${first ? '{' : ','}${JSON.stringify(key)}:`;
+    first = false;
+    const table = value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value as Record<string, unknown>) : [];
+    if (table.length <= PIECE) {
+      write(head + JSON.stringify(value));
+      await pause();
+      if (moved()) return null;
+      continue;
+    }
+    for (let i = 0; i < table.length; i += PIECE) {
+      write(`${i ? ',' : `${head}{`}${JSON.stringify(Object.fromEntries(table.slice(i, i + PIECE))).slice(1, -1)}`);
+      await pause();
+      if (moved()) return null;
+    }
+    write('}');
+  }
+  write('}');
+  const json = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) {
+    json.set(p, at);
+    at += p.length;
+  }
+  return pack(json);
+}
+function pack(json: Uint8Array): Promise<Uint8Array> {
   return new Promise((resolve, reject) =>
     deflate(json, { level: 4, consume: true }, (err, packed) => {
       if (err) return reject(err);
