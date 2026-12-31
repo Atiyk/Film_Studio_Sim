@@ -12,7 +12,7 @@ import type { Film, GameState } from '../types';
  */
 export interface Watch {
   filmId: number;
-  key: 'role' | 'people' | 'clash' | 'offer' | 'stalled' | 'budget';
+  key: 'role' | 'people' | 'clash' | 'offer' | 'stalled' | 'budget' | 'series';
   tone: 'bad' | 'warn';
   text: string;
   /** When it matters, for sorting and for the date beside it. */
@@ -57,6 +57,12 @@ export function watchesFor(s: GameState, f: Film, slate: Film[]): Watch[] {
   if (making && f.stage !== 'packaging' && f.authorized !== null) {
     const over = f.costs.physical + f.costs.post + f.costs.talent + f.costs.overrun - f.authorized;
     if (over > 0) add('budget', 'warn', 'Past the budget you approved', s.week, 'budget');
+  }
+  // A series is judged by the public every month, and a film takes two years. What was true on the day it was approved may not be true now.
+  const fr = f.franchiseId !== null ? s.franchises[f.franchiseId] : undefined;
+  if (fr && f.approved && f.approved.popularity !== null && f.stage !== 'released') {
+    const fell = f.approved.popularity - fr.popularity;
+    if (fell >= 10) add('series', fell >= 20 ? 'bad' : 'warn', `People care less about ${fr.name} than when you approved this`, f.release?.week ?? s.week + 20, 'release');
   }
   if (f.stage === 'concept' && !f.delegate.writing && s.week - f.created >= IDLE) add('stalled', 'warn', 'No writer has been hired in three months', s.week + 6, 'script');
   if (f.stage === 'packaging' && !f.delegate.casting && f.plan.start - f.plan.preWeeks < s.week && greenlightProblems(s, f).length) add('stalled', 'warn', 'The planned shoot is too close to prepare for. Set a later date', s.week + 4, 'budget');

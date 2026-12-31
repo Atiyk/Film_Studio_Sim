@@ -3,6 +3,7 @@ import { weekOfYear, yearIndex } from '../config/calendar';
 import { activeFilms, calendarYear, sum } from '../core';
 import { clamp, noiseN } from '../rng';
 import { isAdapted, isLight, SHOWS } from '../systems/awards';
+import { isPartnership } from '../systems/partners';
 import { isTentpole } from '../systems/distribution';
 import type { Film, GameState } from '../types';
 import { type Company, companyOf, releasedBy } from '../systems/shares';
@@ -12,7 +13,11 @@ import { reportedBudget } from './market';
  * What the trade papers would print. Everything here is worked out from what anybody can see: tickets sold, scores,
  * announced dates, who is in a film and how well known they are. Nothing looks at a film nobody has seen yet.
  */
+/** Below this a film is a small one as far as the calendar goes. */
+const SMALL = 30e6;
 export interface Trend { film: Film; way: 'up' | 'down'; label: string; heat: number; why: string }
+/** A series called The Something is "the next Something film". */
+const plain = (name: string) => name.replace(/^(The|A|An) /, '');
 const pct = (x: number) => `${Math.round(Math.abs(x) * 100)}%`;
 const usd = (x: number) => (x >= 1e9 ? `$${(x / 1e9).toFixed(2)}B` : x >= 1e6 ? `$${(x / 1e6).toFixed(x >= 1e8 ? 0 : 1).replace(/\.0$/, '')}M` : `$${Math.round(x / 1000)}K`);
 const last = (f: Film, k = 1) => f.release!.weeks[f.release!.weeks.length - k];
@@ -43,11 +48,16 @@ export function trending(s: GameState, n = 8): Trend[] {
   return out.sort((x, y) => y.heat - x.heat).slice(0, n);
 }
 
-export interface Anticipated { film: Film; heat: number; why: string[] }
-/** Announced films with the most interest around them. How good they are is unknown, and nothing here hints at it. */
-export function anticipated(s: GameState, n = 15): Anticipated[] {
+export interface Anticipated { film: Film; heat: number; why: string[]; /** Among the few that everybody in the trade is talking about. */ much: boolean }
+/** Interest at which a film stops being one more date on the calendar. */
+const MUCH = 98;
+/**
+ * Announced films with the most interest around them, from what has been made public: names, dates, what came before and how far the advertising has reached. How good they
+ * are is unknown, and nothing here hints at it. `scale` picks out films of one size, so a small one is not lost among the giants.
+ */
+export function anticipated(s: GameState, n = 15, scale: 'any' | 'small' = 'any'): Anticipated[] {
   return activeFilms(s)
-    .filter((f) => f.stage === 'scheduled' && f.release && f.release.week >= s.week)
+    .filter((f) => f.stage === 'scheduled' && f.release && f.release.week >= s.week && (scale === 'any' || (reportedBudget(s, f) < SMALL && f.franchiseId === null)))
     .map((f) => {
       const names = f.characters.filter((c) => c.importance === 'lead' && c.actorId !== null).map((c) => s.talent[c.actorId!]!).sort((a, b) => b.fame - a.fame);
       const director = f.directorId !== null ? s.talent[f.directorId]! : null;
@@ -55,16 +65,24 @@ export function anticipated(s: GameState, n = 15): Anticipated[] {
       const star = names[0];
       const heard = Math.max(...f.awareness);
       const heat = (star?.fame ?? 0) * 0.55 + (names[1]?.fame ?? 0) * 0.15 + (director?.fame ?? 0) * 0.25 + (fr?.popularity ?? 0) * 0.55 + heard * 45 + Math.log10(Math.max(1, reportedBudget(s, f) / 1e6)) * 9;
+      const away = fr && fr.films.length > 0 ? Math.floor((f.release!.week - fr.lastRelease) / 52) : 0;
+      const before = director && director.films.map((id) => s.films[id]).filter((x): x is Film => !!x?.release && x.directorId === director.id && x.id !== f.id && s.week - x.release.week < 416 && all(x) >= 2.5e8).sort((a, b) => all(b) - all(a))[0];
+      const again = star && names[1] && Math.min(star.fame, names[1].fame) >= 38 && isPartnership(s, star.id, names[1].id) ? `${star.name} and ${names[1].name}` : star && director && star.fame >= 38 && isPartnership(s, star.id, director.id) ? `${star.name} and director ${director.name}` : null;
+      const seen = f.campaign?.log.some((x) => x.kind === 'viral');
       const why = [
-        fr && fr.films.length > 0 ? `The next ${fr.name} film` : null,
+        fr && fr.films.length > 0 ? (away >= 5 ? `The first ${plain(fr.name)} film in ${away} years` : `The next ${plain(fr.name)} film`) : null,
+        again ? `${again} together again` : null,
+        before ? `From the director of ${before.title}` : null,
         star && star.fame >= 45 ? `Stars ${star.name}` : null,
         director && (director.fame >= 45 || director.reputation >= 72) ? `Directed by ${director.name}` : null,
         isTentpole(s, f) ? 'One of the season\'s big releases' : null,
+        seen ? 'Its trailer has been shared widely' : null,
         heard > 0.45 ? 'The campaign is reaching people' : null,
+        heard > 0.3 && reportedBudget(s, f) < SMALL ? 'Better known than most films of its size' : null,
       ].filter((x): x is string => x !== null);
-      return { film: f, heat, why: why.length ? why.slice(0, 3) : [`${GENRE_DEFS[f.genre].label} from ${s.studios[f.studioId]!.name}`] };
+      return { film: f, heat, much: heat >= MUCH, why: why.length ? why.slice(0, 3) : [`${GENRE_DEFS[f.genre].label} from ${s.studios[f.studioId]!.name}`] };
     })
-    .sort((a, b) => b.heat - a.heat).slice(0, n);
+    .sort((a, b) => b.heat - a.heat).slice(0, n).map((x, i) => ({ ...x, much: x.much && i < 4 }));
 }
 
 export interface Standing extends Company {

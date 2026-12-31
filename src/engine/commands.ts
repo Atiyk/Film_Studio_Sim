@@ -20,6 +20,7 @@ import { lowerLevel, nextLevel, payFee, setLevel } from './systems/departments';
 import { ARM_LEVEL, DEPARTMENTS, LEVEL_NAMES } from './config/departments';
 import { initialsOf } from './gen/world';
 import { AUDITION_FAME, auditionCost, backendDiscount, interest, isFree, makeOffer, MAX_BACKEND, negotiationOf, nice, openNegotiation, release, shareFits, shootPeople, shootWindow, sign, talentCommitments } from './systems/casting';
+import { answerCounter, close as closeProposal } from './systems/proposals';
 import { endPact, heldElsewhere, pactFee, pactInterest, type PactExtras, type PactKind, pactOf, pactTerms, type PactTerms, signPact } from './systems/agreements';
 import { addMoney } from './systems/buzz';
 import { allocate, applyBudget, approveMore, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, budgetTotal, exposure, type FullBudget, MIN_BUDGET, usualBudget } from './systems/budget';
@@ -1153,6 +1154,42 @@ export function signAgreement(s: GameState, talentId: number, kind: PactKind, fi
   if (!r.value.willing) return no('They are not interested in that arrangement.');
   if (!affordable(s, r.value.terms.signing)) return broke(s, r.value.terms.signing);
   signPact(s, player(s), s.talent[talentId]!, r.value.terms);
+  return fine;
+}
+const proposal = (s: GameState, id: number) => s.proposals.find((p) => p.id === id && (p.status === 'open' || p.status === 'final'));
+/** Signs what somebody proposed. Pays the signing money today and, when they brought a story, starts it as a film in development. */
+export function acceptProposal(s: GameState, id: number): Result<Film | null> {
+  const p = proposal(s, id);
+  if (!p) return no('That proposal is gone.');
+  const t = s.talent[p.talentId]!;
+  if (t.pact !== null) return no(`${t.name} already has an agreement.`);
+  if (Object.values(s.agreements).filter((a) => a.studioId === s.playerId).length >= 12) return no('Twelve agreements at once is the limit.');
+  if (!affordable(s, p.terms.signing)) return broke(s, p.terms.signing);
+  signPact(s, player(s), t, p.terms);
+  closeProposal(s, p, 'signed', '');
+  const story = p.propertyId !== null ? s.properties[p.propertyId] : undefined;
+  if (!story) return ok(null);
+  story.optionUntil = null;
+  const f = developProperty(s, rngFor(s, 'names'), story, s.playerId, 0);
+  applyBudget(f, allocate(usualBudget(s, f), f));
+  recalcPlan(s, f);
+  honour(s, f, story);
+  return ok(f);
+}
+/** The one chance to answer with another fee. The signing money and the cost of films never made follow it. */
+export function counterProposal(s: GameState, id: number, fee: number): Result<string> {
+  const p = proposal(s, id);
+  if (!p || p.status !== 'open' || p.countered) return no('There is no counteroffer left to make.');
+  if (!(fee > 0)) return no('Enter an amount.');
+  if (fee >= p.terms.base) return no('That is no less than they ask.');
+  answerCounter(s, p, Math.round(fee));
+  return ok(p.note);
+}
+/** Turning somebody down politely costs nothing. They may not ask again for years. */
+export function passProposal(s: GameState, id: number): Result {
+  const p = proposal(s, id);
+  if (!p) return no('That proposal is gone.');
+  closeProposal(s, p, 'ended', 'You passed.');
   return fine;
 }
 export function cancelAgreement(s: GameState, agreementId: number): Result {

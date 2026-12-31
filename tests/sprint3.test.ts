@@ -135,7 +135,9 @@ describe('market research', () => {
   it('says so when nobody has looked, and when a reading is old', () => {
     const s = world('r1', 2);
     s.departments.marketing = { level: 0, plan: null, pay: null };
-    expect(readMarket(s, null, 'romance').tier).toBeNull();
+    // The public's general mood is no secret. One country's is.
+    expect(readMarket(s, null, 'romance').tier).not.toBeNull();
+    expect(readMarket(s, null, 'romance', 2).tier).toBeNull();
     expect(readMarket(s, 'drama', null, 2).tier).toBeNull();
     s.research = survey(s);
     s.week += 12;

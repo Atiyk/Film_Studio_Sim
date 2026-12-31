@@ -167,14 +167,14 @@ export interface Needs {
   post: number;
 }
 /** Budget at which the production looks right for what it is trying to be. */
-export function productionNeeds(f: Pick<FilmShape, 'genre' | 'genre2' | 'theme' | 'theme2' | 'format' | 'scope' | 'characters' | 'runtime'>): Needs {
+export function productionNeeds(f: Pick<FilmShape, 'genre' | 'genre2' | 'theme' | 'theme2' | 'format' | 'scope' | 'characters' | 'runtime'> & { lift?: number }): Needs {
   const g = f.genre2 ? GENRE_DEFS[f.genre].cost * 0.7 + GENRE_DEFS[f.genre2].cost * 0.3 : GENRE_DEFS[f.genre].cost;
   const t1 = THEME_DEFS[f.theme]!.cost ?? 1;
   const t2 = f.theme2 ? (THEME_DEFS[f.theme2]!.cost ?? 1) : 1;
   let roles = 0;
   for (const c of f.characters) roles += IMPORTANCE[c.importance].complexity;
   const size = 0.75 + 0.05 * roles;
-  const base = SCOPE_DEFS[f.scope].need * g * t1 * (1 + (t2 - 1) * 0.5) * size * (0.6 + f.runtime / 275) * (f.format === 'animation' ? 1.25 : 1);
+  const base = SCOPE_DEFS[f.scope].need * g * t1 * (1 + (t2 - 1) * 0.5) * size * (0.6 + f.runtime / 275) * (f.format === 'animation' ? 1.25 : 1) * (f.lift ?? 1);
   const postShare = (f.scope === 'epic' ? 0.42 : f.scope === 'moderate' ? 0.28 : 0.2) * (f.genre === 'scifi' || f.genre === 'documentary' ? 1.3 : 1) * (f.format === 'animation' ? 1.4 : 1);
   return { physical: Math.round(base), post: Math.round(base * postShare) };
 }
@@ -190,11 +190,23 @@ export function ambitionOf(f: Parameters<typeof productionNeeds>[0]): number {
   const x = 0.12 + clamp((genre - 0.7) / 0.65, 0, 1) * 0.38 + clamp((theme - 0.95) / 0.55, 0, 1) * 0.3 + clamp((roles - 3) / 4, 0, 1) * 0.25 + clamp((f.runtime - 105) / 60, 0, 1) * 0.1 + (f.format === 'animation' ? 0.2 : 0);
   return clamp(x, 0, 1) * (f.scope === 'contained' ? 0.25 : 1);
 }
-/** The most of a film's money that can reach the screen. Anything past it is waste. */
+/** The most a sensible producer puts into a film. Past it, each further dollar shows for little, and for a small story for almost nothing. */
 export const usable = (f: Parameters<typeof productionNeeds>[0]): number => {
   const n = productionNeeds(f);
   return (n.physical + n.post) * (1.1 + ambitionOf(f) * 1.1);
 };
+/**
+ * The money audiences can see. Up to what the story needs, all of it. After that each further dollar shows for a little less than the one before, with no
+ * line where it stops, and how soon it fades depends on how much the story can do with it. Everything that depends on how big a film looks reads this.
+ */
+export function onScreen(f: Parameters<typeof productionNeeds>[0] & Pick<Film, 'budget'>): number {
+  const n = productionNeeds(f);
+  const need = n.physical + n.post;
+  const spent = f.budget.physical + f.budget.post;
+  if (spent <= need) return spent;
+  const room = need * (0.12 + ambitionOf(f) * 1.35);
+  return need + room * (1 - Math.exp(-(spent - need) / room));
+}
 /**
  * How far money well used carries a film past its own size, 0 to 1. It grows with every dollar a story can use, the first ones most, and is
  * nothing for a film made to its basic needs.
@@ -202,7 +214,7 @@ export const usable = (f: Parameters<typeof productionNeeds>[0]): number => {
 export function scaleOf(f: Parameters<typeof productionNeeds>[0] & Pick<Film, 'budget'>): number {
   const n = productionNeeds(f);
   const need = n.physical + n.post;
-  const extra = Math.max(0, Math.min(f.budget.physical + f.budget.post, usable(f)) / need - 1);
+  const extra = Math.max(0, onScreen(f) / need - 1);
   return 1 - Math.exp(-extra * 1.5);
 }
 /** The same as audiences will meet it: only as good as the work on the screen, and worth less to a film that is already as big as films get. */

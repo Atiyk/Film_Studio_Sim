@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { setDelegation } from '../../engine/commands';
+import { budgetTotal } from '../../engine/systems/budget';
 import { modesFor } from '../../engine/systems/franchise';
 import { resumeProject, startFranchise } from '../../engine/commands';
 import { slateWatch, stretched, type Watch } from '../../engine/insight/slate';
 import type { Film, FilmDelegation, GameState } from '../../engine/types';
-import { dateShort, STAGE_LABEL } from '../format';
-import { type Act, MiniPoster, primaryStep, progressOf, STAGES, Track } from '../lib';
+import { dateShort, STAGE_LABEL, usd } from '../format';
+import { type Act, MiniPoster, myFilms, primaryStep, progressOf, STAGES, Track } from '../lib';
 import { go, href, swap } from '../router';
 import { act, ask, useGame } from '../store';
 import { handOf, JOB } from './Handoff';
@@ -45,8 +46,19 @@ type Order = 'urgent' | 'release' | 'stage' | 'title';
 /** Where a film's release stands, in a few words. */
 const opens = (s: GameState, f: Film) => (f.stage === 'released' ? 'In theatres' : f.release ? dateShort(s, f.release.week) : 'No date yet');
 
+/** Who is making it, for how much, and what the team is handling. */
+function packageOf(s: GameState, f: Film): string {
+  const director = f.directorId !== null ? s.talent[f.directorId]?.name : undefined;
+  const star = f.characters.filter((c) => c.importance === 'lead' && c.actorId !== null).map((c) => s.talent[c.actorId!]!).sort((a, b) => b.fame - a.fame)[0]?.name;
+  const money = f.stage === 'released' ? null : f.authorized !== null ? `${usd(f.authorized)} approved` : `${usd(budgetTotal(f))} planned`;
+  const hands = (Object.keys(f.delegate) as (keyof FilmDelegation)[]).filter((k) => f.delegate[k]).length;
+  return [money, [director, star].filter(Boolean).join(' and ') || null, hands === 5 ? 'Run by your team' : null].filter(Boolean).join('. ');
+}
+
 export function SlateList({ rows, tools = rows.length > 3 }: { rows: SlateRow[]; tools?: boolean }) {
   const { s } = useGame();
+  // With a handful of films everybody knows who is on which. With a slate, that and the money approved are what tells them apart.
+  const packed = myFilms(s).length > 3;
   const [show, setShow] = useState<keyof typeof SHOW>('all');
   const [order, setOrder] = useState<Order>('urgent');
   const counts = { all: rows.length, mine: rows.filter((r) => r.step.mine).length, watch: rows.filter((r) => r.watch.length).length };
@@ -71,7 +83,7 @@ export function SlateList({ rows, tools = rows.length > 3 }: { rows: SlateRow[];
               <div key={f.id} className="slate">
                 <a className="slate-film" href={href('film', f.id, step.does === 'tab' ? (step.tab ?? '') : '')}>
                   <MiniPoster f={f} />
-                  <span className="stack s4"><span className="strong clip">{f.title}</span><span className="small dim">{STAGE_LABEL[f.stage]}. {progressOf(s, f)}</span><Track f={f} /></span>
+                  <span className="stack s4"><span className="strong clip">{f.title}</span><span className="small dim">{STAGE_LABEL[f.stage]}. {progressOf(s, f)}</span>{packed && <span className="small dim clip">{packageOf(s, f)}</span>}<Track f={f} /></span>
                 </a>
                 <div className="slate-date small"><span className="dimmer">Opens </span><span className={f.release ? 'num' : 'dimmer'}>{opens(s, f)}</span></div>
                 <div className="slate-act"><StepButton f={f} step={step} small /></div>

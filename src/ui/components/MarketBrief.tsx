@@ -33,9 +33,9 @@ export function Source({ short }: { short?: boolean }) {
   const { s } = useGame();
   const q = quality(s);
   const level = s.departments.marketing.level;
-  const who = level ? `your ${LEVEL_NAMES[level]} Marketing department` : 'the trade papers';
   if (q.exact) return <p className="small dim">{short ? 'Exact, as of today.' : "Your studio's view, from your World-class Marketing department. Exact, and always current."}</p>;
-  return <p className="small dim">{short ? '' : `Your studio's view, from ${who}. `}{q.confidence} accuracy, updated {date(s, q.week)}{q.stale ? '. It may have moved since' : ''}.{!short && ` A new survey comes every ${RESEARCH.refresh[level]} weeks.`} {level < RESEARCH.themeRegions && !short && <a className="link" href={href('studio', 'team')}>Better research</a>}</p>;
+  if (q.shared) return <p className="small dim">{short ? 'What the trade generally believes, and often behind the times. Limited confidence' : 'What the trade generally believes, from published charts. It is broad, often behind the times, and the same for everybody. Limited confidence'}, as of {date(s, q.week)}. {!short && <a className="link" href={href('studio', 'team')}>Do your own research</a>}</p>;
+  return <p className="small dim">{short ? '' : `Your studio's view, from your ${LEVEL_NAMES[level]} Marketing department. `}{q.confidence} accuracy, updated {date(s, q.week)}{q.stale ? '. It may have moved since' : ''}.{!short && ` A new survey comes every ${RESEARCH.refresh[level]} weeks.`} {level < RESEARCH.themeRegions && !short && <a className="link" href={href('studio', 'team')}>Better research</a>}</p>;
 }
 /** The next season a film like this could really open in, given how long films take. */
 export function SeasonNote({ genre, theme, earliest, film }: { genre: Genre | null; theme: string | null; earliest?: number | undefined; film?: boolean }) {
@@ -54,7 +54,7 @@ export function MarketBrief({ genre, theme, earliest }: { genre: Genre; theme: s
   const place = at < 0 ? null : at;
   const missing = [needs(genre, null, place), needs(null, theme, place)].filter((x) => x > s.departments.marketing.level);
   return (
-    <div className="stack s8" data-tour="research">
+    <div className="stack s8">
       <div className="narrow"><Select label="Where" value={at} onChange={setAt} options={WHERE} /></div>
       <TwoReads genre={genre} theme={theme} place={place} />
       {missing.length > 0 && <p className="small dim">Unknown means nobody at the studio has studied it. {article(LEVEL_NAMES[Math.min(...missing)]!)} Marketing department would.</p>}

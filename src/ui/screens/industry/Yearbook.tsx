@@ -3,6 +3,7 @@ import { GENRE_DEFS, type Genre } from '../../../engine/config/genres';
 import { THEME_DEFS } from '../../../engine/config/themes';
 import { sum } from '../../../engine/core';
 import { showName } from '../../../engine/systems/awards';
+import { reviewLines } from '../../../engine/insight/review';
 import type { Film } from '../../../engine/types';
 import { Bars } from '../../components/charts';
 import { Icon } from '../../components/Icon';
@@ -33,6 +34,7 @@ export function YearbookScreen({ sub }: { sub: string }) {
   const shifts = before ? b.genres.map((g) => ({ id: g.id, now: part(b, g.id), was: part(before, g.id) })).filter((x) => Math.abs(x.now - x.was) >= 0.025).sort((x, y) => Math.abs(y.now - y.was) - Math.abs(x.now - x.was)).slice(0, 3) : [];
   const [surprise, breakout, director] = [film(b.surprise), person(b.breakout), person(b.director)];
   const won = s.awards.filter((a) => a.year === b.year).flatMap((a) => a.categories.flatMap((c) => { const n = c.nominees[c.winner]; return n && c === a.categories[0] && s.films[n.filmId] ? [{ show: showName(a.show), c: c.name, f: s.films[n.filmId]! }] : []; }));
+  const facts = reviewLines(s, b);
   const grew = before ? b.worldwide / Math.max(1, before.worldwide) - 1 : null;
   return (
     <div className="stack s28">
@@ -47,14 +49,15 @@ export function YearbookScreen({ sub }: { sub: string }) {
         </a>
       )}
       <Facts items={[['Worldwide', <>{usd(b.worldwide)}{grew !== null && <span className={`small ${grew >= 0 ? 'good' : 'bad'}`}> &nbsp;{grew >= 0 ? '+' : ''}{pct(grew)}</span>}</>], ['Domestic', usd(b.domestic)], ['Tickets sold', `${(b.tickets / 1e9).toFixed(2)}B`], ['Films in theatres', num(b.films)]]} />
-      {(b.over.length > 0 || shifts.length > 0) && (
-        <ul className="panel rows">
+      {(b.over.length > 0 || shifts.length > 0 || facts.length > 0) && (
+        <Section title="What stood out"><ul className="panel rows">
+          {facts.map((x) => { const to = x.film !== undefined ? href('film', x.film) : x.series !== undefined ? href('series', x.series) : x.studio !== undefined ? (x.studio === s.playerId ? href('studio') : href('rival', x.studio)) : null; return <li key={x.text}>{to ? <a className="item" href={to}><span className="grow">{x.text}</span><Icon name="right" size={16} /></a> : <div className="item">{x.text}</div>}</li>; })}
           {b.over.length > 0 && <li className="item"><span className="grow">{b.over[0] ? `${plural(b.over[0], 'film')} of the year passed $100M worldwide${b.over[2] ? `, ${num(b.over[2])} passed $500M` : ''}${b.over[3] ? ` and ${num(b.over[3])} passed $1B` : ''}.` : 'No film of the year passed $100M worldwide.'}</span></li>}
           {shifts.map((x) => <li key={x.id} className="item"><span className="grow">{GENRE_DEFS[x.id as Genre].label} films took {pct(x.now)} of domestic ticket money, {x.now > x.was ? 'up' : 'down'} from {pct(x.was)} the year before.</span></li>)}
-        </ul>
+        </ul></Section>
       )}
       {b.player && (
-        <Section title="Your year">
+        <Section title="Your year" action={b.studio ? <a className="link small" href={href('studio', 'history', b.year)}>Your year in review</a> : undefined}>
           <p className="panel pad">{b.player.films ? <>You released {plural(b.player.films, 'film')} that took {usd(b.player.gross)} worldwide.{film(b.player.best) && <> The biggest was <FilmLink f={film(b.player.best)!} />.</>}</> : 'You did not release a film this year.'} The studio ended the year with {usd(b.player.cash)}.</p>
         </Section>
       )}

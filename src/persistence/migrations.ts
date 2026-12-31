@@ -317,6 +317,35 @@ const STEPS: Record<number, (s: Raw) => void> = {
     for (const y of each(s.yearbooks)) { y.took ??= []; y.over ??= []; y.miss ??= null; }
     s.services ??= { year: -1, films: [0, 0, 0, 0], spent: [0, 0, 0, 0], windows: [0, 0, 0, 0], windowSpent: [0, 0, 0, 0], genres: [[], [], [], []] };
   },
+  9: (s) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const each = (x: unknown) => Object.values((x ?? {}) as Record<string, Any>);
+    s.proposals ??= [];
+    // What stood out in a year that is over cannot be told apart from what happened to its films afterwards.
+    for (const y of each(s.yearbooks)) y.facts ??= [];
+    for (const f of each(s.films)) {
+      f.homeFirst ??= false;
+      // What the market looked like on the day an older film was approved was never written down.
+      f.approved ??= null;
+      f.lift ??= 1;
+      // Slow releases already in theatres had their whole campaign committed. They carry on as planned.
+      if (f.release) f.release.build ??= f.releaseType === 'platform' && f.stage === 'released' ? { stage: 'wider', asked: 0, week: s.week, blocked: false } : null;
+      // A rival's film that no service bought used to be filed as a digital release, with scores from viewers who never saw it. It was finished and nobody released it.
+      // Where a buyer was not written down but money came in, there was a sale, and that stands.
+      if (f.digitalOnly && !f.window && !Number(f.receipts) && f.studioId !== s.playerId) {
+        f.digitalOnly = false;
+        f.digitalWhy = 'unwanted';
+        f.stage = 'shelved';
+        f.library = null;
+        f.release = null;
+        const r = f.reception as Any | null;
+        if (r) Object.assign(r, { audience: 0, fans: 0, votes: 0, fanVotes: 0, history: [] });
+        // Nobody has seen it, so it is on nobody's list of credits and in no year's list of releases.
+        for (const p of each(s.talent)) if (p.films?.includes(f.id)) p.films = p.films.filter((x: number) => x !== f.id);
+        for (const y of each(s.yearbooks)) if (y.digital?.includes(f.id)) y.digital = y.digital.filter((x: number) => x !== f.id);
+      }
+    }
+  },
 };
 
 export class SaveError extends Error {}

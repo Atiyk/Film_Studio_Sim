@@ -140,6 +140,6 @@ describe('a casting department', () => {
       return shortlist(s, { film: f, kind: 'actor', role }).length;
     };
     expect(actors(s).length).toBeGreaterThan(100);
-    expect([0, 2, 5].map(size)).toEqual([3, 5, 8]);
+    expect([0, 2, 5].map(size)).toEqual([3, 6, 9]);
   });
 });

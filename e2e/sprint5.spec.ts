@@ -38,7 +38,8 @@ test('a first film from a starter idea, made with a team, reaches the end in a f
       continue;
     }
     const mine = page.locator('[data-tour="greenlight"]').filter({ visible: true }).first();
-    if (await g.button('Got it').count()) await press(g.button('Got it').first());
+    const on = coach.getByRole('button', { name: /^(Keep|Skip the test|Follow the money)/ });
+    if (await on.count()) await press(on.first());
     else if ((await mine.count()) && (await mine.isEnabled())) await press(mine);
     else if (await g.button('Take me there').count()) await press(g.button('Take me there').first());
     // The film's own button names what comes next, and moves time when that is all there is to do.

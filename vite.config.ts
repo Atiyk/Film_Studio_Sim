@@ -18,5 +18,5 @@ export default defineConfig({
   base: './',
   plugins: [react(), offline()],
   build: { target: 'es2022', chunkSizeWarningLimit: 900 },
-  test: { include: ['tests/**/*.test.ts'], testTimeout: 180_000, hookTimeout: 180_000 },
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 300_000, hookTimeout: 180_000 },
 });

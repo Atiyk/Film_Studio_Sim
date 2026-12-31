@@ -11,6 +11,7 @@ import { opensAt } from '../../../engine/systems/boxoffice';
 import { isTentpole, passedOver, planRelease, rebooking, scoreWeek } from '../../../engine/systems/distribution';
 import { angleFit, dealFor, leadWeeks, plannedAwareness } from '../../../engine/systems/marketing';
 import { DIGITAL_BUYERS } from '../../../engine/config/digital';
+import { standingOf, standingWord } from '../../../engine/systems/standing';
 import { premiereOffers, serviceMood, used } from '../../../engine/systems/digital';
 import type { Angle, Channel, Film } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
@@ -39,6 +40,12 @@ function Shelf({ f }: { f: Film }) {
     </div>
   );
 }
+/** What the companies bidding already know about the studio. Its films and nothing else: not its prizes, and never a guess about this one. */
+function Record({ f }: { f: Film }) {
+  const { s } = useGame();
+  const x = standingOf(s, s.playerId, f.genre);
+  return <p className="small dim" style={{ marginBottom: 12 }}>How the trade sees your films: <b>{standingWord(x).toLowerCase()}</b>. {x.films ? `${x.paid} of the last ${plural(x.films, 'film')} paid for itself. A studio whose films pay is offered better terms.` : 'Films that pay for themselves bring better terms next time.'}</p>;
+}
 function Planning({ f }: { f: Film }) {
   const { s } = useGame();
   const [gone, setGone] = useState<'recut' | 'shelve' | null>(null);
@@ -50,6 +57,7 @@ function Planning({ f }: { f: Film }) {
       {f.deals.length > 0 && <Deals f={f} />}
       {own.length > 0 && (
         <Section title="Distribution offers">
+          <Record f={f} />
           {offers.length ? <div data-tour="offers"><Offers f={f} offers={offers} /></div> : (
             <div className="panel"><Empty title={fresh ? 'No distributor is bidding' : 'No other bids'}>{fresh ? 'None of them saw a fit for this film. You can release it yourself in a few theatres, sell it to a digital service, or try a recut.' : 'You can release the unsold territories yourself.'}</Empty></div>
           )}

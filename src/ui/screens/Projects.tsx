@@ -8,8 +8,10 @@ import { SCOPE_DEFS, TONE_DEFS } from '../../engine/config/story';
 import { fridayLabel } from '../../engine/config/calendar';
 import { capacity, inProduction } from '../../engine/systems/departments';
 import type { Film, GameState, Property, PropertyOffer, RoadmapItem } from '../../engine/types';
+import { liveProposals } from '../../engine/systems/proposals';
 import { Icon } from '../components/Icon';
 import { Poster } from '../components/Poster';
+import { Proposals } from '../components/Proposals';
 import { HandOver, SlateList, slateRows, Stretched } from '../components/Slate';
 import { Button, Confirm, Empty, LinkButton, Meter, MoneyInput, Note, Section, Sheet, SubTabs } from '../components/ui';
 import { dateShort, usd } from '../format';
@@ -26,9 +28,10 @@ export function Projects({ tab }: { tab: string }) {
   const early = films.filter((f) => !GREENLIT.includes(f.stage));
   const parked = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage === 'held').length;
   const offers = s.propertyOffers.filter((o) => o.status === 'open' || o.status === 'final');
+  const plans = liveProposals(s).length;
   const bids = s.distributionOffers.filter((o) => (o.status === 'open' || o.status === 'final') && s.films[o.filmId]?.studioId === s.playerId).length;
   const count = (label: string, n: number) => (n ? `${label} (${n})` : label);
-  const tabs = [{ id: 'active', label: count('Active', active.length) }, { id: 'development', label: count('Development', early.length) }, { id: 'incoming', label: count('Incoming', offers.length) }, { id: 'schedule', label: 'Schedule' }, { id: 'releases', label: count('Releases', bids) }];
+  const tabs = [{ id: 'active', label: count('Active', active.length) }, { id: 'development', label: count('Development', early.length) }, { id: 'incoming', label: count('Incoming', offers.length + plans) }, { id: 'schedule', label: 'Schedule' }, { id: 'releases', label: count('Releases', bids) }];
   const t = tabs.some((x) => x.id === tab) ? tab : active.length || !(early.length + parked) ? 'active' : 'development';
   return (
     <>
@@ -163,6 +166,7 @@ function Incoming({ offers }: { offers: PropertyOffer[] }) {
   const o = s.propertyOffers.find((x) => x.id === open);
   return (
     <div className="stack s28">
+      <Proposals />
       <Section title="Scripts, books and remake rights">
       {offers.length ? (
         <div className="panel rows">

@@ -23,6 +23,7 @@ export function tagsFor(s: GameState, f: Film, o: DistributionOffer, all: Distri
   const only = (get: (x: DistributionOffer) => number, by: number, sign: 1 | -1) => peers.length > 0 && peers.every((x) => sign * (get(o) - get(x)) > Math.abs(get(x)) * by);
   if (d.kind !== 'major' && d.genreBias[genreIndex[f.genre]]! >= 0.5) out.push(`${GENRE_DEFS[f.genre].label} specialist`);
   if (!o.terms.regions.includes(0)) out.push('Regional focus');
+  if (o.terms.recoupPct < 0.95 && o.terms.marketing > 0) out.push('Carries part of the campaign');
   if (only((x) => sum(x.terms.reach), 0.1, 1)) out.push('Greater reach');
   if (only((x) => x.terms.minimumGuarantee, 0.1, 1) && o.terms.minimumGuarantee > 0) out.push('Largest guarantee');
   if (only(recouped, 0.1, -1)) out.push('Less to recover first');

@@ -1,5 +1,7 @@
 import { BAL } from '../config/balance';
+import { GENRE_DEFS } from '../config/genres';
 import { REGIONS } from '../config/regions';
+import { THEME_DEFS } from '../config/themes';
 import { filmCost, news, sum } from '../core';
 import { line } from '../config/lines';
 import { money } from './production';
@@ -7,6 +9,8 @@ import { clamp, noiseN } from '../rng';
 import type { Film, GameState } from '../types';
 import { breadthOf } from './audience';
 import { opensAt } from './boxoffice';
+import { genreIdx } from './filmmath';
+import { reached } from './marketing';
 import { holderOf } from './records';
 
 /**
@@ -33,7 +37,17 @@ export function solidity(f: Film): number {
 /** Whether the idea caught on while the film was being sold, in log-odds of interest. Good work takes the worst off a bad draw and nothing off a good one. */
 export function resonance(s: GameState, f: Film): number {
   const z = clamp(noiseN(s.seedNum, f.id, 41), -2.2, 3);
-  return z * R.idea * openness(f) * (z < 0 ? 1 - solidity(f) * R.shield : R.event[f.scope]);
+  if (z > 0) return z * R.idea * openness(f) * R.event[f.scope];
+  // Another chapter has to be wanted again on the day it opens. The more of them people have seen, the less it helps that this one is made as well as the others.
+  const seen = familiar(s, f);
+  return z * R.idea * openness(f) * (1 - solidity(f) * R.shield * (1 - seen)) * (1 + seen * R.again);
+}
+/** How used people are to what this film is another chapter of, from 0 for anything new to 1. */
+export function familiar(s: GameState, f: Film): number {
+  const fr = f.franchiseId === null ? undefined : s.franchises[f.franchiseId];
+  if (!fr || f.mode === 'reboot') return 0;
+  const before = fr.films.filter((id) => id !== f.id && (s.films[id]?.release?.weeks.length ?? 0) > 0).length;
+  return clamp(before / 4, 0, 1) * (f.mode === 'spinoff' || f.mode === 'standalone' ? 0.6 : 1);
 }
 /** Who turned up on the night against what tracking said. Tracking is surest about series and about films everybody has heard of. */
 export function turnout(s: GameState, f: Film, r: number): number {
@@ -96,6 +110,8 @@ export function stepResponse(s: GameState, running: Film[]): void {
     const liked = top > 0 ? R.spark : 0;
     const sour = Math.max(0, -satisfaction(f) - R.sourAt) * 1.8;
     const loudest = Math.max(...rel.swell);
+    // Being loved by a few is not news anywhere else. It takes a country where most people have heard of the film.
+    const talked = clamp((f.awareness[rel.swell.indexOf(loudest)]! - R.abroad.known) / 0.4, 0, 1);
     for (let r = 0; r < REGIONS.length; r++) {
       const was = rel.swell[r]!;
       const age = s.week - opensAt(rel, r);
@@ -103,6 +119,12 @@ export function stepResponse(s: GameState, running: Film[]): void {
         // Not playing there. The news still arrives.
         rel.swell[r] = r3(loudest > was ? was + (loudest * 0.5 - was) * 0.2 : was * 0.9);
         continue;
+      }
+      // A film the whole of one country is talking about is news in the next one, more so for the kind of story that travels. A success at home alone stays at home.
+      if (loudest > R.abroad.from && loudest > was + 0.1) {
+        const news = R.abroad.rate * talked * clamp((loudest - R.abroad.from) / 1.2, 0, 1) * travels(s, f, r) * Math.max(0, 0.92 - f.awareness[r]!);
+        f.awareness[r] = f.awareness[r]! + news;
+        reached(s, f, r, news);
       }
       const full = last.tickets[r]! / 7 / last.screens[r]! / BAL.exhibition.targetTickets;
       const hold = before && before.tickets[r]! > 0 ? last.tickets[r]! / before.tickets[r]! : 0.75;
@@ -122,6 +144,8 @@ export function stepResponse(s: GameState, running: Film[]): void {
     report(s, f);
   }
 }
+/** How readily word about a film crosses into a region: what kind of story it is, and whether it happens to suit the place. */
+const travels = (s: GameState, f: Film, r: number): number => clamp(GENRE_DEFS[f.genre].travel * (THEME_DEFS[f.theme]!.travel ?? 1) * (0.55 + s.market.taste[r]![genreIdx(f.genre)]! * 0.45) * Math.exp(noiseN(s.seedNum, f.id, r, 53) * 0.45), 0.2, 2.2);
 const TOLD = { grows: 1, phenomenon: 2, collapses: 4 } as const;
 /**
  * Tells the trade when the public has made up its mind about a film, once each way it can go. Where most of the tickets are sold decides

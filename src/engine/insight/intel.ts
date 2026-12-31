@@ -1,6 +1,7 @@
 /**
  * What the studio believes audiences want. One word for each kind of film, never a number: no forecasts, no returns, no scores.
  * It comes from research, which is only as good as the Marketing department behind it. At the top level the words are exactly right.
+ * Without a department there is what the trade generally believes, which anybody can read and which is often behind the times.
  * What the studio has not looked into is unknown. It is never guessed from something else.
  */
 import { GENRE_DEMAND, THEME_DEMAND, themeRegion } from '../config/demand';
@@ -43,6 +44,8 @@ export interface Quality {
   /** The survey is old enough that things may have moved. */
   stale: boolean;
   exact: boolean;
+  /** Nobody at the studio did this work. It is what everybody in the trade believes. */
+  shared: boolean;
 }
 
 /** The survey the studio is working from. The top team reads the market live. */
@@ -54,7 +57,7 @@ export function research(s: GameState): Research {
 const known = (s: GameState, d: Research) => Math.min(d.level, levelOf(s, s.playerId, 'marketing'));
 export function quality(s: GameState, d = research(s)): Quality {
   const level = known(s, d);
-  return { confidence: RESEARCH.confidence[level]!, week: d.week, stale: s.week - d.week >= 10, exact: RESEARCH.error[level] === 0 };
+  return { confidence: RESEARCH.confidence[level]!, week: d.week, stale: s.week - d.week >= 10, exact: RESEARCH.error[level] === 0, shared: level === 0 };
 }
 const POPULATION = REGIONS.map((r) => r.population / sum(REGIONS.map((x) => x.population)));
 /** Where one word ends and the next begins, by kind of question. Demand is absolute: a kind of film few people leave home for is weak however rare or cheap it is. */
@@ -63,8 +66,9 @@ const CROWD_EDGES = { genre: [0.15, 0.34, 0.65, 1.15], theme: [0.012, 0.05, 0.13
 
 /** The level a team needs before it can answer this question. */
 export function needs(genre: Genre | null, theme: string | null, place: Place): number {
-  if (theme) return place === null ? RESEARCH.themes : RESEARCH.themeRegions;
-  return place === null || !genre ? 0 : RESEARCH.regions;
+  // What the whole world goes to see is public, for genres and themes alike, and so is what sells in North America.
+  if (theme) return place === null ? 0 : RESEARCH.themeRegions;
+  return place === null || place === 0 || !genre ? 0 : RESEARCH.regions;
 }
 /** The word for demand for one genre or one theme, given what a survey says. The same rules read the truth at the top level. */
 export function classify(d: Research, genre: Genre | null, theme: string | null, place: Place = null, level = d.level): Tier | null {
@@ -98,8 +102,8 @@ export function regionProfile(s: GameState, r: number): { likes: Genre[] | null;
   const mean = (g: number) => sum(REGIONS.map((_, i) => d.taste[i]![g]! * POPULATION[i]!));
   const lean = GENRES.map((g, i) => ({ g, x: d.taste[r]![i]! / mean(i) })).sort((a, b) => b.x - a.x);
   const subjects = THEME_IDS.map((t) => ({ t, x: themeRegion(t, r) })).sort((a, b) => b.x - a.x);
-  const g = level >= RESEARCH.regions;
-  const t = level >= RESEARCH.themeRegions;
+  const g = level >= needs('drama', null, r);
+  const t = level >= needs(null, 'war', r);
   const k = POPULATION[r]!;
   return {
     likes: g ? lean.filter((x) => x.x > 1.04).slice(0, 3).map((x) => x.g) : null,

@@ -9,7 +9,7 @@ import { REGIONS } from '../src/engine/config/regions';
 import { bookRegion, screensOpen } from '../src/engine/systems/distribution';
 import { eventPower } from '../src/engine/systems/marketing';
 import type { GameState } from '../src/engine/types';
-import { byFame, compare, copy, gross, lab, must, play, run, total, world } from './helpers';
+import { byFame, compare, copy, gross, grosses, lab, middle, must, play, run, total, world } from './helpers';
 
 const opening = (f: { release: { weeks: { gross: number[] }[] } | null }) => sum(f.release!.weeks[0]!.gross);
 
@@ -22,11 +22,8 @@ describe('what sells a film', () => {
     expect(total(r, 'a', opening)).toBeGreaterThan(total(r, 'b', opening) * 1.3);
   });
   it('weak marketing costs a good film most of its audience', () => {
-    const r = compare(
-      (s) => ({ quality: 76, marketing: 20e6, week: s.week + 14 }),
-      (s) => ({ quality: 76, marketing: 0.4e6, week: s.week + 14 }),
-    );
-    expect(total(r, 'b')).toBeLessThan(total(r, 'a') * 0.5);
+    const at = (marketing: number) => middle(grosses((s) => ({ quality: 76, marketing, week: s.week + 14 }), 3));
+    expect(at(0.4e6)).toBeLessThan(at(20e6) * 0.5);
   });
   it('marketing has diminishing returns', () => {
     const at = (m: number) => sum(['lab1', 'lab2', 'lab3', 'lab4', 'lab5', 'lab6', 'lab7', 'lab8'].map((seed) => {
@@ -213,12 +210,14 @@ describe('a big film', () => {
   const epic = (quality: number) => (s: GameState) => ({ prefs: { genre: 'action' as const, theme: 'adventure', scope: 'epic' as const, tone: 'inspirational' as const }, quality, marketing: 60e6, week: s.week + 16 });
   it('is an event only when it is good, and a small one never is', () => {
     const s = world('lab1');
-    const power = (scope: 'epic' | 'contained', quality: number) => {
+    const power = (scope: 'epic' | 'contained', quality: number, spent = 225e6) => {
       const f = lab(s, { ...epic(quality)(s), prefs: { ...epic(quality)(s).prefs, scope } });
-      Object.assign(f.budget, scope === 'epic' ? { physical: 110e6, post: 50e6 } : { physical: 2e6, post: 0.5e6 });
+      Object.assign(f.budget, scope === 'epic' ? { physical: spent * 0.68, post: spent * 0.32 } : { physical: 2e6, post: 0.5e6 });
       return eventPower(f);
     };
     expect(power('epic', 78)).toBeGreaterThan(0.8);
+    // A very large production is more of an event than a merely large one.
+    expect(power('epic', 78, 150e6)).toBeLessThan(power('epic', 78) * 0.95);
     expect(power('epic', 50)).toBeLessThan(-0.4);
     // Money on screen helps a little at any size, and a small film cannot buy an event.
     expect(power('contained', 78)).toBeLessThan(0.15);

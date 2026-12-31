@@ -27,7 +27,7 @@ import type { Film, GameState, Property, PropertyOffer } from '../src/engine/typ
 import { decode, encode, encodeGently } from '../src/persistence/codec';
 import { checkInvariants } from '../src/sim/invariants';
 import { interruptions, lessons } from '../src/ui/tour';
-import { byFame, compare, copy, gross, lab, must, play, run, total, world } from './helpers';
+import { byFame, compare, copy, grosses, lab, middle, must, play, run, total, world } from './helpers';
 
 const rich = (s: GameState) => {
   player(s).cash = 300e6;
@@ -102,12 +102,12 @@ describe('demand that has gone unmet', () => {
   });
   it('lets a documentary people love outgrow an ordinary one without turning it into a blockbuster', () => {
     const kind = { genre: 'documentary', theme: 'animals', scope: 'contained' } as const;
-    const pairs = compare(
-      (s) => ({ prefs: kind, type: 'limited', marketing: 2e6, week: s.week + 9, quality: 90, crowd: 92, critics: 96 }),
-      (s) => ({ prefs: kind, type: 'limited', marketing: 2e6, week: s.week + 9, quality: 52, crowd: 50, critics: 50 }),
-    );
-    expect(total(pairs, 'a')).toBeGreaterThan(total(pairs, 'b') * 1.5);
-    for (const x of pairs) expect(gross(x.a)).toBeLessThan(400e6);
+    // As good as the best documentaries anybody makes in the long runs.
+    const loved = grosses((s) => ({ prefs: kind, type: 'limited', marketing: 2e6, week: s.week + 9, quality: 77, crowd: 80, critics: 88 }), 3);
+    const plain = grosses((s) => ({ prefs: kind, type: 'limited', marketing: 2e6, week: s.week + 9, quality: 52, crowd: 50, critics: 50 }), 3);
+    expect(middle(loved)).toBeGreaterThan(middle(plain) * 1.5);
+    expect(middle(loved)).toBeLessThan(60e6);
+    expect(loved[loved.length - 1]!).toBeLessThan(400e6);
   });
 });
 
@@ -163,7 +163,8 @@ describe('two readings, never one', () => {
     expect(crowdTier(null)).toBe('Unknown');
     const s = world('read', 1);
     s.departments.marketing = { level: 0, plan: null, pay: null };
-    expect(readMarket(s, null, 'space').crowd).toBeNull();
+    // Everybody hears what the public seems to like. How crowded one country is takes somebody to look.
+    expect(readMarket(s, 'comedy', null, 1).crowd).toBeNull();
     s.departments.marketing = { level: 5, plan: null, pay: null };
     const r = readMarket(s, 'comedy', null);
     expect(r.tier).not.toBeNull();

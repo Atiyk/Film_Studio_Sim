@@ -4,6 +4,7 @@ import { THEMES } from '../../../engine/config/themes';
 import { ageOf } from '../../../engine/core';
 import { career, studioRecord } from '../../../engine/insight/people';
 import { seriesStatus } from '../../../engine/systems/series';
+import { isOriginal } from '../../../engine/insight/review';
 import { reportedBudget } from '../../../engine/insight/market';
 import type { Film, Talent, TalentKind } from '../../../engine/types';
 import { Check, type Column, Empty, Segmented, Select, Table } from '../../components/ui';
@@ -42,21 +43,23 @@ function Films() {
   const [genre, setGenre] = useState('');
   const [theme, setTheme] = useState('');
   const [year, setYear] = useState(0);
-  const [series, setSeries] = useState(false);
+  const [kind, setKind] = useState<'' | 'original' | 'series'>('');
+  const [own, setOwn] = useState(false);
   const money = (label: string, get: (f: Film) => number): Rank => ({ label, get, show: (f) => usd(get(f)), keep: (f) => get(f) > 0 });
   const RANKS: Record<string, Rank> = {
     worldwide: money('Worldwide', worldwide), domestic: money('Domestic', (f) => f.gross[0]), international: money('International', (f) => worldwide(f) - f.gross[0]), opening: money('Opening weekend', (f) => f.release?.openingWeekend ?? 0),
     critics: { label: 'Best reviewed', get: (f) => f.reception!.critics, show: (f) => `${f.reception!.critics}%` },
     audience: { label: 'Best loved', get: (f) => f.reception!.audience, show: (f) => f.reception!.audience.toFixed(1), keep: (f) => f.reception!.votes > 200 },
     fans: { label: 'Top on Framebook', get: (f) => f.reception!.fans, show: (f) => f.reception!.fans.toFixed(1), keep: (f) => f.reception!.votes > 200 },
+    awards: { label: 'Awards won', get: (f) => f.awards.filter((a) => a.won).length + f.awards.length / 1000, show: (f) => `${f.awards.filter((a) => a.won).length} of ${f.awards.length}`, keep: (f) => f.awards.some((a) => a.won), note: 'Wins out of nominations, at both ceremonies.' },
     legs: { label: 'Longest legs', get: (f) => f.gross[0] / Math.max(1, f.release!.openingWeekend), show: (f) => `${(f.gross[0] / Math.max(1, f.release!.openingWeekend)).toFixed(1)}x`, keep: (f) => f.stage === 'library' && f.release!.openingWeekend > 1e6, note: 'Domestic total against the opening weekend. Films that opened in at least $1M.' },
   };
   const rank = RANKS[by]!;
   const films = useMemo(() => Object.values(s.films).filter((f) => isOut(f) && f.reception && !!f.release?.weeks.length && !f.digitalOnly), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
   const years = [...new Set(films.map((f) => yearOf(s, f.release!.week)))].sort((a, b) => b - a);
-  const list = films.filter((f) => (rank.keep?.(f) ?? true) && (!genre || f.genre === genre || f.genre2 === genre) && (!theme || f.theme === theme || f.theme2 === theme) && (!year || yearOf(s, f.release!.week) === year) && (!series || f.franchiseId !== null)).sort((a, b) => rank.get(b) - rank.get(a) || worldwide(b) - worldwide(a)).slice(0, 200);
+  const list = films.filter((f) => (rank.keep?.(f) ?? true) && (!genre || f.genre === genre || f.genre2 === genre) && (!theme || f.theme === theme || f.theme2 === theme) && (!year || yearOf(s, f.release!.week) === year) && (!kind || (kind === 'original' ? isOriginal(f) : f.franchiseId !== null)) && (!own || f.studioId === s.playerId)).sort((a, b) => rank.get(b) - rank.get(a) || worldwide(b) - worldwide(a)).slice(0, 200);
   const columns: Column<Film>[] = [
-    { id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{s.studios[f.studioId]!.name}</div></> },
+    { id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{s.studios[f.studioId]!.name}{f.stage === 'released' && ', in theatres now'}</div></> },
     { id: 'v', label: rank.label, show: (f) => <b>{rank.show(f)}</b> },
     { id: 'y', label: 'Opened', show: (f) => yearAt(s, f.release!.week) },
     ...(by === 'worldwide' ? [] : [{ id: 'w', label: 'Worldwide', show: (f: Film) => usd(worldwide(f)) }]),
@@ -68,11 +71,12 @@ function Films() {
         <Select label="Ranked by" value={by} onChange={setBy} options={Object.entries(RANKS).map(([id, r]) => ({ id, label: r.label }))} />
         <Select label="Genre" value={genre} onChange={setGenre} options={[{ id: '', label: 'All genres' }, ...GENRES.map((g) => ({ id: g as string, label: GENRE_DEFS[g].label }))]} />
         <Select label="Theme" value={theme} onChange={setTheme} options={[{ id: '', label: 'All themes' }, ...THEMES.map((t) => ({ id: t.id as string, label: t.label })).sort((a, b) => a.label.localeCompare(b.label))]} />
-        <Select label="Year" value={year} onChange={setYear} options={[{ id: 0, label: 'All years' }, ...years.map((y) => ({ id: y, label: yearText(y) }))]} />
+        <Select label="Kind of story" value={kind} onChange={setKind} options={[{ id: '', label: 'Any' }, { id: 'original', label: 'Original stories' }, { id: 'series', label: 'Franchise films' }]} />
+        <Select label="Released in" value={year} onChange={setYear} options={[{ id: 0, label: 'All years' }, ...years.map((y) => ({ id: y, label: yearText(y) }))]} />
       </div>
-      <Check label="Franchise films only" checked={series} onChange={setSeries} />
+      <Check label="My films only" checked={own} onChange={setOwn} />
       <div className="panel">{list.length ? <Table label={rank.label} rank rows={list} id={(f) => f.id} me={(f) => f.studioId === s.playerId} go={(f) => href('film', f.id)} columns={columns} /> : <Empty title={films.length ? 'Nothing matches' : 'No films have been released yet'}>{films.length ? undefined : 'Everyone starts this world with an empty record book. The first openings are a few weeks away.'}</Empty>}</div>
-      {rank.note && <p className="small dim">{rank.note}</p>}
+      {(rank.note || year > 0 || kind === 'original') && <p className="small dim">{[rank.note, year > 0 && `Films that opened in ${yearText(year)}, with everything they have taken since.`, kind === 'original' && 'Original stories are not based on anything and do not continue anything. The first film of a series counts.'].filter(Boolean).join(' ')}</p>}
     </div>
   );
 }

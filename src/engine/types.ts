@@ -404,7 +404,12 @@ export interface Release {
   late: number;
   /** Talk about the film in each region, growing or souring week by week. 0 is ordinary, below 0 people are warning each other, 1 is a phenomenon. */
   swell: RegionVec;
-  /** What the trade has already said about how the public took to it: 1 growing, 2 a phenomenon, 4 collapsing. */
+  /**
+   * A slow release: still `small`, gone `wider`, or `ending` because the studio said so. `asked`: how often going wider has come up, and `week` when it last did or was
+   * decided. `blocked`: circuits wanted to and had no screens. Null for every other way of opening.
+   */
+  build: { stage: 'small' | 'wider' | 'ending'; asked: number; week: number; blocked: boolean } | null;
+  /** What the trade has already said about how the public took to it: 1 growing, 2 a phenomenon, 4 collapsing. The rest are in `systems/coverage.ts`. */
   told?: number;
   /** Regions that opened after the first week, with the week they did. */
   joined: Record<number, number>;
@@ -525,8 +530,17 @@ export interface Film {
   beats: Partial<Record<Beat, number>>;
   library: { start: number; total: number; paid: number; /** The home rights were sold, so nothing more comes from them. */ sold?: true } | null;
   digitalOnly: boolean;
-  /** Why it skipped theatres: a home sale paid better, nobody would take it on, or its studio chose to. */
-  digitalWhy: 'paid' | 'unwanted' | 'chosen' | null;
+  /**
+   * Why it skipped theatres: a home sale paid better, nobody would take it on, its studio chose to, or it was made for home from the start (`meant`).
+   * On a finished film nobody has bought yet, `unwanted` says everyone has already passed on it once.
+   */
+  digitalWhy: 'paid' | 'unwanted' | 'chosen' | 'meant' | null;
+  /** How much bigger than an ordinary film of its kind people expect this one to look, because of the chapters before it. 1 for anything new. */
+  lift: number;
+  /** Developed for people who would rather watch it at home. It can still open in theatres if somebody wants it there. */
+  homeFirst: boolean;
+  /** How the market for it stood when the money was committed: how keen people were on this kind of film, and on the series it belongs to. Never corrected afterwards. */
+  approved: { week: number; heat: number; popularity: number | null; hunger: number | null; fatigue: number | null } | null;
   franchiseId: number | null;
   /** The other series in a crossover. The film belongs to the history of both and is counted once everywhere else. */
   crossId: number | null;
@@ -751,6 +765,41 @@ export interface RoadmapItem {
 }
 
 /** A long-term arrangement between a studio and a person. */
+export interface PactTerms {
+  kind: Agreement['kind'];
+  years: number;
+  films: number;
+  signing: number;
+  retainer: number;
+  rate: number;
+  penalty: number;
+  base: number;
+  raise: number;
+  backend: number;
+  franchiseId: number | null;
+  role: number | null;
+  /** Everything it costs if nothing is ever made. */
+  floor: number;
+  /** Everything it costs if every film is made, before profit shares. */
+  full: number;
+}
+/** Somebody sought after offering the studio several films on terms of their own. It binds nobody until the player signs. */
+export interface Proposal {
+  id: number;
+  talentId: number;
+  week: number;
+  expires: number;
+  /** `open` can be answered once with other figures. `final` can only be signed or passed on. */
+  status: 'open' | 'final' | 'signed' | 'ended';
+  countered: boolean;
+  terms: PactTerms;
+  /** The least they would take for the first film. Never shown. */
+  least: number;
+  /** A story of theirs that comes with it. */
+  propertyId: number | null;
+  why: string;
+  note: string;
+}
 export interface Agreement {
   id: number;
   studioId: number;
@@ -928,6 +977,7 @@ export type DecisionKind =
   | 'controversy'
   | 'injury'
   | 'extension'
+  | 'platform'
   | 'distress'
   | 'awardpush'
   | 'campaign'
@@ -1084,6 +1134,19 @@ export interface Yearbook {
   player: { films: number; gross: number; best: number | null; cash: number } | null;
   /** The player's own year, written once when it ended. Null in years that were over before anybody kept one. */
   studio: StudioYear | null;
+  /** What stood out, with every figure as it was on the last day. Empty in books written before it was kept. */
+  facts: YearFact[];
+}
+/** One thing about a year, for `insight/review.ts` to put into words. What `a` and `b` mean depends on `key`; `b` is usually the figure to compare with. */
+export interface YearFact {
+  key: 'record' | 'small' | 'original' | 'rise' | 'fall' | 'awards' | 'split' | 'series' | 'slate';
+  a: number;
+  b: number;
+  filmId: number | null;
+  studioId: number | null;
+  franchiseId: number | null;
+  /** Key of the industry record that changed hands. */
+  record: string | null;
 }
 /** One year of the player's studio as it stood on the last day of it. */
 export interface StudioYear {
@@ -1198,6 +1261,7 @@ export interface GameState {
   ledger: LedgerEntry[];
   years: YearStats[];
   agreements: Record<number, Agreement>;
+  proposals: Proposal[];
   roadmap: RoadmapItem[];
   listings: Listing[];
   filmMarket: MarketFilm[];

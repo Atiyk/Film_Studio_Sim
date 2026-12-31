@@ -35,15 +35,22 @@ export function appetite(s: GameState, k: { genre: Genre; theme: string }): numb
  * proportion, and a small audience runs out long before a big budget has been earned back. It knows nothing about other companies' unannounced plans.
  */
 export function promise(s: GameState, k: Sketch): number {
-  const P = BAL.slate;
   const need = productionNeeds({ ...k, genre2: null, theme2: null, format: 'live', characters: [], runtime: 110 });
   // Money below what the story needs shows on the screen.
   const thin = clamp(k.total / ((need.physical + need.post) * 1.25), 0.3, 1);
-  // The other way out: a service pays a flat price, less as its year fills up. It is a floor under a small film and no more than that.
-  const flat = (BAL.digital[k.scope] * BAL.home[k.genre] * (0.35 + 0.65 * openings(s))) / k.total;
-  const theatres = P.back * (appetite(s, k) / P.usual) ** P.keen * SCOPE_DEFS[k.scope].event ** 0.3 * (k.total / 20e6) ** (P.size - 1) * thin ** 0.5;
-  return Math.max(theatres, Math.min(1.05, flat * thin ** 0.8));
+  return Math.max(inTheatres(s, k, thin), Math.min(1.05, atHome(s, k) * thin ** 0.8));
 }
+/** The other way out: a service pays a flat price, less as its year fills up. It is a floor under a small film and no more than that. */
+const atHome = (s: GameState, k: Sketch) => (BAL.digital[k.scope] * BAL.home[k.genre] * (0.35 + 0.65 * openings(s))) / k.total;
+const inTheatres = (s: GameState, k: Sketch, thin: number) => {
+  const P = BAL.slate;
+  return P.back * (appetite(s, k) / P.usual) ** P.keen * SCOPE_DEFS[k.scope].event ** 0.3 * (k.total / 20e6) ** (P.size - 1) * thin ** 0.5;
+};
+/**
+ * Whether a small film is developed for people at home: fewer than usual would go out for this kind of story now, and a service that likes the result could pay for most
+ * of it. It is a plan and not a sale. The finished film still has to be wanted by somebody, at home or in theatres.
+ */
+export const forHome = (s: GameState, k: Sketch): boolean => k.scope === 'contained' && atHome(s, k) > 0.4 && appetite(s, k) < BAL.slate.usual * 1.1;
 /** How much room digital services have left this year against the calendar, 0 to 1. The trade can see this. */
 const openings = (s: GameState) => clamp(1 - DIGITAL_BUYERS.reduce((a, _, i) => a + used(s, i), 0) / DIGITAL_BUYERS.length + weekOfYear(s.week) / 60, 0, 1);
 /** How a company sees it: the figure itself, read with error, less a charge for how much of its money would ride on one film. */

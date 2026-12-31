@@ -5,8 +5,10 @@ import { missingRoles } from '../engine/systems/production';
 import { href } from './href';
 import { nextStep } from './steps';
 
-/** One press, choice or thing to read. `id` marks something to read, which stays until it has been acknowledged. */
-export interface Cue { mark: string; say?: string; id?: string }
+/**
+ * One press or choice. `id` marks a choice that already has an answer in it: changing anything there settles it, and so does the button named by `keep`.
+ */
+export interface Cue { mark: string; say?: string; id?: string; keep?: string }
 /** One thing to learn, at the moment the first film needs it. */
 export interface Lesson {
   id: string;
@@ -18,8 +20,10 @@ export interface Lesson {
   to: string;
   /** The part of the film's page they are on. */
   tab?: string;
-  /** Read and acknowledged, rather than done. */
-  read?: boolean;
+  /** Something to read, which nothing has to be done about. The button says what comes next and goes there, so reading on is one press and not two. */
+  move?: { label: string; to?: string };
+  /** The last thing there is to show. */
+  last?: boolean;
   done: boolean;
 }
 const ORDER: Film['stage'][] = ['concept', 'writing', 'packaging', 'preproduction', 'shooting', 'post', 'finished', 'scheduled', 'released', 'library'];
@@ -35,8 +39,7 @@ const refused = (s: GameState, f: Film | null) => (f ? Object.values(s.negotiati
 export function interruptions(s: GameState): Cue[] {
   const seen = (c: Cue) => !c.id || !s.settings.tour.seen.includes(c.id);
   return [
-    { mark: 'opening-figures', id: 'opening.figures', say: 'This is the first weekend. It shows how many people had heard of the film and wanted to see it. What they tell their friends decides the weeks after.' },
-    { mark: 'opening-more', say: 'Press Full results. The rest of the run is followed there.' },
+    { mark: 'opening-more', say: 'This is the first weekend: how many people had heard of the film, and how many of them came. What they tell their friends decides the weeks after. Press Full results to follow them.' },
     { mark: 'opening-paid', say: 'The service has paid, and the film is out. Open Profit and loss to see what it left you with.' },
     { mark: 'decide', say: 'Pick an answer. Each one says what it costs, and there is no trick answer.' },
     { mark: 'carry-on', say: 'This is what happened while time passed. Read it, then carry on here.' },
@@ -91,11 +94,9 @@ export function lessons(s: GameState): Lesson[] {
       id: 'idea', title: 'Pick a story', done: at >= 0, to: href('new'),
       say: 'Every film starts as an idea of yours or a script an agent sends in.',
       at: cues([
-        { mark: 'title', id: 'idea.title', say: 'This is your film. Keep the title and premise, write your own, or roll new ones. Genre, theme, tone and scale are just below.' },
-        { mark: 'budget', id: 'idea.budget', say: 'This is what it costs to make, to the dollar. The release is extra, so do not spend everything you have on the shoot.' },
-        { mark: 'hiring', id: 'idea.hiring', say: 'I do: you meet everyone and make the offers. My team: they do it inside this budget, at the same prices. You can switch later.' },
-        { mark: 'research', id: 'idea.research', say: 'Two separate readings, one for the genre and one for the theme: how much people want it, and how much of it is already out there. How the two work together is something you learn by making films.' },
-        { mark: 'approve', say: 'Add it to the slate when it looks right. Nothing is paid yet.' },
+        { mark: 'budget', id: 'idea.budget', keep: 'Keep this budget', say: 'The title, story and genre above are yours to change. This is what it costs to make, to the dollar. The release is extra, so do not spend everything on the shoot.' },
+        { mark: 'hiring', id: 'idea.hiring', keep: 'Keep it this way', say: 'I do: you meet everyone and make the offers. My team: they do it inside this budget, at the same prices. You can switch later.' },
+        { mark: 'approve', say: 'What audiences want is read apart for the genre and the theme: how much people want each, and how much of it is out there. Add the film when it looks right. Nothing is paid yet.' },
         { mark: 'generate', say: 'Press Generate a concept for a title, a premise and characters you can change. Or write your own.' },
         { mark: 'starters', say: 'Pick one of these small films, or scroll down to choose a genre and a theme yourself. A film you can afford leaves room for a second one.' },
         { mark: 'new-film', say: 'Start a new film here. Scripts that agents have sent are under Projects, Incoming.' },
@@ -106,7 +107,7 @@ export function lessons(s: GameState): Lesson[] {
       say: f?.delegate.writing ? `Your team is looking for a writer. ${move}` : 'Press Find a writer. The writer sets the ceiling for everything after, and better ones cost more.',
     },
     { id: 'clock', title: 'Let time pass', done: at >= 2, to: go(''), at: next, say: move },
-    { id: 'draft', title: 'Read the draft', tab: 'script', read: true, done: seen('draft') || at >= 3 || f?.directorId != null, to: go('script'), at: [{ mark: 'revise', say: 'Every choice gives something and takes something. Pay for one, or cancel and go on with the draft you have.' }, { mark: 'report' }], say: "The reader's report says what is weak. You can ask for another draft now, and not once people have signed. You do not have to." },
+    { id: 'draft', title: 'Read the draft', tab: 'script', move: { label: 'Keep this draft', to: go('cast') }, done: seen('draft') || at >= 3 || f?.directorId != null, to: go('script'), at: [{ mark: 'revise', say: 'Every choice gives something and takes something. Pay for one, or cancel and go on with the draft you have.' }, { mark: 'report' }], say: "The reader's report says what is weak. You can ask for another draft now, and not once people have signed. You do not have to." },
     {
       id: 'director', title: 'Hire a director', tab: 'cast', done: at >= 3 || f?.directorId != null, to: go('cast'), at: f?.delegate.casting ? next : [...talks, { mark: 'director' }],
       say: f?.delegate.casting ? `Your team is hiring. ${move}` : 'Press Hire beside Director. A good one lifts everyone, and actors care who it is.',
@@ -127,7 +128,7 @@ export function lessons(s: GameState): Lesson[] {
       say: wrong.length ? wrong[0]! : 'Check the total, then press Greenlight. It asks once more before anything is paid.',
     },
     { id: 'shoot', title: 'Shoot it', done: at >= 5, to: go('budget'), at: next, say: `The team is at work. You will be asked if something goes wrong. ${move}` },
-    { id: 'test', title: 'Show it to a test audience', tab: 'budget', read: true, done: seen('test') || at >= 6 || !!f?.test, to: go('budget'), at: [{ mark: 'test' }], say: 'Optional. A private screening shows what a crowd likes while there is still time to change it. It costs a little and never leaks.' },
+    { id: 'test', title: 'Show it to a test audience', tab: 'budget', move: { label: 'Skip the test' }, done: seen('test') || at >= 6 || !!f?.test, to: go('budget'), at: [{ mark: 'test' }], say: 'Optional. A private screening shows what a crowd likes while there is still time to change it. It costs a little and never leaks.' },
     { id: 'finish', title: 'Finish the edit', done: at >= 7 || (at === 6 && f!.screened !== null), to: go('budget'), at: next, say: `Critics see it when it is done, and distributors decide after that. ${move}` },
     {
       id: 'sell', title: 'Find its way to audiences', tab: 'release', done: at >= 7 || placed, to: go('release'),
@@ -142,7 +143,7 @@ export function lessons(s: GameState): Lesson[] {
     },
     { id: 'date', title: 'Set the date and the campaign', tab: 'release', done: at >= 7 || (!!f?.digitalOnly), to: go('release'), at: plan, say: 'Look for a week that suits the film with nothing like it nearby.' },
     { id: 'open', title: 'Opening day', done: out, to: go('release'), at: next, say: `Time stops when the first weekend is in. ${move}` },
-    { id: 'results', title: 'See how it went', tab: 'results', read: true, done: seen('results') || (!!f?.digitalOnly && at >= 9), to: go('results'), at: [{ mark: 'results' }], say: 'The opening shows how well it was sold. The weeks after show whether people liked it. A film people love falls slowly. One they do not is gone in a month.' },
-    { id: 'money', title: 'Follow the money', tab: 'money', read: true, done: seen('money'), to: go('money'), at: [{ mark: 'pnl' }], say: f?.digitalOnly ? 'This page is what the film cost and what the service paid. The rights come back to you when the license ends.' : 'Box office is what tickets took. This page is what reached you, after theatres, fees and investors. Home income keeps arriving for years.' },
+    { id: 'results', title: 'See how it went', tab: 'results', move: { label: 'Follow the money', to: go('money') }, done: seen('results') || (!!f?.digitalOnly && at >= 9), to: go('results'), at: [{ mark: 'results' }], say: 'The opening shows how well it was sold. The weeks after show whether people liked it. A film people love falls slowly. One they do not is gone in a month.' },
+    { id: 'money', title: 'Follow the money', tab: 'money', last: true, done: seen('money'), to: go('money'), at: [{ mark: 'pnl' }], say: f?.digitalOnly ? 'This page is what the film cost and what the service paid. The rights come back to you when the license ends.' : 'Box office is what tickets took. This page is what reached you, after theatres, fees and investors. Home income keeps arriving for years.' },
   ];
 }

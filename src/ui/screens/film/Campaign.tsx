@@ -11,7 +11,7 @@ import { act, useGame } from '../../store';
 export const FORMATS: Record<ReleaseType, { label: string; note: string }> = {
   wide: { label: 'Wide', note: 'As many theatres as will take it, everywhere at once. Needs a campaign big enough to fill them.' },
   limited: { label: 'Limited', note: 'A few hundred screens at most, advertised only where it plays. Cheap to support and slow to fade, with a low ceiling.' },
-  platform: { label: 'Platform', note: 'Opens on a handful of screens and widens if critics and early crowds love it. Without strong reviews it stops there, and so does the spending.' },
+  platform: { label: 'Platform', note: 'Opens on a handful of screens with part of the campaign held back. If they fill, theatres offer more and somebody decides whether to spend it on going wider. If they do not, it stays small, and so does the bill.' },
   event: { label: 'Event', note: 'A few nights only, for something people want to see together. Two weeks of theatres, everyone comes at once, and little is left for later. It suits concerts, dance, sports and true stories.' },
 };
 export function Format({ f }: { f: Film }) {

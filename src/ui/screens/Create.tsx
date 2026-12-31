@@ -132,7 +132,7 @@ function Editor({ c, budget, chapter, onChange, onReset }: { c: Concept; budget:
       {c.crossId != null && s.franchises[c.crossId] && <p className="dim" style={{ marginBottom: 16 }}>{s.franchises[c.franchiseId!]!.name} meets {s.franchises[c.crossId]!.name}. Keep a real part for somebody from each.</p>}
       <div className="two">
         <div className="stack s28">
-          <div className="stack" data-tour="title">
+          <div className="stack">
             <Text label="Title" value={c.title} maxLength={60} placeholder="Untitled" onChange={(title) => set({ title })} />
             <Text label="Premise" area value={synopsisText(c.synopsis, c.characters)} maxLength={600} placeholder="Who wants what, and what stands in the way?" onChange={(text) => set({ synopsis: linkNames(text, c.characters) })} hint="Names stay in step with the characters below." />
             <div className="actions">

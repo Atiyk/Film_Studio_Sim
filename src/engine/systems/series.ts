@@ -153,6 +153,11 @@ export function continuityPull(s: GameState, f: Film, fr: Franchise): number {
   return (add(k.back) * F.back - add(k.lost) * F.lost) * clamp(0.25 + fr.popularity / 90, 0, 1);
 }
 /**
+ * How much bigger than an ordinary film of its kind the next chapter has to look. People who loved the last ones expect at least as much again. It grows with a run
+ * of loved chapters, stops at a fifth, and is gone for a story that starts over. Nobody has to pay for it: a cheaper chapter simply looks cheaper than they hoped.
+ */
+export const expected = (fr: Franchise, mode: Film['mode']): number => (mode === 'reboot' || fr.films.length < 2 ? 1 : Math.round((1 + BAL.franchise.expect * clamp(fr.run, 0, 1) * (mode === 'spinoff' || mode === 'standalone' ? 0.4 : 1)) * 1000) / 1000);
+/**
  * How far a chapter is an event for people who are not regular moviegoers, 0 to 1. It takes a run of loved chapters, an audience that is waiting, and a
  * story of that size. Tired audiences do not come to an event, however large it is.
  */

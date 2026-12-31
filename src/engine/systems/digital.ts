@@ -39,6 +39,7 @@ export function serviceMood(s: GameState, i: number): string {
   const lead = u - weekOfYear(s.week) / 52;
   return u > 0.8 ? 'Nearly full for the year' : lead > 0.15 ? 'Buying carefully' : lead < -0.2 ? 'Still looking for films' : 'Buying as usual';
 }
+const D = BAL.digitalRivalry;
 export interface PremiereOffer {
   buyer: number;
   price: number;
@@ -65,9 +66,15 @@ export function premiereOffers(s: GameState, f: Film): PremiereOffer[] {
   const g = genreIdx(f.genre);
   // Each film of a kind a service has bought this year makes it need the next one less.
   const worth = BAL.digital[f.scope] * BAL.home[f.genre] ** 1.25 * look * clamp(0.45 + (c.crowd - 45) / 28, 0.2, 1.9) * (0.85 + s.market.genre[genreIdx(f.genre)]! * 0.15);
-  return DIGITAL_BUYERS.map((b, i) => {
+  const alone = DIGITAL_BUYERS.map((_, i) => {
     const u = used(s, i);
-    const price = wants(f, i) && u < 1 ? Math.round((worth * liking(s, f, i) * pace(s, u) * 0.9 ** (y.genres[i]![g] ?? 0)) / 1000) * 1000 : 0;
+    return wants(f, i) && u < 1 ? worth * liking(s, f, i) * pace(s, u) * 0.9 ** (y.genres[i]![g] ?? 0) : 0;
+  });
+  return DIGITAL_BUYERS.map((b, i) => {
+    // Services know who else is in the room. One that would lose the film to a near equal pays more to have it, and one that nobody can match has no reason to.
+    const rivals = alone.filter((x, j) => j !== i && x > 0 && x > alone[i]! * D.near && y.spent[j]! + x <= DIGITAL_BUYERS[j]!.budget).length;
+    const keen = clamp((Math.max(c.crowd, f.reception!.critics) - D.keen) / 14, 0, 1);
+    const price = Math.round((alone[i]! * (1 + Math.min(2, rivals) * D.raise * keen)) / 1000) * 1000;
     return { buyer: i, price: y.spent[i]! + price > b.budget * 1.02 ? 0 : price, years: b.years };
   }).filter((o) => o.price >= 5_000).sort((a, b) => b.price - a.price);
 }

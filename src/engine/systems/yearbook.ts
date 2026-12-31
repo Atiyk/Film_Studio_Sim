@@ -2,6 +2,7 @@ import { yearIndex } from '../config/calendar';
 import { GENRES } from '../config/genres';
 import { activeFilms, calendarYear, filmCost, filmProfit, isOut, libraryLeft, news, outWeek, sum, yearName } from '../core';
 import type { Film, GameState, StudioYear, Yearbook } from '../types';
+import { factsOf } from '../insight/review';
 import { isPartnership } from './partners';
 import { livingTalent } from './talent';
 import { shareTable } from './shares';
@@ -57,6 +58,7 @@ export function writeYearbook(s: GameState): void {
     shares: shareTable(s, [year]).slice(0, 10).map((x) => ({ name: x.name, studioId: x.studioId, share: Math.round(x.share * 1000) / 1000 })),
     franchises: [...series].map(([id, g]) => ({ id, gross: Math.round(g) })).sort((a, b) => b.gross - a.gross).slice(0, 5),
     studio: me ? studioYear(s, year) : null,
+    facts: factsOf(s, films, year),
     player: me ? { films: mine.length, gross: Math.round(sum(mine.map(gross))), best: top(mine, gross, 1)[0] ?? null, cash: me.cash } : null,
   };
   s.yearbooks.push(book);

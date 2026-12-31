@@ -1,267 +1,441 @@
 # Balance
 
-What changed in the 0.8 economy, how it was measured, and what still falls short. Rules and sources are explained in [SIMULATION.md](SIMULATION.md). Industry tables, test counts and speed are in [TESTING.md](TESTING.md). What the sprint asked for is in [SPRINT_7.md](SPRINT_7.md). The 0.7 figures are the "before" columns here.
+What changed in the 0.9 economy, how it was measured, and what still falls short. Rules and sources are explained in [SIMULATION.md](SIMULATION.md). Industry tables, test counts and speed are in [TESTING.md](TESTING.md). What the sprint asked for is in [SPRINT_8.md](SPRINT_8.md). The 0.8 figures are the "before" columns here.
 
 ## In short
 
-- **Documentaries are no longer a safe bet.** They lose money 45% of the time in theatres instead of 27%, a sale to a service loses half its cost instead of earning a third, and a studio that makes nothing else ends six years worth $14M instead of $97M.
-- **The first year looks like a real one.** Domestic theatres take $8.6B in the first year on average (7.9 to 9.2), from 128 films, where it was $11.2B from 178. After that each career goes its own way.
-- **The far end is a little longer.** Slightly more films pass $1B, 4.3 a year from 3.4, and slightly fewer pass $100M. Small films have a longer tail at both ends.
-- **Risk went up for small and mid-size films.** Films from $5M to $40M lose money 44 to 48% of the time instead of 38 to 43%, and one in twenty now takes a sixth of its cost or less. Part of it is that a service no longer takes every weak film, so more of them open and fail in theatres.
-- **A worn-out series can now fail badly.** The same $260M film takes $1.75B in a healthy series and $1.06B in one with a burned audience, and a poor chapter of the burned one can lose more than $300M.
-- **Players are about where they were.** Of eight fixed plans, five end six years with less than in 0.7, one with the same and two with more. All stay open.
+- **Small and middle films are worth making again.** Once a world has settled, films from $5M to $15M lose money 43% of the time, from 60%, and from $15M to $40M 39%, from 51%. That is about where 0.7 had them. The worst films still lose nearly everything.
+- **The biggest films did not get safer.** A film over $100M loses money one time in four, as before, and its worst cases are as deep.
+- **$2B is possible and rare.** About one film every three years passes it, from one every twelve. About five a year pass $1B. Fewer films pass $100M and $250M than before.
+- **Films nobody wanted are fewer.** Rivals send 13 unwanted films a year to a digital service, from 20, and now make one or two a year on purpose for one.
+- **Series wear out.** In the first years few lose money. After 25 years about one in six does.
+- **Studios grow faster.** Seven of the eight fixed plans end six years ahead of 0.8, the best of them with several times as much, and prestige dramas end level. Learning players split: some reach the top and 10 of 36 end eight years smaller than they began, from 16. Growth is the part most worth watching once real people play.
 
 ## How it was measured
 
-- **Industry with no player:** 32 worlds of 8 years on each side, on the same seeds, 3001 to 3032. Tuning used other seeds, and these were run once the rules were final. Three worlds of 25 years, 2201 to 2203.
-- **Automated players:** the same eight fixed plans in both versions, 12 seeds for six years. Easy and Hard. Three plans that make only one kind of film.
-- **Paired films:** the same film in the same world, with one thing changed (`scripts/effects.ts`, `scripts/series.ts`, `scripts/routes.ts`).
+- **Industry with no player:** 32 worlds of 8 years, seeds 3001 to 3032, the same seeds in both versions. Then 32 worlds never looked at while tuning, seeds 5001 to 5032, run once the rules were set and again after the last change to them. Four worlds of 30 years, 2201 to 2204, beside four of 25 years in 0.8.
+- **Automated players:** eight fixed plans, 12 seeds each for six years. Three plans that change with what they learn, 12 seeds each for eight years in both versions. Easy and Hard. Larger starting studios. Careers of 15 and 25 years.
+- **Paired films:** the same film in the same world, with one thing changed (`scripts/effects.ts`, `scripts/series.ts`, `scripts/routes.ts`, `scripts/spend.ts`).
+
+The last change to the rules made the offer to widen a slow release smaller. The worlds of 8 and 30 years, the fixed plans and the learning players were all run again after it. The worlds barely moved. Single plans moved both ways, by as much as they do between sets of seeds. Careers of 15 and 25 years, larger studios, one-kind plans and the two other difficulties are from just before it. Slow releases are 2% of the films in the long careers.
 
 A changed number reshuffles every world, so the same seed does not hold the same films. Compare the tables, not single films. With twelve careers a plan's median can move by half without meaning anything.
 
 "Cost" below is production without marketing. "Net" is what the producer ends with after everything: theatres' share, distributor's fee, marketing, people, production, and the first home release. "Loses" means net below zero. A film can pass its cost in ticket sales and still lose money. Films that went straight to digital are left out unless a column says so.
 
+There are two questions here and they are answered apart. Whether the industry around the player looks believable is one. Whether a studio is worth running is the other. A good answer to one says nothing about the other.
+
+# Is the industry believable?
+
 ## How many films get far
 
-A year, mean with lowest and highest, years 1 to 7 of the same 32 worlds.
+A year, mean with lowest and highest, years 1 to 7.
 
-| Worldwide past | $100M | $250M | $500M | $1B | $2B |
-| --- | --- | --- | --- | --- | --- |
-| Before | 70.7 (51 to 94) | 42.7 (30 to 53) | 19.9 (13 to 27) | 3.4 (0 to 11) | 0.0 (0 to 1) |
-| **After** | 62.0 (44 to 81) | 38.0 (23 to 55) | 19.5 (11 to 28) | 4.3 (0 to 10) | 0.1 (0 to 1) |
-| Published, 2023 and 2025 | 67 and 56 | 33 and 23 | 12 and 13 | 2 and 4 | 0 and 1 |
+| Worldwide past | $100M | $250M | $500M | $800M | $1B | $2B |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.8 | 61.2 (42 to 77) | 38.3 (23 to 51) | 19.8 (7 to 29) | 8.5 (3 to 14) | 4.5 (0 to 10) | 0.08 (0 to 1) |
+| **0.9** | 56.5 (40 to 77) | 34.1 (19 to 46) | 18.5 (11 to 29) | 8.7 (3 to 16) | 5.2 (1 to 10) | 0.29 (0 to 2) |
+| 0.9, fresh worlds | 55.9 (42 to 76) | 34.0 (22 to 47) | 18.6 (9 to 27) | 8.9 (2 to 16) | 5.2 (1 to 11) | 0.33 (0 to 3) |
+| Published, 2023 and 2025 | 67 and 56 | 33 and 23 | 12 and 13 | | 2 and 4 | 0 and 1 |
 
 Published counts are from the lists named in [SIMULATION.md](SIMULATION.md): Box Office Mojo for 2023 and The Numbers for films released in 2025. They are for comparison. Nothing in the game aims at them.
 
+The highest film in the 64 worlds took $3.66B, and in 30-year worlds $2.57B. Films past $500M take 36% of their money at home and 72% are originals. No genre holds a monopoly on them.
+
 ## How far films go, by production budget
 
-Worldwide gross as a multiple of production cost, and net in $M. "Below 1" took less at the box office than they cost to make. "Net per $" is all the net in a row divided by all its production cost.
+Net in $M. "Settled" counts only years 4 to 8, when what a rival releases was also planned under the new rules: every world starts with the same films already under way. "Net per $" is all the net in a row divided by all its production cost.
 
-| Budget | | Films | P1 | P5 | P10 | P25 | P50 | P75 | P90 | P95 | P99 | Below 1 | Loses | Net P5 | Net P50 | Net P95 | Worst | Best | Net per $ |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Under $5M | before | 12,317 | 0.2 | 0.4 | 0.6 | 1.4 | 3.0 | 6.9 | 14.8 | 23.8 | 57.8 | 18% | 47% | -2.9 | 0.2 | 21 | -20 | 292 | 0.70 |
-|  | **after** | 12,376 | 0.0 | 0.1 | 0.3 | 1.1 | 3.3 | 8.5 | 18.8 | 29.6 | 76.8 | 23% | 47% | -2.9 | 0.2 | 27 | -25 | 426 | 0.95 |
-| $5M to $15M | before | 3,994 | 0.1 | 0.3 | 0.5 | 1.2 | 2.9 | 6.2 | 11.5 | 16.4 | 33.9 | 21% | 43% | -11.0 | 2.4 | 76 | -20 | 601 | 0.79 |
-|  | **after** | 3,325 | 0.0 | 0.1 | 0.2 | 0.8 | 2.4 | 6.1 | 13.7 | 20.4 | 46.2 | 29% | 48% | -12.3 | 0.4 | 91 | -22 | 1,068 | 1.01 |
-| $15M to $40M | before | 11,592 | 0.1 | 0.3 | 0.6 | 1.4 | 3.2 | 6.6 | 12.0 | 16.4 | 28.0 | 18% | 38% | -22.0 | 12.4 | 210 | -52 | 1,006 | 1.05 |
-|  | **after** | 10,320 | 0.0 | 0.2 | 0.3 | 1.0 | 2.7 | 5.9 | 11.6 | 16.6 | 30.3 | 25% | 44% | -23.9 | 6.0 | 198 | -44 | 1,070 | 0.94 |
-| $40M to $100M | before | 8,902 | 0.0 | 0.3 | 0.6 | 1.8 | 3.9 | 7.0 | 11.0 | 14.1 | 21.7 | 15% | 30% | -60.7 | 62.9 | 473 | -99 | 1,522 | 1.12 |
-|  | **after** | 8,216 | 0.0 | 0.2 | 0.5 | 1.6 | 3.7 | 6.8 | 10.7 | 13.5 | 20.1 | 17% | 33% | -62.1 | 53.1 | 468 | -109 | 1,441 | 1.05 |
-| Over $100M | before | 5,681 | 0.1 | 0.6 | 1.0 | 1.8 | 3.0 | 4.6 | 6.4 | 7.7 | 10.7 | 11% | 27% | -103.4 | 104.4 | 556 | -206 | 1,725 | 0.78 |
-|  | **after** | 5,146 | 0.1 | 0.5 | 0.9 | 2.0 | 3.4 | 5.2 | 7.1 | 8.3 | 11.9 | 11% | 25% | -104.3 | 137.8 | 678 | -231 | 1,514 | 0.95 |
-| Optional view, $15M to $60M | before | 15,290 | 0.1 | 0.3 | 0.6 | 1.5 | 3.5 | 7.0 | 12.3 | 16.5 | 27.3 | 17% | 35% | -26.8 | 18.1 | 279 | -86 | 1,037 | 1.14 |
-|  | **after** | 13,694 | 0.0 | 0.2 | 0.4 | 1.1 | 3.0 | 6.4 | 11.8 | 16.2 | 28.6 | 23% | 41% | -30.4 | 10.3 | 263 | -76 | 1,257 | 1.01 |
+| Budget | | Films | Loses | Loses, settled | P5 | P10 | P25 | P50 | P75 | P90 | P95 | P99 | Worst | Best | Net per $ |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Under $5M | 0.8 | 12,362 | 48% | 59% | -2.8 | -2.2 | -1.4 | 0.2 | 4.4 | 15.4 | 27.5 | 78.5 | -21.8 | 392 | 2.21 |
+|  | **0.9** | 10,350 | 36% | 41% | -2.5 | -1.8 | -0.9 | 1.4 | 7.3 | 21.1 | 36.1 | 103 | -13.8 | 422 | 3.27 |
+|  | 0.9, fresh worlds | 10,549 | 36% | 40% | -2.5 | -1.9 | -0.9 | 1.4 | 7.9 | 21.9 | 39.2 | 106 | -10.0 | 397 | 3.39 |
+| $5M to $15M | 0.8 | 3,335 | 49% | 60% | -12.1 | -10.4 | -6.2 | 0.2 | 18.1 | 55.1 | 93.5 | 269 | -31.4 | 1,078 | 1.74 |
+|  | **0.9** | 2,957 | 37% | 43% | -10.8 | -8.7 | -3.8 | 5.1 | 27.8 | 68.1 | 116 | 341 | -32.9 | 998 | 2.44 |
+|  | 0.9, fresh worlds | 2,952 | 38% | 44% | -11.4 | -9.1 | -3.9 | 5.2 | 26.8 | 70.5 | 115 | 332 | -19.6 | 989 | 2.50 |
+| $15M to $40M | 0.8 | 10,442 | 44% | 51% | -23.6 | -19.5 | -12.7 | 5.5 | 49.6 | 134 | 213 | 426 | -55.5 | 1,153 | 1.60 |
+|  | **0.9** | 8,350 | 35% | 39% | -21.8 | -17.2 | -8.0 | 16.1 | 68.7 | 164 | 264 | 484 | -58.8 | 1,027 | 2.21 |
+|  | 0.9, fresh worlds | 8,397 | 35% | 39% | -21.4 | -17.1 | -7.8 | 16.5 | 67.6 | 162 | 261 | 503 | -62.8 | 1,037 | 2.21 |
+| $40M to $100M | 0.8 | 8,075 | 33% | 38% | -63.2 | -50.7 | -19.8 | 51.4 | 181 | 336 | 460 | 756 | -111 | 1,460 | 1.61 |
+|  | **0.9** | 7,001 | 30% | 34% | -59.2 | -45.6 | -12.1 | 60.5 | 193 | 378 | 524 | 848 | -98.4 | 1,718 | 1.87 |
+|  | 0.9, fresh worlds | 6,800 | 30% | 33% | -59.1 | -45.2 | -11.1 | 60.7 | 193 | 377 | 519 | 840 | -99.4 | 1,501 | 1.86 |
+| Over $100M | 0.8 | 5,130 | 25% | 26% | -106 | -78.5 | 2.7 | 143 | 324 | 534 | 682 | 996 | -240 | 1,546 | 1.27 |
+|  | **0.9** | 4,528 | 26% | 26% | -107 | -81.4 | -3.5 | 145 | 359 | 621 | 823 | 1,196 | -220 | 2,741 | 1.39 |
+|  | 0.9, fresh worlds | 4,477 | 24% | 24% | -104 | -76.6 | 8.7 | 162 | 368 | 627 | 830 | 1,266 | -227 | 2,155 | 1.46 |
+| All | 0.8 | 39,344 | 41% | 47% | -43.1 | -20.5 | -3.1 | 3.2 | 61.3 | 229 | 363 | 686 | -240 | 1,546 | 1.46 |
+|  | **0.9** | 33,186 | 33% | 37% | -39.9 | -17.9 | -1.5 | 7.9 | 76.3 | 258 | 416 | 814 | -220 | 2,741 | 1.71 |
+|  | 0.9, fresh worlds | 33,175 | 33% | 36% | -38.5 | -16.8 | -1.5 | 8.2 | 77.1 | 258 | 420 | 815 | -227 | 2,155 | 1.75 |
 
-P99 rests on the best 30 to 125 films in each row, and "Best" and "Worst" on one. Read them as direction.
+P99 rests on the best 30 to 120 films in each row, and "Best" and "Worst" on one. Read them as direction. The fresh worlds agree with the others to within about a point everywhere, so the numbers were not fitted to their seeds.
+
+The first three years look alike in both versions, because the films were already on their way. The change arrives in year four, when 0.8's rivals had filled the calendar and 0.9's have not.
 
 ## By kind of film
 
-| Genre | | Films a year | Share of domestic gross | Median gross | P95 gross | Loses | Net per $ | Straight to digital a year | Net per $, digital |
+| Genre | | Films a year | Share of domestic gross | Median gross | P95 gross | Loses | Net P50 | Straight to digital a year | Net per $, digital |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Action | before | 34.6 | 24.9% | 167.0 | 903 | 36% | 0.92 | 1.7 | -0.57 |
-|  | **after** | 34.4 | 26.8% | 139.7 | 967 | 37% | 0.94 | 1.8 | -0.62 |
-| Comedy | before | 27.8 | 17.6% | 42.0 | 576 | 40% | 0.84 | 8.8 | -0.32 |
-|  | **after** | 21.0 | 15.6% | 40.6 | 666 | 41% | 0.92 | 5.3 | -0.41 |
-| Drama | before | 25.1 | 12.2% | 32.9 | 595 | 40% | 0.96 | 12.6 | -0.41 |
-|  | **after** | 33.6 | 15.4% | 24.8 | 571 | 47% | 0.86 | 14.9 | -0.62 |
-| Horror | before | 25.3 | 11.6% | 40.4 | 539 | 37% | 0.89 | 13.4 | -0.23 |
-|  | **after** | 22.7 | 12.2% | 35.4 | 637 | 38% | 1.22 | 9.4 | -0.52 |
-| Science fiction | before | 18.5 | 14.0% | 129.8 | 871 | 33% | 1.03 | 1.7 | -0.55 |
-|  | **after** | 16.6 | 16.0% | 144.0 | 1074 | 35% | 1.11 | 1.5 | -0.56 |
-| Musical | before | 11.5 | 10.5% | 73.0 | 1003 | 35% | 1.25 | 4.6 | -0.38 |
-|  | **after** | 10.5 | 8.1% | 42.0 | 889 | 37% | 1.18 | 3.1 | -0.49 |
-| Thriller | before | 20.4 | 8.7% | 40.0 | 526 | 44% | 0.79 | 9.2 | -0.37 |
-|  | **after** | 13.4 | 5.7% | 27.5 | 565 | 46% | 0.84 | 5.7 | -0.43 |
-| Documentary | before | 2.8 | 0.4% | 8.3 | 114 | 27% | 1.00 | 7.8 | 0.32 |
-|  | **after** | 1.5 | 0.1% | 4.2 | 39 | 45% | 0.31 | 6.8 | -0.50 |
+| Action | 0.8 | 30.8 | 24.0% | 150 | 967 | 36% | 17.3 | 1.3 | -0.64 |
+|  | **0.9** | 30.3 | 26.7% | 145 | 1,036 | 32% | 20.3 | 1.3 | -0.49 |
+|  | 0.9, fresh worlds | 28.3 | 25.8% | 152 | 1,043 | 31% | 23.3 | 1.2 | -0.45 |
+| Comedy | 0.8 | 22.1 | 16.6% | 41.5 | 682 | 41% | 2.8 | 5.8 | -0.42 |
+|  | **0.9** | 17.8 | 15.7% | 53.4 | 735 | 33% | 7.2 | 4.9 | -0.27 |
+|  | 0.9, fresh worlds | 17.7 | 15.3% | 51.5 | 746 | 32% | 7.9 | 4.6 | -0.23 |
+| Drama | 0.8 | 36.2 | 16.2% | 23.9 | 575 | 48% | 0.2 | 16.2 | -0.62 |
+|  | **0.9** | 27.7 | 15.1% | 34.9 | 613 | 37% | 3.3 | 11.7 | -0.49 |
+|  | 0.9, fresh worlds | 28.7 | 15.9% | 34.9 | 626 | 38% | 3.0 | 12.3 | -0.50 |
+| Horror | 0.8 | 21.3 | 11.7% | 34.8 | 668 | 38% | 3.3 | 8.9 | -0.49 |
+|  | **0.9** | 18.5 | 12.2% | 45.1 | 754 | 31% | 6.5 | 7.5 | -0.35 |
+|  | 0.9, fresh worlds | 19.1 | 11.9% | 42.7 | 719 | 30% | 6.3 | 7.7 | -0.35 |
+| Science fiction | 0.8 | 18.1 | 17.8% | 143 | 1,080 | 35% | 18.5 | 1.6 | -0.56 |
+|  | **0.9** | 15.5 | 17.5% | 149 | 1,211 | 29% | 25.6 | 1.2 | -0.41 |
+|  | 0.9, fresh worlds | 16.4 | 18.1% | 149 | 1,191 | 30% | 24.7 | 1.5 | -0.41 |
+| Musical | 0.8 | 10.3 | 8.0% | 46.8 | 882 | 39% | 4.2 | 3.1 | -0.49 |
+|  | **0.9** | 8.2 | 7.0% | 47.3 | 967 | 30% | 7.1 | 2.6 | -0.37 |
+|  | 0.9, fresh worlds | 8.5 | 7.5% | 47.7 | 1,010 | 30% | 7.8 | 2.6 | -0.39 |
+| Thriller | 0.8 | 13.2 | 5.6% | 25.5 | 601 | 47% | 0.6 | 5.1 | -0.45 |
+|  | **0.9** | 10.6 | 5.7% | 37.0 | 623 | 37% | 4.1 | 4.4 | -0.24 |
+|  | 0.9, fresh worlds | 9.8 | 5.4% | 37.1 | 645 | 38% | 4.1 | 3.9 | -0.28 |
+| Documentary | 0.8 | 1.8 | 0.2% | 5.0 | 55.4 | 41% | 0.3 | 6.8 | -0.53 |
+|  | **0.9** | 1.0 | 0.1% | 6.3 | 64.1 | 31% | 0.7 | 5.5 | -0.42 |
+|  | 0.9, fresh worlds | 1.0 | 0.1% | 5.8 | 66.4 | 34% | 0.4 | 5.5 | -0.40 |
+
+Documentaries were left alone on purpose. They lose less often than in 0.8 for the same reason every small film does, and there are few of them: read that row as direction.
 
 ## By how good the whole package was
 
-Craft, crowd appeal, idea, campaign and date together. Before / after.
+Craft, crowd appeal, idea, campaign and date together, gross as a multiple of production cost. Before / after.
 
 | Package | Films | P5 | P50 | P95 | P99 | Loses | Net P50, $M |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Weak film | 2,706 / 2,605 | 0.1 / 0.1 | 1.4 / 1.4 | 7.6 / 10.9 | 15.4 / 22.3 | 80% / 76% | -1.9 / -1.5 |
-| Ordinary film | 21,604 / 20,430 | 0.3 / 0.1 | 2.5 / 2.4 | 13.8 / 16.5 | 27.8 / 35.3 | 49% / 51% | 0.1 / -0.2 |
-| Good film, poorly placed | 282 / 926 | 0.2 / 0.2 | 4.5 / 5.0 | 17.7 / 25.3 | 40.1 / 64.7 | 28% / 27% | 8.3 / 5.5 |
-| Good film, fairly placed | 1,987 / 3,164 | 0.5 / 0.3 | 4.1 / 4.8 | 30.4 / 47.5 | 73.2 / 122.6 | 28% / 27% | 3.1 / 7.2 |
-| Good film, strongly placed | 13,040 / 9,930 | 0.8 / 0.6 | 4.2 / 4.0 | 17.3 / 16.4 | 35.0 / 32.7 | 19% / 23% | 47.4 / 54.0 |
-| Exceptional whole package | 2,867 / 2,328 | 1.6 / 1.7 | 6.3 / 6.4 | 22.9 / 21.9 | 45.0 / 45.9 | 6% / 6% | 199.8 / 213.1 |
-| Original | 39,977 / 37,019 | 0.3 / 0.2 | 3.2 / 3.0 | 16.6 / 19.0 | 34.9 / 45.1 | 40% / 43% | 3.1 / 2.1 |
-| Series | 2,509 / 2,364 | 1.6 / 1.4 | 3.9 / 4.5 | 11.3 / 12.2 | 22.7 / 26.2 | 8% / 9% | 134.5 / 173.7 |
-| Exceptional, under $5M | 67 / 30 | 2.2 / 1.2 | 22.0 / 12.1 | 148.2 / 84.4 | 216.5 / 104.2 | 4% / 3% | 38.5 / 16.6 |
-| Exceptional, $5M to $15M | 53 / 49 | 1.7 / 0.5 | 9.5 / 10.3 | 60.5 / 94.4 | 72.9 / 118.1 | 0% / 12% | 38.9 / 56.9 |
-| Exceptional, $15M to $40M | 589 / 510 | 2.0 / 1.4 | 9.3 / 8.7 | 31.5 / 32.8 | 47.3 / 51.5 | 4% / 7% | 114.5 / 99.8 |
-| Exceptional, $40M to $100M | 1,298 / 1,035 | 1.5 / 1.7 | 7.1 / 6.7 | 20.6 / 17.9 | 27.7 / 25.3 | 7% / 6% | 222.2 / 200.1 |
-| Exceptional, over $100M | 860 / 704 | 1.5 / 1.9 | 4.4 / 5.3 | 9.6 / 11.2 | 12.2 / 13.9 | 7% / 4% | 280.9 / 395.7 |
+| Weak film | 2,601 / 2,026 | 0.1 / 0.1 | 1.4 / 2.1 | 12.1 / 13.3 | 22.7 / 26.8 | 77% / 68% | -1.5 / -1.3 |
+| Ordinary film | 20,392 / 16,646 | 0.1 / 0.2 | 2.4 / 3.1 | 16.6 / 19.7 | 36.2 / 39.4 | 52% / 43% | -0.3 / 1.4 |
+| Good film, poorly placed | 979 / 1,273 | 0.2 / 0.4 | 4.7 / 5.2 | 28.1 / 33.9 | 67.0 / 71.9 | 29% / 23% | 4.6 / 5.1 |
+| Good film, fairly placed | 3,032 / 3,321 | 0.3 / 0.5 | 4.7 / 5.6 | 43.1 / 48.9 | 126.2 / 129.0 | 28% / 21% | 5.6 / 13.2 |
+| Good film, strongly placed | 9,899 / 7,790 | 0.6 / 0.8 | 4.1 / 4.3 | 16.2 / 18.3 | 30.5 / 33.4 | 23% / 18% | 55.2 / 71.8 |
+| Exceptional whole package | 2,441 / 2,130 | 1.6 / 1.8 | 6.7 / 7.0 | 24.5 / 25.3 | 45.4 / 50.6 | 6% / 5% | 227 / 256 |
 
-There are only 30 to 67 exceptional films under $15M on each side, so those two rows say little.
+## Ways out
+
+Films a year by rivals, and how many of them lost money.
+
+| | Wide | Limited | Platform | Event | Digital, meant for it | Digital, sold for more than nothing | Digital, unwanted |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.8 | 54.5 (27%) | 95.5 (50%) | 1.6 (0%) | 2.1 (36%) | 0 | 28.7 (73%) | 20.0 (87%) |
+| **0.9** | 47.3 (25%) | 78.3 (39%) | 2.7 (2%) | 1.4 (21%) | 1.6 (51%) | 25.0 (66%) | 12.6 (79%) |
+| 0.9, fresh worlds | 46.6 (24%) | 78.6 (39%) | 2.8 (3%) | 1.5 (28%) | 1.5 (56%) | 24.9 (66%) | 12.9 (80%) |
+
+A platform film that rivals make is a good one by selection, which is why so few lose money. The paired table below shows what the route itself does.
 
 ## Series against originals
 
-Films that cost over $100M, in the same 32 worlds.
+Films that cost over $100M. Net in $M.
 
-| | Films | Loses | Net P1 | Net P5 | Net P50 | Net P95 | Worst | Best |
+| | Films | Loses | P1 | P5 | P50 | P95 | Worst | Best |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Series, before | 1,875 | 7% | -62 | -14 | 173 | 585 | -135 | 1,226 |
-| Series, **after** | 1,733 | 5% | -60 | -3 | 240 | 735 | -119 | 1,514 |
-| Original, before | 8,664 | 24% | -136 | -89 | 108 | 567 | -206 | 1,725 |
-| Original, **after** | 7,652 | 24% | -142 | -94 | 113 | 593 | -231 | 1,463 |
+| Series, 0.8 | 1,406 | 5% | -57.3 | -1.7 | 256 | 771 | -206 | 1,437 |
+| Original, 0.8 | 3,724 | 32% | -155 | -114 | 86.8 | 648 | -240 | 1,546 |
+| Series, **0.9** | 1,401 | 7% | -83.6 | -17.3 | 270 | 885 | -159 | 2,741 |
+| Original, **0.9** | 3,127 | 34% | -166 | -116 | 83.9 | 785 | -220 | 2,065 |
+| Series, 0.9, fresh worlds | 1,401 | 6% | -86.5 | -9.4 | 266 | 856 | -167 | 2,155 |
+| Original, 0.9, fresh worlds | 3,076 | 32% | -159 | -114 | 100 | 809 | -227 | 1,945 |
 
-Rivals rest or restart a series that is wearing out, so few of theirs go wrong. The danger is easier to see by holding the film still. `scripts/series.ts` gives one $260M film to a series in different health, average worldwide gross in $M:
+Eight years is too short for most series to wear out. All series films in worlds of 30 years:
+
+| Years | 1 to 4 | 5 to 9 | 10 to 14 | 15 to 19 | 20 to 24 | 25 to 30 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Series films | 62 | 336 | 552 | 713 | 882 | 1115 |
+| Loses | 6% | 7% | 14% | 12% | 12% | 16% |
+| Median net | 359 | 234 | 176 | 155 | 147 | 98.0 |
+
+The worst lost $226M. How well a chapter is received still decides most of it: of those critics gave less than 30, about four in ten lost money, and of those above 75, 4%.
+
+The danger is easier to see by holding the film still. `scripts/series.ts` gives one $260M film to a series in different health, average worldwide gross in $M over four worlds, with how many of the four lost money:
 
 | | A very good film (76) | A fair one (60) | A poor one (46) |
 | --- | --- | --- | --- |
-| Healthy series | 1,888 | 906 | 712 |
-| Tired series | 1,312 | 527 | 383 |
-| Burned audience | 1,078 | 399 | 288 |
-| No series, an original | 1,244 | 417 | 303 |
+| Healthy series | 1,626, none | 648, all | 488, all |
+| Tired series | 942, two | 364, all | 269, all |
+| Burned audience | 735, three | 286, all | 205, all |
+| No series, an original | 1,052, two | 287, all | 188, all |
 
-Four worlds each. The burned series lost money on every fair or poor chapter, up to $347M, and once on a very good one.
+A $260M film that is only fair now loses money even in a healthy series. The worst here lost $356M.
 
-Over 25 years, series films over $100M lost money 5%, 7% and 8% of the time in the first, second and last third, and the worst lost $151M. In 0.7 the most tired series after 20 years stood at 30 out of 100 and chapter seven took what chapter six had. Now a fifth or sixth chapter with the same people takes about 0.86 of the one before.
+## Rivals and their cash
 
-## Which way out suits which film
+| | 0.8, 25 years | 0.9, 30 years |
+| --- | --- | --- |
+| Films in theatres, low to high | 130 to 196 | 108 to 163 |
+| Median rival's cash | $162M | $179M |
+| Richest rival's cash | $9.0B | $6.2B |
+| Lost money | 49% | 40% |
+| Studios closed | 0 | 0 |
+| Craft, first, middle and last year | 67.6, 70.5, 70.3 | 67.7, 70.3, 70.1 |
 
-`scripts/routes.ts` sells or opens the same film four ways. 
+Owners take what is left once the films under way and the next ones are covered, so cash no longer grows in a straight line. The richest still holds a great deal, and it is the company that makes 25 films a year.
 
-Average profit in $M over four worlds, after production, marketing and fees. "Service" is the best offer a digital service would make.
-
-| Film | Cost, $M | Service | Event | Limited | Platform | Wide |
-| --- | --- | --- | --- | --- | --- | --- |
-| Concert film, loved by its crowd | 2.0 | **-0.4** | -1.6 | -1.9 | -1.2 | -4.4 |
-| Political documentary, good reviews | 1.5 | **-0.4** | -2.1 | -2.1 | -1.5 | -3.7 |
-| Dance musical, fair reviews | 15.0 | **-8.3** | -18.2 | -20.4 | -16.7 | -34.0 |
-| Prestige drama, 93% critics | 9.0 | 0.5 | -7.3 | -3.6 | **2.6** | -11.7 |
-| Ordinary horror | 4.0 | **-2.4** | -5.7 | -5.7 | -4.6 | -9.8 |
-| Ordinary romantic comedy | 25.0 | **-18.0** | -35.5 | -34.3 | -29.0 | -57.5 |
-
-These are plain films with unknown actors, released by the studio itself, so most lose money: the table shows what each way out does with a film that is not special. Gross tells the other half. The concert and the dance film took the most as events, the drama on a platform, the comedy wide. A service is the smallest loss for a film nobody is waiting for and never a way to get rich. In the industry runs, where films are cast, advertised and dated on purpose, wide and limited openings make nearly all the money.
-
-## What a score is worth
-
-The same film with only the audience's appeal changed.
-
-| Audience score | Before, median | P10 to P90 | After, median | P10 to P90 |
-| --- | --- | --- | --- | --- |
-| 8 to 8.1 | x1.03 | 1.02 to 1.11 | x1.03 | 1.01 to 1.04 |
-| 8.4 to 8.5 | x1.04 | 1.03 to 1.10 | x1.03 | 1.02 to 1.04 |
-| 8.5 to 9.4 | x1.28 | 1.17 to 2.33 | x1.18 | 1.13 to 1.27 |
-| 7 to 9 | x2.16 | 1.66 to 8.97 | x1.87 | 1.44 to 3.10 |
-| 6 to 7 | x1.37 | 1.30 to 1.53 | x1.48 | 1.26 to 1.57 |
-| 7 to 8 | x1.48 | 1.30 to 2.10 | x1.43 | 1.27 to 1.68 |
-| 8 to 9 | x1.46 | 1.26 to 3.30 | x1.29 | 1.17 to 2.07 |
-| 5 to 7 | x1.80 | 1.57 to 2.19 | x2.04 | 1.50 to 2.29 |
-
-24 pairs over four kinds of film. A tenth of a point is still worth about 3%, half a point 10 to 20%, one point 1.3 to 1.5 times and two points about double. No score guarantees a gross and no score forbids one.
-
-## What one decision is worth
-
-The same film twice, 24 pairs each.
-
-| Decision | Before | After | After, P10 to P90 |
-| --- | --- | --- | --- |
-| Nothing like it lately, against plenty | x1.80 | x1.81 | 1.28 to 3.06 |
-| The same, small film | x1.58 | x1.54 | 1.22 to 1.90 |
-| Campaign promises the film it is, against one it is not | x1.68 | x1.61 | 1.34 to 1.70 |
-| A film people love (90) against a fair one (70) | x2.17 | x2.00 | 1.45 to 3.10 |
-| $6M more after opening, loved film | x1.13 | x1.10 | 1.06 to 1.17 |
-| $6M more after opening, disliked film | x1.05 | x1.05 | 1.02 to 1.07 |
-| Sequel with one loved lead recast, against everybody back | x0.72 | x0.79 | 0.70 to 0.90 |
-| Sequel with everybody recast, against everybody back | x0.58 | x0.64 | 0.48 to 0.78 |
-| The same for characters nobody was attached to | x0.92 | x0.98 | 0.89 to 1.07 |
-| Sequel after a long wait, against straight after | x1.27 | x1.33 | 1.02 to 1.52 |
-
-**More money for the same film.** 16 pairs in each row, with craft held still, so this is only how many more people the money reaches. "Net" is what the producer ends with for each extra dollar: -1.00 means the dollar was lost.
-
-| Film, from 1 to 1.4 times what the story needs | Gross, before | After | Net per extra dollar, before | After | After, P10 to P90 |
-| --- | --- | --- | --- | --- | --- |
-| Small | x1.11 | x1.10 | -0.07 | -0.35 | -0.98 to 3.44 |
-| Mid-size | x1.43 | x1.43 | -0.23 | -0.44 | -0.98 to 3.09 |
-| Epic | x1.16 | x1.12 | -0.78 | -0.70 | -0.98 to 0.11 |
-
-Past 1.4 times what the story needs, every extra dollar is lost at every size, as before.
+# Is a studio worth running?
 
 ## Player strategies
 
-Normal start of $10M, six years, 12 seeds, 2101 to 2112, the same plans in both versions. Money in $M. "Worth" is cash plus library, franchises and scripts, less debt. No studio closed or needed rescuing.
+Normal start of $10M, six years, 12 seeds, 2101 to 2112. Money in $M. "Worth" is cash plus library, franchises and scripts, less debt. No studio closed or needed rescuing. The 0.8 worth is the one published for the same plans and seeds.
 
-| Plan | Cash, median, before | After | P10 to P90, after | Worth, median, before | After | P10 to P90, after | Grew, before | After | First film pays, before | After | First five pay, before | After | Lowest cash, P10, after |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Low-budget horror | 31.7 | 20.8 | 7.5 to 91.4 | 60.8 | 28.9 | 12.8 to 182.8 | 100% | 100% | 100% | 58% | 100% | 100% | 3.8 |
-| Feel-good romcoms | 16.6 | 36.3 | 13.9 to 157.3 | 26.0 | 48.0 | 18.7 to 201.6 | 92% | 100% | 75% | 92% | 100% | 100% | 4.0 |
-| Diversified indie | 30.6 | 35.5 | 8.4 to 275.9 | 51.6 | 60.8 | 19.4 to 535.7 | 100% | 92% | 58% | 50% | 92% | 92% | 4.3 |
-| Prestige dramas | 35.9 | 25.0 | 7.8 to 50.2 | 48.8 | 32.9 | 10.1 to 69.3 | 92% | 92% | 75% | 58% | 92% | 83% | 3.5 |
-| Talent discovery | 47.7 | 45.1 | 6.3 to 76.1 | 61.9 | 61.6 | 10.3 to 105.0 | 92% | 92% | 75% | 50% | 83% | 100% | 4.4 |
-| Franchise builder | 20.1 | 18.3 | 4.4 to 61.1 | 31.6 | 28.8 | 7.3 to 135.0 | 100% | 67% | 58% | 58% | 100% | 92% | 3.3 |
-| Bigger mainstream | 15.9 | 10.2 | 1.5 to 26.5 | 30.6 | 21.3 | 1.9 to 41.0 | 58% | 67% | 25% | 50% | 83% | 83% | 1.3 |
-| Self-releaser | 21.8 | 16.4 | 6.7 to 44.0 | 30.2 | 19.6 | 8.0 to 54.8 | 100% | 83% | 92% | 75% | 100% | 100% | 3.0 |
+| Plan | Cash, median | P10 to P90 | Worth, median, 0.8 | Worth, median | P10 to P90 | Grew | First film pays | First five pay together | Lowest cash, P10 | Largest cost, median |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Low-budget horror | 76.0 | 30.3 to 123 | 28.9 | 174 | 34.7 to 542 | 12 of 12 | 6 of 12 | 11 of 12 | 4.9 | 8.3 |
+| Feel-good romcoms | 55.9 | 17.2 to 190 | 48.0 | 74.3 | 29.0 to 230 | 12 of 12 | 9 of 12 | 12 of 12 | 4.2 | 11.8 |
+| Diversified indie | 188 | 85.1 to 684 | 60.8 | 546 | 170 to 1,337 | 12 of 12 | 8 of 12 | 12 of 12 | 4.5 | 22.7 |
+| Prestige dramas | 22.7 | 7.4 to 50.1 | 32.9 | 32.8 | 9.6 to 60.8 | 10 of 12 | 5 of 12 | 11 of 12 | 3.5 | 3.0 |
+| Talent discovery | 93.8 | 45.4 to 178 | 61.6 | 123 | 60.6 to 224 | 12 of 12 | 7 of 12 | 11 of 12 | 4.7 | 14.8 |
+| Franchise builder | 65.3 | 19.0 to 157 | 28.8 | 164 | 24.2 to 277 | 12 of 12 | 7 of 12 | 12 of 12 | 3.7 | 7.7 |
+| Bigger mainstream | 33.2 | 3.1 to 124 | 21.3 | 61.9 | 3.2 to 277 | 10 of 12 | 4 of 12 | 10 of 12 | 2.1 | 3.5 |
+| Self-releaser | 43.1 | 14.8 to 321 | 19.6 | 56.1 | 21.4 to 408 | 11 of 12 | 10 of 12 | 12 of 12 | 4.4 | 3.0 |
 
-A first film pays 50 to 100% of the time. Prestige and franchise plans, which depend on one large success, fell the most, and one franchise plan in three did not grow. The romcom plan nearly doubled. With twelve careers each, only differences of that size mean anything.
+Making several kinds of film did best by a long way. Among the plans that keep to one idea, the range inside each is wider than the distance between them. What each size of film did for these players:
+
+| Cost | Films | Loses | P10 | P50 | P90 | Worst | Best | Past $100M |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Under $5M | 1,564 | 34% | -1.3 | 0.9 | 20.4 | -4.6 | 234 | 4% |
+| $5M to $15M | 175 | 39% | -9.1 | 4.6 | 66.0 | -14.5 | 318 | 22% |
+| $15M to $40M | 94 | 48% | -13.1 | 1.5 | 156 | -26.7 | 480 | 30% |
+
+### Players that learn
+
+Three plans that change what they make by what worked, and three simple ones that never change size, eight years, 12 seeds, 4101 to 4112. 0.8 was measured for the first three.
+
+| Plan | | Cash, median | P10 to P90 | Worth, median | P10 to P90 | Grew | First film pays | First five pay together | Lowest cash, P10 | Largest cost, median |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Learner, careful | 0.8 | 23.9 | 1.0 to 96.2 | 44.0 | 1.2 to 187 | 8 of 12 | 9 of 12 | 9 of 12 | 0.8 | 3.1 |
+|  | **0.9** | 28.1 | 0.8 to 199 | 104 | 1.9 to 564 | 9 of 12 | 6 of 12 | 8 of 12 | 0.6 | 3.2 |
+| Learner, ambitious | 0.8 | 14.7 | 2.2 to 108 | 27.4 | 1.6 to 208 | 8 of 12 | 9 of 12 | 12 of 12 | 1.3 | 5.4 |
+|  | **0.9** | 115 | 34.9 to 607 | 311 | 109 to 1,846 | 11 of 12 | 7 of 12 | 11 of 12 | 2.8 | 14.8 |
+| Learner, craft first | 0.8 | 2.1 | 1.0 to 19.3 | 3.6 | 1.3 to 29.7 | 4 of 12 | 8 of 12 | 9 of 12 | 0.8 | 2.9 |
+|  | **0.9** | 5.5 | 1.0 to 218 | 8.2 | 1.1 to 283 | 6 of 12 | 9 of 12 | 10 of 12 | 0.9 | 4.0 |
+| Same film every time | **0.9** | 40.2 | 13.1 to 98.4 | 51.2 | 18.5 to 129 | 11 of 12 | 8 of 12 | 12 of 12 | 4.8 | 2.5 |
+| Same money, one genre | **0.9** | 204 | 56.0 to 275 | 246 | 71.8 to 326 | 12 of 12 | 9 of 12 | 12 of 12 | 5.0 | 3.5 |
+| Same money, five genres | **0.9** | 91.6 | 23.9 to 538 | 120 | 32.6 to 661 | 11 of 12 | 7 of 12 | 12 of 12 | 4.7 | 4.2 |
+
+What each size of film did for the three that change:
+
+| Cost | Films | Loses | P10 | P50 | P90 | Worst | Best | Past $100M |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Under $5M | 561 | 38% | -1.6 | 0.6 | 20.4 | -4.9 | 238 | 5% |
+| $5M to $15M | 46 | 26% | -3.9 | 6.1 | 95.0 | -12.5 | 193 | 24% |
+| $15M to $40M | 121 | 26% | -9.6 | 21.7 | 125 | -26.0 | 705 | 50% |
+| $40M to $100M | 25 | 20% | -27.3 | 43.4 | 235 | -47.9 | 553 | 84% |
+| Over $100M | 13 | 62% | -74.9 | -28.3 | 146 | -80.5 | 218 | 54% |
+
+Careers that end smaller than they began fell from 16 of 36 to 10. The poorest tenth is as poor as before: what changed is how far a studio that finds its feet can go. In 0.8 these three made 40 films over $5M between them and lost money on half. In 0.9 they made 205 and lost money on just over a quarter, better than rivals do, because they wait until they can afford one and pick it well. Their films over $100M failed 8 times in 13. The plan that spends everything on craft and nothing on being known fails most often.
+
+A studio that only ever makes small horror films in many themes did well here, worth $246M at the middle and always growing. The mixed plan above did better still and can lose, but horror is the kindest place to start, and that is worth watching.
+
+### When a studio gets somewhere
+
+Careers that reached each step and the middle year it happened, out of 12 for each plan. "Paid" is the first film of that size that made money.
+
+| Plan | A $5M film | Paid | A $15M film | Paid | A $40M film | Paid | First past $100M worldwide | First past $500M |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Low-budget horror, 6 years | 7 (4.6) | 4 | 1 (5.6) | 0 | 0 | 0 | 7 (4.8) | 0 |
+| Feel-good romcoms | 8 (4.4) | 7 | 4 (5.5) | 2 | 0 | 0 | 7 (4.2) | 0 |
+| Diversified indie | 11 (4.0) | 11 | 10 (4.3) | 9 | 1 (5.7) | 0 | 10 (2.5) | 3 (4.7) |
+| Prestige dramas | 1 (3.1) | 1 | 1 (3.1) | 1 | 1 (4.9) | 1 | 4 (4.2) | 1 (3.2) |
+| Talent discovery | 11 (4.9) | 6 | 6 (5.3) | 4 | 0 | 0 | 10 (2.9) | 0 |
+| Franchise builder | 7 (4.4) | 5 | 2 (4.8) | 1 | 0 | 0 | 5 (5.0) | 0 |
+| Bigger mainstream | 6 (4.9) | 3 | 3 (5.0) | 2 | 0 | 0 | 4 (4.0) | 0 |
+| Self-releaser | 5 (4.4) | 4 | 4 (5.0) | 4 | 0 | 0 | 5 (1.0) | 1 (5.2) |
+| Learner, careful, 8 years | 4 (5.4) | 3 | 3 (5.3) | 3 | 2 (5.7) | 1 | 5 (3.8) | 1 (4.3) |
+| Learner, ambitious | 9 (6.3) | 8 | 6 (4.8) | 6 | 2 (4.8) | 2 | 8 (3.9) | 1 (4.1) |
+| Learner, craft first | 3 (3.1) | 3 | 3 (3.9) | 3 | 2 (6.4) | 2 | 5 (1.4) | 2 (4.4) |
+| Same film every time | 0 | 0 | 0 | 0 | 0 | 0 | 3 (3.0) | 0 |
+| Same money, one genre | 0 | 0 | 0 | 0 | 0 | 0 | 9 (3.9) | 0 |
+| Same money, five genres | 4 (5.0) | 4 | 0 | 0 | 0 | 0 | 8 (4.3) | 0 |
+
+Four of the plans never start a series, and all four had careers that reached a $15M film. A series is a help and not the only way up.
 
 ### One kind of film and nothing else
 
 Six seeds, 2501 to 2506, six years, Normal.
 
-| Plan | Worth, median, before | After | P10 to P90, after | Films in profit, before | After | Average cost, after | First film pays, after | Lowest cash, P10, after | Grew, before | After |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Only documentaries | 96.9 | 14.4 | 1.3 to 31.0 | 69% | 48% | 0.7M | 50% | 1.2 | 100% | 67% |
-| Only musicals | 3.3 | 95.9 | 3.2 to 536.7 | 33% | 52% | 3.6M | 83% | 2.6 | 17% | 83% |
-| Only middle budgets | 11.4 | 7.7 | 4.6 to 12.5 | 57% | 50% | 2.4M | 83% | 2.7 | 67% | 33% |
+| Plan | Worth, median, 0.8 | Worth, median | P10 to P90 | Largest cost, median | First film pays | Lowest cash, P10 | Grew |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Only documentaries | 14.4 | 19.2 | 11.0 to 61.3 | 1.1 | 3 of 6 | 4.8 | 6 of 6 |
+| Only musicals | 95.9 | 120 | 9.4 to 684 | 10.1 | 5 of 6 | 4.6 | 5 of 6 |
+| Only middle budgets | 7.7 | 10.9 | 2.7 to 505 | 7.2 | 4 of 6 | 2.8 | 4 of 6 |
 
-The documentary recipe is gone. The musical row looked like a new one, so it was run again on ten more seeds, 2601 to 2610: the middle studio there was worth $10.0M, from $1.4M to $530M, 39% of its films paid, and four in ten grew. It is a gamble with a long tail, not a recipe. The middle-budget plan wants to spend $15M to $40M, cannot afford to from a $10M start, and mostly stays small.
+Under $5M these films lost money 47% of the time. Documentaries are a modest living, a small part of what a mixed slate makes. The musical row is a gamble with a long tail, as in 0.8, and six careers cannot say more. A small studio that insists on films it cannot yet afford still mostly stands still.
 
 ### Easy and Hard
 
 Eight plans, five years, 4 seeds, 2401 to 2404.
 
-| Difficulty | Version | Median cash by plan, lowest to highest, $M | Plans that grew in at least half the worlds | First film pays | First five pay | Lowest cash of any plan, P10 |
+| Difficulty | Median cash by plan, lowest to highest, $M | Plans that grew in at least half the worlds | Careers that grew | First film pays |
+| --- | --- | --- | --- | --- |
+| Easy, $15M | 25.7 (bigger mainstream) to 98.7 (feel-good romcoms) | 8 of 8 | 30 of 32 | 19 of 32 |
+| Hard, $5M | 10.0 (bigger mainstream) to 42.0 (diversified indie) | 8 of 8 | 25 of 32 | 22 of 32 |
+
+In 0.8 the medians ran from $3.1M to $79.1M on Easy and from $2.4M to $32.4M on Hard. Films under $5M lost money 31% of the time on Easy and 35% on Hard. Difficulty changes money and nothing else.
+
+### Larger studios
+
+Three years played honestly, then cash and standing set to the stage, then five years. 4 seeds, 4201 to 4204. Real games never start here. Money in $M.
+
+| Start | Plan | Cash, median | Worth, median | P10 to P90 | Films, median |
+| --- | --- | --- | --- | --- | --- |
+| Emerging, $30M | Diversified indie | 182 | 557 | 196 to 823 | 24 |
+|  | Learner, careful | 122 | 351 | 39.1 to 778 | 16 |
+|  | Learner, ambitious | 286 | 873 | 482 to 1,206 | 16 |
+| Established, $150M | Bigger mainstream | 395 | 963 | 489 to 1,903 | 16 |
+|  | Learner, careful | 504 | 1,016 | 562 to 1,888 | 22 |
+|  | Learner, ambitious | 602 | 1,493 | 1,292 to 3,028 | 24 |
+| Major, $1.1B | Franchise builder | 1,741 | 4,005 | 3,829 to 4,356 | 48 |
+|  | Learner, careful | 3,121 | 5,937 | 3,402 to 8,216 | 52 |
+|  | Learner, ambitious | 2,954 | 5,932 | 5,512 to 6,312 | 50 |
+
+What a major studio's films did:
+
+| Cost | Films | Loses | P10 | P50 | P90 | Worst | Best | Past $100M |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Under $5M | 37 | 14% | -0.2 | 9.7 | 58.8 | -3.0 | 96.7 | 11% |
+| $5M to $15M | 35 | 29% | -5.1 | 12.9 | 89.4 | -9.1 | 243 | 29% |
+| $15M to $40M | 212 | 32% | -14.3 | 19.3 | 116 | -29.4 | 668 | 46% |
+| $40M to $100M | 176 | 24% | -32.5 | 61.9 | 267 | -72.2 | 868 | 79% |
+| Over $100M | 145 | 37% | -67.3 | 33.6 | 341 | -137 | 794 | 89% |
+
+The largest films are the riskiest thing a major studio makes and the only size where more than a third fail. No start was enough to be past failing with one film, and none was close to closing.
+
+### Long careers
+
+Normal start, four seeds for each, 4101 to 4104 for 15 years and 4301 to 4304 for 25. Money in $M.
+
+| Years | Plan | Cash, lowest | Cash, median | Cash, highest | Worth, median | Largest cost, median | Films, median | Grew |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 15 | Learner, careful | 0.9 | 811 | 7,951 | 1,678 | 74.6 | 48 | 2 of 4 |
+|  | Learner, ambitious | 6.5 | 1,292 | 2,324 | 2,496 | 126 | 86 | 3 of 4 |
+| 25 | Learner, careful | 2.4 | 6,670 | 16,091 | 10,003 | 183 | 180 | 3 of 4 |
+|  | Learner, ambitious | 12,610 | 18,073 | 33,354 | 26,266 | 261 | 243 | 4 of 4 |
+
+What the films of these careers did, 15 years first and then 25:
+
+| Cost | Films | Loses | P10 | P50 | P90 | Worst | Best | Past $100M |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Under $5M | 190 | 35% | -1.5 | 1.3 | 33.0 | -5.2 | 206 | 6% |
+| $5M to $15M | 62 | 16% | -2.9 | 20.4 | 60.5 | -12.9 | 198 | 19% |
+| $15M to $40M | 198 | 22% | -11.8 | 39.5 | 147 | -26.7 | 399 | 55% |
+| $40M to $100M | 79 | 35% | -32.1 | 28.3 | 261 | -66.1 | 562 | 70% |
+| Over $100M | 56 | 52% | -84.7 | -6.2 | 258 | -126 | 1,248 | 84% |
+
+| Cost | Films | Loses | P10 | P50 | P90 | Worst | Best | Past $100M |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Under $5M | 361 | 36% | -1.8 | 1.2 | 29.6 | -5.6 | 271 | 4% |
+| $5M to $15M | 128 | 14% | -2.3 | 20.7 | 95.1 | -6.7 | 297 | 34% |
+| $15M to $40M | 484 | 17% | -9.3 | 50.8 | 173 | -27.8 | 548 | 58% |
+| $40M to $100M | 306 | 11% | -5.7 | 112 | 309 | -65.5 | 607 | 87% |
+| Over $100M | 356 | 26% | -76.2 | 115 | 450 | -218 | 1,144 | 94% |
+
+The path is long and forked. A $40M film came after 7 years at the median in the 15-year careers that got there and after 11 to 17 in the others, and four careers of sixteen never left the start. After that, money stops being the difficulty: by year 25 a studio that made it can hold several times what the richest rival does, and its middle films fail less than half as often as a rival's. A program that never tires of picking the best script, people and week is better at this than most people will be. The brief asked for success not to be punished, and it is not. Whether the last ten years still hold any tension is an open question.
+
+In 0.7 the same two plans had medians of $201M and $4,033M after 15 years on other seeds.
+
+# What decides a film
+
+## Which way out suits which film
+
+`scripts/routes.ts` sells or opens the same film every way, 20 times over four worlds with nothing changed but luck. Middle profit in $M after production, marketing and fees, and how many of the 20 lost money. The studio releases them itself. Only the action film has a cast people know.
+
+| Film | Cost, $M | Service | Event | Limited | Platform | Wide |
 | --- | --- | --- | --- | --- | --- | --- |
-| Easy, $15M | 0.7 | 16.5 (franchise builder) to 108.1 (self-releaser) | 8 of 8 | 56% | 91% | 3.4 |
-|  | **0.8** | 3.1 (bigger mainstream) to 79.1 (low-budget horror) | 7 of 8 | 62% | 84% | 1.6 |
-| Hard, $5M | 0.7 | 1.9 (self-releaser) to 28.8 (feel-good romcoms) | 6 of 8 | 56% | 88% | 0.5 |
-|  | **0.8** | 2.4 (self-releaser) to 32.4 (low-budget horror) | 6 of 8 | 84% | 84% | 0.8 |
+| Concert film, loved by its crowd | 2.0 | **-0.4** | -1.9, 16 | -2, 17 | -0.9, 14 | -4.2, 18 |
+| Political documentary, good reviews | 1.5 | **-0.4** | -2.1, 20 | -2.1, 20 | -1.5, 20 | -3.6, 20 |
+| Dance musical, fair reviews | 15.0 | **-6.6** | -11.2, 17 | -15.4, 18 | -13.2, 18 | -28, 19 |
+| Prestige drama, 93% critics | 9.0 | 0.4 | -4.9, 13 | 5.5, 7 | **27**, 0 | -4.5, 12 |
+| Ordinary horror | 4.0 | **-2.5** | -5.5, 20 | -5.4, 20 | -4.3, 20 | -9.5, 20 |
+| Ordinary romantic comedy | 25.0 | **-16.3** | -31, 19 | -27, 18 | -25, 19 | -51, 19 |
+| Large action film, known cast | 60.0 | no offer | 2.8, 10 | **147**, 0 | 125, 2 | 120, 3 |
+
+Middle worldwide gross, $M:
+
+| Film | Event | Limited | Platform | Wide |
+| --- | --- | --- | --- | --- |
+| Concert film, loved by its crowd | 2.6 | 2.5 | 3.5 | 1.7 |
+| Political documentary, good reviews | 0.4 | 0.3 | 0.4 | 0.2 |
+| Dance musical, fair reviews | 29 | 18.5 | 17.3 | 24 |
+| Prestige drama, 93% critics | 21 | 47 | 106 | 44 |
+| Ordinary horror | 1.1 | 1.5 | 0.8 | 1.4 |
+| Ordinary romantic comedy | 15.8 | 26 | 16.6 | 27 |
+| Large action film, known cast | 239 | 606 | 546 | 688 |
+
+A slow release is right for a film that critics and audiences talk about, and it risks the least money where nobody is sure. It is not the way to open everything. The large action film takes the most when it opens wide, $154M on average against $116M, and holds its own in a limited release. The dance film does best on a few nights only, and a service is the smallest loss for five of these seven. While this table was being made the slow release won nearly every row, because circuits offered too many screens at the first good sign. What they offer at once is now about half as large.
+
+## What a score is worth
+
+The same film with only the audience's appeal changed, 24 pairs over four kinds of film.
+
+| Audience score | 0.8, median | 0.9, median | P10 to P90 |
+| --- | --- | --- | --- |
+| 8 to 8.1 | x1.03 | x1.04 | 1.03 to 1.09 |
+| 8.4 to 8.5 | x1.03 | x1.04 | 1.02 to 1.17 |
+| 8.5 to 9.4 | x1.18 | x1.25 | 1.17 to 2.69 |
+| 7 to 9 | x1.87 | x2.35 | 1.76 to 10.50 |
+| 6 to 7 | x1.48 | x1.52 | 1.33 to 1.79 |
+| 7 to 8 | x1.43 | x1.60 | 1.37 to 2.66 |
+| 8 to 9 | x1.29 | x1.45 | 1.28 to 3.60 |
+| 5 to 7 | x2.04 | x2.06 | 1.61 to 2.79 |
+
+A tenth of a point is worth about 4% and one point about half as much again. Two points can be the difference between a film nobody finds and one everybody does.
+
+## What one decision is worth
+
+The same film twice, 24 pairs each.
+
+| Decision | 0.8 | 0.9 | P10 to P90 |
+| --- | --- | --- | --- |
+| Nothing like it lately, against plenty | x1.81 | x1.93 | 1.03 to 3.81 |
+| The same, small film | x1.54 | x1.78 | 1.09 to 2.76 |
+| Campaign promises the film it is, against one it is not | x1.61 | x1.73 | 1.30 to 2.45 |
+| A film people love (90) against a fair one (70) | x2.00 | x2.41 | 1.99 to 19.15 |
+| $6M more after opening, loved film | x1.10 | x1.12 | 1.07 to 1.20 |
+| $6M more after opening, disliked film | x1.05 | x1.04 | 1.02 to 1.06 |
+| Sequel with one loved lead recast, against everybody back | x0.79 | x0.79 | 0.61 to 0.92 |
+| Sequel with everybody recast, against everybody back | x0.64 | x0.53 | 0.40 to 0.85 |
+| The same for characters nobody was attached to | x0.98 | x0.99 | 0.92 to 1.05 |
+| Sequel after a long wait, against straight after | x1.33 | x1.36 | 1.00 to 1.42 |
+
+**More money for the same film.** 16 pairs in each row with craft held still. "Net" is what the producer ends with for each extra dollar: -1.00 means it was lost.
+
+| Film and how much it spends against what the story needs | Gross | Net per extra dollar, median | P10 to P90 | Worth it |
+| --- | --- | --- | --- | --- |
+| Small, from 1 to 1.4 times | x1.11 | 0.29 | -0.73 to 4.03 | 50% |
+| Small, 1.4 to 2 | x1.01 | -0.89 | -0.96 to -0.48 | 0% |
+| Small, 2 to 4 | x1.00 | -1.00 | -1.01 to 0.80 | 13% |
+| Mid-size, 1 to 1.4 | x1.25 | -0.53 | -1.11 to 1.17 | 38% |
+| Mid-size, 1.4 to 2 | x1.08 | -0.75 | -0.95 to -0.34 | 0% |
+| Mid-size, 2 to 4 | x1.03 | -0.99 | -1.00 to -0.95 | 0% |
+| Epic, 1 to 1.4 | x1.08 | -0.76 | -0.91 to -0.55 | 0% |
+| Epic, 1.4 to 2 | x1.02 | -0.93 | -1.03 to -0.84 | 0% |
+| Epic, 2 to 4 | x1.02 | -1.00 | -1.00 to -0.89 | 0% |
 
 ## Market research
 
-How often each Marketing level gives the word the market would give, how often it is one word out, and how often further, over six careers of three years, counting weeks when a survey has gone old. Five words, so a guess would be right about a fifth of the time.
+How often each Marketing level gives the word the market would give, how often it is one word out, and how often further. Five words, so a guess would be right about a fifth of the time. What a studio with no team reads is what everybody knows.
 
-| Marketing | Demand, a genre | Competition, a genre | Demand, a theme | Competition, a theme | Demand, a genre by region |
-| --- | --- | --- | --- | --- | --- |
-| None | 59%, 37%, 4% | 31%, 50%, 19% | not studied | not studied | not studied |
-| Basic | 70%, 30%, 0% | 59%, 38%, 3% | 48%, 48%, 4% | 46%, 42%, 12% | not studied |
-| Established | 85%, 15%, 0% | 80%, 20%, 0% | 66%, 34%, 0% | 84%, 15%, 1% | 77%, 22%, 1% |
-| Advanced | 93%, 7%, 0% | 85%, 15%, 0% | 77%, 23%, 0% | 88%, 11%, 1% | 84%, 16%, 0% |
-| Elite | 98%, 2%, 0% | 87%, 13%, 0% | 92%, 8%, 0% | 89%, 11%, 1% | 94%, 6%, 0% |
-| World-class | 100% | 100% | 100% | 100% | 100% |
+| Marketing | Demand, a genre | Competition, a genre | Demand, a genre by region | Demand, a theme | Competition, a theme | Demand, a theme by region |
+| --- | --- | --- | --- | --- | --- | --- |
+| None | 62%, 34%, 4% | 31%, 52%, 17% | 47%, 42%, 12%, North America only | 40%, 50%, 10% | 41%, 43%, 15% | not studied |
+| Basic | 68%, 30%, 2% | 54%, 45%, 1% | 48%, 51%, 0% | 51%, 44%, 5% | 48%, 41%, 11% | not studied |
+| Established | 81%, 19%, 0% | 77%, 23%, 0% | 78%, 22%, 1% | 59%, 40%, 1% | 82%, 17%, 1% | not studied |
+| Advanced | 93%, 7%, 0% | 79%, 21%, 0% | 83%, 17%, 0% | 74%, 26%, 0% | 85%, 14%, 1% | 76%, 24%, 0% |
+| Elite | 100%, 0%, 0% | 85%, 15%, 0% | 93%, 7%, 0% | 87%, 13%, 0% | 87%, 13%, 0% | 88%, 12%, 0% |
+| World-class | 100% | 100% | 100% | 100% | 100% | 100% |
 
-Demand moves slowly, so a genre is easier to read than in 0.7, when no team was right 45% of the time. Competition changes with every announcement, so it is harder to keep up with.
+What everybody knows gets the size of demand about right and competition usually wrong. That is the reason to pay for a team.
 
-## Departments
+# Still short
 
-Prices and levels did not change. All six cost $2.9M a year at Basic, $8.6M at Established, $25.7M at Advanced, $76.9M at Elite and $231M at World-class. Nothing is paid before a team is hired.
-
-## Against the brief
-
-| Aim | Result |
-| --- | --- |
-| A first year from public data, then its own way | Met. $8.6B at home against $8.6B to $8.9B in recent real years, and up to $10.4B in the wider range used. No later year is pulled back |
-| No cheap genre that always pays | Met. Documentaries lose 45% in theatres and half their cost at a service |
-| Every route right for something | Met in paired films. Platform openings are rare in the industry, 1.8 a year |
-| Rare failures and rare giants | Mostly met. Failures are deeper, 4.3 films a year pass $1B, and $2B is rarer than in life, about one every ten years or more |
-| A worn-out series can fail | Met for the player. Rivals seldom let it happen: 5% of their large series films lose money |
-| The score matters and does not decide | Met. A tenth of a point is worth 3%, a point 1.3 to 1.5 times |
-| No single recipe wins | Met in what was tried |
-
-## Still short
-
-- **Small and mid-size films got harder.** The middle film from $5M to $15M nets $0.4M, from $2.4M, and from $15M to $40M $6.0M, from $12.4M. This was not a goal.
-- **There are too many big hits and too few giants.** 19.5 films a year pass $500M, where 2023 and 2025 had 12 and 13. The smaller hits match real years. Films past $2B are rarer than in life.
-- **Selling a weak film to a service loses rivals about half its cost,** for every genre. They still do it 49 times a year, because theatres would lose more.
-- **Rivals' series are too safe.** Only 5% of the large ones lose money, because rivals rest or restart them in time.
-- **A giant rival film now costs an unrelated film about 14% of its opening,** from 8%.
-- **Platform openings are rare,** 1.8 a year and 1.4 in the first.
-- **Cash at the top grows without end.** After 25 years the richest rival holds about $9B.
-- **Learners were not run again.** The 15-year careers published for 0.7 are the latest: a studio that reaches $200M films was rich and safe from then on, and nothing here was built to change that.
-- **Twelve careers for each plan is a small sample.** The same plan in the same version moves by half between sets of seeds.
+- **Growth may be too kind.** Every automated plan grows faster than in 0.8, and a studio that lasts 25 years can end with several times the cash of the richest rival. The brief asked that success not be punished, so nothing holds it back. Whether that stays interesting needs real players.
+- **There are still too many films past $500M,** about 18 a year, where 2023 and 2025 had 12 and 13.
+- **Small horror is the kindest start.** The plan that makes nothing else ends eight years worth $246M at the middle.
+- **Rivals' series are safer than the player's,** because rivals rest or restart them in time.
+- **The richest rival's cash still grows,** though more slowly than in 0.8.
+- **Selling a weak film to a service still loses money** two times in three. Theatres would lose more.
+- **Twelve careers for each plan is a small sample,** and four for the long ones is smaller. One lucky film moves them.
 - **Nobody but the developer has played this version,** and automated players never ask why a film failed.

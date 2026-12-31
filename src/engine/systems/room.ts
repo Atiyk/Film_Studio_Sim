@@ -78,7 +78,9 @@ export function roomFor(s: GameState, f: Film, r: number, seg = segmentAppeal(f)
   // The record begins in Year 1. Audiences did not: until it fills up, assume they were given what they usually are.
   const supply = had(s, f, r, seg) + USUAL_TICKETS[f.genre] * (REGIONS[r]!.weeklyOccasions / REGIONS[0]!.weeklyOccasions) * Math.exp(-s.week / R.memory);
   const waiting = Math.max(0, enough - supply);
-  const v = 1 + Math.min(R.gain[f.scope] * clamp(waiting / enough, 0, 1) ** 1.3, own > 0 ? waiting / R.turn / own : 0);
+  // How many are waiting decides it first, and only then how short of films they are.
+  const many = waiting / (waiting + (R.crowd * REGIONS[r]!.weeklyOccasions) / REGIONS[0]!.weeklyOccasions);
+  const v = 1 + Math.min(R.gain[f.scope] * many * clamp(waiting / enough, 0, 1) ** 0.9, own > 0 ? waiting / R.turn / own : 0);
   if (weekMemo.on) weekMemo.room.set(key, v);
   return v;
 }

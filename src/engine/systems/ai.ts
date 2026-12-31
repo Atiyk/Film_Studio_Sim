@@ -1,12 +1,14 @@
 import { noteFirsts } from './feats';
 import { line } from '../config/lines';
 import { BAL } from '../config/balance';
+import { DIGITAL_BUYERS } from '../config/digital';
+import { reportedBudget } from '../insight/market';
 import { GENRE_DEFS, GENRES, type Genre } from '../config/genres';
 import { REGIONS } from '../config/regions';
 import type { Scope } from '../config/story';
 import { GENRE_THEMES, themeIndex } from '../config/themes';
 import { THEME_DEMAND } from '../config/demand';
-import { activeFilms, bumpRel, creditLimit, filmCost, news, receive, rngFor, spend, sum } from '../core';
+import { activeFilms, bumpRel, creditLimit, filmCost, news, productionCost, receive, rngFor, spend, sum } from '../core';
 import { generateConcept } from '../gen/concept';
 import { clamp, type Rng } from '../rng';
 import type { Character, DistributionOffer, Film, Franchise, GameState, Property, ReleaseStyle, Studio } from '../types';
@@ -30,7 +32,7 @@ import { ask, beginPreproduction, missingRoles, money, moveShoot, recalcPlan, re
 import { digitalValue, noteBuy, premiereOffers } from './digital';
 import { expectedHome, toLibrary } from './results';
 import { honour } from './attached';
-import { appraise, season, type Sketch } from './slate';
+import { appraise, forHome, season, type Sketch } from './slate';
 import { exposure } from './budget';
 
 
@@ -75,7 +77,7 @@ export function originate(s: GameState, st: Studio): Film | null {
     const options = modesFor(s, series);
     const mode = planned && options.includes(planned.mode) ? planned.mode : rng.weighted(options, (m) => ({ sequel: series.concluded ? 0.2 : 6, prequel: 0.8, spinoff: 1.4, crossover: series.popularity > 65 ? 0.8 : 0, generation: tiring(s, series) ? 1.6 : 0.15, reboot: series.fatigue > 55 || s.week - series.lastRelease > 52 * 6 ? 4 : 0.05, finale: series.fatigue > 45 ? 1.6 : 0.1, standalone: 0.4 })[m]);
     const c = franchiseConcept(s, rng, series, mode);
-    total = Math.max(total, Math.min(purse * 0.35, ai.range[1] * 1.1, Math.exp(ai.budgetMu) * (0.6 + series.popularity / 60)));
+    total = Math.max(total, Math.min(purse * 0.35, ai.range[1] * 1.1, Math.exp(ai.budgetMu) * (0.6 + series.popularity / 60)), breakout(s, series, purse));
     c.scope = scopeFor(total / screenCost(c.genre), rng);
     if (planned) c.title = planned.title;
     f = createFilm(s, st.id, c);
@@ -97,9 +99,19 @@ export function originate(s: GameState, st: Studio): Film | null {
     const props = availableProperties(s).filter((p) => p.genre === g && p.ask < total * 0.12);
     if (props.length && rng.chance(0.1 + ai.adapt * 0.75)) f = developProperty(s, rng, rng.weighted(props, (p) => Math.exp((p.reader - 55) / 12 + p.following / 40)), st.id, props[0]!.ask);
     else f = createFilm(s, st.id, generateConcept(s, rng, { blend: true, genre: g, theme: chosen.theme, scope: chosen.scope, source: 'original', ...(DRAWN.includes(g) && total > 3e6 && rng.chance(ai.animation) ? { format: 'animation' as const } : {}) }));
+    f.homeFirst = f.scope === 'contained' && forHome(s, chosen);
     if (f.scope !== chosen.scope && f.script.drafts > 0) total = Math.max(total, productionNeeds(f).physical);
   }
   return outfit(s, st, f, total, rng);
+}
+/**
+ * What a series that came out of nowhere can carry. A small company with one enormous film can make the next chapter at the size its audience expects, as long as the
+ * money is there, and is not held to the budgets it used to make.
+ */
+function breakout(s: GameState, fr: Franchise, purse: number): number {
+  const last = s.films[fr.films.at(-1) ?? -1];
+  if (!last || sum(last.gross) < 60e6 || fr.popularity < 45) return 0;
+  return Math.min(purse * 0.35, sum(last.gross) * 0.2, filmCost(last) * 3);
 }
 /** Another company buys a finished script or a story outright and puts it on its own slate. */
 export function adoptScript(s: GameState, st: Studio, p: Property, price: number): Film {
@@ -248,6 +260,10 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng, theatre
   if (st.distributorId !== null) {
     f.releaseType = bestFormat(s, f, ALL, Math.min(limit, 40e6));
     const plan = planRelease(s, f, ALL, Math.min(limit, Math.max(3e5, Math.min(170e6, st.cash * 0.45 + creditLimit(s, st) * 0.3))), Math.exp(rng.normal(0, 0.22 * (1.3 - skill))) * lean * style.push);
+    if (st.ai && f.homeFirst && !theatres) {
+      const flat = digitalValue(s, f);
+      if (flat > productionCost(f) * 0.6 && plan.receipts - plan.marketing < flat * 1.35) return skipTheatres(s, f, 'meant');
+    }
     if (!theatres && (plan.receipts < (f.scope === 'contained' ? 0.2e6 : 0.5e6) || plan.receipts < plan.marketing * 1.05)) return skipTheatres(s, f, plan.receipts < 0.2e6 ? 'unwanted' : 'paid');
     spendPlan = Math.min(limit, plan.marketing * (st.isPlayer ? style.spend : 1));
     ensureDate(s, st, f, rng, leadWeeks(spendPlan) + 2);
@@ -268,6 +284,8 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng, theatre
       if (e > v) [v, best] = [e, b];
     }
     const flat = digitalValue(s, f);
+    // Made for home, and a service wants it at a price that pays for it. Theatres get it only when somebody there wants it more.
+    if (st.ai && f.homeFirst && !theatres && flat > productionCost(f) * 0.6 && v < flat * 1.35) return skipTheatres(s, f, 'meant', bids);
     // Theatres are the only place a small film can become a big one. Makers who know they have something hold out for them.
     // A film critics love is worth more to its makers on a screen than in a catalogue, and serious producers accept less money for that.
     const faith = 0.9 - clamp((f.craft!.crowd - 62) / 12, 0, 1) * 0.45 - (['drama', 'documentary'].includes(f.genre) ? clamp((f.reception!.critics - 66) / 20, 0, 1) * 0.3 * (st.ai?.taste ?? 0.5) : 0);
@@ -287,15 +305,32 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng, theatre
     }
   }
   if (st.ai) closeListing(s, f);
+  if (f.digitalWhy === 'unwanted') f.digitalWhy = null;
   const own = f.release!.selfReleased.filter((r) => !dealFor(f, r));
   f.campaign = jointCampaign(s, f, own.length ? spendPlan : 0, own, f.release!.week - s.week);
   if (style.abroad !== 1) tilt(f, style.abroad);
   f.stage = 'scheduled';
   return 'dated';
 }
+/** How often an unsold film is shown around again, and the weeks after which its owner stops trying. */
+const UNSOLD = { again: 8, giveUp: 40 };
 /** Rivals decide this for themselves. For the player it ends the film's life in theatres, so the team asks first. */
-function skipTheatres(s: GameState, f: Film, why: 'paid' | 'unwanted', bids: DistributionOffer[] = []): 'digital' | 'waiting' {
-  if (f.studioId !== s.playerId) return goDigital(s, f, why);
+function skipTheatres(s: GameState, f: Film, why: 'paid' | 'unwanted' | 'meant', bids: DistributionOffer[] = []): 'digital' | 'waiting' {
+  if (f.studioId !== s.playerId) {
+    if (goDigital(s, f, why)) return 'digital';
+    // Nobody wants it, in theatres or at home. It has not been released, and nothing about it is known outside the company. It is shown around again now and then,
+    // and after most of a year it goes on the shelf.
+    closeListing(s, f);
+    f.digitalWhy = 'unwanted';
+    if (s.week - (f.screened ?? s.week) >= UNSOLD.giveUp) {
+      f.stage = 'shelved';
+      f.release = null;
+      f.campaign = null;
+      deactivate(s, f);
+      if (f.budget.physical > 8e6) news(s, { kind: 'studio', text: `${s.studios[f.studioId]!.name} finished ${f.title} and found nobody to release it.`, filmId: f.id, studioId: f.studioId, weight: 1 });
+    }
+    return 'waiting';
+  }
   if (s.decisions.some((d) => d.kind === 'digital' && d.filmId === f.id)) return 'waiting';
   for (const b of bids) if (!s.distributionOffers.includes(b)) s.distributionOffers.push(b);
   const v = digitalValue(s, f);
@@ -331,13 +366,15 @@ function tilt(f: Film, abroad: number): void {
   const t = sum(w) || 1;
   c.regions = w.map((x) => x / t) as typeof c.regions;
 }
-export function goDigital(s: GameState, f: Film, why: NonNullable<Film['digitalWhy']> = 'chosen', buyer?: number): 'digital' {
-  closeListing(s, f);
+/** Sells a finished film to a service instead of opening it. Without a buyer there is no sale and no release, and this says so by doing nothing. */
+export function goDigital(s: GameState, f: Film, why: NonNullable<Film['digitalWhy']> = 'chosen', buyer?: number): boolean {
   const offers = premiereOffers(s, f);
   const taken = offers.find((o) => o.buyer === buyer) ?? offers[0];
-  const v = taken?.price ?? 0;
-  if (taken) noteBuy(s, taken.buyer, v, 'premiere', f.genre);
-  if (taken) f.window = { buyer: taken.buyer, price: v, from: s.week, until: s.week + taken.years * 52 };
+  if (!taken) return false;
+  closeListing(s, f);
+  const v = taken.price;
+  noteBuy(s, taken.buyer, v, 'premiere', f.genre);
+  f.window = { buyer: taken.buyer, price: v, from: s.week, until: s.week + taken.years * 52 };
   if (f.studioId === s.playerId) s.openings.push(f.id);
   noteFirsts(s, f);
   f.release = null;
@@ -348,10 +385,11 @@ export function goDigital(s: GameState, f: Film, why: NonNullable<Film['digitalW
   f.reception!.votes = 400 + Math.round(v / 900);
   f.reception!.fanVotes = 200 + Math.round(v / 2500);
   noteRatings(s, f);
-  if (v) receive(s, f, v, 'ancillary', 'Digital licence');
+  if (f.studioId !== s.playerId && reportedBudget(s, f) >= 20e6) news(s, { kind: 'release', text: line(s, 'straightHome', f.id, { film: f.title, studio: s.studios[f.studioId]!.name, service: DIGITAL_BUYERS[taken.buyer]!.name }), filmId: f.id, studioId: f.studioId, weight: 1 });
+  receive(s, f, v, 'ancillary', 'Digital licence');
   toLibrary(s, f);
   f.library!.total = Math.round(v * 0.15);
-  return 'digital';
+  return true;
 }
 
 /**
@@ -411,7 +449,7 @@ export function stepStudio(s: GameState, st: Studio): void {
         castStep(s, f, Math.max(f.castPromise * 1.15, before * 1.2), ai.skill);
         f.castPromise = Math.max(f.costs.talent, sum(f.characters.map((c) => c.salary)) + f.directorFee);
       }
-    } else if (f.stage === 'finished' && f.screened !== null) autoRelease(s, st, f, rng);
+    } else if (f.stage === 'finished' && f.screened !== null && (f.digitalWhy !== 'unwanted' || (s.week - f.screened) % UNSOLD.again === 0)) autoRelease(s, st, f, rng);
     else if (f.stage === 'scheduled') reconsiderDate(s, st, f, rng);
   }
 }

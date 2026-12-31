@@ -10,6 +10,7 @@ import { absorb } from './budget';
 import { answerCampaign } from './buzz';
 import { answerTalent } from './events';
 import { takeLoan } from './loans';
+import { answerBuild } from './platform';
 import { libraryValue } from './results';
 import { answerRights } from './rights';
 import { applyClash } from './clash';
@@ -30,7 +31,11 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
     case 'digital':
       // The question may outlive its answer: rights sold in the meantime cannot be sold again.
       if (f!.stage !== 'finished' || f!.deals.length) return;
-      if (choice === 'sell') goDigital(s, f!, d.data.unwanted ? 'unwanted' : 'paid');
+      if (choice === 'sell') {
+        if (goDigital(s, f!, d.data.unwanted ? 'unwanted' : 'paid')) return;
+        f!.delegate.release = false;
+        news(s, { kind: 'release', text: `The services have filled their year since they were asked about ${f!.title}. It has not been sold.`, filmId: f!.id, studioId: f!.studioId, weight: 2 });
+      }
       else if (choice === 'theatres') autoRelease(s, s.studios[f!.studioId]!, f!, rngFor(s, 'ai'), true);
       else f!.delegate.release = false;
       return;
@@ -63,6 +68,8 @@ export function applyDecision(s: GameState, id: number, choice: string): void {
       else declineExtension(s, o);
       return;
     }
+    case 'platform':
+      return answerBuild(s, f!, d.data as Record<string, number>, choice);
     case 'awardpush': {
       const cost = choice === 'big' ? (d.data.big ?? 2_500_000) : choice === 'small' ? (d.data.small ?? 400_000) : 0;
       f!.awardPush = choice === 'big' ? 1.7 : choice === 'small' ? 0.8 : 0;
