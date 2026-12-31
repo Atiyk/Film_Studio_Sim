@@ -8,15 +8,15 @@ For 0.10 the owner asked for a short set of checks before the merge in place of 
 | --- | --- | --- |
 | `npm run typecheck`, `npm run lint`, `npm run build` | Strict TypeScript, ESLint, the production build | Clean |
 | 13 engine test files: sprint9, exploits, saves, contracts, commands, casting, release, insight, sprint4, sprint8, review, business, determinism | The new rules and everything that handles money, contracts, saves and dates | 214 of 218 passed. The other four were older tests that did not know the new rules, listed below. They were changed and pass alone |
-| Seven more: sprint, sprint5, sprint6, people, loopholes, world, career | Delegation, series, people and the start | @U2@ |
-| `e2e/sprint9.spec.ts` | Nine scenarios for what is new, at phone and desktop | @E2E@ |
+| Seven more: sprint, sprint5, sprint6, people, loopholes, world, career | Delegation, series, people and the start | 113 of 114 passed. The last was a fifth of those older tests, changed and passing alone |
+| `e2e/sprint9.spec.ts` | Nine scenarios for what is new, at phone and desktop | All 18 pass |
 | `npx tsx scripts/exploits.ts hammer` | Every command twice at random, about thirty careers | Nothing gave way, before the last change to trust |
 
 **Not run for 0.10:** four engine files (sprint3, sprint7, market, longrun) and the older browser scenarios in the final code. The older browser scenarios last ran during the sprint: 122 of 126 passed, and the four were fixed and passed alone. In 0.9 the whole suite was 378 engine tests and 126 browser runs.
 
-Four older tests changed because the rules did:
+Five older tests changed because the rules did:
 
-- A new studio's team now asks before it signs, so handing over a release is tested both ways.
+- A new studio's team now asks before it signs, so handing over a release is tested both ways, and so is opening in theatres after a digital sale is turned down.
 - A plan you pass on can go to another studio that had asked to hear it, so passing is tested with and without one.
 - A yearbook has room for seven things that stood out, from six.
 - What a service pays for a window is judged by the middle of five worlds. The price code is the same as in 0.9, where one world in eight also fell outside the old limit.
