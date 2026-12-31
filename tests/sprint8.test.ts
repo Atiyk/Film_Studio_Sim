@@ -6,7 +6,7 @@ import { BAL } from '../src/engine/config/balance';
 import { REGIONS } from '../src/engine/config/regions';
 import { THEME_IDS } from '../src/engine/config/themes';
 import { GENRES } from '../src/engine/config/genres';
-import { bumpRel, filmCost, filmProfit, player, rngFor, sum } from '../src/engine/core';
+import { bumpRel, filmCost, filmProfit, libraryLeft, player, rngFor, sum } from '../src/engine/core';
 import { advanceWeek, newGame } from '../src/engine/game';
 import { crowded, readMarket } from '../src/engine/insight/intel';
 import { recouped, tagsFor, waterfall } from '../src/engine/insight/offers';
@@ -68,8 +68,8 @@ describe('money for small and middle films', () => {
           expect(tagsFor(s, f, o, bids)).toContain('Carries part of the campaign');
           expect(waterfall(o).join(' ')).toMatch(/recover \d+% of the marketing/);
           expect(recouped(o)).toBeLessThan(o.terms.marketing);
-          // The same receipts leave the producer more when less has to be paid back first.
-          const d = { ...o.terms, receipts: o.terms.marketing * 3, marketingSpent: o.terms.marketing, paid: 0 } as never as Parameters<typeof entitlement>[0];
+          // Past the guarantee, the same receipts leave the producer more when less has to be paid back first.
+          const d = { ...o.terms, receipts: o.terms.marketing * 3, marketingSpent: o.terms.marketing, minimumGuarantee: 0 } as never as Parameters<typeof entitlement>[0];
           expect(entitlement(d)).toBeGreaterThan(entitlement({ ...d, recoupPct: 1 }));
         }
       }
@@ -669,7 +669,8 @@ describe('measuring a career', () => {
     const f = play(s, lab(s, { marketing: 8e6, week: s.week + 9, quality: 84, crowd: 86 }));
     const m = milestonesOf(s);
     expect(m.release).toBeGreaterThan(0);
-    expect(m.profit === null).toBe(filmProfit(f) <= 0);
+    // Home income still to come under contract counts.
+    expect(m.profit === null).toBe(filmProfit(f) + libraryLeft(f) <= 0);
     const line = linesOf(s);
     expect(line).toHaveLength(1);
     expect(Object.values(cohorts(line)).reduce((n, x) => n + Number(x.films), 0)).toBe(1);
