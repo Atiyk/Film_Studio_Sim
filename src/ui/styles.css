@@ -578,7 +578,7 @@ body:has(.coach:not(.small)) main { padding-bottom: 330px; }
 .chapters { border-top: 2px solid var(--rule); } .chapters li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); } .chapters h3 { font: 400 18px/1.2 var(--display); margin-bottom: 3px; }
 @media (min-width: 760px) { .honours { grid-template-columns: 1fr 1fr; column-gap: 28px; } }
 /* A contract on the desk: two rules at the top, terms in a ruled list, the answer at the foot. */
-.memo { background: var(--surface); border: 1px solid var(--line-strong); border-top: 4px double var(--rule); padding: 16px 18px 18px; border-radius: var(--r); }
+.contract { background: var(--surface); border: 1px solid var(--line-strong); border-top: 4px double var(--rule); padding: 16px 18px 18px; border-radius: var(--r); }
 .ground { font: 400 19px/1.2 var(--display); }
 .who { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 18px; margin-bottom: 20px; } .who-do { grid-column: 1 / -1; }
 @media (min-width: 700px) { .who { grid-template-columns: auto minmax(0, 1fr) auto; } .who-do { grid-column: auto; align-self: start; } }

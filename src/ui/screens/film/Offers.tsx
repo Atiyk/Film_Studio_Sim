@@ -68,7 +68,7 @@ function Ground({ f, offers }: { f: Film; offers: DistributionOffer[] }) {
     <div className="stack">
       <div className="offers">
         {list.map((o) => (
-          <article key={o.id} className="memo stack offer">
+          <article key={o.id} className="contract stack offer">
             <Who o={o} f={f} all={offers} />
             <p>{pitchOf(s.distributors[o.distributorId]!, f, dealings(s, s.distributors[o.distributorId]!, f.studioId, f))}</p>
             <KV items={lines.map(([label, show]) => [label, show(o)])} />
