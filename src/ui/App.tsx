@@ -5,7 +5,7 @@ import { Icon } from './components/Icon';
 import { Openings } from './components/Opening';
 import { SearchSheet } from './components/Search';
 import { Inbox, unread } from './components/Inbox';
-import { Tour, TourOffer } from './components/Tour';
+import { Tour } from './components/Tour';
 import { Button, cx, Section, Select, Sheet } from './components/ui';
 import { date, dateShort, STAGE_LABEL, usd, weekNo } from './format';
 import { Mark, myFilms, nextStep, waitingFilms } from './lib';
@@ -13,6 +13,7 @@ import { href, useRoute } from './router';
 import { DecisionsSheet, ReportSheet, worthReporting } from './screens/Report';
 import { advance, ask, dismissToast, useApp, useGame } from './store';
 import { Start } from './screens/Start';
+import { TITLE } from './title';
 import { StudioScreen } from './screens/Studio';
 import { SettingsScreen } from './screens/Settings';
 import { Projects } from './screens/Projects';
@@ -66,35 +67,38 @@ function Game() {
   const tab = page === 'film' ? (f?.studioId === s.playerId && f.stage !== 'library' ? 'projects' : 'library') : (TABS.find((t) => t.id === page || t.also.includes(page))?.id ?? 'studio');
   const [inbox, setInbox] = useState(false);
   const fresh = unread(s, career);
-  const nav = (tabs: typeof TABS, size: number) =>
+  const nav = (tabs: typeof TABS, size?: number) =>
     tabs.map((t) => (
       <a key={t.id} href={href(t.id)} aria-current={t.id === tab ? 'page' : undefined}>
-        <Icon name={t.icon} size={size} />
+        {size !== undefined && <Icon name={t.icon} size={size} />}
         {t.label}
       </a>
     ));
   return (
     <div className="shell">
-      <aside className="side">
-        <a href={href('studio')} className="row">
-          <Mark st={st} size={36} />
-          <span className="grow"><span className="strong clip" style={{ display: 'block' }}>{st.name}</span><span className={cx('num small', st.cash < 0 ? 'bad' : 'dim')}>{usd(st.cash)}</span></span>
+      <header className="masthead">
+        <div className="folio"><b>{date(s, s.week)}</b>Week {weekNo(s.week)} of 52</div>
+        <a className="word" href={href('industry')} aria-label={`${TITLE}, trade news`}>{TITLE}</a>
+        <a href={href('studio')} className="house">
+          <span style={{ minWidth: 0 }}><span className="strong clip" style={{ display: 'block' }}>{st.name}</span><span className={cx('num', st.cash < 0 ? 'bad' : 'dim')}>{usd(st.cash)}</span></span>
+          <Mark st={st} size={42} />
         </a>
-        <button type="button" className="searchbox" onClick={() => setFind(true)}><Icon name="search" size={18} /><span className="grow">Search</span><kbd>/</kbd></button>
-        <nav aria-label="Main">{nav(TABS, 20)}</nav>
-        <button type="button" className="sidebtn" onClick={() => setInbox(true)}><Icon name="bell" size={20} /><span className="grow">Notices</span>{fresh > 0 && <span className="count">{fresh > 99 ? '99+' : fresh}</span>}</button>
-        <div className="stack s8" style={{ marginTop: 'auto' }}>
-          <When />
-          <Needs onOpen={() => ask()} />
+      </header>
+      <div className="deskbar">
+        <div>
+          <nav aria-label="Main">{nav(TABS)}</nav>
+          <button type="button" className="searchbox" onClick={() => setFind(true)}><Icon name="search" size={18} /><span>Search</span><kbd>/</kbd></button>
+          <button type="button" className="iconbtn" aria-label={fresh ? `Notices, ${fresh} new` : 'Notices'} title="Notices" onClick={() => setInbox(true)}><Icon name="bell" />{fresh > 0 && <span className="dot" />}</button>
+          <div className="when"><div className="strong">{date(s, s.week)}</div><Needs onOpen={() => ask()} /></div>
           <Advance onAsk={() => ask()} />
         </div>
-      </aside>
+      </div>
       <main className="main" key={page + arg}>
         <Screen page={page} arg={arg} sub={sub} />
       </main>
       <div className="dock">
         <div className="timebar">
-          <div className="grow"><When cash /><Needs onOpen={() => ask()} /></div>
+          <div className="grow"><When /><Needs onOpen={() => ask()} /></div>
           <button type="button" className="iconbtn" aria-label="Search" onClick={() => setFind(true)}><Icon name="search" /></button>
           <button type="button" className="iconbtn" aria-label={fresh ? `Notices, ${fresh} new` : 'Notices'} onClick={() => setInbox(true)}><Icon name="bell" />{fresh > 0 && <span className="dot" />}</button>
           <Advance onAsk={() => ask()} />
@@ -109,7 +113,6 @@ function Game() {
       {find && !showReport && <SearchSheet onClose={() => setFind(false)} />}
       {inbox && !showReport && <Inbox onClose={() => setInbox(false)} />}
       <Tour />
-      <TourOffer />
     </div>
   );
 }
@@ -150,11 +153,10 @@ const Lost = () => (
   <div className="stack"><h1>Not in this world</h1><p className="dim">That page does not exist in the game you have open.</p><a className="link" href={href('studio')}>Back to the studio</a></div>
 );
 
-function When({ cash }: { cash?: boolean }) {
+function When() {
   const { s } = useGame();
   const c = player(s).cash;
-  if (cash) return <div className="when"><div className={cx('strong num', c < 0 && 'bad')}>{usd(c)}</div><div className="small dim clip">{date(s, s.week)}</div></div>;
-  return <div className="when"><div className="strong clip">{date(s, s.week)}</div><div className="small dimmer hide-s">Week {weekNo(s.week)} of 52</div></div>;
+  return <div className="when"><div className={cx('strong num', c < 0 && 'bad')}>{usd(c)}</div><div className="small dim clip">{date(s, s.week)}</div></div>;
 }
 function Needs({ onOpen }: { onOpen: () => void }) {
   const { s } = useGame();

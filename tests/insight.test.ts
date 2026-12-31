@@ -12,13 +12,12 @@ import { filmPnl } from '../src/engine/insight/pnl';
 import { adviseDates } from '../src/engine/insight/dates';
 import { ensemble, lensesFor, through } from '../src/ui/talentTools';
 import { campaignWord, channelValues } from '../src/engine/insight/marketing';
-import { studioWeek, openingReport, sinceOpening } from '../src/engine/insight/weekly';
+import { studioWeek, openingFacts, openingReport, sinceOpening } from '../src/engine/insight/weekly';
 import { awardRecords, honoursOf } from '../src/engine/insight/records';
 import { seriesStatus } from '../src/engine/systems/series';
 import { identityOf } from '../src/engine/systems/brand';
 import { lessons } from '../src/ui/tour';
 import { career, studioRecord } from '../src/engine/insight/people';
-import { postmortem } from '../src/engine/insight/postmortem';
 import { readerReport } from '../src/engine/insight/script';
 import { search } from '../src/engine/insight/search';
 import { openingAsk, seriesWorth } from '../src/engine/systems/casting';
@@ -61,7 +60,7 @@ describe('everything the research and planning screens work out', () => {
     for (let w = 5; w < 50; w += 5) lookAt(s, next, s.week + w);
     channelValues(s, next, next.campaign!.mix, 5e6);
     readerReport(s, next);
-    postmortem(s, done);
+    openingFacts(s, done, openingReport(s, done)!);
     for (const t of Object.values(s.talent)) {
       career(s, t);
       careerPhase(s, t);

@@ -51,7 +51,6 @@ export function studioWeek(s: GameState, from = s.week - 1, to = s.week - 1): St
   };
 }
 
-export type Opening = 'huge' | 'strong' | 'steady' | 'soft' | 'poor';
 export interface OpeningReport {
   film: Film;
   week: number;
@@ -68,8 +67,12 @@ export interface OpeningReport {
   rank: number;
   /** Other films that opened the same week, biggest first. */
   against: { film: Film; gross: number }[];
-  /** Against what was expected on the day. */
-  result: Opening;
+  /** The North American chart for the same Friday to Sunday. Null when it did not play there, and for openings from before the chart was kept. */
+  chart: WeekendChart | null;
+  /** North America's part of the first seven days, when the film opened both there and elsewhere. */
+  share: number | null;
+  /** Places it had not reached yet that weekend, with the week they get it. */
+  later: { region: number; week: number }[];
   /** Things that are true and worth saying. */
   marks: string[];
   /** Studio firsts and records reached in the opening week. */
@@ -122,7 +125,6 @@ export function openingReport(s: GameState, f: Film): OpeningReport | null {
   if (rel.unserved > sum(w.tickets) * 0.2) marks.push('Showings sold out. People were turned away.');
   // The first point on the record is the week it opened. Anything later is not what people knew that weekend.
   const day = f.reception?.history.filter((h) => h.week <= w.week).at(-1);
-  const x = f.expected > 0 ? total / f.expected : 1;
   return {
     film: f,
     week: w.week,
@@ -135,7 +137,9 @@ export function openingReport(s: GameState, f: Film): OpeningReport | null {
     perScreen: home ? rel.openingWeekend / w.screens[0] : null,
     rank: w.rank,
     against: note ? note.against.flatMap((a) => (s.films[a.id] ? [{ film: s.films[a.id]!, gross: a.gross }] : [])) : past.filter((g) => g.release!.weeks[0]!.week === w.week).map((g) => ({ film: g, gross: first(g) })).sort((a, b) => b.gross - a.gross).slice(0, 4),
-    result: x >= 1.6 ? 'huge' : x >= 1.12 ? 'strong' : x >= 0.85 ? 'steady' : x >= 0.55 ? 'soft' : 'poor',
+    chart: note?.weekend ?? null,
+    share: home && total > w.gross[0] ? w.gross[0] / total : null,
+    later: Object.entries(rel.wait).filter(([r, n]) => n > 0 && !(w.screens[Number(r)]! > 0)).map(([r, n]) => ({ region: Number(r), week: rel.week + n })),
     marks: note ? note.marks : marks.slice(0, 3),
     feats: feats.map((x) => x.text),
     critics: note ? note.critics : (day?.critics ?? null),
@@ -143,6 +147,23 @@ export function openingReport(s: GameState, f: Film): OpeningReport | null {
   };
 }
 
+/**
+ * What anybody could print about an opening on the Monday after: places, scores and dates that are already on the record. It says what happened and never why, and it
+ * reads the same however long afterwards it is asked for.
+ */
+export function openingFacts(s: GameState, f: Film, r: OpeningReport): string[] {
+  const out: string[] = [];
+  const usd = (x: number) => (x >= 1e9 ? `$${(x / 1e9).toFixed(2)}B` : x >= 1e6 ? `$${(x / 1e6).toFixed(1).replace(/\.0$/, '')}M` : `$${Math.round(x / 1000)}K`);
+  if (r.critics !== null && r.audience !== null) {
+    const gap = r.audience * 10 - r.critics;
+    out.push(gap >= 18 ? `Audiences rate it ${r.audience.toFixed(1)} out of 10. Critics were cooler, with ${r.critics}% recommending it.` : gap <= -18 ? `${r.critics}% of critics recommend it. Audiences were cooler, at ${r.audience.toFixed(1)} out of 10.` : `Audiences rate it ${r.audience.toFixed(1)} out of 10, and ${r.critics}% of critics recommend it.`);
+  }
+  const fr = f.franchiseId !== null ? s.franchises[f.franchiseId] : undefined;
+  const last = fr?.films.map((id) => s.films[id]).filter((x): x is Film => !!x && x.id !== f.id && !!x.release?.weeks.length && x.release.week < r.week).sort((a, b) => b.release!.week - a.release!.week)[0];
+  if (last) out.push(`${last.title}, the last film in the series, opened to ${usd(sum(last.release!.weeks[0]!.gross))} worldwide in its first seven days.`);
+  if (r.share !== null) out.push(`${Math.round(r.share * 100)}% of its first seven days came from North America.`);
+  return out;
+}
 export interface Turn { week: number; text: string; good: boolean }
 /** What has changed since a film opened: only turns that mattered. */
 export function sinceOpening(f: Film): Turn[] {

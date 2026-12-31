@@ -2,7 +2,7 @@ import { filmCost, isPublic, news, spend, spendable } from '../core';
 import { A_GENRE_FILM } from '../config/genres';
 import { line } from '../config/lines';
 import { clamp } from '../rng';
-import type { Beat, Deal, Film, GameState } from '../types';
+import type { Campaign, Beat, Deal, Film, GameState } from '../types';
 import { addBuzz } from './buzz';
 import { castFame, roundMoney } from './filmmath';
 import { baseAwareness, reached, trailerPull } from './marketing';
@@ -42,13 +42,25 @@ export function beatState(s: GameState, f: Film, beat: Beat): BeatState {
   return { done, why, cost };
 }
 
+/** Takes what one distributor has just spent out of its own part of the campaign, so that a second one is not left with less to spend and the first with more than it promised. */
+function charge(c: Campaign, payer: Deal, cost: number): void {
+  const left = c.budget - c.spent;
+  const theirs = payer.regions.reduce((x, r) => x + c.regions[r]!, 0) * left;
+  c.spent += cost;
+  if (left - cost <= 1 || theirs <= 0) return;
+  const k = Math.max(0, theirs - cost) / theirs;
+  const rest = c.regions.map((x, r) => (payer.regions.includes(r) ? x * k : x));
+  const all = rest.reduce((a, b) => a + b, 0);
+  if (all > 0) c.regions = rest.map((x) => x / all) as Campaign['regions'];
+}
+
 /** `payer`: the deal whose distributor runs this campaign. Its share comes out of the marketing it promised. */
 export function runBeat(s: GameState, f: Film, beat: Beat, payer?: Deal): void {
   const { cost } = beatState(s, f, beat);
   if (payer) {
     payer.marketingSpent += cost;
     s.distributors[payer.distributorId]!.cash -= cost;
-    if (f.campaign) f.campaign.spent += cost;
+    if (f.campaign) charge(f.campaign, payer, cost);
   } else spend(s, f, 'marketing', cost);
   f.beats[beat] = s.week;
   const st = s.studios[f.studioId]!;

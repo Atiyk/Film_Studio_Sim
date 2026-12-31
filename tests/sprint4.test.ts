@@ -301,8 +301,13 @@ describe('the first film', () => {
     return s;
   };
   const now = (s: GameState) => lessons(s).find((l) => !l.done)?.id;
-  it('is asked about once, and only in a new studio', () => {
-    expect(newGame({ seed: 'tour', studioName: 'T', color: '#2f43c4', mark: 0, difficulty: 'normal' }).settings.tour.state).toBe('offer');
+  it('is guided only when the founder asked for it, and nothing else about the start differs', () => {
+    // Since 0.10 the choice is made on the page where a studio is founded, so there is no offer to answer inside the game.
+    const found = (guided: boolean) => newGame({ seed: 'tour', studioName: 'T', color: '#2f43c4', mark: 0, difficulty: 'normal', guided });
+    const [a, b] = [found(true), found(false)];
+    expect([a.settings.tour.state, b.settings.tour.state]).toEqual(['on', 'off']);
+    a.settings.tour = b.settings.tour;
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
   it('moves on when the thing has happened, not when a button was pressed', () => {
     const s = start();

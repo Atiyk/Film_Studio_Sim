@@ -423,10 +423,10 @@ describe('a commercial record', () => {
       for (let i = 0; i < 5; i++) past(s, s.playerId, paid, 40 + i * 20);
       const f = lab(s, { marketing: 1e6, week: s.week + 20, quality: 70, crowd: 72 });
       f.release = null; f.campaign = null; f.stage = 'finished'; f.releaseType = 'wide';
-      return Array.from({ length: 6 }, () => bidsFor(s, f, rngFor(s, 'ai')).map((o) => o.terms)).flat();
+      return Array.from({ length: 6 }, () => { const all = bidsFor(s, f, rngFor(s, 'ai')); return all.filter((o) => !all.some((x) => x !== o && x.distributorId === o.distributorId && x.terms.regions.length > o.terms.regions.length)).map((o) => o.terms); }).flat();
     });
     const [yes, no] = [terms(true), terms(false)];
-    // More companies want it, and between them they risk more of their own money, up front or in the campaign.
+    // A company that would also take home alone is still one company. More of them want it, and between them they risk more of their own money, up front or in the campaign.
     expect(yes.length).toBeGreaterThan(no.length);
     const risked = (list: typeof yes) => sum(list.map((x) => x.minimumGuarantee + x.marketing * (1 - x.recoupPct)));
     expect(risked(yes)).toBeGreaterThan(risked(no) * 1.1);
