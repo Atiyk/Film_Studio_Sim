@@ -8,6 +8,7 @@ import { characterWord, eras, partnersFor, sharedWith } from '../../engine/insig
 import { partOf, seriesStatus } from '../../engine/systems/series';
 import type { Film, Franchise, FranchiseCharacter, FranchiseMode } from '../../engine/types';
 import { Back } from '../components/Back';
+import { FollowButton } from '../components/Follow';
 import { Icon } from '../components/Icon';
 import { Poster } from '../components/Poster';
 import { Portrait } from '../components/Portrait';
@@ -89,7 +90,7 @@ export function FranchiseScreen({ fr }: { fr: Franchise }) {
   return (
     <>
       <Back to="library" title={fr.name} />
-      <p className="dim" style={{ marginBottom: 16 }}>{genreName(fr)}. Owned by <StudioLink st={s.studios[fr.ownerId]!} />.{fr.concluded && ' The story has been brought to a close.'}</p>
+      <div className="row wrap" style={{ marginBottom: 16 }}><p className="dim grow">{genreName(fr)}. Owned by <StudioLink st={s.studios[fr.ownerId]!} />.{fr.concluded && ' The story has been brought to a close.'}</p><FollowButton kind="franchise" id={fr.id} name={fr.name} /></div>
       <Facts items={[['Films', films.length], ['Worldwide', usd(films.reduce((a, f) => a + worldwide(f), 0))], ['Per film', films.length ? usd(films.reduce((a, f) => a + worldwide(f), 0) / films.length) : 'None'], ['Critics, average', films.length ? `${Math.round(films.reduce((a, f) => a + (f.reception?.critics ?? 0), 0) / films.length)}%` : 'None'], ['Awards', won], ['Last film', yearAt(s, fr.lastRelease)]]} />
       <div className="two" style={{ marginTop: 24 }}>
         <div className="stack s28">

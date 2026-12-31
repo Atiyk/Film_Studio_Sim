@@ -402,8 +402,8 @@ a.panel:hover { border-color: var(--line-strong); }
 .statement th[scope='row'] { border-bottom: 1px solid var(--line); font-weight: 500; white-space: nowrap; position: sticky; left: 0; background: var(--surface); }
 .statement tr.sum th, .statement tr.sum td { font-weight: 700; border-top: 1.5px solid var(--line-strong); }
 .statement thead th { white-space: nowrap; }
-.yearbook-title { font-size: clamp(26px, 5vw, 40px); letter-spacing: -0.02em; line-height: 1.1; }
-.cover { display: flex; gap: 20px; padding: 18px; align-items: center; } .cover-title { font-size: clamp(22px, 4vw, 32px); font-weight: 750; letter-spacing: -0.015em; line-height: 1.15; }
+.yearbook-title { font-size: clamp(30px, 5vw, 46px); line-height: 1.04; }
+.cover { display: flex; gap: 20px; padding: 18px 0; align-items: center; border-top: 2px solid var(--rule); border-bottom: 1px solid var(--line-strong); } .cover-title { font: 400 clamp(26px, 4.4vw, 42px)/1.05 var(--display); } a.cover:hover .cover-title { color: var(--accent); }
 .narrow { max-width: 420px; }
 
 /* The three rating services. Each keeps its own look inside the same grid. */
@@ -567,3 +567,39 @@ body:has(.coach:not(.small)) main { padding-bottom: 330px; }
 /* ---- records ---- */
 .record { display: grid; gap: 4px 16px; padding: 12px 16px; } .record-name { font-weight: 600; } .record-head { display: none; } .record .link { justify-self: start; min-height: 24px; } .record-past { display: grid; gap: 4px; }
 @media (min-width: 640px) { .record { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, 1.2fr) 84px; } .record-head { display: grid; padding-block: 8px; } .record-past { grid-column: 2 / -1; } }
+
+/* The front page: one story, a ruled side column, three more stories, then the wire. */
+.front { display: grid; gap: 26px; }
+.front > .recap { align-content: start; }
+.lead { display: grid; gap: 18px; align-content: start; border-top: 2px solid var(--rule); padding-top: 14px; }
+.lead h2 { font-size: clamp(30px, 5vw, 50px); line-height: 1.02; } .lead h2 a:hover, .seconds h3 a:hover { color: var(--accent); }
+.lead .prose { font-size: 16.5px; line-height: 1.5; max-width: 58ch; } .lead .poster { width: 128px; height: auto; }
+.seconds { display: grid; border-block: 1px solid var(--line-strong); }
+.seconds article { display: grid; gap: 8px; align-content: start; padding: 14px 0; } .seconds article + article { border-top: 1px solid var(--line); }
+.seconds h3 { font: 400 20px/1.18 var(--display); }
+.lines { display: grid; border-top: 2px solid var(--rule); } .lines li { display: flex; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); } .lines .num { width: 50px; flex: none; }
+.standings a > .small { font: 400 13px/1.35 var(--font); }
+.followed { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 13px; font-weight: 600; } .grow > .followed { margin-left: 8px; }
+.follow[aria-pressed='true'] { color: var(--accent); border-color: var(--accent); }
+.followee { display: inline-flex; align-items: center; gap: 2px; padding-left: 10px; border: 1px solid var(--line-strong); border-radius: var(--r); font-size: 14px; } .followee button { min-width: 36px; min-height: 36px; display: grid; place-items: center; color: var(--ink-2); } .followee button:hover { color: var(--accent); }
+/* Cash and what hangs on it, as a short account. */
+.purse { align-content: start; } .purse .cashline { border-block: 2px solid var(--rule); border-bottom-width: 1px; }
+.account > div { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); } .account dt { color: var(--ink-2); } .account dd { font-weight: 650; text-align: right; }
+@media (min-width: 760px) {
+  .seconds { grid-template-columns: repeat(3, minmax(0, 1fr)); } .seconds article { padding: 16px 20px; } .seconds article:first-child { padding-left: 0; } .seconds article:last-child { padding-right: 0; } .seconds article + article { border-top: 0; border-left: 1px solid var(--line-strong); }
+  .lead.pictured { grid-template-columns: minmax(0, 1fr) auto; } .lead .poster { width: 200px; }
+}
+@media (min-width: 1000px) {
+  .front { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 0; } .front > * { padding-right: 28px; min-width: 0; } .front > * + * { padding: 0 0 0 28px; border-left: 1px solid var(--line-strong); }
+  .front > :only-child { grid-column: 1 / -1; padding: 0; border: 0; }
+}
+.front > .stack { align-content: start; }
+.honours { display: grid; border-top: 2px solid var(--rule); } .honours > section { padding: 13px 0; border-bottom: 1px solid var(--line-strong); } .honours h3 { font: 400 18px/1.2 var(--display); }
+.chapters { border-top: 2px solid var(--rule); } .chapters li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); } .chapters h3 { font: 400 18px/1.2 var(--display); margin-bottom: 3px; }
+@media (min-width: 760px) { .honours { grid-template-columns: 1fr 1fr; column-gap: 28px; } }
+/* A contract on the desk: two rules at the top, terms in a ruled list, the answer at the foot. */
+.memo { background: var(--surface); border: 1px solid var(--line-strong); border-top: 4px double var(--rule); padding: 16px 18px 18px; border-radius: var(--r); }
+.ground { font: 400 19px/1.2 var(--display); }
+.who { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 18px; margin-bottom: 20px; } .who-do { grid-column: 1 / -1; }
+@media (min-width: 700px) { .who { grid-template-columns: auto minmax(0, 1fr) auto; } .who-do { grid-column: auto; align-self: start; } }
+.chartbar { height: 5px; margin-top: 5px; } .chartbar.mine i { background: var(--accent); }

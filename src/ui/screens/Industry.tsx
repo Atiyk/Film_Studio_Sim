@@ -6,9 +6,9 @@ import { reportedBudget } from '../../engine/insight/market';
 import { nextDates, SHOWS } from '../../engine/systems/awards';
 import { clashes, DATE_WINDOW, isTentpole } from '../../engine/systems/distribution';
 import { expectedShare, releasedBy, shareTable } from '../../engine/systems/shares';
-import type { Film, GameState, NewsKind, Studio } from '../../engine/types';
+import type { Film, GameState, Studio } from '../../engine/types';
 import { Columns, LineChart } from '../components/charts';
-import { Empty, More, Section, Segmented, Select, SubTabs, Table, type Column } from '../components/ui';
+import { cx, Empty, More, Section, Segmented, Select, SubTabs, Table, type Column } from '../components/ui';
 import { dateShort, num, pct, usd, yearAt, yearOf, yearShort, yearText } from '../format';
 import { FilmLink, genreName, isOut, Mark, StudioLink, worldwide } from '../lib';
 import { href, swap } from '../router';
@@ -18,7 +18,7 @@ import { Market } from './industry/Market';
 import { YearbookScreen } from './industry/Yearbook';
 import { AwardsRace, Anticipated, Recap, Trending } from './industry/Trades';
 import { Rankings } from './industry/Rankings';
-import { NewsList } from '../components/NewsList';
+import { News } from './industry/FrontPage';
 
 const TABS = [{ id: 'news', label: 'News' }, { id: 'boxoffice', label: 'Box office' }, { id: 'calendar', label: 'Calendar' }, { id: 'market', label: 'Market research' }, { id: 'rankings', label: 'Rankings' }, { id: 'awards', label: 'Awards race' }, { id: 'studios', label: 'Studios' }, { id: 'yearbook', label: 'Yearbook' }];
 export function Industry({ tab, sub }: { tab: string; sub: string }) {
@@ -38,24 +38,6 @@ export function Industry({ tab, sub }: { tab: string; sub: string }) {
     </>
   );
 }
-const NEWS: { id: string; label: string; kinds: NewsKind[] | null }[] = [
-  { id: 'all', label: 'Everything', kinds: null }, { id: 'films', label: 'Hits and misses', kinds: ['hit', 'flop', 'record'] }, { id: 'releases', label: 'Release dates', kinds: ['release', 'delay', 'dates'] }, { id: 'people', label: 'People', kinds: ['breakout', 'career', 'trouble', 'deal'] }, { id: 'trends', label: 'Trends', kinds: ['trend'] }, { id: 'business', label: 'Business', kinds: ['distress', 'studio', 'franchise', 'award'] },
-];
-function News() {
-  const { s } = useGame();
-  const [kind, setKind] = useState('all');
-  const [n, setN] = useState(30);
-  const kinds = NEWS.find((x) => x.id === kind)!.kinds;
-  const list = s.news.filter((x) => !kinds || kinds.includes(x.kind)).reverse();
-  return (
-    <div className="stack">
-      <div className="chips" role="group" aria-label="Kind of news">{NEWS.map((x) => <button key={x.id} type="button" className="chip" aria-pressed={x.id === kind} onClick={() => { setKind(x.id); setN(30); }}>{x.label}</button>)}</div>
-      <NewsList items={list.slice(0, n)} />
-      {list.length > n && <More left={list.length - n} onClick={() => setN(n + 40)} />}
-    </div>
-  );
-}
-
 // ---------------------------------------------------------------- Box Office Monitor
 
 const CHARTS = [{ id: 'week', label: 'This week' }, { id: 'recap', label: 'Recap' }, { id: 'trending', label: 'Trending' }, { id: 'daily', label: 'Daily' }, { id: 'year', label: 'By year' }, { id: 'share', label: 'Market share' }];
@@ -82,6 +64,7 @@ function ThisWeek() {
   const val = (f: Film, k = 1) => { const w = f.release!.weeks[f.release!.weeks.length - k]; return w ? (where === 'ww' ? sum(w.gross) : where === 'dom' ? w.gross[0]! : sum(w.gross) - w.gross[0]!) : 0; };
   const scr = (f: Film) => { const w = lastWeek(f)!; return where === 'ww' ? sum(w.screens) : where === 'dom' ? w.screens[0]! : sum(w.screens) - w.screens[0]!; };
   const films = activeFilms(s).filter((f) => lastWeek(f)?.week === s.week - 1 && val(f) > 0);
+  const most = Math.max(1, ...films.map((f) => val(f)));
   const h = s.market.totalHistory.slice(-52);
   const pick = (g: readonly number[]) => (where === 'ww' ? sum(g) : where === 'dom' ? g[0]! : sum(g) - g[0]!);
   const total = h.length ? pick(h[h.length - 1]!.gross) : 0;
@@ -92,7 +75,7 @@ function ThisWeek() {
       <Section title={`Week of ${dateShort(s, s.week - 1)}`} action={<span className="dim small num">{usd(total)} in total</span>}>
         <div className="panel">
           {films.length ? <Table key={where} label="Weekly chart" rank rows={films} sort="g" id={(f) => f.id} me={(f) => f.studioId === s.playerId} columns={[
-            titleCol(s), { id: 'g', label: 'Week', key: (f) => val(f), show: (f) => usd(val(f)) },
+            { ...titleCol(s), show: (f) => <><FilmLink f={f} /><div className="small dim">{s.studios[f.studioId]!.name}</div><span className={cx('hbar chartbar', f.studioId === s.playerId && 'mine')} aria-hidden="true"><i style={{ width: `${(val(f) / most) * 100}%` }} /></span></> }, { id: 'g', label: 'Week', key: (f) => val(f), show: (f) => usd(val(f)) },
             { id: 'c', label: 'Change', key: (f) => (f.release!.weeks.length > 1 && val(f, 2) ? val(f) / val(f, 2) - 1 : 9), show: (f) => (f.release!.weeks.length > 1 && val(f, 2) ? <span className={val(f) > val(f, 2) ? 'good' : undefined}>{val(f) > val(f, 2) ? '+' : ''}{pct(val(f) / val(f, 2) - 1)}</span> : <span className="tag accent">New</span>) },
             { id: 's', label: 'Screens', key: scr, show: (f) => num(scr(f)) }, { id: 'n', label: 'Week no.', hide: true, key: (f) => f.release!.weeks.length, show: (f) => f.release!.weeks.length }, { id: 'a', label: 'Total', key: (f) => pick(f.gross), show: (f) => usd(pick(f.gross)) },
           ]} /> : <Empty title="No films in this market" />}

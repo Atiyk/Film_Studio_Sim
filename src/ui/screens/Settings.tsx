@@ -4,7 +4,7 @@ import type { SlotMeta } from '../../persistence/store';
 import { Back } from '../components/Back';
 import { TourSetting } from '../components/Tour';
 import { Button, Check, Confirm, Empty, KV, Section, Segmented, Text } from '../components/ui';
-import { act, closeGame, exportGame, getTheme, listSaves, manualSave, setTheme, toast, useApp, useGame } from '../store';
+import { act, closeGame, exportGame, getTheme, listSaves, manualSave, setShowsAtOnce, setTheme, showsAtOnce, toast, useApp, useGame } from '../store';
 import { DIFFICULTY, ImportButton, SaveList } from './Start';
 import { yearAt } from '../format';
 import { Delegation } from './studio/Delegation';
@@ -41,6 +41,7 @@ export function SettingsScreen() {
           <Section title="Play">
             <div className="panel pad">
               <Check label="Autosave" note="Every four weeks, after anything important, and when you pause or leave." checked={s.settings.autosave} onChange={(v) => act((g) => setSettings(g, { autosave: v }))} />
+              <Check label="Show openings all at once" note="Without the reveal, one figure after another. The report is the same." checked={showsAtOnce()} onChange={setShowsAtOnce} />
               <TourSetting />
             </div>
           </Section>

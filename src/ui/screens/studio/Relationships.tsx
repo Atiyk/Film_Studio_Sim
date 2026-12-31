@@ -3,6 +3,7 @@ import { outWeek, player, relOf } from '../../../engine/core';
 import { discoveries } from '../../../engine/insight/partnerships';
 import { businessTies, type Tie } from '../../../engine/insight/studio';
 import { partnersOf } from '../../../engine/systems/partners';
+import { Rivalries } from '../../components/Rivalries';
 import { Button, Empty, Section } from '../../components/ui';
 import { plural, yearAt } from '../../format';
 import { Mark, relationWord, TalentItem } from '../../lib';
@@ -22,6 +23,7 @@ export function Relationships() {
       <div className="stack s28">
         <Partners title="Distributors" list={ties.filter((x) => x.kind === 'distributor')} none="Nobody has done business with you yet. Distributors see your film once critics have." />
         <Partners title="Theatre circuits" list={ties.filter((x) => x.kind === 'circuit')} none="No circuit has booked a film of yours. They keep more screens for people whose films fill seats." />
+        <Rivalries id={s.playerId} />
       </div>
       <div className="stack s28">
       {found.length > 0 && <Section title="They started with you"><div className="panel rows">{found.map((x) => <TalentItem key={x.t.id} s={s} t={x.t} sub={`${x.part} in ${x.film.title}, ${yearAt(s, outWeek(x.film))}`} right={<span className="num">Fame {Math.round(x.t.fame)}</span>} />)}</div></Section>}

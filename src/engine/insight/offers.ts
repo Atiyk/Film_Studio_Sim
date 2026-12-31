@@ -40,6 +40,21 @@ export function comparables(s: GameState, distributorId: number, f: Film, most =
 /** Territories that would still be the studio's to sell or release after signing. */
 export const leftAfter = (f: Film, o: DistributionOffer): number[] => uncovered(f).filter((r) => !o.terms.regions.includes(r));
 export const regionNames = (rs: number[]) => (rs.length === 6 ? 'Worldwide' : rs.length === 5 && !rs.includes(0) ? 'International' : rs.map((r) => REGIONS[r]!.name).join(', '));
+/** A guarantee the film can still add to, in one line. */
+const short = (x: number) => (x >= 1e6 ? `$${(Math.round(x / 1e5) / 10).toLocaleString('en-US')}M` : `$${Math.round(x / 1000)}K`);
+export const raiseText = (x: { gross: number; to: number }, from: number): string => `${short(x.to - from)} more, once it has taken ${short(x.gross)} at the box office there`;
+/** Offers sorted by the ground they cover, so that like is read beside like. Everything first, then home, then abroad. */
+export type Ground = 'world' | 'home' | 'abroad';
+export const GROUND: Record<Ground, { label: string; note: string }> = {
+  world: { label: 'Everywhere at once', note: 'One company, one contract, no territory left over.' },
+  home: { label: 'North America, not worldwide', note: 'Leaves other territories to sell or release.' },
+  abroad: { label: 'Outside North America', note: 'Leaves home to you, or to another company.' },
+};
+export function byGround(f: Film, offers: DistributionOffer[]): { ground: Ground; list: DistributionOffer[] }[] {
+  const all = uncovered(f).length;
+  const of = (o: DistributionOffer): Ground => (!o.terms.regions.includes(0) ? 'abroad' : o.terms.regions.length >= all && all > 1 ? 'world' : 'home');
+  return (['world', 'home', 'abroad'] as const).map((ground) => ({ ground, list: offers.filter((o) => of(o) === ground) })).filter((x) => x.list.length > 0);
+}
 /** The order money moves in once theatres have paid, in plain steps. */
 export function waterfall(o: DistributionOffer): string[] {
   const t = o.terms;
@@ -48,6 +63,7 @@ export function waterfall(o: DistributionOffer): string[] {
     'Theatres keep their own share of every ticket.',
     `They take their ${cut} fee from what theatres pay in.`,
     t.recoupPct > 0 && t.marketing > 0 ? `They recover ${t.recoupPct >= 1 ? 'all' : `${Math.round(t.recoupPct * 100)}%`} of the marketing they paid for.` : 'None of their marketing is taken from your side.',
+    ...(t.raise ? [`They pay ${raiseText(t.raise, t.minimumGuarantee)}.`] : []),
     t.minimumGuarantee > 0 ? 'The rest is yours, once it passes the guarantee you already have.' : 'The rest is yours.',
   ];
 }

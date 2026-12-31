@@ -19,6 +19,7 @@ export function Delegation() {
       <p className="dim" style={{ marginBottom: 6 }}>For new films. Change it on any film. Your team works without departments, and better ones make it better. They never greenlight, borrow, or sell a film or its rights.</p>
       {HANDS.map((h) => <Check key={h.id} label={h.label} note={h.note} checked={s.settings.delegate[h.id]} onChange={(v) => act((g) => setSettings(g, { delegate: { ...g.settings.delegate, [h.id]: v } }))} />)}
       <div className="narrow" style={{ padding: '6px 0 10px' }}><Select label="What they look for in people" value={s.settings.strategy} onChange={(strategy) => act((g) => setSettings(g, { strategy }))} options={PRIORITIES} hint={PRIORITIES.find((p) => p.id === s.settings.strategy)!.note} /></div>
+      <Check label="Ask me before a release is signed or a campaign is paid for" note="The team works out the plan and waits for your answer. A campaign you gave a figure goes ahead inside it." checked={s.settings.signoff} onChange={(v) => act((g) => setSettings(g, { signoff: v }))} />
       <Check label="Problems on every film, including current ones" note="Overrides the choice on each film." checked={s.settings.autoEvents} onChange={(v) => act((g) => setSettings(g, { autoEvents: v }))} />
     </div>
   );

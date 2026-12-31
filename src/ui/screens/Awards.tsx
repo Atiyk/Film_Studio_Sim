@@ -4,6 +4,7 @@ import { awardRecords } from '../../engine/insight/records';
 import { href } from '../router';
 import { FilmLink, TalentLink } from '../lib';
 import { Icon } from '../components/Icon';
+import { Poster } from '../components/Poster';
 import { useGame } from '../store';
 import { nextDates, SHOWS, showName } from '../../engine/systems/awards';
 import { Empty, Section, Select } from '../components/ui';
@@ -13,14 +14,26 @@ export function AwardsTable({ rec }: { rec: AwardRecord }) {
   const { s } = useGame();
   const night = nextDates(s.week).find((x) => x.show === rec.show && x.what === 'ceremony');
   const done = rec.categories.some((c) => c.winner >= 0);
+  const all = rec.categories.flatMap((c) => c.nominees.map((n, i) => ({ c, n, won: i === c.winner })));
+  const yours = all.filter((x) => s.films[x.n.filmId]?.studioId === s.playerId);
+  const top = rec.categories[0];
+  const best = done && top ? s.films[top.nominees[top.winner]?.filmId ?? -1] : undefined;
+  const wins = yours.filter((x) => x.won);
   return (
     <div className="stack">
+      {best && (
+        <a className="cover" href={href('film', best.id)}>
+          <Poster f={best} width={104} />
+          <span className="stack s4"><span className="small dim">{top!.name}</span><span className="cover-title">{best.title}</span><span className="dim">{s.studios[best.studioId]!.name}{(() => { const n = all.filter((x) => x.won && x.n.filmId === best.id).length; return n > 1 ? `, ${n} awards in all` : ''; })()}</span></span>
+        </a>
+      )}
+      {yours.length > 0 && <p className="strong">{done ? (wins.length ? `You won ${wins.length} of the ${yours.length} you were up for: ${wins.map((x) => x.c.name).join(', ')}.` : `You were up for ${yours.length} and won none this time.`) : `You are up for ${yours.length}: ${yours.map((x) => x.c.name).join(', ')}.`}</p>}
       {!done && night && <p className="dim">The nominees are out. Winners are named {dateShort(s, night.week)}.</p>}
-      <div className="panel rows">
+      <div className="honours">
         {rec.categories.map((c) => {
           const order = c.nominees.map((n, i) => ({ n, won: i === c.winner })).sort((a, b) => Number(b.won) - Number(a.won));
           return (
-            <section key={c.name} className="pad">
+            <section key={c.name}>
               <h3>{c.name}</h3>
               <ul className="small" style={{ marginTop: 4 }}>
                 {order.map(({ n, won }, i) => {
