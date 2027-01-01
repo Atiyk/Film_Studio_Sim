@@ -27,7 +27,7 @@ function unsold(s: GameState): Film {
   f.stage = 'finished';
   f.release = null;
   f.campaign = null;
-  f.delegate.release = false;
+  f.modes.release = 'manual';
   player(s).cash = 9e6;
   return f;
 }
@@ -118,7 +118,7 @@ describe('trouble on set', () => {
     const s = world(seed);
     player(s).cash = 5e7;
     const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama', scope: 'contained' }), 3e6));
-    must(cmd.setDelegation(s, f.id, { writing: true, casting: true }));
+    must(cmd.setDelegation(s, f.id, { writing: 'delegate', casting: 'delegate' }));
     for (let i = 0; i < 90 && f.stage !== 'shooting'; i++) {
       if (f.stage === 'packaging') { if (f.plan.start < s.week + f.plan.preWeeks) cmd.setShootDate(s, f.id, s.week + f.plan.preWeeks + 1); cmd.greenlight(s, f.id); }
       for (const d of [...s.decisions]) cmd.decide(s, d.id, d.fallback);

@@ -16,7 +16,7 @@ function onDesk(s: GameState, weeks: number): Film {
   f.studioId = s.playerId;
   if (!s.active.includes(f.id)) s.active.push(f.id);
   Object.assign(f, { stage: 'finished', release: null, campaign: null, screened: s.week, weeksLeft: 0 });
-  f.delegate.release = false;
+  f.modes.release = 'manual';
   s.distributionOffers = bidsFor(s, f, rngFor(s, 'offers'));
   for (const o of s.distributionOffers) o.expires = s.week + weeks;
   expect(s.distributionOffers.length).toBeGreaterThan(0);

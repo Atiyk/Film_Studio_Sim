@@ -1,3 +1,4 @@
+import { hands } from '../../../engine/systems/authority';
 import { useMemo, useState } from 'react';
 import { askCircuits, bookingFee, boostCampaign, confirmRelease, recut, recutCost, refuseExhibition, refuseWindow, releaseProblems, rescheduleCost, setCampaign, setReleaseDate, setSelfRelease, setTerritoryWait, shelve, suggestedMix, takeExhibition, takeWindow, uncovered, unshelve } from '../../../engine/commands';
 import { pending } from '../../../engine/systems/festivals';
@@ -264,8 +265,8 @@ function CampaignEditor({ f, own }: { f: Film; own: number[] }) {
   return (
     <Section title="Campaign">
       <div className="stack">
-        {(f.delegate.marketing || team) && <div className="panel pad"><BriefForm f={f} own={own} most={cash} /></div>}
-        {f.delegate.marketing ? <div className="panel pad"><KV items={[['Planned spend', usd(mine)], ['Spent so far', usd(c.spent)], ['Selling it on', ANGLES[c.angle].label], ['Held back for after opening', pct(c.holdback)]]} /></div> : <div className="panel pad stack">
+        {(hands(s, f, 'marketing') || team) && <div className="panel pad"><BriefForm f={f} own={own} most={cash} /></div>}
+        {hands(s, f, 'marketing') ? <div className="panel pad"><KV items={[['Planned spend', usd(mine)], ['Spent so far', usd(c.spent)], ['Selling it on', ANGLES[c.angle].label], ['Held back for after opening', pct(c.holdback)]]} /></div> : <div className="panel pad stack">
           <MoneyInput label="Your campaign budget" value={Math.round(mine)} min={20_000} max={Math.max(mine, 20_000, Math.floor(cash))} onChange={(budget) => set({ budget })} hint={`${c.spent > 0 ? `${usd(c.spent)} already spent. ` : ''}Runs about ${weeks(lead)} before opening.${f.release!.week - s.week < lead - 2 ? ' There is less time than that, so money will go out fast.' : ''}`} />
           <Select label="Sell it on" value={c.angle} onChange={(angle: Angle) => set({ angle })} options={fits.map(({ a, fit }) => ({ id: a, label: `${ANGLES[a].label}${fit >= 0.7 ? ' (true to the film)' : fit < 0.4 ? ' (a stretch)' : ''}` }))} hint={ANGLES[c.angle].note} />
           {c.mismatch > 0.35 && <Note tone="warn">The film is not really this. More people may come, and more of them will feel misled.</Note>}

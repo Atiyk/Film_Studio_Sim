@@ -116,7 +116,6 @@ describe('money', () => {
       const f = lab(s, { marketing: 5e6, week: s.week + 20, quality: 82, critics: 90, prefs: { genre: 'musical', theme: 'dance', scope: 'moderate' } });
       Object.assign(f, { stage: 'finished', deals: [], release: null, campaign: null, releaseType: 'wide' });
       f.brief.budget = budget;
-      s.settings.signoff = false; // The team signs by itself here. Asking first is tested with the rest of delegation.
       return { how: autoRelease(s, player(s), f, rngFor(s, 'ai')), f };
     };
     const free = plan(null);

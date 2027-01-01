@@ -2,6 +2,7 @@
  * Every action a player can take. Commands validate, change state and return a Result; they never throw
  * for an ordinary refusal, so the interface can show the reason. Nothing here advances time.
  */
+import { dropStale, hands, setModes } from './systems/authority';
 import { usd } from './usd';
 import { BAL } from './config/balance';
 import { CHANNEL_IDS } from './config/marketing';
@@ -43,7 +44,7 @@ import { priceToWin } from './systems/bidding';
 import { developProperty, OPTION_WEEKS, optionPrice, scriptWorth } from './systems/properties';
 import { premiereOffers, sellWindow } from './systems/digital';
 import { book as bookScreening, screeningCost } from './systems/screening';
-import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Direction, Film, FilmDelegation, Focus, Franchise, FranchiseMode, GameState, Loan, Negotiation, Objective, ReleaseStyle, ReleaseType, RoadmapItem, Settings, DepartmentId, Talent, FestivalRun, Follow } from './types';
+import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Direction, Film, Job, Mode, Focus, Franchise, FranchiseMode, GameState, Loan, Negotiation, Objective, ReleaseStyle, ReleaseType, RoadmapItem, Settings, DepartmentId, Talent, FestivalRun, Follow } from './types';
 
 export type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
@@ -505,16 +506,16 @@ export function setShootDate(s: GameState, filmId: number, start: number): Resul
   if (f.stage === 'preproduction') f.weeksLeft = start - s.week;
   return fine;
 }
-export function setDelegation(s: GameState, filmId: number, patch: Partial<FilmDelegation>, opts: { strategy?: CastStrategy; style?: ReleaseStyle; brief?: Film['brief'] } = {}): Result {
+export function setDelegation(s: GameState, filmId: number, patch: Partial<Record<Job, Mode | null>>, opts: { strategy?: CastStrategy; style?: ReleaseStyle; brief?: Film['brief'] } = {}): Result {
   const f = mine(s, filmId);
   if (opts.brief?.budget != null && !(opts.brief.budget >= 0)) return no('Enter a budget, or leave it to the team.');
-  Object.assign(f.delegate, patch);
+  setModes(s, f, patch);
   const changed = opts.brief && JSON.stringify(opts.brief) !== JSON.stringify(f.brief);
   if (opts.brief) f.brief = { ...opts.brief };
   if (opts.strategy) f.castStrategy = opts.strategy;
   if (opts.style) f.releaseStyle = opts.style;
   // A campaign already planned follows the new brief. What has been spent stays spent.
-  if (f.delegate.marketing && !f.delegate.release && f.campaign && (changed || patch.marketing) && f.release?.selfReleased.length && (f.stage === 'finished' || f.stage === 'scheduled')) {
+  if (hands(s, f, 'marketing') && !hands(s, f, 'release') && f.campaign && (changed || patch.marketing === 'delegate') && f.release?.selfReleased.length && (f.stage === 'finished' || f.stage === 'scheduled')) {
     const r = briefCampaign(s, filmId, f.brief.budget, f.brief.objective, f.brief);
     if (!r.ok) return r;
   }
@@ -1373,7 +1374,7 @@ export function decide(s: GameState, decisionId: number, option: string): Result
   if (!d) return no('That decision has passed.');
   const o = d.kind === 'extension' && option === 'accept' ? s.exhibitionOffers.find((x) => x.id === d.data.offerId) : undefined;
   if (o && refreshOffer(s, o)) return no(o.note);
-  applyDecision(s, decisionId, option);
+  applyDecision(s, decisionId, option, 'answered', (f) => { const r = greenlight(s, f.id); return r.ok ? null : r.error; });
   return fine;
 }
 /** Offers a finished film to a festival. The entry fee is paid now and the travel only if it is chosen. */
@@ -1400,6 +1401,8 @@ export function toggleFollow(s: GameState, kind: Follow['kind'], id: number): Re
 }
 export function setSettings(s: GameState, patch: Partial<Settings>): Result {
   Object.assign(s.settings, patch);
+  // A proposal nobody is meant to answer any more is taken back. Nothing in it was signed.
+  if (patch.modes) dropStale(s);
   return fine;
 }
 export const debtRoom = (s: GameState) => ({ limit: creditLimit(s, player(s)), interest: BAL.difficulty[s.difficulty].interest });

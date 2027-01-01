@@ -88,7 +88,7 @@ function offers(critics = 85) {
   const s = world('deals');
   const f = lab(s, { quality: 74, critics, marketing: 1e6, week: s.week + 12 });
   f.stage = 'finished';
-  f.delegate.release = false;
+  f.modes.release = 'manual';
   f.release = null;
   f.campaign = null;
   s.distributionOffers = [];
@@ -130,7 +130,7 @@ describe('company negotiations', () => {
     const s = world('deals');
     const f = lab(s, { quality: 74, marketing: 20e6, week: s.week + 12 });
     f.stage = 'finished';
-    f.delegate.release = false;
+    f.modes.release = 'manual';
     f.release!.bookings = [];
     f.release!.promised.fill(0);
     must(cmd.askCircuits(s, f.id));

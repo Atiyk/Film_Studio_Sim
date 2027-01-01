@@ -142,12 +142,12 @@ if (mode === 'pairs') {
         // What each answer to a test audience would have done to this very film.
         for (const how of ['recut', 'reshoot'] as const) {
           const make = (h: string) => {
-            const t: GameState = { ...s, films: { ...s.films }, rng: structuredClone(s.rng), relations: structuredClone(s.relations), decisions: [], ledger: [], studios: structuredClone(s.studios), settings: { ...s.settings, autoEvents: false } };
+            const t: GameState = { ...s, films: { ...s.films }, rng: structuredClone(s.rng), relations: structuredClone(s.relations), decisions: [], ledger: [], studios: structuredClone(s.studios), settings: { ...s.settings, modes: {} }, playerId: f.studioId };
             const g = structuredClone(f);
             t.films[g.id] = g;
             // Shown to the room as a player's film would be, so the answer is still open.
             t.studios[g.studioId]!.isPlayer = true;
-            g.delegate.production = false;
+            g.modes.production = 'manual';
             g.test = { state: 'booked', ready: 0, cost: 0, weeks: 1, notes: [], weak: null, fix: null };
             runScreening(t, g);
             const weak = g.test.weak;

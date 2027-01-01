@@ -30,7 +30,7 @@ function eve(seed = 'lab1'): { s: GameState; f: Film } {
 function finished(s: GameState): Film {
   const f = lab(s, { marketing: 1e6, week: s.week + 12, quality: 84, crowd: 82, critics: 92, prefs: { genre: 'drama', theme: 'family', scope: 'contained' } });
   Object.assign(f, { stage: 'finished', release: null, campaign: null, screened: s.week });
-  f.delegate.release = false;
+  f.modes.release = 'manual';
   return f;
 }
 

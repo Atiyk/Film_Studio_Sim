@@ -45,7 +45,7 @@ test('the date picker marks good weeks in words and leaves the choice open', asy
   const s = world('dates');
   const f = lab(s, { prefs: { title: 'The Long Way Down', genre: 'horror', theme: 'survival' }, quality: 76, crowd: 80, marketing: 1, week: s.week + 20 });
   Object.assign(f, { stage: 'finished', release: null, campaign: null });
-  f.delegate.release = false;
+  f.modes.release = 'manual';
   const g = new Game(page);
   await g.import(s);
   await g.open(`film/${f.id}/release`);

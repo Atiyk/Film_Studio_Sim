@@ -105,7 +105,7 @@ describe('distributors after opening', () => {
   const partly = (seed: string) => {
     const s = world(seed);
     const f = lab(s, { quality: 88, critics: 95, marketing: 9e6, week: s.week + 2, regions: [0] });
-    f.delegate.release = false;
+    f.modes.release = 'manual';
     return { s, f };
   };
   it('ask for places a hit has not opened, sell each place once, and open it there', () => {
@@ -245,7 +245,7 @@ describe('creative choices', () => {
   it('a test screening is private, costs what it says, and cannot be repeated', () => {
     const s = world('dir');
     const f = shoot(s);
-    f.delegate.production = false;
+    f.modes.production = 'manual';
     const cash = player(s).cash;
     must(cmd.bookTest(s, f.id));
     expect(cash - player(s).cash).toBe(f.test!.cost);

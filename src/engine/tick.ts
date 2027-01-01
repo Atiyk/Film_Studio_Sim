@@ -1,5 +1,6 @@
+import { advises, dropStale, hands, jobCode, modeOf } from './systems/authority';
 import { usd } from './usd';
-import { greenlight, teamCannotStart } from './commands';
+import { greenlight, greenlightCost, investorCash, teamCannotStart } from './commands';
 import { line } from './config/lines';
 import { carried } from './insight/accounts';
 import { knownFor } from './insight/studio';
@@ -9,6 +10,7 @@ import { fridayLabel, weekOfYear } from './config/calendar';
 import { GENRE_DEFS, NG } from './config/genres';
 import { INDIE_SEEDS, STUDIO_SEEDS } from './config/studios';
 import { activeFilms, book, calendarYear, creditLimit, filmProfit, filmsOf, isOut, news, newId, rngFor, spendable, sum, vec, yearName } from './core';
+import { adviseStart, stepAdvice, weakDraft } from './systems/advice';
 import { autoBeats } from './systems/beats';
 import { campaignFrom, planBrief } from './systems/brief';
 import { stepLoans } from './systems/loans';
@@ -43,7 +45,7 @@ import { stepResearch } from './systems/research';
 import { noteSupply, noteTickets, stepMarket } from './systems/market';
 import { refreshInterest, stepCampaign } from './systems/marketing';
 import { shootPeople } from './systems/casting';
-import { ask, missingRoles, money, moveShoot, revisionCost, startRevision, stepProduction } from './systems/production';
+import { ask, missingRoles, money, moveShoot, startRevision, stepProduction } from './systems/production';
 import { ANSWER } from './systems/bidding';
 import { stepProposals } from './systems/proposals';
 import { stepProperties } from './systems/properties';
@@ -96,6 +98,8 @@ function runWeek(s: GameState): TickReport {
   stepMarket(s);
   const rng = rngFor(s, 'ai');
   for (const st of rng.shuffle(Object.values(s.studios).filter((x) => x.ai && x.closed === null))) stepStudio(s, st);
+  // Somebody hired or let go can change who decides where the player never said.
+  if (me) dropStale(s);
   if (me) delegateWork(s, me);
   for (const x of stepCourtship(s)) stop({ kind: 'talent', text: x.text, filmId: x.filmId, ref: x.ref });
 
@@ -114,7 +118,7 @@ function runWeek(s: GameState): TickReport {
       refreshInterest(s, f);
       if (f.studioId === s.playerId) {
         stop({ kind: 'reviews', text: `First reviews: ${f.reception!.critics}% of critics approve of ${f.title}.`, filmId: f.id });
-        if (!f.delegate.release) {
+        if (!hands(s, f, 'release')) {
           const bids = bidsFor(s, f, rngFor(s, 'offers'));
           s.distributionOffers.push(...bids);
           stop({ kind: 'offers', text: bids.length ? `${bids.length} distributor${bids.length > 1 ? 's' : ''} made an offer for ${f.title}.` : `No distributor made an offer for ${f.title}.`, filmId: f.id, ...(bids.length ? { ref: `o${f.id}` } : {}) });
@@ -126,7 +130,7 @@ function runWeek(s: GameState): TickReport {
   const fest = stepFestivals(s);
   for (const { film: f, run } of fest.heard) stop({ kind: 'reviews', text: run.status === 'chosen' ? `${FESTIVAL[run.id]!.name} has chosen ${f.title}.` : run.status === 'shown' ? `${f.title} has been shown at ${FESTIVAL[run.id]!.name}.` : run.status === 'withdrawn' ? `${f.title} is no longer going to ${FESTIVAL[run.id]!.name}.` : `${FESTIVAL[run.id]!.name} passed on ${f.title}.`, filmId: f.id });
   for (const f of fest.shown) {
-    if (f.studioId !== s.playerId || f.stage !== 'finished' || f.delegate.release) continue;
+    if (f.studioId !== s.playerId || f.stage !== 'finished' || hands(s, f, 'release')) continue;
     const bids = festivalBids(s, f, rngFor(s, 'offers'));
     if (!bids.length) continue;
     s.distributionOffers.push(...bids);
@@ -169,7 +173,7 @@ function runWeek(s: GameState): TickReport {
   for (const f of running) {
     const late = lateBids(s, f);
     if (!late.length) continue;
-    if (f.studioId === s.playerId && !f.delegate.release) {
+    if (f.studioId === s.playerId && !hands(s, f, 'release')) {
       s.distributionOffers.push(...late);
       stop({ kind: 'offers', text: `${late.length === 1 ? 'A distributor wants' : `${late.length} distributors want`} ${f.title} for places it has not opened.`, filmId: f.id, ref: `o${f.id}` });
     } else acceptLate(s, f, late, s.week + 1);
@@ -235,7 +239,7 @@ function runWeek(s: GameState): TickReport {
   const last = new Set(s.distributionOffers.filter((o) => (o.status === 'open' || o.status === 'final') && o.expires === s.week).map((o) => o.filmId));
   for (const id of last) {
     const f = s.films[id]!;
-    if (f.studioId === s.playerId && f.stage === 'finished' && !f.delegate.release) stop({ kind: 'expiring', text: `Offers for ${f.title} lapse after this week.`, filmId: id, ref: `o${id}` });
+    if (f.studioId === s.playerId && f.stage === 'finished' && !hands(s, f, 'release')) stop({ kind: 'expiring', text: `Offers for ${f.title} lapse after this week.`, filmId: id, ref: `o${id}` });
   }
   for (const p of Object.values(s.properties)) if (p.optionedBy === s.playerId && p.ownerId === null && p.optionUntil === s.week + 1) stop({ kind: 'expiring', text: `Your option on ${p.title} runs out next week.`, ref: `option:${p.id}` });
   if (me) fileWeek(s, report.week, report.stops);
@@ -283,23 +287,24 @@ function delegateWork(s: GameState, me: Studio): void {
   const rng = rngFor(s, 'ai');
   for (const f of activeFilms(s)) {
     if (f.studioId !== me.id) continue;
-    if (f.delegate.casting && (f.stage === 'packaging' || f.stage === 'preproduction') && f.purse > 0 && (missingRoles(f).length || f.directorId === null)) {
+    stepAdvice(s, f);
+    if (hands(s, f, 'casting') && (f.stage === 'packaging' || f.stage === 'preproduction') && f.purse > 0 && (missingRoles(f).length || f.directorId === null)) {
       const had = new Set(shootPeople(s, f).map((p) => p.t.id));
       castStep(s, f, f.purse, teamSkill(s, 'casting'));
       const signed = shootPeople(s, f).filter((p) => !had.has(p.t.id));
       if (signed.length) tell(s, f, `Your team signed ${list(signed.map((p) => `${p.t.name} ${p.characterId === null ? 'to direct' : `as ${f.characters.find((c) => c.id === p.characterId)!.name}`}`))} for ${f.title}.`);
     }
-    if (f.delegate.writing && f.stage === 'concept') {
+    if (hands(s, f, 'writing') && f.stage === 'concept') {
       if (hireWriter(s, f, Math.max(12_000, f.people.development), teamSkill(s, 'development'))) tell(s, f, `Your team hired ${s.talent[f.script.writerId!]!.name} to write ${f.title} for ${usd(f.script.writerFee)}.`);
       else if (s.week - f.created >= PATIENCE) hold(s, f, 'writer', `Your team cannot find a writer for ${f.title} inside ${usd(f.people.development)}.`);
     }
-    if (f.delegate.writing && f.stage === 'packaging' && f.script.quality < 56 && f.script.drafts < 3 && f.directorId === null && f.characters.every((c) => c.actorId === null) && f.script.writerId !== null && s.talent[f.script.writerId]!.retired === null && f.costs.development + revisionCost(f) <= f.people.development * 1.02) {
+    if (hands(s, f, 'writing') && f.stage === 'packaging' && weakDraft(s, f)) {
       startRevision(s, f);
-      tell(s, f, `Your team asked ${s.talent[f.script.writerId]!.name} for another draft of ${f.title}.`);
+      tell(s, f, `Your team asked ${s.talent[f.script.writerId!]!.name} for another draft of ${f.title}.`);
     }
-    if (f.stage === 'packaging' && (f.delegate.greenlight || f.delegate.casting)) packaged(s, f);
-    if (f.delegate.marketing && !f.delegate.release && delegateCampaign(s, f)) tell(s, f, `Your team has planned the campaign for ${f.title}: ${usd(f.campaign!.budget)}.`);
-    if (f.delegate.release && f.stage === 'finished' && f.screened !== null) {
+    if (f.stage === 'packaging' && (modeOf(s, f, 'greenlight') !== 'manual' || hands(s, f, 'casting'))) packaged(s, f);
+    if (modeOf(s, f, 'marketing') !== 'manual' && !(hands(s, f, 'release') && f.stage === 'finished') && delegateCampaign(s, f)) tell(s, f, `Your team has planned the campaign for ${f.title}: ${usd(f.campaign!.budget)}.`);
+    if ((hands(s, f, 'release') || (advises(s, f, 'release') && !f.release)) && f.stage === 'finished' && f.screened !== null) {
       const how = autoRelease(s, me, f, rng);
       const by = [...new Set(f.deals.map((d) => s.distributors[d.distributorId]!.name))];
       if (how === 'dated') tell(s, f, `Your team has dated ${f.title} for ${fridayLabel(f.release!.week)}, ${by.length ? `with ${list(by)}` : `and is releasing it for you with ${usd(f.campaign!.budget)} of advertising`}.`);
@@ -315,13 +320,14 @@ const PATIENCE = 8;
 function packaged(s: GameState, f: Film): void {
   const open = missingRoles(f).length > 0 || f.directorId === null;
   if (open) {
-    if (f.delegate.casting && s.week - f.created >= PATIENCE * 4) hold(s, f, 'people', `Your team has not filled every job on ${f.title}. What is left of the budget for people may be too little for them.`);
+    if (hands(s, f, 'casting') && s.week - f.created >= PATIENCE * 4) hold(s, f, 'people', `Your team has not filled every job on ${f.title}. What is left of the budget for people may be too little for them.`);
     return;
   }
-  if (!f.delegate.greenlight) return;
+  if (modeOf(s, f, 'greenlight') === 'manual') return;
   if (f.plan.start < s.week + f.plan.preWeeks) moveShoot(s, f, s.week + f.plan.preWeeks);
   const why = teamCannotStart(s, f);
   if (why) return hold(s, f, 'start', `Your team cannot start ${f.title}. ${why}`);
+  if (advises(s, f, 'greenlight')) return adviseStart(s, f, greenlightCost(f) - investorCash(f));
   if (greenlight(s, f.id).ok) tell(s, f, `Your team has greenlit ${f.title}. Cameras roll in ${f.plan.start - s.week} weeks.`);
 }
 const list = (x: string[]) => (x.length < 3 ? x.join(' and ') : `${x.slice(0, -1).join(', ')} and ${x.at(-1)}`);
@@ -331,9 +337,9 @@ export function delegateCampaign(s: GameState, f: Film): boolean {
   if (!f.release?.selfReleased.length || (f.stage !== 'finished' && f.stage !== 'scheduled') || f.campaign) return false;
   const p = planBrief(s, f, f.brief.budget, f.brief.objective, f.brief);
   if (spendable(s, s.studios[f.studioId]!) < p.budget) return false;
-  // Told how much it may spend, the team gets on with it. Without a figure it names one and waits.
-  if (s.settings.signoff && f.brief.budget === null && f.studioId === s.playerId) {
-    if (!s.decisions.some((d) => d.kind === 'plan' && d.filmId === f.id)) ask(s, { kind: 'plan', film: f, title: `Your team has a campaign for ${f.title}`, body: `It would spend ${money(p.budget)} of the studio's money on it, up to and after opening day.`, options: [{ id: 'go', label: `Approve ${money(p.budget)}`, detail: 'The team runs the campaign and stays inside this figure.' }, { id: 'keep', label: 'I will run it', detail: 'Nothing is spent until you set a campaign.' }], fallback: 'keep', weeks: 3, data: { campaign: p.budget } });
+  // With the campaign in its hands the team gets on with it. Otherwise it names a figure and waits.
+  if (!hands(s, f, 'marketing') && f.studioId === s.playerId) {
+    if (!s.decisions.some((d) => d.kind === 'plan' && d.filmId === f.id)) ask(s, { kind: 'plan', film: f, title: `Your team has a campaign for ${f.title}`, body: `It would spend ${money(p.budget)} of the studio's money on it, up to and after opening day.`, options: [{ id: 'go', label: `Approve ${money(p.budget)}`, detail: 'The team runs the campaign and stays inside this figure.' }, { id: 'keep', label: 'I will run it', detail: 'Nothing is spent until you set a campaign.' }], fallback: 'keep', weeks: 3, data: { campaign: p.budget, job: jobCode('marketing') } });
     return false;
   }
   f.campaign = campaignFrom(s, f, p);

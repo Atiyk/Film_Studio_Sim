@@ -1,3 +1,4 @@
+import { hands } from '../systems/authority';
 import { greenlightProblems } from '../commands';
 import { activeFilms } from '../core';
 import { shootPeople } from '../systems/casting';
@@ -64,8 +65,8 @@ export function watchesFor(s: GameState, f: Film, slate: Film[]): Watch[] {
     const fell = f.approved.popularity - fr.popularity;
     if (fell >= 10) add('series', fell >= 20 ? 'bad' : 'warn', `People care less about ${fr.name} than when you approved this`, f.release?.week ?? s.week + 20, 'release');
   }
-  if (f.stage === 'concept' && !f.delegate.writing && s.week - f.created >= IDLE) add('stalled', 'warn', 'No writer has been hired in three months', s.week + 6, 'script');
-  if (f.stage === 'packaging' && !f.delegate.casting && f.plan.start - f.plan.preWeeks < s.week && greenlightProblems(s, f).length) add('stalled', 'warn', 'The planned shoot is too close to prepare for. Set a later date', s.week + 4, 'budget');
+  if (f.stage === 'concept' && !hands(s, f, 'writing') && s.week - f.created >= IDLE) add('stalled', 'warn', 'No writer has been hired in three months', s.week + 6, 'script');
+  if (f.stage === 'packaging' && !hands(s, f, 'casting') && f.plan.start - f.plan.preWeeks < s.week && greenlightProblems(s, f).length) add('stalled', 'warn', 'The planned shoot is too close to prepare for. Set a later date', s.week + 4, 'budget');
   return out.sort((a, b) => Number(b.tone === 'bad') - Number(a.tone === 'bad') || a.week - b.week);
 }
 export function slateWatch(s: GameState): Map<number, Watch[]> {

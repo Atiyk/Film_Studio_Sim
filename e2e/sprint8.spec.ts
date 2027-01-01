@@ -79,7 +79,7 @@ test('a slow release asks before it goes wider, with everything it costs on the 
   for (const seed of ['lab1', 'lab2', 'lab3', 'lab4']) {
     s = world(seed);
     f = lab(s, { type: 'platform', marketing: 6e6, week: s.week + 9, regions: [0], quality: 88, crowd: 88, critics: 95, prefs: { genre: 'drama', theme: 'family', tone: 'serious', scope: 'moderate' } });
-    f.delegate.release = false;
+    f.modes.release = 'manual';
     for (let i = 0; i < 24 && !s.decisions.some((d) => d.kind === 'platform'); i++) advanceWeek(s);
     if (s.decisions.some((d) => d.kind === 'platform')) break;
   }

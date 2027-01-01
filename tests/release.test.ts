@@ -13,7 +13,7 @@ const answer = (s: GameState) => { for (const d of s.decisions.slice()) must(cmd
 /** The default first film: a starter idea, a team for the hiring, a signed distributor and a date eight weeks away. Commands only. */
 export function firstFilm(s: GameState, ahead = 8): Film {
   const f = must(cmd.createProject(s, cmd.draftConcept(s, { ...FIRST_FILMS[0]!.pick, source: 'generated' }), FIRST_FILMS[0]!.total));
-  must(cmd.setDelegation(s, f.id, { writing: true, casting: true, production: true }));
+  must(cmd.setDelegation(s, f.id, { writing: 'delegate', casting: 'delegate', production: 'delegate' }));
   for (let i = 0; i < 80 && waitingFor(s, f) !== 'greenlight'; i++) { advanceTo(s, { kind: 'decision' }); answer(s); }
   const p = cmd.greenlightProblems(s, f);
   if (p.length) must(cmd.setShootDate(s, f.id, s.week + f.plan.preWeeks + 2));
@@ -78,7 +78,7 @@ describe('what stops time around an opening', () => {
     const f = player(s, dated(s, 12));
     const g = dated(s, 12);
     Object.assign(g, { stage: 'finished', release: null, campaign: null });
-    g.delegate.release = false;
+    g.modes.release = 'manual';
     s.distributionOffers.push({ id: 9e6, filmId: g.id, distributorId: Object.values(s.distributors)[0]!.id, status: 'open', expires: s.week + 3, note: '', countered: false, terms: { regions: [0], feePct: 0.3, marketing: 1e6, minimumGuarantee: 3e6, format: 'wide', timing: 'mutual', raise: null, recoupPct: 1, reach: [0, 0, 0, 0, 0, 0], rightsYears: 10 }, limitFee: 0.2, limitMarketing: 1e6, limitMg: 3e6 });
     const last = s.week + 3;
     advanceTo(s, { kind: 'opening', filmId: f.id });
@@ -88,11 +88,11 @@ describe('what stops time around an opening', () => {
   it('goes from the greenlight to the first reviews without stopping for stages that ask nothing', () => {
     const s = fresh('moment');
     s.settings.tour.state = 'off';
-    s.settings.autoEvents = true;
+    s.settings.modes.production = 'delegate';
     const f = firstFilm(s);
     // Put the same film back in front of the cameras.
     Object.assign(f, { stage: 'shooting', weeksLeft: 3, screened: null, release: null, campaign: null, deals: [] });
-    f.delegate.release = true;
+    f.modes.release = 'delegate';
     s.decisions = [];
     let jumps = 0;
     for (; jumps < 9 && f.screened === null; jumps++) { advanceTo(s, { kind: 'moment', filmId: f.id }); if (f.screened === null) expect(s.decisions.length + s.distributionOffers.length + inbox(s).filter((m) => m.week === s.week - 1).length).toBeGreaterThan(0); answer(s); }
@@ -103,7 +103,7 @@ describe('what stops time around an opening', () => {
   it('lets a run play to its end, and stops there', () => {
     const s = start();
     const f = player(s, dated(s, 2));
-    s.settings.autoEvents = true;
+    s.settings.modes.production = 'delegate';
     advanceTo(s, { kind: 'opening', filmId: f.id });
     for (let i = 0; i < 9 && f.stage === 'released'; i++) { advanceTo(s, { kind: 'moment', filmId: f.id }); answer(s); }
     expect(f.stage).toBe('library');
@@ -112,7 +112,7 @@ describe('what stops time around an opening', () => {
   it('passes over openings when the player chose the distance, and keeps them to be read', () => {
     const s = start();
     const f = player(s, dated(s, 3));
-    s.settings.autoEvents = true;
+    s.settings.modes.production = 'delegate';
     advanceTo(s, { kind: 'date', week: s.week + 6 });
     expect(f.release!.weeks.length).toBeGreaterThan(1);
     expect(results(s, s.week - 6, s.week - 1).filter((x) => x.kind === 'opening').map((x) => x.filmId)).toEqual([f.id]);
@@ -120,8 +120,8 @@ describe('what stops time around an opening', () => {
   it('says so when no theatre has booked a film, instead of running on', () => {
     const s = start();
     const f = player(s, dated(s, 3));
-    s.settings.autoEvents = true;
-    f.delegate.release = false;
+    s.settings.modes.production = 'delegate';
+    f.modes.release = 'manual';
     f.release!.bookings = [];
     const due = f.release!.week;
     advanceTo(s, { kind: 'opening', filmId: f.id });

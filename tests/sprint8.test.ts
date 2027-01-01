@@ -196,7 +196,7 @@ describe('a slow release', () => {
     const s = world(seed);
     s.settings.tour.state = 'off';
     const f = lab(s, { type: 'platform', marketing: 6e6, week: s.week + 9, regions: [0], quality: good ? 88 : 46, crowd: good ? 88 : 44, critics: good ? 95 : 34, prefs: { genre: 'drama', theme: 'family', tone: 'serious', scope: 'moderate' } });
-    f.delegate.release = false;
+    f.modes.release = 'manual';
     for (let i = 0; i < 40 && !f.release!.weeks.length; i++) advanceWeek(s);
     return { s, f };
   };
@@ -253,7 +253,7 @@ describe('a slow release', () => {
       expect(f.campaign!.spent).toBeLessThanOrEqual(spent * 1.35 + 1e5);
     }
     const t = slow('lab2', true);
-    t.f.delegate.release = true;
+    t.f.modes.release = 'delegate';
     t.f.brief.budget = 4e6;
     play(t.s, t.f);
     expect(t.s.decisions.filter((x) => x.kind === 'platform')).toEqual([]);

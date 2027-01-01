@@ -1,7 +1,8 @@
+import { hands } from '../engine/systems/authority';
 import { greenlightProblems, uncovered } from '../engine/commands';
 import { usd } from './format';
 import { blockers } from '../engine/insight/inbox';
-import type { Film, GameState } from '../engine/types';
+import type { Film, GameState, Job } from '../engine/types';
 import { missingRoles } from '../engine/systems/production';
 import { href } from './href';
 import { nextStep } from './steps';
@@ -56,6 +57,7 @@ export function lessons(s: GameState): Lesson[] {
   const go = (tab: string) => (f ? href('film', f.id, tab) : href('new'));
   const placed = !!f && (f.digitalOnly || (f.deals.length > 0 && uncovered(f).length === 0) || (f.release?.selfReleased.length ?? 0) > 0);
   const out = !!f && (f.digitalOnly || (f.release?.weeks.length ?? 0) > 0);
+  const teamHas = (k: Job) => !!f && hands(s, f, k);
   const next = [{ mark: 'skip' }, { mark: 'advance', say: 'Press Next week, or the arrow beside it to go 2, 4 or 8 weeks. Time stops for a question only you can answer.' }];
   const move = `Press ${(f && nextStep(s, f).run?.label) || 'Go to the next decision'}. Time stops sooner if something needs you.`;
   const casting = !!f && missingRoles(f).length === 0;
@@ -93,7 +95,7 @@ export function lessons(s: GameState): Lesson[] {
       say: 'Every film starts as an idea of yours or a script an agent sends in.',
       at: cues([
         { mark: 'budget', id: 'idea.budget', keep: 'Keep this budget', say: 'The title, story and genre above are yours to change. This is what it costs to make, to the dollar. The release is extra, so do not spend everything on the shoot.' },
-        { mark: 'hiring', id: 'idea.hiring', keep: 'Keep it this way', say: 'I do: you meet everyone and make the offers. My team: they do it inside this budget, at the same prices. You can switch later.' },
+        { mark: 'hiring', id: 'idea.hiring', keep: 'Keep it this way', say: 'Manual: you meet everyone and make the offers. Recommend: your team puts people forward and you say yes or no. Delegate: they sign people inside this budget. You can switch later.' },
         { mark: 'approve', say: 'What audiences want is read apart for the genre and the theme: how much people want each, and how much of it is out there. Add the film when it looks right. Nothing is paid yet.' },
         { mark: 'generate', say: 'Press Generate a concept for a title, a premise and characters you can change. Or write your own.' },
         { mark: 'starters', say: 'Pick one of these small films. One you can afford leaves room for a second.' },
@@ -102,18 +104,18 @@ export function lessons(s: GameState): Lesson[] {
       ]),
     },
     {
-      id: 'writer', title: 'Get it written', tab: 'script', done: at >= 1, to: go('script'), at: f?.delegate.writing ? next : [...talks, { mark: 'writer' }],
-      say: f?.delegate.writing ? `Your team is looking for a writer. ${move}` : 'Press Find a writer. The writer sets the ceiling for everything after, and better ones cost more.',
+      id: 'writer', title: 'Get it written', tab: 'script', done: at >= 1, to: go('script'), at: teamHas('writing') ? next : [...talks, { mark: 'writer' }],
+      say: teamHas('writing') ? `Your team is looking for a writer. ${move}` : 'Press Find a writer. The writer sets the ceiling for everything after, and better ones cost more.',
     },
     { id: 'clock', title: 'Let time pass', done: at >= 2, to: go(''), at: next, say: move },
     { id: 'draft', title: 'Read the draft', tab: 'script', move: { label: 'Keep this draft', to: go('cast') }, done: seen('draft') || at >= 3 || f?.directorId != null, to: go('script'), at: [{ mark: 'revise', say: 'Every choice gives something and takes something. Pay for one, or cancel and go on with the draft you have.' }, { mark: 'report' }], say: "The reader's report says what is weak. You can ask for another draft now, and not once people have signed. You do not have to." },
     {
-      id: 'director', title: 'Hire a director', tab: 'cast', done: at >= 3 || f?.directorId != null, to: go('cast'), at: f?.delegate.casting ? next : [...talks, { mark: 'director' }],
-      say: f?.delegate.casting ? `Your team is hiring. ${move}` : 'Press Hire beside Director. A good one lifts everyone, and actors care who it is.',
+      id: 'director', title: 'Hire a director', tab: 'cast', done: at >= 3 || f?.directorId != null, to: go('cast'), at: teamHas('casting') ? next : [...talks, { mark: 'director' }],
+      say: teamHas('casting') ? `Your team is hiring. ${move}` : 'Press Hire beside Director. A good one lifts everyone, and actors care who it is.',
     },
     {
-      id: 'cast', title: 'Cast the roles', tab: 'cast', done: at >= 3 || casting, to: go('cast'), at: f?.delegate.casting ? next : [...talks, { mark: 'role' }],
-      say: f?.delegate.casting ? `Your team is casting. ${move}` : `Press Cast beside a role.${f ? ` ${missingRoles(f).length} still to fill.` : ''} Fit is how well someone plays the part. Fame sells the opening. A small film rarely needs a star.`,
+      id: 'cast', title: 'Cast the roles', tab: 'cast', done: at >= 3 || casting, to: go('cast'), at: teamHas('casting') ? next : [...talks, { mark: 'role' }],
+      say: teamHas('casting') ? `Your team is casting. ${move}` : `Press Cast beside a role.${f ? ` ${missingRoles(f).length} still to fill.` : ''} Fit is how well someone plays the part. Fame sells the opening. A small film rarely needs a star.`,
     },
     {
       id: 'greenlight', title: 'Give the greenlight', tab: 'budget', done: at >= 3, to: go('budget'),
@@ -131,7 +133,7 @@ export function lessons(s: GameState): Lesson[] {
     { id: 'finish', title: 'Finish the edit', done: at >= 7 || (at === 6 && f!.screened !== null), to: go('budget'), at: next, say: `Critics see it when it is done, and distributors decide after that. ${move}` },
     {
       id: 'sell', title: 'Find its way to audiences', tab: 'release', done: at >= 7 || placed, to: go('release'),
-      at: f?.delegate.release ? next : [
+      at: teamHas('release') ? next : [
         { mark: 'sign', say: 'Read what they take and what is left for you. Signing ends the other offers for the same places.' },
         { mark: 'sign-digital', say: 'One payment, and no box office. It is certain and usually small.' },
         { mark: 'services', say: 'Each service wants a different kind of film, and its price is final. Sell to one, or look at the other two ways above.' },
@@ -140,7 +142,7 @@ export function lessons(s: GameState): Lesson[] {
         ...(f?.release ? [{ mark: 'places', say: 'Now choose where you open it. North America alone is plenty for a small film. Every place needs its own share of the campaign.' }] : []),
         ...(f?.release ? [] : [{ mark: 'own-release', say: 'Pick a date to start. You pay for the campaign and keep the distributor\'s share.' }]), { mark: 'offers' }, { mark: 'ways' },
       ],
-      say: f?.delegate.release ? `Your team is arranging the release. ${move}` : 'There are up to three ways to release it. Each says what you are paid now, what you have to pay and who does the work.',
+      say: teamHas('release') ? `Your team is arranging the release. ${move}` : 'There are up to three ways to release it. Each says what you are paid now, what you have to pay and who does the work.',
     },
     { id: 'date', title: 'Set the date and the campaign', tab: 'release', done: at >= 7 || (!!f?.digitalOnly), to: go('release'), at: plan, say: 'Look for a week that suits the film with nothing like it nearby.' },
     { id: 'open', title: 'Opening day', done: out, to: go('release'), at: next, say: `Time stops when the first weekend is in. ${move}` },

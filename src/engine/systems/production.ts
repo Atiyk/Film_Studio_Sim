@@ -1,3 +1,4 @@
+import { hands } from './authority';
 import { usd } from '../usd';
 import { delayReasons, line } from '../config/lines';
 import { BAL } from '../config/balance';
@@ -299,7 +300,7 @@ const EVENTS: EventDef[] = [
       const others = cast.filter((x) => x.t.id !== a.t.id);
       const b = others.length && rng.chance(0.55) ? rng.pick(others).t : f.directorId !== null ? s.talent[f.directorId]! : null;
       if (!b) return;
-      if (s.studios[f.studioId]!.isPlayer && !f.delegate.production && s.settings.autoEvents !== true) {
+      if (s.studios[f.studioId]!.isPlayer && !hands(s, f, 'production')) {
         askDispute(s, f, a.t, b);
       } else applyDispute(s, f, a.t.id, b.id, rng.pick(['mediate', 'ignore', 'backA']));
     },
@@ -321,7 +322,7 @@ const EVENTS: EventDef[] = [
     weight: () => 1.1,
     run: (s, f, rng) => {
       const cost = Math.round((f.budget.physical * rng.range(0.05, 0.16) * (1 - effect(s, f.studioId, 'production', 'overrun'))) / 1000) * 1000;
-      if (s.studios[f.studioId]!.isPlayer && !f.delegate.production && !s.settings.autoEvents) {
+      if (s.studios[f.studioId]!.isPlayer && !hands(s, f, 'production')) {
         ask(s, {
           kind: 'overrun',
           film: f,
@@ -346,7 +347,7 @@ const EVENTS: EventDef[] = [
     run: (s, f, rng) => {
       const { t } = rng.pick(castOf(s, f));
       const weeks = rng.int(2, 4);
-      if (s.studios[f.studioId]!.isPlayer && !f.delegate.production && !s.settings.autoEvents) {
+      if (s.studios[f.studioId]!.isPlayer && !hands(s, f, 'production')) {
         ask(s, {
           kind: 'injury',
           film: f,

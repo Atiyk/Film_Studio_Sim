@@ -264,7 +264,7 @@ describe('a team with something to look for', () => {
         const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'thriller', scope: 'moderate' }), 30e6));
         f.stage = 'packaging';
         f.script = { quality: 66, originality: 55, drafts: 1, writerId: null, writerFee: 0, log: [] };
-        must(cmd.setDelegation(s, f.id, { casting: true }, { strategy }));
+        must(cmd.setDelegation(s, f.id, { casting: 'delegate' }, { strategy }));
         for (let i = 0; i < 6 && (missingRoles(f).length || f.directorId === null); i++) castStep(s, f, f.people.cast + f.people.director, 0.7);
         for (const c of f.characters) if (c.actorId !== null && c.importance !== 'minor') { out.fame += s.talent[c.actorId]!.fame; out.fees += c.salary; out.n++; }
       }

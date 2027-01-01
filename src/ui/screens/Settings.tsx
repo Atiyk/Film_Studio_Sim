@@ -44,6 +44,7 @@ export function SettingsScreen() {
               <Check label="Autosave" note="Every four weeks, after anything important, and when you pause or leave." checked={s.settings.autosave} onChange={(v) => act((g) => setSettings(g, { autosave: v }))} />
               <Check label="Sound" note="Three short sounds: a greenlight, the first reviews and an opening." checked={soundOn()} onChange={(v) => { setSound(v); setHeard(v); }} />
               <TourSetting />
+              <Check label="Short explanations" note="A link at the foot of each part of a film that says how it works." checked={s.settings.hints} onChange={(hints) => act((g) => setSettings(g, { hints }))} />
             </div>
           </Section>
           <Section title="This world"><div className="panel pad"><KV items={[['Difficulty', DIFFICULTY[s.difficulty].label], ['Your studio opened', yearAt(s, s.playerStart)], ['Game', TITLE]]} /></div></Section>

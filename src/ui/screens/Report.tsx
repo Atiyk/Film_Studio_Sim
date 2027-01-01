@@ -1,9 +1,12 @@
 import { useState } from 'react';
+import { href } from '../router';
+import { counsel } from '../../engine/insight/counsel';
+import { jobOf } from '../../engine/systems/authority';
 import { decide, haggleExhibition } from '../../engine/commands';
 import { player } from '../../engine/core';
 import { onSet } from '../../engine/insight/desk';
 import { blocks } from '../../engine/insight/inbox';
-import type { Decision, ExhibitionOffer } from '../../engine/types';
+import type { Decision, ExhibitionOffer, Job } from '../../engine/types';
 import { Flag } from '../components/Attention';
 import { Desk } from '../components/Desk';
 import { Button, Facts, Sheet, Slider } from '../components/ui';
@@ -46,13 +49,24 @@ export function DecisionsSheet({ first = true, onClose }: { first?: boolean | nu
   if (onSet(list[0]!)) return <Desk key={list[0]!.id} d={list[0]!} more={list.length - 1} onClose={onClose} />;
   return (
     <Sheet title={list.length === 1 ? 'A decision to make' : `${list.length} decisions to make`} onClose={onClose}>
-      <div className="stack s28">{list.map((d) => <DecisionCard key={d.id} d={d} />)}</div>
+      <div className="stack s28">{list.map((d) => <DecisionCard key={d.id} d={d} onLeave={onClose} />)}</div>
     </Sheet>
   );
 }
-function DecisionCard({ d }: { d: Decision }) {
+/** Where the same work is done by hand, for a proposal that is nearly right. */
+const DESK_TAB: Record<Job, string> = { writing: 'script', casting: 'cast', greenlight: 'budget', production: 'budget', marketing: 'release', release: 'release' };
+const TAB_NAME: Record<Job, string> = { writing: 'Script', casting: 'Cast', greenlight: 'Budget', production: 'Budget', marketing: 'Release', release: 'Release' };
+/** What the production team would do, when the player has asked to be advised. The answer is still theirs. */
+export function Counsel({ d }: { d: Decision }) {
+  const { s } = useGame();
+  const c = counsel(s, d);
+  const o = c && d.options.find((x) => x.id === c.pick);
+  return o ? <p className="counsel small"><span className="strong">Your team would choose “{o.label}”.</span> {c.why}</p> : null;
+}
+function DecisionCard({ d, onLeave }: { d: Decision; onLeave: () => void }) {
   const { s } = useGame();
   const f = d.filmId !== null ? s.films[d.filmId] : undefined;
+  const job = d.kind === 'plan' ? jobOf(d) : null;
   const offer = d.kind === 'extension' ? s.exhibitionOffers.find((o) => o.id === d.data.offerId) : undefined;
   return (
     <article className="stack">
@@ -62,6 +76,8 @@ function DecisionCard({ d }: { d: Decision }) {
         {f && <div className="small"><FilmLink f={f} /></div>}
       </div>
       <p className="prose">{d.body}</p>
+      {d.terms && <dl className="terms">{d.terms.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+      <Counsel d={d} />
       <div className="stack s8" data-tour="decide">
         {d.options.map((o) => (
           <button key={o.id} type="button" className="pick" onClick={() => act((g) => decide(g, d.id, o.id))}>
@@ -70,6 +86,7 @@ function DecisionCard({ d }: { d: Decision }) {
           </button>
         ))}
       </div>
+      {f && job && <div><a className="link small" href={href('film', f.id, DESK_TAB[job])} onClick={onLeave}>Change it yourself on the {TAB_NAME[job]} page</a></div>}
       {offer && offer.status === 'open' && <Counter o={offer} />}
       <Until d={d} />
     </article>

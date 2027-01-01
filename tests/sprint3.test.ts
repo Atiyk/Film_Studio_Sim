@@ -1,4 +1,5 @@
 /** Departments, adaptive rivals, market research, film P&L, concepts, casting tools, industry views and older saves. */
+import { modeOf } from '../src/engine/systems/authority';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../src/engine/commands';
@@ -550,9 +551,9 @@ describe('delegation without departments', () => {
   it('works from the first film and stays inside the approved money', () => {
     const s = world('del', 0);
     player(s).cash = 30e6;
-    must(cmd.setSettings(s, { delegate: { writing: true, casting: true, greenlight: false, production: true, marketing: true, release: false } }));
+    must(cmd.setSettings(s, { modes: { writing: 'delegate', casting: 'delegate', greenlight: 'manual', production: 'delegate', marketing: 'delegate', release: 'manual' } }));
     const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama', scope: 'contained' }), 3e6));
-    expect(f.delegate).toMatchObject({ writing: true, casting: true, production: true, marketing: true, release: false });
+    expect([modeOf(s, f, 'writing'), modeOf(s, f, 'marketing'), modeOf(s, f, 'release')]).toEqual(['delegate', 'delegate', 'manual']);
     const plan = f.people.cast + f.people.director;
     run(s, 40);
     expect(f.script.drafts).toBeGreaterThan(0);

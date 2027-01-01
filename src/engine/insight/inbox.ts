@@ -1,3 +1,4 @@
+import { hands } from '../systems/authority';
 import type { DecisionKind, Decision, Film, GameState, NewsItem, Note } from '../types';
 import { followedIn } from './frontpage';
 import { deadlines, type Deadline } from './deadlines';
@@ -12,7 +13,7 @@ import { missingRoles } from '../systems/production';
 /** Offers that can be left alone. Time may pass over them, and each says what happens without an answer. */
 const OPTIONAL: readonly DecisionKind[] = ['extension', 'awardpush', 'agreement', 'campaign', 'platform', 'rights'];
 /** A question that time waits for. Work the team does is never one, because the team has answered it. */
-export const blocks = (d: Decision): boolean => !OPTIONAL.includes(d.kind);
+export const blocks = (d: Decision): boolean => !OPTIONAL.includes(d.kind) && !d.data.soft;
 export const blockers = (s: GameState): Decision[] => s.decisions.filter(blocks);
 
 /** `action`: nothing moves until it is answered. `important`: it runs out, or it changes what the studio can do. `info`: everything else. */
@@ -50,9 +51,9 @@ function held(s: GameState, n: Note): boolean {
   const f = mine(s, n.filmId);
   const job = n.ref!.split('/')[1] as Stuck;
   if (!f) return false;
-  if (job === 'writer') return f.stage === 'concept' && f.delegate.writing;
+  if (job === 'writer') return f.stage === 'concept' && hands(s, f, 'writing');
   const open = f.directorId === null || missingRoles(f).length > 0;
-  return f.stage === 'packaging' && (job === 'people' ? open && f.delegate.casting : !open && f.delegate.greenlight);
+  return f.stage === 'packaging' && (job === 'people' ? open && hands(s, f, 'casting') : !open && hands(s, f, 'greenlight'));
 }
 
 export function inbox(s: GameState): Message[] {

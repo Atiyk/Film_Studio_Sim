@@ -1,17 +1,18 @@
+import { JOBS, modeOf, studioMode } from '../../engine/systems/authority';
 import { useState } from 'react';
 import { setDelegation, setSettings } from '../../engine/commands';
 import { STYLES } from '../../engine/systems/ai';
-import type { Film, FilmDelegation, ReleaseStyle } from '../../engine/types';
+import type { Film, Job, Mode, ReleaseStyle } from '../../engine/types';
 import { usd } from '../format';
 import { missingRoles } from '../../engine/systems/production';
 import { href } from '../router';
-import { Everything, HANDS } from '../screens/studio/Delegation';
+import { Everything, HANDS, MODE_LABEL, modeNote, ModePick } from '../screens/studio/Delegation';
 import { act, useGame } from '../store';
 import { Priority, PRIORITIES } from './Priority';
-import { Button, Check, MoneyInput, Segmented, Select, Sheet } from './ui';
+import { Button, MoneyInput, Select, Sheet } from './ui';
 
 /** The part of the work a film is at, when it is something a team could take over. */
-export function handOf(f: Film): keyof FilmDelegation | null {
+export function handOf(f: Film): Job | null {
   if (f.stage === 'concept' || f.stage === 'writing') return 'writing';
   if (f.stage === 'packaging') return f.directorId === null || missingRoles(f).length ? 'casting' : 'greenlight';
   if (['preproduction', 'shooting', 'post'].includes(f.stage)) return 'production';
@@ -19,37 +20,39 @@ export function handOf(f: Film): keyof FilmDelegation | null {
   if ((f.stage === 'scheduled' || f.stage === 'released') && f.release?.selfReleased.length) return 'marketing';
   return null;
 }
-export const JOB: Record<keyof FilmDelegation, string> = { writing: 'Hiring the writer', casting: 'Hiring the director and cast', greenlight: 'Giving the greenlight', production: 'Problems on the production', release: 'Arranging the release', marketing: 'Running the campaign' };
-/** Who does the job in front of this film: the player, or the team inside limits the player sets. */
-export function Handoff({ f }: { f: Film }) {
+export const JOB: Record<Job, string> = { writing: 'Hiring the writer', casting: 'Hiring the director and cast', greenlight: 'Giving the greenlight', production: 'Problems on the production', release: 'Arranging the release', marketing: 'Running the campaign' };
+/** One job on one film: who has it, and whether that is the studio's setting or this film's own. */
+export function FilmMode({ f, k, plain }: { f: Film; k: Job; plain?: boolean }) {
   const { s } = useGame();
   const [brief, setBrief] = useState(false);
+  const m = modeOf(s, f, k);
+  const own = f.modes[k] !== undefined;
+  const hires = k === 'writing' || k === 'casting';
+  // A team that signs people is told what to look for first. Nobody is approached until then.
+  const pass = (x: Mode) => (x === 'delegate' && hires ? setBrief(true) : act((g) => setDelegation(g, f.id, { [k]: x })));
+  const room = k === 'writing' ? ` The script budget is ${usd(f.people.development)}.` : k === 'casting' ? ` There is ${usd(f.people.director)} for the director and ${usd(f.people.cast)} for the cast.` : '';
+  return (
+    <>
+      <div className="modes-head"><span className={plain ? 'strong' : 'small dim'}>{plain ? HANDS[k].label : JOB[k]}</span><ModePick job={k} value={m} onChange={pass} /></div>
+      <p className="small dim">{modeNote(k, m)}{m !== 'manual' && room} {own ? <>Set for this film. <button type="button" className="link" onClick={() => act((g) => setDelegation(g, f.id, { [k]: null }))}>Follow the studio ({MODE_LABEL[studioMode(s, k)]})</button></> : 'Follows your studio setting.'}</p>
+      {brief && <BriefSheet f={f} k={k} limit={`${modeNote(k, 'delegate')}${room}`} onClose={() => setBrief(false)} />}
+    </>
+  );
+}
+/** Who does the job in front of this film: the player, the player with advice, or the team inside limits the player sets. */
+export function Handoff({ f }: { f: Film }) {
+  const { s } = useGame();
   const [all, setAll] = useState(false);
   const k = handOf(f);
   if (!k) return null;
-  const on = f.delegate[k];
+  const on = modeOf(s, f, k) !== 'manual';
   const hires = k === 'writing' || k === 'casting';
-  // A team that signs people is told what to look for first. Nobody is approached until then.
-  const pass = (team: boolean) => (team && hires ? setBrief(true) : act((g) => setDelegation(g, f.id, { [k]: team })));
-  const limit: Record<keyof FilmDelegation, string> = {
-    writing: `They stay inside the ${usd(f.people.development)} script budget and ask for another draft if the first is weak.`,
-    casting: `They stay inside ${usd(f.people.director)} for the director and ${usd(f.people.cast)} for the cast. Same people, offers and dates as you.${f.delegate.greenlight ? '' : ' You still greenlight.'}`,
-    greenlight: 'They start the shoot once everyone is signed, if the studio can pay without borrowing. They never raise the budget.',
-    production: 'Disputes, injuries, overruns and test results are settled from the contingency.',
-    release: s.settings.signoff ? 'They compare the offers, plan the dates and the campaign, and bring you one plan to approve. Nothing is signed before that.' : 'They take the strongest deal or book it themselves, set the date and run the campaign. They ask before selling to digital.',
-    marketing: s.settings.signoff && f.brief.budget === null ? 'They work out a campaign and ask you before any of it is spent. You keep the date and the theatres.' : 'They spend inside your campaign budget. You keep the date and the theatres.',
-  };
   return (
     <div className="handoff">
-      <div className="row between wrap">
-        <span className="small dim grow" style={{ minWidth: 150 }}>{JOB[k]}</span>
-        <Segmented label={JOB[k]} value={on ? 'team' : 'me'} onChange={(x) => pass(x === 'team')} options={[{ id: 'me', label: 'I decide' }, { id: 'team', label: 'My team' }]} />
-      </div>
-      {on && <p className="small dim">{limit[k]}</p>}
+      <FilmMode f={f} k={k} />
       {on && hires && <div className="narrow"><Select label="What they look for" value={f.castStrategy} onChange={(strategy) => act((g) => setDelegation(g, f.id, {}, { strategy }))} options={PRIORITIES} hint="A change applies to the people still to be hired." /></div>}
       <div><button type="button" className="link small" onClick={() => setAll(true)}>Who decides what on this film</button></div>
       {all && <JobsSheet f={f} onClose={() => setAll(false)} />}
-      {brief && <BriefSheet f={f} k={k} limit={limit[k]} onClose={() => setBrief(false)} />}
       {on && k === 'release' && (
         <div className="fields">
           <Select label="What they aim for" value={f.releaseStyle} onChange={(style: ReleaseStyle) => act((g) => setDelegation(g, f.id, {}, { style }))} options={(Object.keys(STYLES) as ReleaseStyle[]).map((x) => ({ id: x, label: STYLES[x].label }))} hint={STYLES[f.releaseStyle].note} />
@@ -61,21 +64,22 @@ export function Handoff({ f }: { f: Film }) {
 }
 /** Every job on one film and who has it. A change counts from now on, and nothing already signed or spent is undone. */
 function JobsSheet({ f, onClose }: { f: Film; onClose: () => void }) {
+  const { s } = useGame();
   return (
     <Sheet title={`Who decides on ${f.title}`} onClose={onClose} footer={<Button kind="primary" onClick={onClose}>Done</Button>}>
       <div className="stack">
-        <Everything value={f.delegate} onChange={(d) => act((g) => setDelegation(g, f.id, d))} />
-        <div className="panel pad">{HANDS.map((h) => <Check key={h.id} label={h.label} note={h.note} checked={f.delegate[h.id]} onChange={(v) => act((g) => setDelegation(g, f.id, { [h.id]: v }))} />)}</div>
-        <p className="small dim">Changes count from now on. Nothing already signed, paid or booked is undone. New films start from your studio settings under <a className="link" href={href('studio', 'team')} onClick={onClose}>Departments</a>.</p>
+        <div className="narrow-seg"><Everything value={JOBS.map((j) => modeOf(s, f, j))} onChange={(m) => act((g) => setDelegation(g, f.id, m))} /></div>
+        <ul className="modes">{JOBS.map((j) => <li key={j}><FilmMode f={f} k={j} plain /></li>)}</ul>
+        <p className="small dim">Changes count from now on. Nothing already signed, paid or booked is undone. The studio's own settings are under <a className="link" href={href('studio', 'team')} onClick={onClose}>Departments</a>.</p>
       </div>
     </Sheet>
   );
 }
 /** What the team should look for, settled before it talks to anybody. */
-function BriefSheet({ f, k, limit, onClose }: { f: Film; k: keyof FilmDelegation; limit: string; onClose: () => void }) {
+function BriefSheet({ f, k, limit, onClose }: { f: Film; k: Job; limit: string; onClose: () => void }) {
   const [strategy, setStrategy] = useState(f.castStrategy);
   const start = () => {
-    act((g) => { setSettings(g, { strategy }); return setDelegation(g, f.id, { [k]: true }, { strategy }); }, 'Your team has started looking.');
+    act((g) => { setSettings(g, { strategy }); return setDelegation(g, f.id, { [k]: 'delegate' }, { strategy }); }, 'Your team has started looking.');
     onClose();
   };
   return (

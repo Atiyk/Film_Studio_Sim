@@ -1,3 +1,4 @@
+import { hands } from './systems/authority';
 import { advanceWeek, type Stop, type TickReport } from './tick';
 import { teamCannotStart } from './commands';
 import { blockers } from './insight/inbox';
@@ -58,10 +59,10 @@ export function* weeksTo(s: GameState, goal: Goal): Generator<TickReport, void, 
 export function waitingFor(s: GameState, f: Film): string | null {
   const open = f.directorId === null || missingRoles(f).length > 0;
   switch (f.stage) {
-    case 'concept': return f.delegate.writing ? null : 'writer';
-    case 'packaging': return open ? (f.delegate.casting ? null : 'people') : f.delegate.greenlight && teamCannotStart(s, f) === null ? null : 'greenlight';
-    case 'preproduction': return open && !f.delegate.casting ? 'people' : null;
-    case 'finished': return f.screened === null || f.delegate.release ? null : 'release';
+    case 'concept': return hands(s, f, 'writing') ? null : 'writer';
+    case 'packaging': return open ? (hands(s, f, 'casting') ? null : 'people') : hands(s, f, 'greenlight') && teamCannotStart(s, f) === null ? null : 'greenlight';
+    case 'preproduction': return open && !hands(s, f, 'casting') ? 'people' : null;
+    case 'finished': return f.screened === null || hands(s, f, 'release') ? null : 'release';
     default: return null;
   }
 }

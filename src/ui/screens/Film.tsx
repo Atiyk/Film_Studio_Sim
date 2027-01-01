@@ -1,4 +1,5 @@
 import { pairsOf, perfWord, seen } from '../../engine/insight/performances';
+import { About } from '../components/About';
 import { useState } from 'react';
 import { abandon, holdCost, holdProject, projectValue, sellProject, startFranchise } from '../../engine/commands';
 import { DIRECTIONS } from '../../engine/config/direction';
@@ -90,6 +91,7 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
       {at === 'ratings' && <RatingsTab f={f} />}
       {at === 'results' && <RunTab f={f} />}
       {at === 'money' && <MoneyTab f={f} />}
+      <About tab={at} />
     </>
   );
 }

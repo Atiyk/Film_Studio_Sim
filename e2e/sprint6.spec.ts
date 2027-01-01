@@ -86,7 +86,7 @@ function offered(): { s: GameState; id: number } {
   const s = world('bids');
   const f = lab(s, { marketing: 1e6, week: s.week + 12, quality: 74, critics: 84, prefs: { title: 'The Extraordinary Disappearance of Marguerite Vandenberg', genre: 'drama', theme: 'family' } });
   Object.assign(f, { stage: 'finished', release: null, campaign: null, screened: s.week });
-  f.delegate.release = false;
+  f.modes.release = 'manual';
   player(s).cash = 12e6;
   for (let i = 0; i < 20 && s.distributionOffers.length < 4; i++) s.distributionOffers.push(...bidsFor(s, f, rngFor(s, 'offers')));
   return { s, id: f.id };

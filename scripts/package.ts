@@ -98,7 +98,7 @@ if (mode === 'casting') {
       for (let k = 0; k < i; k++) { rngFor(s, 'names').next(); rngFor(s, 'production').next(); }
       const f = packaged(s, Math.floor(i / starts.length), 'top', big);
       if (!f) continue;
-      f.delegate.production = team;
+      f.modes.production = team ? 'delegate' : 'manual';
       x.push(wrap(s, f, true));
     }
     const still = x.filter((y) => !y.asked).length;

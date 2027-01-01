@@ -1,3 +1,4 @@
+import { hands, jobCode, modeOf, setModes } from './authority';
 import { noteFirsts } from './feats';
 import { line } from '../config/lines';
 import { BAL } from '../config/balance';
@@ -144,7 +145,6 @@ function outfit(s: GameState, st: Studio, f: Film, total: number, rng: Rng): Fil
   f.direction = pickDirection(st, f, rng);
   f.budget = { physical: roundMoney(need.physical * k), post: roundMoney(need.post * k), contingency: roundMoney((need.physical + need.post) * k * 0.08) };
   f.castStrategy = rng.weighted(['balanced', 'craft', 'stars', 'discovery'] as const, (x) => ({ balanced: 4, craft: 1 + ai.taste * 4, stars: 3 * (1 - ai.taste) + (total > 60e6 ? 1.5 : 0), discovery: total < 12e6 ? 2 : 0.4 })[x]);
-  f.delegate = { writing: true, casting: true, production: true, marketing: true, release: true, greenlight: true };
   f.purse = total * starShare;
   recalcPlan(s, f);
   const from = Object.values(s.properties).find((p) => p.ownerId === st.id && p.id === f.art && p.attached.length > 0);
@@ -280,14 +280,14 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng, theatre
     }
     if (!theatres && (plan.receipts < (f.scope === 'contained' ? 0.2e6 : 0.5e6) || plan.receipts < plan.marketing * 1.05)) return skipTheatres(s, f, plan.receipts < 0.2e6 ? 'unwanted' : 'paid');
     route = { deals: [], spend: Math.min(limit, plan.marketing * (st.isPlayer ? style.spend : 1)), regions: ALL.slice(), format: f.releaseType };
-    if (st.isPlayer && s.settings.signoff) return askPlan(s, f, route);
+    if (st.isPlayer && mustAsk(s, f, route)) return askPlan(s, f, route);
     commitRoute(s, st, f, rng, route);
     // A company based abroad that has something good often lets its own audience see it first, and arrives in North America with a story to tell.
     if (st.ai && st.home !== 0 && f.releaseType !== 'event' && f.budget.physical < 60e6 && f.reception!.critics >= 66 && rng.chance(0.5)) f.release!.wait[0] = rng.int(4, 8);
   } else {
     // Offers already on the player's desk stand. A delegate works from those before looking for new ones.
     // A plan that waits for the owner is read next week, so an offer in its last week is no use to it.
-    const standing = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final') && (!s.settings.signoff || o.expires > s.week));
+    const standing = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final') && (hands(s, f, 'release') || o.expires > s.week));
     const bids = standing.length ? standing : bidsFor(s, f, rng);
     const mine = st.ai ? bidAsOffer(s, f) : null;
     if (mine) bids.push(mine);
@@ -324,7 +324,7 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng, theatre
         route = { deals: [], spend: plan.marketing, regions: [0], format: f.releaseType };
       } else return skipTheatres(s, f, bids.length || plan.receipts > plan.marketing ? 'paid' : 'unwanted', bids);
     }
-    if (st.isPlayer && s.settings.signoff) {
+    if (st.isPlayer && mustAsk(s, f, route)) {
       // The owner may want to choose, so everything that was bid goes on the desk with the plan.
       for (const b of bids) if (!s.distributionOffers.includes(b)) s.distributionOffers.push(b);
       return askPlan(s, f, route);
@@ -356,6 +356,8 @@ function commitRoute(s: GameState, st: Studio, f: Film, rng: Rng, x: Route): voi
   if (style.abroad !== 1) tilt(f, style.abroad);
   f.stage = 'scheduled';
 }
+/** A plan waits for a yes when the release is only the team's to advise on, or when it spends campaign money the player has kept a say in. */
+const mustAsk = (s: GameState, f: Film, x: Route): boolean => !hands(s, f, 'release') || (!x.deals.length && x.spend > 0 && f.brief.budget === null && modeOf(s, f, 'marketing') !== 'delegate');
 const FORMATS = ['wide', 'limited', 'platform', 'event'] as const;
 /** The player's team has a plan and no right to sign it. It lays out what would be signed and spent, and waits. */
 function askPlan(s: GameState, f: Film, x: Route): 'waiting' {
@@ -375,7 +377,7 @@ function askPlan(s: GameState, f: Film, x: Route): 'waiting' {
     fallback: 'keep',
     // A plan is only good for as long as the contracts in it are.
     weeks: clamp(Math.min(...x.deals.map((o) => o.expires - s.week)), 1, 3),
-    data: { ...Object.fromEntries(x.deals.map((o, i) => [`o${i}`, o.id])), spend: x.spend, format: FORMATS.indexOf(x.format), ...Object.fromEntries(x.regions.map((r) => [`r${r}`, 1])) },
+    data: { job: jobCode('release'), forced: 1, ...Object.fromEntries(x.deals.map((o, i) => [`o${i}`, o.id])), spend: x.spend, format: FORMATS.indexOf(x.format), ...Object.fromEntries(x.regions.map((r) => [`r${r}`, 1])) },
   });
   return 'waiting';
 }
@@ -383,7 +385,7 @@ function askPlan(s: GameState, f: Film, x: Route): 'waiting' {
 export function answerPlan(s: GameState, f: Film, d: Record<string, number>, choice: string): void {
   if (f.stage !== 'finished' || f.deals.length) return;
   if (choice !== 'go') {
-    f.delegate.release = false;
+    setModes(s, f, { release: 'manual' });
     return;
   }
   const ids = [d.o0, d.o1].filter((x) => x !== undefined);
@@ -394,7 +396,7 @@ export function answerPlan(s: GameState, f: Film, d: Record<string, number>, cho
   }
   const st = s.studios[f.studioId]!;
   if (d.spend! > st.cash + creditLimit(s, st)) {
-    f.delegate.release = false;
+    setModes(s, f, { release: 'manual' });
     news(s, { kind: 'release', text: `The studio can no longer pay for the plan for ${f.title}. Nothing was committed.`, filmId: f.id, studioId: st.id, weight: 2 });
     return;
   }
@@ -419,12 +421,14 @@ function skipTheatres(s: GameState, f: Film, why: 'paid' | 'unwanted' | 'meant',
     }
     return 'waiting';
   }
+  // The right to release a film is the right to sell it to a service when that is the better end of it.
+  if (hands(s, f, 'release') && !f.askHome && goDigital(s, f, why)) return 'digital';
   if (s.decisions.some((d) => d.kind === 'digital' && d.filmId === f.id)) return 'waiting';
   for (const b of bids) if (!s.distributionOffers.includes(b)) s.distributionOffers.push(b);
   const v = digitalValue(s, f);
   if (!v) {
     // Nobody is buying either. The film goes back to the player with nothing decided for them.
-    f.delegate.release = false;
+    setModes(s, f, { release: 'manual' });
     news(s, { kind: 'release', text: `Neither theatres nor digital services want ${f.title} as it is.`, filmId: f.id, studioId: f.studioId, weight: 2 });
     return 'waiting';
   }
@@ -548,7 +552,7 @@ export function stepStudio(s: GameState, st: Studio): void {
 export function prepareRelease(s: GameState, f: Film, rng: Rng): void {
   const rel = f.release!;
   if (rel.week - s.week === 4 || (rel.week - s.week < 4 && rel.bookings.length === 0)) {
-    const auto = !s.studios[f.studioId]!.isPlayer || f.delegate.release;
+    const auto = !s.studios[f.studioId]!.isPlayer || hands(s, f, 'release');
     if (auto) {
       const filled = autoBook(s, f, rng);
       // Shut out by a crowded calendar: a sensible studio waits rather than open on scraps.

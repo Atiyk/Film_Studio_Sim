@@ -54,7 +54,7 @@ test('direction and a private test screening are choices made on the film', asyn
   const s = world('room');
   const f = lab(s, { prefs: { title: 'Night Ferry', genre: 'thriller', theme: 'crime' }, quality: 60, crowd: 58, marketing: 1, week: s.week + 40 });
   Object.assign(f, { stage: 'post', release: null, campaign: null, weeksLeft: 14, weeksTotal: 16, test: null });
-  f.delegate.production = false;
+  f.modes.production = 'manual';
   s.studios[s.playerId]!.cash = 40e6;
   const g = new Game(page);
   await g.import(s);
@@ -82,7 +82,7 @@ test('direction and a private test screening are choices made on the film', asyn
 test('an opening weekend is told where the player is, matches the chart, and stays on the film', async ({ page }) => {
   const s = world('event');
   const f = lab(s, { prefs: { title: 'Salt and Iron', genre: 'horror', theme: 'survival' }, quality: 80, crowd: 84, marketing: 20e6, week: s.week + 3 });
-  f.delegate.release = false;
+  f.modes.release = 'manual';
   const g = new Game(page);
   await g.import(s);
   await g.open('library');
@@ -111,7 +111,7 @@ test('a film can go straight to a digital service, once, for one price', async (
   const s = world('straight');
   const f = lab(s, { prefs: { title: 'Paper Boats', genre: 'drama', theme: 'family' }, quality: 80, crowd: 80, marketing: 1, week: s.week + 20 });
   Object.assign(f, { stage: 'finished', release: null, campaign: null });
-  f.delegate.release = false;
+  f.modes.release = 'manual';
   s.distributionOffers = [];
   const g = new Game(page);
   await g.import(s);
@@ -135,7 +135,7 @@ test('films in work are listed with where they are and what they need', async ({
   const s = world('pipe');
   const f = lab(s, { prefs: { title: 'Glass Orchard', genre: 'drama', theme: 'family' }, quality: 70, marketing: 1, week: s.week + 20 });
   Object.assign(f, { stage: 'finished', release: null, campaign: null });
-  f.delegate.release = false;
+  f.modes.release = 'manual';
   const g = new Game(page);
   await g.import(s);
   const row = g.main.getByRole('link', { name: /Glass Orchard/ }).first();

@@ -39,7 +39,7 @@ function chapter(s: GameState, state: keyof typeof STATES, q: number): Film {
   f.craft = { script: q, direction: q, cast: q, production: q, post: q, total: q, crowd: q };
   f.script = { quality: q, originality: 52, drafts: 1, writerId: null, writerFee: 0, log: [] };
   f.stage = 'finished';
-  f.delegate.release = true;
+  f.modes.release = 'delegate';
   criticsScreening(s, f);
   refreshInterest(s, f);
   f.releaseType = 'wide';

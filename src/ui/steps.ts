@@ -1,3 +1,4 @@
+import { hands } from '../engine/systems/authority';
 import type { Goal } from '../engine/advance';
 import { greenlightProblems, teamCannotStart, uncovered } from '../engine/commands';
 import { sum } from '../engine/core';
@@ -25,22 +26,22 @@ export function nextStep(s: GameState, f: Film): Step {
   const wait = (title: string, detail: string, tab: string | null = null, label?: string): Step => ({ title, detail, tab, cta: null, mine: false, run: label ? { goal: { kind: f.stage === 'scheduled' ? 'opening' : 'moment', filmId: f.id }, label } : null });
   const writer = f.script.writerId !== null ? s.talent[f.script.writerId]! : null;
   // With casting in the team's hands, the next thing to look at is the finished package.
-  const script = f.delegate.casting ? (f.delegate.greenlight ? 'Advance to the next news' : 'Advance until it is ready to greenlight') : f.revision ? 'Advance to the new draft' : 'Advance to the finished script';
+  const script = hands(s, f, 'casting') ? (hands(s, f, 'greenlight') ? 'Advance to the next news' : 'Advance until it is ready to greenlight') : f.revision ? 'Advance to the new draft' : 'Advance to the finished script';
   switch (f.stage) {
     case 'concept':
-      if (f.delegate.writing) return wait('Your team is hiring a writer', 'They keep trying each week.', 'script', script);
+      if (hands(s, f, 'writing')) return wait('Your team is hiring a writer', 'They keep trying each week.', 'script', script);
       return go('Hire a writer', 'Shape the idea and its characters first. They are fixed once writing begins.', 'script', 'Find a writer');
     case 'writing':
       return wait(f.revision ? 'The screenplay is being revised' : 'The screenplay is being written', `${writer?.name ?? 'The writer'} delivers ${inWeeks(f.weeksLeft)}.`, 'script', script);
     case 'packaging': {
       const roles = missingRoles(f);
-      if (f.delegate.casting && (roles.length || f.directorId === null)) return wait('Your casting team is working', `${f.directorId === null ? 'A director and ' : ''}${roles.length} role${roles.length === 1 ? '' : 's'} still to fill. They keep trying each week.`, 'cast', script);
+      if (hands(s, f, 'casting') && (roles.length || f.directorId === null)) return wait('Your casting team is working', `${f.directorId === null ? 'A director and ' : ''}${roles.length} role${roles.length === 1 ? '' : 's'} still to fill. They keep trying each week.`, 'cast', script);
       if (f.directorId === null) return go('Hire a director', 'The script is ready. A director first makes casting easier.', 'cast', 'Find a director');
       if (roles.length) return go(`Cast ${roles.length === 1 ? roles[0]!.name : `${roles.length} more roles`}`, 'Roles marked minor fill themselves with day players.', 'cast', 'Open casting');
       const p = greenlightProblems(s, f);
       const stuck = teamCannotStart(s, f);
-      if (f.delegate.greenlight && !stuck) return wait('Your team is about to start it', 'The package is complete. They greenlight it in the coming week.', 'budget', 'Advance to the first reviews');
-      if (f.delegate.greenlight && !p.length) return go('Your team cannot start it', `${stuck} You can still greenlight it yourself.`, 'budget', 'Review and greenlight');
+      if (hands(s, f, 'greenlight') && !stuck) return wait('Your team is about to start it', 'The package is complete. They greenlight it in the coming week.', 'budget', 'Advance to the first reviews');
+      if (hands(s, f, 'greenlight') && !p.length) return go('Your team cannot start it', `${stuck} You can still greenlight it yourself.`, 'budget', 'Review and greenlight');
       return p.length ? go('Almost ready to greenlight', p[0]!, 'budget', 'Review the package') : go('Ready to greenlight', 'The package is complete. Check the budget and dates, then commit.', 'budget', 'Review and greenlight');
     }
     case 'preproduction': {
@@ -55,7 +56,7 @@ export function nextStep(s: GameState, f: Film): Step {
       return wait('In the edit', `A finished film ${inWeeks(f.weeksLeft)}. Critics see it first.`, 'budget', 'Advance to the first reviews');
     case 'finished': {
       if (f.screened === null) return wait('Finished', 'Critics see it next week.', null, 'Advance to the first reviews');
-      if (f.delegate.release) return wait('Your team is arranging the release', 'They will pick the best route they can find.', 'release', 'Advance until they are done');
+      if (hands(s, f, 'release')) return wait('Your team is arranging the release', 'They will pick the best route they can find.', 'release', 'Advance until they are done');
       const live = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final'));
       if (f.deals.length && uncovered(f).length === 0) return go('Set the release date', 'Every territory is sold. Pick a date and confirm.', 'release', 'Plan the release');
       if (live.length) return go(`${live.length} distribution offer${live.length === 1 ? '' : 's'}`, `Good until ${dateShort(s, Math.min(...live.map((o) => o.expires)))}. You can also release it yourself.`, 'release', 'Compare offers');
@@ -92,10 +93,12 @@ export function onPage(step: Act, f: Film): { mark: string; label: string; press
 export function primaryStep(s: GameState, f: Film): Act {
   const step = nextStep(s, f);
   const go = (title: string, detail: string, tab: string, cta: string, mine = true): Act => ({ title, detail, tab, cta, mine, run: null, does: 'tab' });
-  const asked = s.decisions.find((d) => d.filmId === f.id);
+  // The question time waits for comes before one that can be left.
+  const own = s.decisions.filter((d) => d.filmId === f.id);
+  const asked = own.find(blocks) ?? own[0];
   if (asked) return { title: asked.title, detail: blocks(asked) ? 'Time waits for your answer.' : asked.expires > s.week ? `Open until ${dateShort(s, asked.expires)}.` : 'Open this week.', tab: null, cta: 'Answer it', mine: true, run: null, does: 'decide' };
   if (f.stage === 'concept' || f.stage === 'packaging') {
-    const talks = f.stage === 'concept' && f.delegate.writing || f.stage === 'packaging' && f.delegate.casting ? undefined : Object.values(s.negotiations).find((n) => n.filmId === f.id && n.status === 'open' && n.attempts > 0 && s.talent[n.talentId]);
+    const talks = f.stage === 'concept' && hands(s, f, 'writing') || f.stage === 'packaging' && hands(s, f, 'casting') ? undefined : Object.values(s.negotiations).find((n) => n.filmId === f.id && n.status === 'open' && n.attempts > 0 && s.talent[n.talentId]);
     if (talks) return go(`In talks with ${s.talent[talks.talentId]!.name}`, `${3 - talks.attempts === 1 ? 'One offer' : `${3 - talks.attempts} offers`} left before they walk away.`, f.stage === 'concept' ? 'script' : 'cast', 'Finish the talks');
   }
   if (f.stage === 'released' || f.stage === 'library') {
@@ -115,7 +118,7 @@ export function primaryStep(s: GameState, f: Film): Act {
 /** Where a film stands inside its stage, in a few words. */
 export function progressOf(s: GameState, f: Film): string {
   switch (f.stage) {
-    case 'concept': return f.delegate.writing ? 'Your team is looking for a writer' : 'No writer yet';
+    case 'concept': return hands(s, f, 'writing') ? 'Your team is looking for a writer' : 'No writer yet';
     case 'writing': return `${f.revision ? 'Next draft' : 'Draft'} due ${inWeeks(f.weeksLeft)}`;
     case 'packaging': { const jobs = f.characters.filter((c) => c.importance !== 'minor').length + 1; const open = missingRoles(f).length + (f.directorId === null ? 1 : 0); return `${jobs - Math.min(jobs, open)} of ${jobs} jobs filled`; }
     case 'preproduction': return `Cameras roll ${inWeeks(f.plan.start - s.week)}`;

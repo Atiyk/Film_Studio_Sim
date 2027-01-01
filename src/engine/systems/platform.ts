@@ -1,3 +1,4 @@
+import { hands } from './authority';
 import { BAL } from '../config/balance';
 import { NR, REGIONS } from '../config/regions';
 import { creditLimit, news, relValue, chainId, rngFor, spendable, sum, vec } from '../core';
@@ -109,7 +110,7 @@ export function stepBuild(s: GameState, f: Film): void {
   const rel = f.release!;
   const b = rel.build;
   if (!b || b.stage === 'wider' || b.stage === 'ending' || rel.weeks.length < P.wait) return;
-  const mine = f.studioId === s.playerId && !f.delegate.release && rel.selfReleased.some((r) => playing(f, r));
+  const mine = f.studioId === s.playerId && !hands(s, f, 'release') && rel.selfReleased.some((r) => playing(f, r));
   const w = wideningOf(s, f, s.week + 1);
   if (!w) {
     // Full rooms and no free screens: worth waiting for, and worth saying once.

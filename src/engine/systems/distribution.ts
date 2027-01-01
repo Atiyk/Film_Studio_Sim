@@ -1,3 +1,4 @@
+import { hands } from './authority';
 import { trustIn } from './trust';
 import { BAL } from '../config/balance';
 import { fridayLabel } from '../config/calendar';
@@ -643,7 +644,7 @@ export function reviewRuns(s: GameState, running: Film[], askPlayer: (f: Film, r
     const hot = per * trend > E.targetTickets * 1.05;
     const weeks = per * trend > E.targetTickets * 0.6 ? 2 : 1;
     const next = Math.max(E.minScreens, Math.round(clamp((per * trend) / E.targetTickets, 0.35, hot ? 2.6 : 1) * screens));
-    if (rel.selfReleased.includes(r) && !dealFor(f, r) && s.studios[f.studioId]!.isPlayer && !f.delegate.release) {
+    if (rel.selfReleased.includes(r) && !dealFor(f, r) && s.studios[f.studioId]!.isPlayer && !hands(s, f, 'release')) {
       if (!s.exhibitionOffers.some((o) => o.filmId === f.id && o.region === r && o.kind === 'extension' && (o.status === 'open' || o.status === 'final'))) askPlayer(f, r, next, weeks + 1);
       continue;
     }

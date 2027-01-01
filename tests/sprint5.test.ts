@@ -238,7 +238,7 @@ describe('a first film', () => {
   it('stops time when a film comes to a job only the player can do', () => {
     const s = fresh();
     const f = must(cmd.createProject(s, cmd.draftConcept(s, { ...FIRST_FILMS[0]!.pick }), 2.4e6));
-    must(cmd.setDelegation(s, f.id, { writing: true, casting: true }));
+    must(cmd.setDelegation(s, f.id, { writing: 'delegate', casting: 'delegate' }));
     expect(waitingFor(s, f)).toBeNull();
     for (let i = 0; i < 12 && f.stage !== 'packaging'; i++) advanceTo(s, { kind: 'decision' });
     for (let i = 0; i < 12 && waitingFor(s, f) === null && !s.decisions.length; i++) advanceTo(s, { kind: 'decision' });
@@ -254,7 +254,7 @@ describe('a first film', () => {
     const f = must(cmd.createProject(s, cmd.draftConcept(s, { ...FIRST_FILMS[0]!.pick }), 2.4e6));
     const at = () => lessons(s).find((l) => !l.done)!;
     expect([at().id, at().at.at(-1)!.mark]).toEqual(['writer', 'writer']);
-    must(cmd.setDelegation(s, f.id, { writing: true }));
+    must(cmd.setDelegation(s, f.id, { writing: 'delegate' }));
     expect([at().id, at().at[0]!.mark]).toEqual(['writer', 'skip']);
   });
   it('can still open in theatres when the team would rather sell it', () => {
@@ -264,7 +264,7 @@ describe('a first film', () => {
     f.release = null;
     f.campaign = null;
     f.deals = [];
-    f.delegate.release = true;
+    f.modes.release = 'delegate';
     s.decisions = [{ id: 1, kind: 'digital', filmId: f.id, title: '', body: '', options: [{ id: 'theatres', label: '', detail: '' }, { id: 'keep', label: '', detail: '' }], fallback: 'keep', expires: s.week + 3, data: {} }] as unknown as GameState['decisions'];
     const cash = player(s).cash;
     applyDecision(s, 1, 'theatres');

@@ -69,7 +69,6 @@ describe('handing over the release', () => {
     expect(autoRelease(s, s.studios[s.playerId]!, f, rngFor(s, 'ai'))).toBe('waiting');
     expect(desk.some((o) => o.status === 'accepted')).toBe(false);
     s.decisions = [];
-    s.settings.signoff = false;
     expect(autoRelease(s, s.studios[s.playerId]!, f, rngFor(s, 'ai'))).toBe('dated');
     expect(desk.filter((o) => o.status === 'accepted')).toEqual([desk[0]]);
     run(s, 1);
@@ -80,7 +79,7 @@ describe('keeping a film in theatres', () => {
   const hit = (seed: string) => {
     const s = world(seed);
     const f = lab(s, { quality: 82, crowd: 84, marketing: 25e6, week: s.week + 14, regions: [0] });
-    f.delegate.release = false;
+    f.modes.release = 'manual';
     for (let i = 0; i < 30 && !s.decisions.some((d) => d.kind === 'extension'); i++) run(s, 1);
     const d = s.decisions.find((x) => x.kind === 'extension')!;
     expect(d, 'the circuits should ask').toBeTruthy();

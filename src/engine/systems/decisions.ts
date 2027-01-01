@@ -1,3 +1,4 @@
+import { setModes } from './authority';
 import { REGIONS } from '../config/regions';
 import { book, bumpRel, chainId, creditLimit, news, newId, player, spend, rngFor } from '../core';
 import { CHAINS_BY_REGION } from '../config/regions';
@@ -7,6 +8,7 @@ import { bookingLeverage, extendRun, screensOpen } from './distribution';
 import { endPact, pactTerms, signPact } from './agreements';
 import { answerPlan, autoRelease, goDigital } from './ai';
 import { absorb } from './budget';
+import { answerAdvice } from './advice';
 import { answerCampaign } from './buzz';
 import { answerTalent } from './events';
 import { takeLoan } from './loans';
@@ -20,7 +22,7 @@ import { applyDispute, applyInjury, applyTest, ask, displace, moveShoot, payAgre
 import { earliestFree, isFree, shootPeople } from './casting';
 
 /** Carries out the player's choice, or the stated default when they did not make one. */
-export function applyDecision(s: GameState, id: number, choice: string, end: 'answered' | 'lapsed' = 'answered'): void {
+export function applyDecision(s: GameState, id: number, choice: string, end: 'answered' | 'lapsed' = 'answered', give: (f: Film) => string | null = () => 'Open the film and check its budget and dates.'): void {
   const d = s.decisions.find((x) => x.id === id);
   if (!d) throw new Error('That decision has passed.');
   if (!d.options.some((o) => o.id === choice)) throw new Error('Unknown option.');
@@ -35,17 +37,18 @@ export function applyDecision(s: GameState, id: number, choice: string, end: 'an
       if (f!.stage !== 'finished' || f!.deals.length) return;
       if (choice === 'sell') {
         if (goDigital(s, f!, d.data.unwanted ? 'unwanted' : 'paid')) return;
-        f!.delegate.release = false;
+        setModes(s, f!, { release: 'manual' });
         news(s, { kind: 'release', text: `The services have filled their year since they were asked about ${f!.title}. It has not been sold.`, filmId: f!.id, studioId: f!.studioId, weight: 2 });
       }
       else if (choice === 'theatres') autoRelease(s, s.studios[f!.studioId]!, f!, rngFor(s, 'ai'), true);
-      else f!.delegate.release = false;
+      else setModes(s, f!, { release: 'manual' });
       return;
     case 'plan':
+      if (d.data.soft) return answerAdvice(s, f!, d, choice, give);
       if (d.data.campaign) {
         // The figure on the page is the figure that is approved. The team never raises it by itself.
         if (choice === 'go') f!.brief = { ...f!.brief, budget: d.data.campaign };
-        else f!.delegate.marketing = false;
+        else setModes(s, f!, { marketing: 'manual' });
         return;
       }
       return answerPlan(s, f!, d.data as Record<string, number>, choice);

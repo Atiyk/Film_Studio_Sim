@@ -17,18 +17,19 @@ import { hold } from '../src/engine/systems/inbox';
 import { askDispute } from '../src/engine/systems/production';
 import { nextStep } from '../src/ui/steps';
 import { heardOf, lookout, roleFit } from '../src/engine/systems/casting';
+import { allModes, modeOf } from '../src/engine/systems/authority';
 import { teamSkill } from '../src/engine/systems/departments';
-import type { Film, FilmDelegation, GameState } from '../src/engine/types';
+import type { Film, GameState, Modes } from '../src/engine/types';
 import { decode, encode } from '../src/persistence/codec';
 import { checkInvariants } from '../src/sim/invariants';
 import { ensemble, reading, rowsFor, shortlist, sortRows } from '../src/ui/talentTools';
 import { copy, lab, must, play, run, world } from './helpers';
 
-const ALL: FilmDelegation = { writing: true, casting: true, greenlight: true, production: true, marketing: true, release: true };
-const NONE: FilmDelegation = { writing: false, casting: false, greenlight: false, production: false, marketing: false, release: false };
+const ALL = allModes('delegate');
+const NONE = allModes('manual');
 /** Reads something and proves that reading left no mark. */
 const frozen = <T,>(s: GameState, read: () => T): T => { const was = JSON.stringify(s); const out = read(); expect(JSON.stringify(s)).toBe(was); return out; };
-const begin = (s: GameState, hands: Partial<FilmDelegation>, i = 0): Film => {
+const begin = (s: GameState, hands: Modes, i = 0): Film => {
   const f = must(cmd.createProject(s, cmd.draftConcept(s, { ...FIRST_FILMS[i]!.pick, source: 'generated' }), FIRST_FILMS[i]!.total));
   must(cmd.setDelegation(s, f.id, { ...NONE, ...hands }));
   return f;
@@ -44,7 +45,7 @@ const paid = (s: GameState, f: Film) => s.ledger.filter((e) => e.filmId === f.id
 describe('moving time', () => {
   it('leaves the same world after one jump of eight weeks as after eight of one, or four of two', () => {
     const a = world('jump');
-    begin(a, { writing: true, casting: true });
+    begin(a, { writing: 'delegate', casting: 'delegate' });
     const [b, c] = [copy(a), copy(a)];
     advanceTo(a, { kind: 'weeks', n: 8 });
     for (let i = 0; i < 8; i++) advanceTo(b, { kind: 'weeks', n: 1 });
@@ -78,7 +79,7 @@ describe('moving time', () => {
 });
 
 describe('one inbox', () => {
-  const played = () => { const s = world('inbox'); begin(s, { ...ALL, greenlight: false }); for (let i = 0; i < 60; i++) { advanceWeek(s); answer(s); } return s; };
+  const played = () => { const s = world('inbox'); begin(s, { ...ALL, greenlight: 'manual' }); for (let i = 0; i < 60; i++) { advanceWeek(s); answer(s); } return s; };
   it('lists everything once, newest first, without changing the game', () => {
     const s = played();
     const list = frozen(s, () => inbox(s));
@@ -91,7 +92,7 @@ describe('one inbox', () => {
   it('reads what is still open from the thing itself, so an answered question stops asking', () => {
     const s = world('open');
     const f = begin(s, {});
-    for (let i = 0; i < 120 && !s.decisions.length; i++) { if (f.stage === 'concept' && !f.delegate.writing) must(cmd.setDelegation(s, f.id, { ...ALL, production: false })); advanceWeek(s); }
+    for (let i = 0; i < 120 && !s.decisions.length; i++) { if (f.stage === 'concept' && f.modes.writing !== 'delegate') must(cmd.setDelegation(s, f.id, { ...ALL, production: 'manual', release: 'recommend' })); advanceWeek(s); }
     const d = s.decisions[0]!;
     const m = inbox(s).filter((x) => x.decisionId === d.id);
     expect(m).toHaveLength(1);
@@ -197,7 +198,7 @@ describe('a team with the whole film', () => {
   });
   it('stops at a job it was not given, and the player can finish it', () => {
     const s = world('stage');
-    const f = begin(s, { writing: true, casting: true });
+    const f = begin(s, { writing: 'delegate', casting: 'delegate' });
     expect(until(s, () => waitingFor(s, f) === 'greenlight')).toBe(true);
     const spent = f.costs.physical;
     run(s, 6);
@@ -227,7 +228,7 @@ describe('a team with the whole film', () => {
   });
   it('says a figure that moves every week once, and forgets a problem that was solved', () => {
     const s = world('solved');
-    const f = begin(s, { writing: true, casting: true });
+    const f = begin(s, { writing: 'delegate', casting: 'delegate' });
     hold(s, f, 'start', `Your team cannot start ${f.title}. You need $12M and can reach $7.9M, credit included.`);
     hold(s, f, 'start', `Your team cannot start ${f.title}. You need $12M and can reach $810K, credit included.`);
     expect(s.inbox.filter((n) => n.ref === `h${f.id}/start`)).toHaveLength(1);
@@ -239,10 +240,10 @@ describe('a team with the whole film', () => {
   });
   it('is a job for the player when the team may not start the shoot', () => {
     const s = world('stage');
-    const f = begin(s, { writing: true, casting: true });
+    const f = begin(s, { writing: 'delegate', casting: 'delegate' });
     expect(until(s, () => waitingFor(s, f) === 'greenlight')).toBe(true);
     for (let i = 0; i < 70 && cmd.greenlightProblems(s, f).length; i++) cmd.setShootDate(s, f.id, s.week + f.plan.preWeeks + i);
-    must(cmd.setDelegation(s, f.id, { greenlight: true }));
+    must(cmd.setDelegation(s, f.id, { greenlight: 'delegate' }));
     expect(waitingFor(s, f)).toBeNull();
     player(s).cash = cmd.greenlightCost(f) - 1000;
     expect(cmd.greenlightProblems(s, f)).toEqual([]);
@@ -251,7 +252,7 @@ describe('a team with the whole film', () => {
   });
   it('asks the player’s director first, without giving them the cast’s money, and never trips over somebody who has left', () => {
     const s = world('asked');
-    const f = begin(s, { casting: true });
+    const f = begin(s, { casting: 'delegate' });
     until(s, () => false, 1);
     f.stage = 'packaging';
     f.script = { ...f.script, drafts: 1, quality: 65 };
@@ -292,7 +293,7 @@ describe('a team with the whole film', () => {
   });
   it('keeps to a clash the player can see: nobody works on two films at once', () => {
     const s = world('clash');
-    const [a, b] = [begin(s, { writing: true, casting: true }), begin(s, { writing: true, casting: true }, 1)];
+    const [a, b] = [begin(s, { writing: 'delegate', casting: 'delegate' }), begin(s, { writing: 'delegate', casting: 'delegate' }, 1)];
     until(s, () => [a, b].every((f) => waitingFor(s, f) === 'greenlight'), 110);
     for (const t of Object.values(s.talent)) for (const x of t.bookings) for (const y of t.bookings) if (x !== y) expect(x.start < y.end && y.start < x.end).toBe(false);
     clean(s);
@@ -300,12 +301,13 @@ describe('a team with the whole film', () => {
   it('follows the studio default on new films and leaves the others alone', () => {
     const s = world('default');
     const old = begin(s, {});
-    Object.assign(s.settings.delegate, ALL);
+    must(cmd.setSettings(s, { modes: ALL }));
     const f = must(cmd.createProject(s, cmd.draftConcept(s, { ...FIRST_FILMS[1]!.pick, source: 'generated' }), FIRST_FILMS[1]!.total));
-    expect(f.delegate).toEqual(ALL);
-    expect(old.delegate).toEqual(NONE);
-    must(cmd.setDelegation(s, f.id, { casting: false }));
-    expect(s.settings.delegate.casting).toBe(true);
+    expect(f.modes).toEqual({});
+    expect(modeOf(s, f, 'release')).toBe('delegate');
+    expect(modeOf(s, old, 'release')).toBe('manual');
+    must(cmd.setDelegation(s, f.id, { casting: 'manual' }));
+    expect([s.settings.modes.casting, modeOf(s, f, 'casting')]).toEqual(['delegate', 'manual']);
   });
   it('survives a save in the middle of its work', async () => {
     const s = world('paused');
@@ -444,12 +446,12 @@ describe('a game saved by 0.11', () => {
   const open = () => decode(new Uint8Array(readFileSync(new URL('./fixtures/save-v12.atl', import.meta.url))));
   it('opens with its film, its money and nothing it never knew', async () => {
     const s = await open();
-    expect(s.schema).toBe(13);
+    expect(s.schema).toBe(14);
     expect(s).not.toHaveProperty('openings');
-    expect(s.settings.delegate.greenlight).toBe(false);
+    expect(s.settings.modes.greenlight).toBe('manual');
     const films = Object.values(s.films).filter((f) => f.studioId === s.playerId);
     expect(films.map((f) => f.stage).sort()).toEqual(['packaging', 'released']);
-    expect(films.every((f) => f.delegate.greenlight === false && !('asked' in f))).toBe(true);
+    expect(films.every((f) => modeOf(s, f, 'greenlight') === 'manual' && !('delegate' in f) && !('asked' in f))).toBe(true);
     const out = films.find((f) => f.stage === 'released')!;
     expect(pairsOf(s, out)).toBeNull();
     expect(results(s, s.week - 1, s.week - 1).some((r) => r.kind === 'opening' && r.filmId === out.id)).toBe(true);

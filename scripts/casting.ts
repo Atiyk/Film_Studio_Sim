@@ -43,7 +43,6 @@ function start(size: number, seed: number): GameState {
     if (size) { const f = play(s, lab(s, { quality: 78, crowd: 80, marketing: 30e6, week: s.week + 3, prefs: { genre: 'action' } })); foundFranchise(s, f); }
     else run(s, 20);
     Object.assign(player(s), { cash: z.cash, prestige: Math.max(player(s).prestige, z.standing), commercial: Math.max(player(s).commercial, z.standing), recognition: Math.max(player(s).recognition, z.standing) });
-    s.settings.signoff = false;
     s.decisions = [];
     starts.set(key, s);
   }
@@ -117,7 +116,7 @@ function one(i: number, rule: Rule): Line | null {
   const answer = () => { for (const q of [...s.decisions]) applyDecision(s, q.id, q.filmId !== f.id ? q.fallback : q.kind === 'plan' ? 'go' : q.kind === 'digital' ? 'sell' : q.fallback); };
   autoRelease(s, player(s), f, rngFor(s, 'ai'));
   answer();
-  for (let k = 0; k < 110 && (f.stage as string) !== 'library'; k++) { if (!out()) f.delegate.release = k < 40; advanceWeek(s); answer(); }
+  for (let k = 0; k < 110 && (f.stage as string) !== 'library'; k++) { if (!out()) f.modes.release = k < 40 ? 'delegate' : 'manual'; advanceWeek(s); answer(); }
   return { size, used: people / (f.people.director + f.people.cast), people, cost: sum(Object.values(f.costs)), craft: f.craft!.total, cast: f.craft!.cast, gross: sum(f.gross), profit: filmProfit(f) + libraryLeft(f), home: f.digitalOnly, awards: f.awards.length, fame };
 }
 const at = (a: number[], p: number) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(p * a.length))] ?? 0;
