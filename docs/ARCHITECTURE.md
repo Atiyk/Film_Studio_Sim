@@ -60,7 +60,7 @@ src/sim          plays the engine with no interface: industry runs, bots, checks
 | Milestones | `systems/feats.ts` |
 | How soon a film can be ready, and which seasons it can reach | `insight/ready.ts` |
 | Released films to compare with | `insight/market.ts` |
-| Passing time until the next decision | `advance.ts`, `ui/components/Skip.tsx` |
+| Passing several weeks, and what stops them | `advance.ts`, `ui/components/Advance.tsx`, `ui/components/Skip.tsx` |
 | A studio's record with each distributor | `dealings()` in `systems/distribution.ts` |
 | Whether a studio's films have paid | `systems/standing.ts` |
 | Going wider after a slow opening | `systems/platform.ts` |
@@ -72,7 +72,12 @@ src/sim          plays the engine with no interface: industry runs, bots, checks
 | Digital services, before and after theatres | `config/digital.ts`, `systems/digital.ts` |
 | What a studio is known for | `systems/brand.ts` |
 | Awards history and records | `insight/records.ts` |
-| The weekly recap and the opening weekend | `insight/weekly.ts`, `ui/components/Recap.tsx`, `ui/components/Opening.tsx` |
+| What the last weeks settled, and a film's opening | `insight/weekly.ts`, `ui/components/Recap.tsx`, `ui/components/Opening.tsx` |
+| The inbox: what is stored, and what it means now | `systems/inbox.ts` files messages, `insight/inbox.ts` works out which still matter |
+| Everything that runs out, soonest first | `insight/deadlines.ts` |
+| Performances and pairs, once a film has been seen | `insight/performances.ts` |
+| What the player's own team knows of the people in the business | `lookout()` and `heardOf()` in `systems/casting.ts`, `teamSkill()` in `systems/departments.ts` |
+| The year on one axis | `insight/wall.ts`, `ui/screens/projects/Wall.tsx` |
 | The tutorial: lessons, and the coach that points | `ui/tour.ts`, `ui/components/Tour.tsx` |
 | Profit and loss for one film | `insight/pnl.ts` |
 | Trending, anticipated, predictions, the weekly recap | `insight/trades.ts` |

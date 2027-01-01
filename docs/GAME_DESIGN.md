@@ -12,11 +12,11 @@ A turn is one week. You can advance one week, or skip ahead until something need
 2. **Shape it.** Up to two genres and two themes, plus tone, rating, runtime, scope, structure, characters and the relationships between them. More characters add depth until the runtime or the team cannot carry them.
 3. **Write it.** Hire a writer. Order a revision if you want one: polish it, tighten it, change its tone, make it smaller or bigger, or aim it at more people or at its own crowd. Each says what it gives up, each new draft gains less, and some do harm. Put a script on hold and take it up later as it was. Choose a creative direction: balanced, for a crowd, artistic, built on characters, spectacle, or the filmmaker's own. Each gives something and takes something.
 4. **Package it.** Hire a director, cast the roles, set the budget and shoot dates, and take on investors if you need them.
-5. **Shoot it.** The approved budget is a promise. Trouble is paid from the reserve, then cut from the film, unless you raise the total. Injuries, disputes and breakthroughs can ask for a decision, and two people who both care may disagree about how to do it.
+5. **Shoot it.** The approved budget is a promise. Trouble is paid from the reserve, then cut from the film, unless you raise the total. Injuries, disputes and breakthroughs can ask for a decision, and two people who both care may disagree about how to do it. Many shoots pass without any of it.
 6. **Screen it.** Show a cut to an invited audience while it can still change, then recut it, reshoot or leave it alone. Critics see the finished film next.
 7. **Sell it.** Distributors bid, or nobody does. Take a deal, release it yourself territory by territory, combine the two, license it digitally, or shelve it.
 8. **Release it.** Open wide, limited, on a platform, or as an event for a few nights. Hold back a territory for later if you like. Compare dates, set the campaign by channel and message or hand it to your team with a budget and an objective, and book circuits for an exact number of screens. Tracking updates a dated forecast. Audience scores arrive on opening. Circuits move screens each week and may ask to extend. A film that catches on can keep growing for weeks, and distributors may ask to open it where nobody has.
-9. **Learn from it.** The analysis ranks what helped and what hurt, against the last forecast. Home release pays for five years, and a digital service may buy the first window. Characters can become a series, and the results change what people think of you.
+9. **Learn from it.** The film's page says what it cost, what came back, how each actor did in the part and how the leads were together. It does not say why. Home release pays for five years, and a digital service may buy the first window. Characters can become a series, and the results change what people think of you.
 
 ## Decisions and what they trade
 
@@ -61,7 +61,9 @@ A first-look deal brings someone's ideas to you first. A multi-picture deal fixe
 
 Skill, fame, reputation and charisma are separate. Role fit depends on the part: genre, age, charisma and range. Nobody has a hidden potential number. People improve with work, plateau, decline, retire and occasionally break through. Skill at the very top rusts without work. They remember how you treated them, and two people who make two good films together become partners who work better as a pair. Nobody can be on two shoots at once, so another studio's overrun can take your lead away.
 
-A profile says where someone is in their career, such as emerging, breaking out, established or making a comeback, and why. It is read from what they have done and predicts nothing. Seven ways of looking at a part, from best fit to the director's own picks, answer different questions about the same people.
+A profile says where someone is in their career, such as emerging, breaking out, established or making a comeback, and why. It is read from what they have done and predicts nothing. Seven ways of looking at a part, from first ideas to the director's own picks, answer different questions about the same people. First ideas are what a short look turns up. The full list is exact and sorts by any column, and somebody better is often further down it.
+
+Before a film is made the player sees what anybody could: fit with the part, skill, fame, credits, the asking fee, free dates and who has worked with whom. How somebody did in a part, and how two people were together, is known once the film has been seen. It is settled when the film is finished and kept with it. An audition gives an impression and not the answer.
 
 ## Research
 
@@ -97,7 +99,13 @@ There are no running costs until you hire someone. The game is still meant to be
 
 ## Delegation
 
-Writing, casting, production problems, marketing and release can each be handed over from the first film. The studio has a default for each, and every film can differ, inside limits you set. Your people follow the same rules as rivals, are competent rather than brilliant, and get better with the right department. They never go over a budget, sell the film for good or spend past a limit without asking, and unless you turn it off they bring a release or an unpriced campaign to you before anything is signed. Time can move by a week, to the next decision, or to a chosen point in one film, and stops for anything that needs you.
+Every job on a film can be handed over: writing, casting, the greenlight, trouble on set, the campaign and the release. All of them, none, or any mix. Studio, Departments sets what new films hand over, and each film can differ. Handing a job over or taking it back counts from then on and never undoes what is signed.
+
+Your people follow the same rules as rivals, at the same prices, inside the film's budget. What the department adds is how many people they look at and how well they judge. With no Casting department they know the names everybody knows, whoever has worked with the studio and about a third of the rest. At the top level they miss few. Distribution sets how far off they read an offer. They judge a finished film by its reviews and a test audience, as the player does, and never by how it will really be received. Unless you turn it off, they bring a release or an unpriced campaign to you before anything is signed.
+
+## Time
+
+Time moves by one week, or by 2, 4 or 8 at once. Eight at once is eight ordinary weeks, and leaves the same studio as pressing eight times. A jump stops early only for a question time has to wait for, or for money trouble. Offers, openings and reviews are kept in the inbox and in the results of the jump. Two more jumps, to the next decision and to a point in one film, stop for anything there is to do.
 
 ## Starting out
 
@@ -111,4 +119,4 @@ The Studio section shows cash, this year's profit, what is already committed and
 
 ## Interface
 
-Five sections: Studio, Projects, Talent, Industry, Library. All five sit in the bar on a phone, with cash, the date and Next week always in view. The Studio page opens with the week's results and every film in work, with what each needs next. A film has one page from idea to library, with its stage and next step at the top and the choice to hand that step to your team. Detail sits behind tabs. Warm paper background, dark ink, one accent color, and a condensed sans for headings and figures. Posters and portraits are drawn in code from each film's or person's data. There is a dark theme.
+Five sections: Studio, Projects, Talent, Industry, Library. All five sit in the bar on a phone, with cash, the date and Next week always in view. The Studio page is a desk: what needs an answer, every film in work with what it needs next, what the last weeks settled and what the cash already owes. The trade paper is in Industry. Everything the studio is told is in one inbox, newest first, where Action required means time waits and Important means it runs out or changes what the studio can do. Projects, Schedule is the year on one axis with rivals' announced dates. The Library is the studio's films by year. A film has one page from idea to library, with its stage and next step at the top and the choice to hand that step to your team. Detail sits behind tabs. Warm paper background, dark ink, one accent color, and a condensed sans for headings and figures. Posters and portraits are drawn in code from each film's or person's data. There is a dark theme.
