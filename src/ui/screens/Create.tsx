@@ -127,7 +127,7 @@ function Editor({ c, partner, budget, chapter, onChange, onReset }: { c: Concept
   const { s } = useGame();
   const [typed, setTyped] = useState<number | null>(budget);
   const [preset, setPreset] = useState<BudgetPreset>('balanced');
-  const [hire, setHire] = useState<'me' | 'team'>(s.settings.delegate.writing && s.settings.delegate.casting ? 'team' : 'me');
+  const [hire, setHire] = useState<'me' | 'team'>(partner?.kind !== 'writer' && s.settings.delegate.writing && s.settings.delegate.casting ? 'team' : 'me');
   const [strategy, setStrategy] = useState(s.settings.strategy);
   const set = (p: Partial<Concept>) => onChange(editDraft(s, c, p));
   const series = !!c.franchiseId;

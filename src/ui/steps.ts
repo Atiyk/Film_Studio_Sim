@@ -1,5 +1,5 @@
 import type { Goal } from '../engine/advance';
-import { greenlightProblems, uncovered } from '../engine/commands';
+import { greenlightProblems, teamCannotStart, uncovered } from '../engine/commands';
 import { sum } from '../engine/core';
 import { canFound } from '../engine/systems/franchise';
 import { missingRoles } from '../engine/systems/production';
@@ -38,7 +38,9 @@ export function nextStep(s: GameState, f: Film): Step {
       if (f.directorId === null) return go('Hire a director', 'The script is ready. A director first makes casting easier.', 'cast', 'Find a director');
       if (roles.length) return go(`Cast ${roles.length === 1 ? roles[0]!.name : `${roles.length} more roles`}`, 'Roles marked minor fill themselves with day players.', 'cast', 'Open casting');
       const p = greenlightProblems(s, f);
-      if (f.delegate.greenlight && !p.length) return wait('Your team is about to start it', 'The package is complete. They greenlight it in the coming week if the money is there.', 'budget', 'Advance to the first reviews');
+      const stuck = teamCannotStart(s, f);
+      if (f.delegate.greenlight && !stuck) return wait('Your team is about to start it', 'The package is complete. They greenlight it in the coming week.', 'budget', 'Advance to the first reviews');
+      if (f.delegate.greenlight && !p.length) return go('Your team cannot start it', `${stuck} You can still greenlight it yourself.`, 'budget', 'Review and greenlight');
       return p.length ? go('Almost ready to greenlight', p[0]!, 'budget', 'Review the package') : go('Ready to greenlight', 'The package is complete. Check the budget and dates, then commit.', 'budget', 'Review and greenlight');
     }
     case 'preproduction': {

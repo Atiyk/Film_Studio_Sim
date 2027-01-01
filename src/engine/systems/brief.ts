@@ -1,4 +1,5 @@
 import { ANGLE_IDS, ANGLE_SEG, CHANNEL_IDS, CHANNELS } from '../config/marketing';
+import { BAL } from '../config/balance';
 import { REGIONS, type RegionVec } from '../config/regions';
 import { creditLimit, sum, vec } from '../core';
 import { clamp } from '../rng';
@@ -34,6 +35,8 @@ export interface BriefPlan {
 /** The part of a brief that says who, where and with what. */
 export type Aimed = Pick<Brief, 'audience' | 'regions' | 'angle'>;
 const mean = (x: number[], of: number[]) => sum(of.map((i) => x[i] ?? 1)) / of.length;
+/** A release that starts small keeps most of its money for the weeks when it can grow. */
+const kept = (f: Film, usual: number) => (f.releaseType === 'platform' ? Math.max(usual, BAL.formats.build.hold) : usual);
 /** What a competent team would do with a budget and an objective. Used for delegated campaigns and for suggestions. */
 export function planBrief(s: GameState, f: Film, budget: number | null, objective: Objective, aimed: Aimed = {}): BriefPlan {
   const o = OBJECTIVES[objective];
@@ -56,7 +59,7 @@ export function planBrief(s: GameState, f: Film, budget: number | null, objectiv
   const where = aimed.regions?.filter((r) => own.includes(r)) ?? [];
   if (where.length) for (let r = 0; r < w.length; r++) if (!where.includes(r)) w[r] = 0;
   const rt = sum(w) || 1;
-  return { budget: total, angle, mix, regions: w.map((x) => x / rt) as RegionVec, holdback: o.holdback };
+  return { budget: total, angle, mix, regions: w.map((x) => x / rt) as RegionVec, holdback: kept(f, o.holdback) };
 }
 /** The objective that suits a film when nobody has chosen one. */
 export function suitedObjective(s: GameState, f: Film): Objective {

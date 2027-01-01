@@ -14,11 +14,11 @@ const answer = (s: GameState) => { for (const d of s.decisions.slice()) must(cmd
 export function firstFilm(s: GameState, ahead = 8): Film {
   const f = must(cmd.createProject(s, cmd.draftConcept(s, { ...FIRST_FILMS[0]!.pick, source: 'generated' }), FIRST_FILMS[0]!.total));
   must(cmd.setDelegation(s, f.id, { writing: true, casting: true, production: true }));
-  for (let i = 0; i < 80 && waitingFor(f) !== 'greenlight'; i++) { advanceTo(s, { kind: 'decision' }); answer(s); }
+  for (let i = 0; i < 80 && waitingFor(s, f) !== 'greenlight'; i++) { advanceTo(s, { kind: 'decision' }); answer(s); }
   const p = cmd.greenlightProblems(s, f);
   if (p.length) must(cmd.setShootDate(s, f.id, s.week + f.plan.preWeeks + 2));
   must(cmd.greenlight(s, f.id));
-  for (let i = 0; i < 80 && waitingFor(f) !== 'release'; i++) { advanceTo(s, { kind: 'decision' }); answer(s); }
+  for (let i = 0; i < 80 && waitingFor(s, f) !== 'release'; i++) { advanceTo(s, { kind: 'decision' }); answer(s); }
   const offers = () => s.distributionOffers.filter((o) => o.filmId === f.id && o.status === 'open').sort((a, b) => b.terms.regions.length - a.terms.regions.length);
   if (offers()[0]) must(cmd.takeDistribution(s, offers()[0]!.id));
   must(cmd.setReleaseDate(s, f.id, s.week + ahead));

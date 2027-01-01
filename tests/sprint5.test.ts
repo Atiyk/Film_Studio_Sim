@@ -239,10 +239,10 @@ describe('a first film', () => {
     const s = fresh();
     const f = must(cmd.createProject(s, cmd.draftConcept(s, { ...FIRST_FILMS[0]!.pick }), 2.4e6));
     must(cmd.setDelegation(s, f.id, { writing: true, casting: true }));
-    expect(waitingFor(f)).toBeNull();
+    expect(waitingFor(s, f)).toBeNull();
     for (let i = 0; i < 12 && f.stage !== 'packaging'; i++) advanceTo(s, { kind: 'decision' });
-    for (let i = 0; i < 12 && waitingFor(f) === null && !s.decisions.length; i++) advanceTo(s, { kind: 'decision' });
-    expect(waitingFor(f)).toBe('greenlight');
+    for (let i = 0; i < 12 && waitingFor(s, f) === null && !s.decisions.length; i++) advanceTo(s, { kind: 'decision' });
+    expect(waitingFor(s, f)).toBe('greenlight');
     // It has been said once. Asking again runs on instead of standing still.
     const week = s.week;
     advanceTo(s, { kind: 'decision' });

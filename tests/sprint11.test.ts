@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { advanceTo, waitingFor } from '../src/engine/advance';
 import * as cmd from '../src/engine/commands';
 import { FIRST_FILMS } from '../src/engine/config/presets';
-import { player, spendable, sum } from '../src/engine/core';
+import { player, rngFor, spendable, sum } from '../src/engine/core';
 import { advanceWeek } from '../src/engine/game';
 import { attention, blockers, blocks, inbox, ownNews } from '../src/engine/insight/inbox';
 import { lastTogether, pairsOf, seen } from '../src/engine/insight/performances';
@@ -11,6 +11,10 @@ import { routes } from '../src/engine/insight/routes';
 import { wall } from '../src/engine/insight/wall';
 import { received, results, studioWeek } from '../src/engine/insight/weekly';
 import { planBrief } from '../src/engine/systems/brief';
+import { bidsFor } from '../src/engine/systems/distribution';
+import { castStep } from '../src/engine/systems/ai';
+import { hold } from '../src/engine/systems/inbox';
+import { nextStep } from '../src/ui/steps';
 import { heardOf, lookout, roleFit } from '../src/engine/systems/casting';
 import { teamSkill } from '../src/engine/systems/departments';
 import type { Film, FilmDelegation, GameState } from '../src/engine/types';
@@ -30,6 +34,8 @@ const begin = (s: GameState, hands: Partial<FilmDelegation>, i = 0): Film => {
 };
 const answer = (s: GameState) => { for (const d of s.decisions.slice()) must(cmd.decide(s, d.id, d.kind === 'digital' ? 'theatres' : d.kind === 'plan' ? 'go' : d.fallback)); };
 const until = (s: GameState, done: () => boolean, weeks = 150) => { for (let i = 0; i < weeks && !done(); i++) { advanceWeek(s); answer(s); } return done(); };
+/** A real bid, for a film of its own. */
+const offer = (from: GameState) => { const s = copy(from); const f = lab(s, { week: s.week + 20, marketing: 0 }); f.studioId = s.playerId; return bidsFor(s, f, rngFor(s, 'offers'))[0]!; };
 const clean = (s: GameState) => { expect(checkInvariants(s)).toEqual([]); expect(JSON.parse(JSON.stringify(s))).toEqual(s); };
 /** The studio's money for one film, entry by entry. */
 const paid = (s: GameState, f: Film) => s.ledger.filter((e) => e.filmId === f.id && e.amount < 0);
@@ -93,6 +99,19 @@ describe('one inbox', () => {
     must(cmd.decide(s, d.id, d.fallback));
     expect(attention(s).some((x) => x.decisionId === d.id)).toBe(false);
     expect(inbox(s).filter((x) => x.text === d.title && x.week === m[0]!.week).map((x) => x.end)).toEqual(['Answered']);
+  });
+  it('keeps an offer open for a film already in theatres, and leads to where it is read', () => {
+    const s = world('late');
+    const f = lab(s, { week: s.week + 1, marketing: 5e6 });
+    f.studioId = s.playerId;
+    if (!s.active.includes(f.id)) s.active.push(f.id);
+    run(s, 3);
+    expect(f.stage).toBe('released');
+    const o = { ...offer(s), filmId: f.id, status: 'open' as const, expires: s.week + 3 };
+    s.distributionOffers = [o];
+    s.inbox.push({ id: `${s.week}.99`, week: s.week, kind: 'offer', text: 'A distributor wants it for places it has not opened.', filmId: f.id, ref: `o${f.id}` });
+    const m = inbox(s).find((x) => x.filmId === f.id && x.by !== null)!;
+    expect([m.level, m.end, m.to]).toEqual(['important', null, ['film', f.id, 'results']]);
   });
   it('says when something settled itself', () => {
     const s = world('lapse');
@@ -169,12 +188,12 @@ describe('a team with the whole film', () => {
     const f = begin(s, {});
     run(s, 20);
     expect([f.stage, f.script.writerId, f.directorId, paid(s, f).length]).toEqual(['concept', null, null, 0]);
-    expect(waitingFor(f)).toBe('writer');
+    expect(waitingFor(s, f)).toBe('writer');
   });
   it('stops at a job it was not given, and the player can finish it', () => {
     const s = world('stage');
     const f = begin(s, { writing: true, casting: true });
-    expect(until(s, () => waitingFor(f) === 'greenlight')).toBe(true);
+    expect(until(s, () => waitingFor(s, f) === 'greenlight')).toBe(true);
     const spent = f.costs.physical;
     run(s, 6);
     expect([f.stage, f.costs.physical]).toEqual(['packaging', spent]);
@@ -189,8 +208,8 @@ describe('a team with the whole film', () => {
     const f = begin(s, ALL);
     until(s, () => f.stage === 'writing');
     player(s).cash = 1000;
-    for (let i = 0; i < 80 && !s.inbox.some((n) => n.ref === `h${f.id}`); i++) { player(s).cash = 1000; advanceWeek(s); answer(s); }
-    const told = () => s.inbox.filter((n) => n.ref === `h${f.id}`);
+    for (let i = 0; i < 80 && !s.inbox.some((n) => n.ref?.startsWith(`h${f.id}/`)); i++) { player(s).cash = 1000; advanceWeek(s); answer(s); }
+    const told = () => s.inbox.filter((n) => n.ref?.startsWith(`h${f.id}/`));
     expect(f.stage).not.toBe('preproduction');
     expect(told().length).toBeGreaterThan(0);
     const count = told().length;
@@ -200,6 +219,60 @@ describe('a team with the whole film', () => {
     player(s).cash = 1e8;
     expect(until(s, () => !['concept', 'writing', 'packaging'].includes(f.stage), 80)).toBe(true);
     expect(attention(s).some((m) => m.filmId === f.id && m.text.includes('cannot start'))).toBe(false);
+  });
+  it('says a figure that moves every week once, and forgets a problem that was solved', () => {
+    const s = world('solved');
+    const f = begin(s, { writing: true, casting: true });
+    hold(s, f, 'start', `Your team cannot start ${f.title}. You need $12M and can reach $7.9M, credit included.`);
+    hold(s, f, 'start', `Your team cannot start ${f.title}. You need $12M and can reach $810K, credit included.`);
+    expect(s.inbox.filter((n) => n.ref === `h${f.id}/start`)).toHaveLength(1);
+    hold(s, f, 'writer', `Your team cannot find a writer for ${f.title} inside $40K.`);
+    const open = () => attention(s).some((m) => m.text.includes('cannot find a writer'));
+    expect(open()).toBe(true);
+    f.stage = 'packaging';
+    expect(open()).toBe(false);
+  });
+  it('is a job for the player when the team may not start the shoot', () => {
+    const s = world('stage');
+    const f = begin(s, { writing: true, casting: true });
+    expect(until(s, () => waitingFor(s, f) === 'greenlight')).toBe(true);
+    for (let i = 0; i < 70 && cmd.greenlightProblems(s, f).length; i++) cmd.setShootDate(s, f.id, s.week + f.plan.preWeeks + i);
+    must(cmd.setDelegation(s, f.id, { greenlight: true }));
+    expect(waitingFor(s, f)).toBeNull();
+    player(s).cash = cmd.greenlightCost(f) - 1000;
+    expect(cmd.greenlightProblems(s, f)).toEqual([]);
+    expect(waitingFor(s, f)).toBe('greenlight');
+    expect(nextStep(s, f)).toMatchObject({ mine: true, run: null });
+  });
+  it('asks the player’s director first, without giving them the cast’s money, and never trips over somebody who has left', () => {
+    const s = world('asked');
+    const f = begin(s, { casting: true });
+    until(s, () => false, 1);
+    f.stage = 'packaging';
+    f.script = { ...f.script, drafts: 1, quality: 65 };
+    f.attached = [{ talentId: 999999, role: 'director', status: 'interested', budget: null, fee: 0, until: s.week + 50, asked: true }];
+    expect(() => castStep(s, f, f.purse, 0.9)).not.toThrow();
+    for (const t of Object.values(s.talent).filter((x) => x.kind === 'director' && x.retired === null)) {
+      const w = copy(s);
+      const g = w.films[f.id]!;
+      g.directorId = null;
+      g.directorFee = 0;
+      for (const c of g.characters) { c.actorId = null; c.salary = 0; }
+      g.attached = [{ talentId: t.id, role: 'director', status: 'interested', budget: null, fee: 0, until: w.week + 50, asked: true }];
+      castStep(w, g, g.purse, 0.9);
+      expect(g.directorFee).toBeLessThan(g.purse * 0.8);
+      if (t.id % 9 === 0) break;
+    }
+  });
+  it('keeps money back for a film that starts small', () => {
+    const s = world('small');
+    const f = lab(s, { week: s.week + 12, marketing: 5e6 });
+    f.studioId = s.playerId;
+    f.campaign!.spent = 0;
+    const plain = planBrief(s, f, 2e6, 'reach').holdback;
+    f.releaseType = 'platform';
+    expect(planBrief(s, f, 2e6, 'reach').holdback).toBeGreaterThan(plain);
+    expect(must(cmd.briefCampaign(s, f.id, 2e6, 'reach')).holdback).toBe(0.5);
   });
   it('gives a job back at once and keeps what it has done', () => {
     const s = world('back');
@@ -215,7 +288,7 @@ describe('a team with the whole film', () => {
   it('keeps to a clash the player can see: nobody works on two films at once', () => {
     const s = world('clash');
     const [a, b] = [begin(s, { writing: true, casting: true }), begin(s, { writing: true, casting: true }, 1)];
-    until(s, () => [a, b].every((f) => waitingFor(f) === 'greenlight'), 110);
+    until(s, () => [a, b].every((f) => waitingFor(s, f) === 'greenlight'), 110);
     for (const t of Object.values(s.talent)) for (const x of t.bookings) for (const y of t.bookings) if (x !== y) expect(x.start < y.end && y.start < x.end).toBe(false);
     clean(s);
   });

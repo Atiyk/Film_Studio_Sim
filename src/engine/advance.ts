@@ -1,4 +1,5 @@
 import { advanceWeek, type Stop, type TickReport } from './tick';
+import { teamCannotStart } from './commands';
 import { blockers } from './insight/inbox';
 import { activeFilms } from './core';
 import { missingRoles } from './systems/production';
@@ -54,17 +55,17 @@ export function* weeksTo(s: GameState, goal: Goal): Generator<TickReport, void, 
   }
 }
 /** The player's films that cannot go on by themselves, and the job each is waiting for. */
-export function waitingFor(f: Film): string | null {
+export function waitingFor(s: GameState, f: Film): string | null {
   const open = f.directorId === null || missingRoles(f).length > 0;
   switch (f.stage) {
     case 'concept': return f.delegate.writing ? null : 'writer';
-    case 'packaging': return open ? (f.delegate.casting ? null : 'people') : f.delegate.greenlight ? null : 'greenlight';
+    case 'packaging': return open ? (f.delegate.casting ? null : 'people') : f.delegate.greenlight && teamCannotStart(s, f) === null ? null : 'greenlight';
     case 'preproduction': return open && !f.delegate.casting ? 'people' : null;
     case 'finished': return f.screened === null || f.delegate.release ? null : 'release';
     default: return null;
   }
 }
-const stalled = (s: GameState): string[] => activeFilms(s).filter((f) => f.studioId === s.playerId).flatMap((f) => { const x = waitingFor(f); return x ? [`${f.id}/${x}`] : []; });
+const stalled = (s: GameState): string[] => activeFilms(s).filter((f) => f.studioId === s.playerId).flatMap((f) => { const x = waitingFor(s, f); return x ? [`${f.id}/${x}`] : []; });
 const stageKey = (f: Film) => `${f.stage}/${f.screened !== null}`;
 /** The parts of a film's life that end in something to see. A film that needs the player inside one of them stops the jump anyway. */
 function partOf(f: Film): string {

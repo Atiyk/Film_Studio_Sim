@@ -13,7 +13,7 @@ import { Button, Check, MoneyInput, Segmented, Select, Sheet } from './ui';
 /** The part of the work a film is at, when it is something a team could take over. */
 export function handOf(f: Film): keyof FilmDelegation | null {
   if (f.stage === 'concept' || f.stage === 'writing') return 'writing';
-  if (f.stage === 'packaging') return missingRoles(f).length ? 'casting' : 'greenlight';
+  if (f.stage === 'packaging') return f.directorId === null || missingRoles(f).length ? 'casting' : 'greenlight';
   if (['preproduction', 'shooting', 'post'].includes(f.stage)) return 'production';
   if (f.stage === 'finished') return 'release';
   if ((f.stage === 'scheduled' || f.stage === 'released') && f.release?.selfReleased.length) return 'marketing';

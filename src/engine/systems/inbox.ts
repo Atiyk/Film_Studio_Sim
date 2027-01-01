@@ -22,10 +22,14 @@ export function fileWeek(s: GameState, week: number, stops: Stop[]): void {
 }
 /** Something the player's own people did with the authority they were given. */
 export const tell = (s: GameState, f: Film, text: string, ref?: string) => file(s, { week: s.week, kind: 'team', text, filmId: f.id, ...(ref ? { ref } : {}) });
-/** The team has come to a job it has no way or no right to finish. Said once, until the reason changes. */
-export function hold(s: GameState, f: Film, text: string): void {
-  const ref = `h${f.id}`;
-  if (s.inbox.findLast((n) => n.ref === ref)?.text !== text) tell(s, f, text, ref);
+/** What a team can be stuck on. */
+export type Stuck = 'writer' | 'people' | 'start';
+/** The team has come to a job it has no way or no right to finish. Said once, until the reason changes. A figure that moves with the week is not a new reason. */
+export function hold(s: GameState, f: Film, job: Stuck, text: string): void {
+  const ref = `h${f.id}/${job}`;
+  const plain = (x: string) => x.replace(/[\d.,]+[KMB]?/g, '#');
+  const last = s.inbox.findLast((n) => n.ref === ref);
+  if (!last || plain(last.text) !== plain(text)) tell(s, f, text, ref);
 }
 /** Writes down how a question ended. One that was asked outside the weekly round gets its message now. */
 export function closeQuestion(s: GameState, d: Decision, end: NonNullable<Note['end']>): void {

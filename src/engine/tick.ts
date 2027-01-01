@@ -1,5 +1,5 @@
 import { usd } from './usd';
-import { greenlight, greenlightCost, greenlightProblems, investorCash } from './commands';
+import { greenlight, teamCannotStart } from './commands';
 import { line } from './config/lines';
 import { carried } from './insight/accounts';
 import { knownFor } from './insight/studio';
@@ -290,13 +290,13 @@ function delegateWork(s: GameState, me: Studio): void {
     }
     if (f.delegate.writing && f.stage === 'concept') {
       if (hireWriter(s, f, Math.max(12_000, f.people.development), teamSkill(s, 'development'))) tell(s, f, `Your team hired ${s.talent[f.script.writerId!]!.name} to write ${f.title} for ${usd(f.script.writerFee)}.`);
-      else if (s.week - f.created >= PATIENCE) hold(s, f, `Your team cannot find a writer for ${f.title} inside ${usd(f.people.development)}.`);
+      else if (s.week - f.created >= PATIENCE) hold(s, f, 'writer', `Your team cannot find a writer for ${f.title} inside ${usd(f.people.development)}.`);
     }
     if (f.delegate.writing && f.stage === 'packaging' && f.script.quality < 56 && f.script.drafts < 3 && f.directorId === null && f.characters.every((c) => c.actorId === null) && f.script.writerId !== null && s.talent[f.script.writerId]!.retired === null && f.costs.development + revisionCost(f) <= f.people.development * 1.02) {
       startRevision(s, f);
       tell(s, f, `Your team asked ${s.talent[f.script.writerId]!.name} for another draft of ${f.title}.`);
     }
-    if (f.stage === 'packaging' && (f.delegate.greenlight || f.delegate.casting)) packaged(s, me, f);
+    if (f.stage === 'packaging' && (f.delegate.greenlight || f.delegate.casting)) packaged(s, f);
     if (f.delegate.marketing && !f.delegate.release && delegateCampaign(s, f)) tell(s, f, `Your team has planned the campaign for ${f.title}: ${usd(f.campaign!.budget)}.`);
     if (f.delegate.release && f.stage === 'finished' && f.screened !== null) {
       const how = autoRelease(s, me, f, rng);
@@ -311,16 +311,16 @@ const PATIENCE = 8;
  * The package is the team's to finish. With the right to greenlight it starts the shoot once everything is in place and paid for out of the budget
  * the player approved. It never raises that budget, and never spends money the studio would have to borrow.
  */
-function packaged(s: GameState, me: Studio, f: Film): void {
+function packaged(s: GameState, f: Film): void {
   const open = missingRoles(f).length > 0 || f.directorId === null;
   if (open) {
-    if (f.delegate.casting && s.week - f.created >= PATIENCE * 4) hold(s, f, `Your team has not filled every job on ${f.title}. What is left of the budget for people may be too little for them.`);
+    if (f.delegate.casting && s.week - f.created >= PATIENCE * 4) hold(s, f, 'people', `Your team has not filled every job on ${f.title}. What is left of the budget for people may be too little for them.`);
     return;
   }
   if (!f.delegate.greenlight) return;
   if (f.plan.start < s.week + f.plan.preWeeks) moveShoot(s, f, s.week + f.plan.preWeeks);
-  const why = greenlightProblems(s, f)[0] ?? (greenlightCost(f) - investorCash(f) > me.cash ? 'The studio would have to borrow for it.' : null);
-  if (why) return hold(s, f, `Your team cannot start ${f.title}. ${why}`);
+  const why = teamCannotStart(s, f);
+  if (why) return hold(s, f, 'start', `Your team cannot start ${f.title}. ${why}`);
   if (greenlight(s, f.id).ok) tell(s, f, `Your team has greenlit ${f.title}. Cameras roll in ${f.plan.start - s.week} weeks.`);
 }
 const list = (x: string[]) => (x.length < 3 ? x.join(' and ') : `${x.slice(0, -1).join(', ')} and ${x.at(-1)}`);

@@ -1,6 +1,8 @@
 import type { DecisionKind, Decision, Film, GameState, NewsItem, Note } from '../types';
 import { followedIn } from './frontpage';
 import { deadlines, type Deadline } from './deadlines';
+import type { Stuck } from '../systems/inbox';
+import { missingRoles } from '../systems/production';
 
 /**
  * One list of everything the studio has been told, newest first. What still matters is never stored with a message. It is read from the question, offer or
@@ -43,8 +45,15 @@ function place(s: GameState, n: Note): Deadline['to'] {
   const tab = n.kind === 'script' ? 'script' : n.kind === 'run' ? 'money' : n.kind === 'release' ? 'results' : n.kind === 'offer' ? (f.stage === 'finished' || f.stage === 'scheduled' ? 'release' : f.stage === 'released' ? 'results' : 'money') : undefined;
   return tab ? ['film', f.id, tab] : ['film', f.id];
 }
-/** A job the team could not finish stays open for as long as the film is where it was. */
-const held = (s: GameState, n: Note) => { const f = mine(s, n.filmId); return !!f && (f.stage === 'concept' || f.stage === 'packaging'); };
+/** A job the team could not finish stays open until it is done, or until it is the player's again and shows as the film's next step. */
+function held(s: GameState, n: Note): boolean {
+  const f = mine(s, n.filmId);
+  const job = n.ref!.split('/')[1] as Stuck;
+  if (!f) return false;
+  if (job === 'writer') return f.stage === 'concept' && f.delegate.writing;
+  const open = f.directorId === null || missingRoles(f).length > 0;
+  return f.stage === 'packaging' && (job === 'people' ? open && f.delegate.casting : !open && f.delegate.greenlight);
+}
 
 export function inbox(s: GameState): Message[] {
   const open = new Map(deadlines(s).map((d) => [d.key, d]));

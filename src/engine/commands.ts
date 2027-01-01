@@ -36,7 +36,7 @@ import { canFound, crossWith, foundFranchise, franchiseConcept, modesFor } from 
 import { crossBlock, partOf } from './systems/series';
 import { angleMismatch, autoMix, dealFor, leadWeeks, jointCampaign, refreshInterest } from './systems/marketing';
 import { beginPreproduction, missingRoles, moveShoot, recalcPlan, revisionCost, startRevision, startWriting, writingWeeks } from './systems/production';
-import { honour } from './systems/attached';
+import { honour, standing } from './systems/attached';
 import { FESTIVAL } from './config/festivals';
 import { festivalBlock, pending, sendTo } from './systems/festivals';
 import { priceToWin } from './systems/bidding';
@@ -264,12 +264,12 @@ export function courtDirector(s: GameState, filmId: number, talentId: number): R
   if (f.directorId !== null) return no('The film has a director.');
   if (t.retired !== null) return no(`${t.name} has retired.`);
   if (heldElsewhere(s, t, s.playerId)) return no(`${t.name} works only for ${s.studios[pactOf(s, t)!.studioId]!.name}.`);
-  const had = f.attached.find((a) => a.role === 'director');
+  const had = f.attached.find((a) => a.role === 'director' && standing(s, a) !== 'gone');
   if (had?.talentId === talentId) return no(`${t.name} already knows about this film.`);
   if (had && had.status !== 'interested') return no(`${s.talent[had.talentId]!.name} came with this script.`);
   const i = interest(s, t, f, player(s), null);
   if (i.willing) {
-    f.attached = f.attached.filter((a) => a !== had);
+    f.attached = f.attached.filter((a) => a.role !== 'director');
     f.attached.push({ talentId, role: 'director', status: 'interested', budget: null, fee: 0, until: s.week + MINDED, asked: true });
   }
   return ok({ keen: i.willing, reasons: i.reasons });
@@ -558,6 +558,9 @@ export function greenlightProblems(s: GameState, f: Film): string[] {
   if (!affordable(s, cost)) out.push(`You need ${usd(cost)} and can reach ${usd(Math.max(0, spendable(s, player(s))))}, credit included.`);
   return out;
 }
+/** Why the player's team may not start a finished package by itself. It follows the same rules, and never spends money the studio would have to borrow. */
+export const teamCannotStart = (s: GameState, f: Film): string | null =>
+  greenlightProblems(s, f)[0] ?? (greenlightCost(f) - investorCash(f) > player(s).cash ? 'The studio would have to borrow for it.' : null);
 export function greenlight(s: GameState, filmId: number): Result {
   const f = mine(s, filmId);
   if (f.stage !== 'packaging') return no('This film is not ready to greenlight.');

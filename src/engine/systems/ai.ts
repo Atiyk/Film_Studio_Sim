@@ -32,7 +32,7 @@ import { availableProperties, developProperty } from './properties';
 import { ask, beginPreproduction, missingRoles, money, moveShoot, recalcPlan, resolveConflict, revisionCost, startRevision, startWriting } from './production';
 import { digitalValue, noteBuy, premiereOffers } from './digital';
 import { expectedHome, toLibrary } from './results';
-import { honour } from './attached';
+import { honour, standing } from './attached';
 import { appraise, forHome, season, type Sketch } from './slate';
 import { exposure } from './budget';
 import { pending, rivalSends } from './festivals';
@@ -177,9 +177,11 @@ export function castStep(s: GameState, f: Film, purse: number, skill: number, op
   const room = () => (f.stage === 'preproduction' ? exposure(f).room : Infinity);
   if (f.directorId === null && opts.includeDirector) {
     // A director the player brought to the film is asked first. The team looks elsewhere only if that comes to nothing.
-    const asked = s.studios[f.studioId]!.isPlayer ? f.attached.filter((a) => a.role === 'director').map((a) => s.talent[a.talentId]!) : [];
-    const first = asked.length ? autoHire(s, f, 'director', null, { cap: Math.min(room(), Math.max(20_000, left)), strategy: f.castStrategy, skill, window, pool: asked }) : null;
-    const hit = first ?? autoHire(s, f, 'director', null, { cap: Math.min(room(), Math.max(20_000, (left * 0.9) / units) * 1.15), strategy: f.castStrategy === 'stars' ? 'balanced' : f.castStrategy, skill, window });
+    const asked = s.studios[f.studioId]!.isPlayer ? f.attached.filter((a) => a.role === 'director' && standing(s, a) !== 'gone').map((a) => s.talent[a.talentId]!) : [];
+    const part = (left * 0.9) / units;
+    // They are worth stretching for, as long as there is money left for a cast.
+    const first = asked.length ? autoHire(s, f, 'director', null, { cap: Math.min(room(), Math.max(20_000, Math.min(left, part * 1.5))), strategy: f.castStrategy, skill, window, pool: asked }) : null;
+    const hit = first ?? autoHire(s, f, 'director', null, { cap: Math.min(room(), Math.max(20_000, part) * 1.15), strategy: f.castStrategy === 'stars' ? 'balanced' : f.castStrategy, skill, window });
     if (!hit) return false;
     sign(s, f, hit.t, null, hit.fee);
     left -= hit.fee;
@@ -349,7 +351,7 @@ function commitRoute(s: GameState, st: Studio, f: Film, rng: Rng, x: Route): voi
   if (f.digitalWhy === 'unwanted') f.digitalWhy = null;
   const own = f.release!.selfReleased.filter((r) => !dealFor(f, r));
   // The player's team follows the brief it was given, on every route that leaves the campaign to the studio.
-  f.campaign = st.isPlayer && own.length ? campaignFrom(s, f, planBrief(s, f, x.spend, f.brief.objective, f.brief)) : jointCampaign(s, f, own.length ? x.spend : 0, own, f.release!.week - s.week);
+  f.campaign = st.isPlayer && own.length && x.spend > 0 ? campaignFrom(s, f, planBrief(s, f, x.spend, f.brief.objective, f.brief)) : jointCampaign(s, f, own.length ? x.spend : 0, own, f.release!.week - s.week);
   if (style.abroad !== 1) tilt(f, style.abroad);
   f.stage = 'scheduled';
 }
