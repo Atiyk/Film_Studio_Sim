@@ -1,5 +1,5 @@
 import { JOBS, modeOf, studioMode } from '../../engine/systems/authority';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { setDelegation, setSettings } from '../../engine/commands';
 import { STYLES } from '../../engine/systems/ai';
 import type { Film, Job, Mode, ReleaseStyle } from '../../engine/types';
@@ -21,7 +21,7 @@ export function handOf(f: Film): Job | null {
   if ((f.stage === 'scheduled' || f.stage === 'released') && f.release?.selfReleased.length) return 'marketing';
   return null;
 }
-export const JOB: Record<Job, string> = { writing: 'Hiring the writer', casting: 'Hiring the director and cast', greenlight: 'Giving the greenlight', production: 'Problems on the production', release: 'Arranging the release', marketing: 'Running the campaign' };
+export const JOB: Record<Job, string> = { writing: 'The script', casting: 'Hiring the director and cast', greenlight: 'Giving the greenlight', production: 'Problems on the production', release: 'Arranging the release', marketing: 'Running the campaign' };
 /** One job on one film: who has it, and whether that is the studio's setting or this film's own. */
 export function FilmMode({ f, k, plain }: { f: Film; k: Job; plain?: boolean }) {
   const { s } = useGame();
@@ -40,6 +40,18 @@ export function FilmMode({ f, k, plain }: { f: Film; k: Job; plain?: boolean }) 
     </>
   );
 }
+const WHO: Record<Mode, string> = { manual: 'You decide.', recommend: 'Your team puts something forward and you approve it.', delegate: 'Your team decides, inside the limits you set.' };
+/** Who has a job, in one line. The choice itself is a press away, and stays open until it is closed. */
+export function ModeLine({ f, k, children }: { f: Film; k: Job; children?: ReactNode }) {
+  const { s } = useGame();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <p className="mode-line"><span><b>{JOB[k]}.</b> {WHO[modeOf(s, f, k)]}</span><button type="button" className="link small" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close' : 'Change who decides'}</button></p>
+      {open && <div className="stack">{<FilmMode f={f} k={k} />}{children}</div>}
+    </>
+  );
+}
 /** Who does the job in front of this film: the player, the player with advice, or the team inside limits the player sets. */
 export function Handoff({ f }: { f: Film }) {
   const { s } = useGame();
@@ -50,16 +62,14 @@ export function Handoff({ f }: { f: Film }) {
   const hires = k === 'writing' || k === 'casting';
   return (
     <div className="handoff">
-      <FilmMode f={f} k={k} />
-      {on && hires && <div className="narrow"><Select label="What they look for" value={f.castStrategy} onChange={(strategy) => act((g) => setDelegation(g, f.id, {}, { strategy }))} options={PRIORITIES} hint="A change applies to the people still to be hired." /></div>}
-      <div><button type="button" className="link small" onClick={() => setAll(true)}>Who decides what on this film</button></div>
+      <ModeLine key={k} f={f} k={k}>
+        {on && hires && <div className="narrow"><Select label="What they look for" value={f.castStrategy} onChange={(strategy) => act((g) => setDelegation(g, f.id, {}, { strategy }))} options={PRIORITIES} hint="A change applies to the people still to be hired." /></div>}
+        {on && k === 'release' && <div className="narrow"><Select label="What they aim for" value={f.releaseStyle} onChange={(style: ReleaseStyle) => act((g) => setDelegation(g, f.id, {}, { style }))} options={(Object.keys(STYLES) as ReleaseStyle[]).map((x) => ({ id: x, label: STYLES[x].label }))} hint={STYLES[f.releaseStyle].note} /></div>}
+        <div><button type="button" className="link small" onClick={() => setAll(true)}>Who decides what on this film</button></div>
+      </ModeLine>
       {all && <JobsSheet f={f} onClose={() => setAll(false)} />}
-      {on && k === 'release' && (
-        <div className="fields">
-          <Select label="What they aim for" value={f.releaseStyle} onChange={(style: ReleaseStyle) => act((g) => setDelegation(g, f.id, {}, { style }))} options={(Object.keys(STYLES) as ReleaseStyle[]).map((x) => ({ id: x, label: STYLES[x].label }))} hint={STYLES[f.releaseStyle].note} />
-          <AdMoney f={f} />
-        </div>
-      )}
+      {/* A figure only the player can give is never folded away. */}
+      {on && k === 'release' && <AdMoney f={f} />}
     </div>
   );
 }

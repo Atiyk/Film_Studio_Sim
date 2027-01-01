@@ -1353,9 +1353,23 @@ export interface Note {
 }
 /** Somebody or something the player follows in the trades. It changes what they are shown and nothing else. */
 export interface Follow {
-  kind: 'talent' | 'studio' | 'franchise';
+  /** A genre is followed by its place in `GENRES`. */
+  kind: 'talent' | 'studio' | 'franchise' | 'film' | 'genre';
   id: number;
   since: number;
+}
+export type PinMeasure = 'gross' | 'audience' | 'critics' | 'awards' | 'steady' | 'series';
+/** A table of studios the player chose to keep an eye on. It asks for nothing and pays nothing. See `insight/standing.ts`. */
+export interface Pin {
+  measure: PinMeasure;
+  genre: Genre | null;
+  /** Years looked back on, or 0 for all of them. */
+  span: 0 | 1 | 3;
+  /** Without the majors. */
+  small: boolean;
+  /** When it was pinned, and where the studio stood that day. */
+  week: number;
+  from: number | null;
 }
 /** Two studios that keep meeting. Kept from dates, awards and people they really competed for. It is a record, and nothing in the business reads it. */
 export interface Rivalry {
@@ -1428,6 +1442,7 @@ export interface GameState {
   /** People the player is keeping an eye on. */
   shortlist: number[];
   follows: Follow[];
+  pins?: Pin[];
   rivalries: Rivalry[];
   /** Version of the starting world. 0 marks games begun before there was a shared one. */
   worldVersion: number;

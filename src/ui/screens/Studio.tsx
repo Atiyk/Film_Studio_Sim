@@ -12,7 +12,7 @@ import { Quiet } from '../components/Skip';
 import { SlateList, slateRows, Stretched, useKept } from '../components/Slate';
 import type { Film } from '../../engine/types';
 import { identityOf } from '../../engine/systems/brand';
-import { Button, cx, LinkButton, Meter, Note, Section, SubTabs } from '../components/ui';
+import { Button, LinkButton, Meter, Note, Section, SubTabs } from '../components/ui';
 import { dateShort, plural, usd } from '../format';
 import { Mark, myFilms } from '../lib';
 import { href, swap } from '../router';
@@ -76,14 +76,11 @@ function Overview() {
           <Pipeline films={films} />
         </div>
         <div className="stack s28">
-          <div className="purse">
-            <a className="cashline" href={href('studio', 'cash')}>
-              <span>Cash</span>
-              <span className={cx('num big', st.cash < 0 && 'bad')}>{usd(st.cash)}</span>
-              <Icon name="right" size={18} />
-            </a>
-            {facts.length > 0 && <dl className="account">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>}
-          </div>
+          {facts.length > 0 && (
+            <Section title="Commitments" action={<a className="link small" href={href('studio', 'cash')}>Cash</a>}>
+              <dl className="account">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>
+            </Section>
+          )}
           <Recap />
           <Ahead />
           {out && films.length < 10 && <Standing />}

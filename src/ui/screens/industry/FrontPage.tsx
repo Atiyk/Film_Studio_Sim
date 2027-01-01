@@ -2,13 +2,15 @@ import { useMemo, useState } from 'react';
 import { toggleFollow } from '../../../engine/commands';
 import { activeFilms } from '../../../engine/core';
 import { followedIn, followingNews, followName, frontPage, topOfWeek } from '../../../engine/insight/frontpage';
+import { stories } from '../../../engine/insight/stories';
 import { closeToHome, pastWeeks, pieces } from '../../../engine/insight/paper';
-import type { NewsItem, NewsKind } from '../../../engine/types';
+import { GENRE_DEFS, GENRES } from '../../../engine/config/genres';
+import type { Follow, NewsItem, NewsKind } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
-import { NewsList, newsTo } from '../../components/NewsList';
+import { newsTo, StoryList } from '../../components/NewsList';
 import { Portrait } from '../../components/Portrait';
-import { cx, Empty, More, Section } from '../../components/ui';
-import { date, dateShort, shift, usd } from '../../format';
+import { cx, Empty, More, Section, Select } from '../../components/ui';
+import { dateShort, shift, usd } from '../../format';
 import { FilmLink, genreName, isMine, isOut, StudioLink, worldwide } from '../../lib';
 import { href } from '../../router';
 import { act, useGame } from '../../store';
@@ -24,10 +26,10 @@ export function News() {
   const due = useMemo(() => pieces(s), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="stack s28">
-      <header className="paper"><p className="paper-name">The Friday Ledger</p><p className="small"><span>{date(s, s.week)}</span><span>No. {s.week - s.playerStart + 1}</span></p></header>
+      <header className="paper"><p className="paper-name">The Friday Ledger</p><p className="small"><span>Covers the week of {dateShort(s, s.week - 1)}</span><span>No. {s.week - s.playerStart + 1}</span></p></header>
       <div className="front">
         <div className="stack s20">
-          {page.lead ? <Lead n={page.lead} /> : <div className="lead"><h2>A quiet week in the business</h2><p className="dim">Nothing has made the front page lately. The wire below has everything that was printed.</p></div>}
+          {page.lead ? <Lead n={page.lead} also={page.also} /> : <div className="lead"><h2>A quiet week in the business</h2><p className="dim">Nothing has made the front page lately. The wire below has everything that was printed.</p></div>}
           {page.seconds.length > 0 && <div className="seconds">{page.seconds.map((n) => <Second key={n.id} n={n} />)}</div>}
       {(near.length > 0 || due.length > 0) && (
         <div className="stack s28" style={{ marginTop: 8 }}>
@@ -39,8 +41,8 @@ export function News() {
           {due.length > 0 && (
             <div className="stack s28">
               {due.map((p) => (
-                <Section key={p.id} title={p.title} action={<a className="link small" href={href('industry', p.more.to)}>{p.more.label}</a>}>
-                  <div className="piece">{p.lines.map((x) => <p key={x.text}>{x.film ? <a href={href('film', x.film.id)}>{x.text}</a> : x.text}</p>)}</div>
+                <Section key={p.id} title={p.title} action={<a className="link small" href={href(p.more.page ?? 'industry', p.more.to)}>{p.more.label}</a>}>
+                  <div className="piece">{p.lines.map((x) => <p key={x.text}>{x.film ? <a href={href('film', x.film.id)}>{x.text}</a> : x.person !== undefined ? <a href={href('person', x.person)}>{x.text}</a> : x.studio !== undefined ? <a href={x.studio === s.playerId ? href('studio', 'identity') : href('rival', x.studio)}>{x.text}</a> : x.text}</p>)}</div>
                 </Section>
               ))}
             </div>
@@ -61,7 +63,7 @@ const Marked = ({ n }: { n: NewsItem }) => {
   const names = followedIn(s, n);
   return names.length ? <span className="followed"><Icon name="flag" size={14} />{names.slice(0, 2).join(', ')}</span> : null;
 };
-function Lead({ n }: { n: NewsItem }) {
+function Lead({ n, also }: { n: NewsItem; also: NewsItem[] }) {
   const { s } = useGame();
   const f = n.filmId !== undefined ? s.films[n.filmId] : undefined;
   const t = !f && n.talentId !== undefined ? s.talent[n.talentId] : undefined;
@@ -77,6 +79,7 @@ function Lead({ n }: { n: NewsItem }) {
             {isOut(f) && f.release?.weeks.length ? <> So far it has taken {usd(worldwide(f))} worldwide in {f.release.weeks.length} week{f.release.weeks.length === 1 ? '' : 's'}{f.reception?.votes ? <>, with {f.reception.critics}% from critics and {f.reception.audience.toFixed(1)} out of 10 from audiences</> : null}.</> : f.release && !f.digitalOnly ? <> It opens {dateShort(s, f.release.week)}.</> : null}
           </p>
         )}
+        {also.map((x) => <p key={x.id} className="prose">{x.text}</p>)}
       </div>
       {t ? <a href={href('person', t.id)} aria-hidden="true" tabIndex={-1}><Portrait s={s} t={t} size={190} /></a> : null}
     </article>
@@ -134,13 +137,15 @@ function Next() {
     </Section>
   );
 }
+/** Where a followed name leads. A genre has no page of its own, so it goes to what is known about its audience. */
+const followTo = (x: Follow) => (x.kind === 'genre' ? href('industry', 'market', GENRES[x.id]!) : href(x.kind === 'talent' ? 'person' : x.kind === 'studio' ? 'rival' : x.kind === 'film' ? 'film' : 'series', x.id));
 function Wire() {
-  const { s } = useGame();
+  const { s, v } = useGame();
   const [kind, setKind] = useState('all');
   const [n, setN] = useState(24);
   const mine = kind === 'following';
   const kinds = KINDS.find((x) => x.id === kind)?.kinds;
-  const list = mine ? followingNews(s).map((x) => x.item) : s.news.filter((x) => !kinds || kinds.includes(x.kind)).reverse();
+  const list = useMemo(() => stories(s, mine ? followingNews(s).map((x) => x.item).reverse() : s.news.filter((x) => !kinds || kinds.includes(x.kind))), [s, v, mine, kinds]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Section title="The wire">
       <div className="stack">
@@ -150,12 +155,19 @@ function Wire() {
         </div>
         {mine && s.follows.length > 0 && (
           <ul className="chips" aria-label="You follow">
-            {s.follows.map((x) => { const name = followName(s, x); return <li key={x.kind + x.id} className="followee"><a className="link" href={href(x.kind === 'talent' ? 'person' : x.kind === 'studio' ? 'rival' : 'series', x.id)}>{name}</a><button type="button" aria-label={`Stop following ${name}`} onClick={() => act((g) => toggleFollow(g, x.kind, x.id))}><Icon name="close" size={14} /></button></li>; })}
+            {s.follows.map((x) => { const name = followName(s, x); return <li key={x.kind + x.id} className="followee"><a className="link" href={followTo(x)}>{name}</a><button type="button" aria-label={`Stop following ${name}`} onClick={() => act((g) => toggleFollow(g, x.kind, x.id))}><Icon name="close" size={14} /></button></li>; })}
           </ul>
         )}
-        {mine && !s.follows.length ? <div className="panel"><Empty title="You are not following anyone">Press Follow on the page of an actor, director, writer, studio or franchise. What the papers print about them is collected here from then on.</Empty></div> : mine && !list.length ? <div className="panel"><Empty title="Nothing printed about them yet" /></div> : <NewsList items={list.slice(0, n)} by />}
+        {mine && <FollowGenre />}
+        {mine && !s.follows.length ? <div className="panel"><Empty title="You are not following anyone">Press Follow on the page of a person, studio, franchise or another studio's film, or pick a genre above. What the papers print about them is collected here from then on.</Empty></div> : mine && !list.length ? <div className="panel"><Empty title="Nothing printed about them yet">It will be here when there is news. Everything else is still under Everything.</Empty></div> : <StoryList items={list.slice(0, n)} />}
         {list.length > n && <More left={list.length - n} onClick={() => setN(n + 40)} />}
       </div>
     </Section>
   );
+}
+function FollowGenre() {
+  const { s } = useGame();
+  const left = GENRES.map((g, i) => ({ id: String(i), label: GENRE_DEFS[g].label })).filter((x) => !s.follows.some((f) => f.kind === 'genre' && String(f.id) === x.id));
+  if (!left.length) return null;
+  return <div className="narrow"><Select label="Follow a genre" value="" onChange={(x) => { if (x) act((g) => toggleFollow(g, 'genre', Number(x)), 'Bigger stories about those films are marked from now on.'); }} options={[{ id: '', label: 'Choose one' }, ...left]} /></div>;
 }

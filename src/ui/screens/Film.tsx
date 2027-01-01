@@ -22,6 +22,7 @@ import { Icon } from '../components/Icon';
 import { StepButton } from '../components/Slate';
 import { SeasonNote } from '../components/MarketBrief';
 import { Portrait } from '../components/Portrait';
+import { FollowButton } from '../components/Follow';
 import { Button, Confirm, cx, KV, LinkButton, Note, Section, SubTabs } from '../components/ui';
 import { date, dateShort, monthYear, num, STAGE_LABEL, usd, yearText } from '../format';
 import { genreName, isDoc, isMine, isOut, isPublic, primaryStep, reviewsOf, StageBar, StudioLink, TalentLink, themeName, worldwide } from '../lib';
@@ -64,12 +65,13 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
       <Back to={mine ? 'projects' : 'library'}>
         <span className="grow" />
         {mine && f.stage !== 'abandoned' && <FilmMenu f={f} />}
+        {!mine && isPublic(f) && <FollowButton kind="film" id={f.id} name={f.title} />}
       </Back>
       <div className="hero">
         <div className="stack s8">
           <h1>{f.title}</h1>
           <p className="dim">{genreName(f)}. {themeName(f)}. {f.runtime} min, {f.rating}</p>
-          <p><StudioLink st={s.studios[f.studioId]!} />{f.digitalOnly ? <span className="dim">, {f.homeWeek !== undefined ? `went straight to digital ${date(s, f.homeWeek)}` : 'went straight to digital'}</span> : f.release && !['concept', 'writing', 'packaging'].includes(f.stage) && <span className="dim">, {f.release.weeks.length ? 'opened' : 'opens'} {date(s, f.release.week)}</span>}</p>
+          {mine && !out ? (f.release && !['concept', 'writing', 'packaging'].includes(f.stage) && <p className="dim">Opens {date(s, f.release.week)}</p>) : <p><StudioLink st={s.studios[f.studioId]!} />{f.digitalOnly ? <span className="dim">, {f.homeWeek !== undefined ? `went straight to digital ${date(s, f.homeWeek)}` : 'went straight to digital'}</span> : f.release && !['concept', 'writing', 'packaging'].includes(f.stage) && <span className="dim">, {f.release.weeks.length ? 'opened' : 'opens'} {date(s, f.release.week)}</span>}</p>}
           {mine && !out && f.stage !== 'shelved' && f.stage !== 'held' && f.stage !== 'abandoned' && <StageBar f={f} />}
           {(f.stage === 'shelved' || f.stage === 'held' || f.stage === 'abandoned' || (!mine && !out)) && <div><span className="tag">{STAGE_LABEL[f.stage]}</span></div>}
           {f.awards.some((a) => a.won) && <div className="row s6 warn small strong"><Icon name="award" size={18} />{f.awards.filter((a) => a.won).length} won, {f.awards.length} nominated</div>}

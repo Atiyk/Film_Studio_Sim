@@ -343,7 +343,7 @@ describe('the trades', () => {
       expect(new Set(films).size).toBe(films.length);
     }
     const quiet = { ...years, news: [] };
-    expect(frontPage(quiet)).toEqual({ lead: null, seconds: [], week: null });
+    expect(frontPage(quiet)).toEqual({ lead: null, also: [], seconds: [], week: null });
   });
   it('list the five films that took the most last week, and only films that played', () => {
     const list = topOfWeek(years);

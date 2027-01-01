@@ -82,7 +82,12 @@ export type LineKey = keyof typeof LINES;
 
 export function line(s: GameState, key: LineKey, id: number, vars: Record<string, string | number>): string {
   const all = LINES[key];
-  const text = all[Math.floor(noise01(s.seedNum, id, s.week, key.length * 31 + key.charCodeAt(0)) * all.length)]!.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+  const at = Math.floor(noise01(s.seedNum, id, s.week, key.length * 31 + key.charCodeAt(0)) * all.length);
+  // A sentence the paper has just used waits a while, when there is another way to say it.
+  const late = s.news.slice(-60).filter((n) => n.week >= s.week - 8);
+  const used = (x: string) => { const part = x.split(/\{\w+\}/).reduce((a, b) => (b.length > a.length ? b : a)).trim(); return part.length > 9 && late.some((n) => n.text.includes(part)); };
+  const pick = all.map((_, i) => all[(at + i) % all.length]!).find((x) => !used(x)) ?? all[at]!;
+  const text = pick.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

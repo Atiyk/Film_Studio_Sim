@@ -157,7 +157,7 @@ button:disabled { cursor: not-allowed; }
 .panel { background: var(--surface); border-block: 1px solid var(--line); min-width: 0; }
 /* A headline stands on the line and its work is below. Lists that open with a line of their own give it up, so there is only ever one. */
 .section > .sechead:has(h2) { border-bottom: 2px solid var(--rule); padding-bottom: 5px; }
-.section > .sechead:has(h2) + :is(.wall, .wall-list, .standings, .lines, .honours, .chapters, .panel, .bottomline, .cashline, .purse, .seconds, .account, .ledger), .section > .sechead:has(h2) + .stack:has(> .panel:first-child, > .stack:first-child > .panel:first-child, > .stack:first-child > .stack:first-child > .panel:first-child) { border-top: 0; margin-top: -9px; } .section > .sechead:has(h2) + .stack > .panel:first-child, .section > .sechead:has(h2) + .stack > .stack:first-child > .panel:first-child, .section > .sechead:has(h2) + .stack > .stack:first-child > .stack:first-child > .panel:first-child { border-top: 0; }
+.section > .sechead:has(h2) + :is(.wall, .wall-list, .standings, .lines, .honours, .chapters, .panel, .bottomline, .seconds, .account, .ledger), .section > .sechead:has(h2) + .stack:has(> .panel:first-child, > .stack:first-child > .panel:first-child, > .stack:first-child > .stack:first-child > .panel:first-child) { border-top: 0; margin-top: -9px; } .section > .sechead:has(h2) + .stack > .panel:first-child, .section > .sechead:has(h2) + .stack > .stack:first-child > .panel:first-child, .section > .sechead:has(h2) + .stack > .stack:first-child > .stack:first-child > .panel:first-child { border-top: 0; }
 .pad { padding: 14px 16px; }
 .section > .sechead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 9px; }
 .section { min-width: 0; }
@@ -356,7 +356,7 @@ main > .hero { border-top: 2px solid var(--rule); border-bottom: 1px solid var(-
   /* The name stands on the bar below it, so there is nothing between the two. */
   .masthead .word { display: block; } .masthead .wordmark { height: 32px; width: auto; }
   .masthead .folio, .masthead .house { padding-bottom: 11px; }
-  .masthead .folio { font-size: 14px; color: var(--ink-2); line-height: 1.35; } .masthead .folio b { display: block; color: var(--ink); font-weight: 650; }
+  .masthead .folio { font-size: 14px; color: var(--ink-2); line-height: 1.35; } .masthead .folio { text-decoration: none; } .masthead .folio b { display: block; color: var(--ink); font-size: 16px; font-weight: 650; } .masthead .folio b.bad { color: var(--bad); } .masthead .folio:hover b { text-decoration: underline; text-underline-offset: 3px; }
   .masthead .house { justify-self: end; display: flex; align-items: center; gap: 11px; min-width: 0; max-width: 100%; text-align: right; }
   .masthead .house:hover .strong { text-decoration: underline; text-underline-offset: 3px; }
   .spans { bottom: auto; top: calc(100% + 6px); }
@@ -472,10 +472,6 @@ a.panel:hover { border-color: var(--line-strong); }
 .entry { background: var(--surface); border-radius: var(--r); padding: 10px 12px; display: grid; gap: 4px; }
 
 /* Studio cash, film profit and loss, departments */
-.cashline { display: flex; align-items: baseline; gap: 10px; padding: 12px 0; border-block: 1px solid var(--line-strong); text-decoration: none; }
-.cashline:hover .big { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
-.cashline .big { font: 600 29px/1.1 var(--head); font-variant-numeric: tabular-nums; margin-right: auto; }
-.cashline .icon { align-self: center; color: var(--ink-3); }
 .pnl-net { display: flex; align-items: baseline; justify-content: space-between; padding: 14px 16px; }
 .pnl-net .num { font: 600 23px/1.1 var(--head); font-variant-numeric: tabular-nums; }
 .pnl-group { border-top: 1px solid var(--line); }
@@ -638,8 +634,7 @@ body:has(.sheet) .coach:not(.inside) { visibility: hidden; }
 .followed { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 13px; font-weight: 600; } .grow > .followed { margin-left: 8px; }
 .follow[aria-pressed='true'] { color: var(--accent); border-color: var(--accent); }
 .followee { display: inline-flex; align-items: center; gap: 2px; padding-left: 10px; border: 1px solid var(--line-strong); border-radius: var(--r); font-size: 14px; } .followee button { min-width: 36px; min-height: 36px; display: grid; place-items: center; color: var(--ink-2); } .followee button:hover { color: var(--accent); }
-/* Cash and what hangs on it, as a short account. */
-.purse { align-content: start; } .purse .cashline { border-block: 2px solid var(--rule); border-bottom-width: 1px; }
+/* What is promised and owed, as a short account. */
 .account > div { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); } .account dt { color: var(--ink-2); } .account dd { font-weight: 650; text-align: right; }
 @media (min-width: 760px) {
   .seconds { grid-template-columns: repeat(3, minmax(0, 1fr)); } .seconds article { padding: 16px 20px; } .seconds article:first-child { padding-left: 0; } .seconds article:last-child { padding-right: 0; } .seconds article + article { border-top: 0; border-left: 1px solid var(--line-strong); }
@@ -698,3 +693,13 @@ body:has(.sheet) .coach:not(.inside) { visibility: hidden; }
 .meant { border-bottom: 1px solid var(--line); margin-top: -9px; } .meant li + li { border-top: 1px solid var(--line); }
 .meant summary { cursor: pointer; padding: 11px 0; font: 600 18px/1.25 var(--head); } .meant summary::marker { color: var(--accent); } .meant p { padding: 0 0 12px 18px; max-width: 62ch; }
 .shares { display: grid; gap: 14px 24px; } @media (min-width: 720px) { .shares { grid-template-columns: 1fr 1fr; } }
+/* One story, and under it what else was filed about the same thing. */
+.newswire .story { display: flex; gap: 12px; padding: 11px 16px; align-items: baseline; } .newswire .story > .grow { min-width: 0; } .story-day { width: 58px; flex: none; }
+.newswire a { text-decoration: none; display: inline-block; padding-block: 2px; } .newswire a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.story-more { display: grid; gap: 2px; margin-top: 2px; font-size: 14px; color: var(--ink-2); } .newswire summary { cursor: pointer; padding-block: 2px; } .newswire summary::marker { color: var(--accent); } .newswire details .story-more { padding: 4px 0 2px 16px; }
+/* Who has the work in hand, in one line. */
+.mode-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; font-size: 14px; color: var(--ink-2); } .mode-line b { color: var(--ink); font-weight: 650; } .mode-line .link { min-height: 32px; }
+.setup-logo { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; border-block: 1px solid var(--line-strong); padding-block: 14px; } .setup-logo > .grow { min-width: 180px; }
+/* What a script costs to buy, with what it would roughly cost to make. */
+.ask { display: grid; gap: 2px; justify-items: end; text-align: right; flex: none; }
+@media (max-width: 639px) { .ask { max-width: 104px; } }

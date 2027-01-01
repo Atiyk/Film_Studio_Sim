@@ -84,6 +84,14 @@ export function checkInvariants(s: GameState): string[] {
     }
   }
   say(new Set(s.yearbooks.map((y) => y.year)).size === s.yearbooks.length && new Set(s.views.map((x) => x.year)).size === s.views.length, 'a year was written up twice');
+  for (const f of Object.values(s.films)) {
+    if (f.home) say(f.home.votes.length <= 4 && f.home.pool >= 0 && f.home.votes.every((x) => x >= 0), `${f.title} has impossible votes at home`);
+    if (f.studioId !== s.playerId) continue;
+    // Films that closed before advertising was approved by figure have no figure, and none is made up for them.
+    const closed = f.stage === 'library' || f.stage === 'abandoned';
+    say(f.adsPaid <= 0 || (f.brief.budget === null ? closed : f.adsPaid <= f.brief.budget + 1), `${f.title} has spent more on advertising than was approved`);
+    say(Math.round(sum(Object.values(f.brief.split))) === 100, `${f.title} has a campaign split that is not 100%`);
+  }
   for (const id of s.active) say(!['library', 'abandoned', 'shelved', 'held'].includes(s.films[id]?.stage ?? 'abandoned'), `film ${id} is active but finished`);
   return bad;
 }

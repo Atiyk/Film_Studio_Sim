@@ -1,3 +1,5 @@
+import { GENRE_DEFS, GENRES } from '../config/genres';
+import { alongside } from './stories';
 import type { Film, Follow, GameState, NewsItem } from '../types';
 
 /**
@@ -11,11 +13,14 @@ export function followedIn(s: GameState, n: NewsItem): string[] {
     if (n.week < x.since) return false;
     if (x.kind === 'talent') return n.talentId === x.id || (!!f && (f.directorId === x.id || f.script.writerId === x.id || f.characters.some((c) => c.actorId === x.id && c.importance !== 'minor')));
     if (x.kind === 'studio') return n.studioId === x.id || f?.studioId === x.id;
+    if (x.kind === 'film') return n.filmId === x.id || (!!f && f.franchiseId !== null && f.franchiseId === s.films[x.id]?.franchiseId);
+    // A whole genre is a lot of films. Only what made news beyond its own studio is marked.
+    if (x.kind === 'genre') return n.weight >= 2 && !!f && f.genre === GENRES[x.id];
     return n.franchiseId === x.id || f?.franchiseId === x.id;
   };
   return s.follows.filter(on).map((x) => followName(s, x)).filter((x) => x !== '');
 }
-export const followName = (s: GameState, x: Follow): string => (x.kind === 'talent' ? s.talent[x.id]?.name : x.kind === 'studio' ? s.studios[x.id]?.name : s.franchises[x.id]?.name) ?? '';
+export const followName = (s: GameState, x: Follow): string => (x.kind === 'talent' ? s.talent[x.id]?.name : x.kind === 'film' ? s.films[x.id]?.title : x.kind === 'genre' ? GENRE_DEFS[GENRES[x.id]!]?.label : x.kind === 'studio' ? s.studios[x.id]?.name : s.franchises[x.id]?.name) ?? '';
 /** Everything printed about what the player follows since the day they began to, newest first. */
 export function followingNews(s: GameState): { item: NewsItem; names: string[] }[] {
   if (!s.follows.length) return [];
@@ -25,6 +30,8 @@ export function followingNews(s: GameState): { item: NewsItem; names: string[] }
 
 export interface FrontPage {
   lead: NewsItem | null;
+  /** What else was filed about the lead that week. */
+  also: NewsItem[];
   /** Up to three more stories with a headline of their own. */
   seconds: NewsItem[];
   /** The week the lead is from. A quiet stretch leads with something older and says when it was. */
@@ -41,13 +48,17 @@ export function frontPage(s: GameState): FrontPage {
   const ranked = recent.map((n) => ({ n, x: score(n) })).sort((a, b) => b.x - a.x || b.n.id - a.n.id);
   const seen = new Set<string>();
   const picks: NewsItem[] = [];
+  const kinds = new Map<NewsItem['kind'], number>();
   for (const { n, x } of ranked) {
     if (picks.length >= 4 || x < -1) break;
     if (seen.has(subject(n))) continue;
+    // A routine announcement never makes the front page, and no kind of news fills it.
+    if (n.weight < 2 || (kinds.get(n.kind) ?? 0) >= 2) continue;
+    kinds.set(n.kind, (kinds.get(n.kind) ?? 0) + 1);
     seen.add(subject(n));
     picks.push(n);
   }
-  return { lead: picks[0] ?? null, seconds: picks.slice(1), week: picks[0]?.week ?? null };
+  return { lead: picks[0] ?? null, also: picks[0] ? alongside(s, picks[0]).slice(0, 2) : [], seconds: picks.slice(1), week: picks[0]?.week ?? null };
 }
 
 export interface ChartLine { film: Film; gross: number; before: number | null; weeks: number }

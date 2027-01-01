@@ -29,7 +29,7 @@ export function Acquisitions() {
       <Section title="Finished films looking for a distributor">
         <div className="panel rows">
           {!can && <Empty title="Producers want a distributor" action={<LinkButton to={href('studio', 'team')}>Distribution arm</LinkButton>}>With its own distribution arm the studio can bid on finished films from other producers.</Empty>}
-          {can && films.map(({ m, f }) => <div key={f.id} className="item"><span className="grow"><FilmLink f={f} /><span className="small dim" style={{ display: 'block' }}>{genreName(f)}, {s.studios[f.studioId]!.name}. CriticWire {f.reception?.critics ?? '-'}%</span><span className="small dim" style={{ display: 'block' }}>{m.bid ? `You bid ${usd(m.bid.minimumGuarantee)} guaranteed. ` : ''}They decide {dateShort(s, m.closes)}</span></span><Button small kind={m.bid ? '' : 'primary'} onClick={() => setBid(f)}>{m.bid ? 'Change bid' : 'Bid'}</Button></div>)}
+          {can && films.map(({ m, f }) => <div key={f.id} className="item"><span className="grow"><FilmLink f={f} /><span className="small dim" style={{ display: 'block' }}>{genreName(f)}, {s.studios[f.studioId]!.name.replace(/\.$/, '')}. CriticWire {f.reception?.critics ?? '-'}%</span><span className="small dim" style={{ display: 'block' }}>{m.bid ? `You bid ${usd(m.bid.minimumGuarantee)} guaranteed. ` : ''}They decide {dateShort(s, m.closes)}</span></span><Button small kind={m.bid ? '' : 'primary'} onClick={() => setBid(f)}>{m.bid ? 'Change bid' : 'Bid'}</Button></div>)}
           {can && !films.length && <Empty title="Nothing on offer this week">Producers show a finished film to buyers for three weeks after the first reviews.</Empty>}
         </div>
       </Section>

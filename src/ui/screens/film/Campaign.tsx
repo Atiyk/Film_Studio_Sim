@@ -1,5 +1,5 @@
 import { hands } from '../../../engine/systems/authority';
-import { FilmMode } from '../../components/Handoff';
+import { ModeLine } from '../../components/Handoff';
 import { useState } from 'react';
 import { briefCampaign, setDelegation, setReleaseType, useBeat as takeBeat } from '../../../engine/commands';
 import { BEAT_IDS, BEATS, beatState } from '../../../engine/systems/beats';
@@ -62,7 +62,7 @@ export function BriefForm({ f, own }: { f: Film; own: number[] }) {
       </div></Fold>
       </>}
       {!team && b.budget !== null && <div className="actions"><Button kind={c ? '' : 'primary'} tour="campaign-go" onClick={() => act((g) => briefCampaign(g, f.id, Math.max(0, b.budget! - f.adsPaid + campaignPaid(f)), b.split, b), (x) => (x.budget > 0 ? `Campaign planned at ${usd(x.budget)}.` : 'It opens with no paid advertising.'))}>{b.budget <= 0 ? 'Open without advertising' : c ? 'Plan it again from this' : 'Plan the campaign'}</Button></div>}
-      <div className="stack s4"><FilmMode f={f} k="marketing" /></div>
+      <div className="handoff"><ModeLine f={f} k="marketing" /></div>
     </div>
   );
 }

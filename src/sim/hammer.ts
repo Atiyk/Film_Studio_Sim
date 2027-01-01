@@ -10,6 +10,7 @@ import { GENRES } from '../engine/config/genres';
 import { ANGLE_IDS, CHANNEL_IDS, split, SPLITS } from '../engine/config/marketing';
 import { suggestBudget } from '../engine/systems/brief';
 import { STRUCTURE_IDS } from '../engine/config/story';
+import { MEASURE_IDS } from '../engine/insight/standing';
 import { JOBS } from '../engine/systems/authority';
 import { player, sum } from '../engine/core';
 import { advanceWeek } from '../engine/game';
@@ -41,7 +42,7 @@ const BUTTONS: Record<string, (s: GameState, d: Dice, f: Film | undefined) => Pr
   holdAudition: (s, d, f) => { const t = d.pick(Object.values(s.talent).filter((x) => x.kind === 'actor')); const c = f && d.pick(f.characters); return t && c ? () => cmd.holdAudition(s, f.id, t.id, c.id) : null; },
   callPromised: (s, d, f) => { const a = d.pick(Object.values(s.agreements).filter((x) => x.studioId === s.playerId)); return f && a ? () => cmd.callPromised(s, f.id, a.talentId) : null; },
   dismiss: (s, d, f) => { const c = f && d.pick([null, ...f.characters.map((x) => x.id)]); return f && c !== undefined ? () => cmd.dismiss(s, f.id, c) : null; },
-  commissionRevision: (s, d, f) => f ? ((x) => () => cmd.commissionRevision(s, f.id, x))(d.pick(['polish', 'smaller', 'bigger', 'broaden'] as const)!) : null,
+  commissionRevision: (s, d, f) => f ? ((x) => () => cmd.commissionRevision(s, f.id, x))(d.pick(['polish', 'smaller', 'bigger', 'broaden', 'places', 'people'] as const)!) : null,
   holdProject: (s, d, f) => f && d.chance(0.2) ? () => cmd.holdProject(s, f.id) : null,
   resumeProject: (s, d) => { const f = d.pick(Object.values(s.films).filter((x) => x.studioId === s.playerId && x.stage === 'held')); return f ? () => cmd.resumeProject(s, f.id) : null; },
   replaceWriter: (s, d, f) => f && d.chance(0.3) ? () => cmd.replaceWriter(s, f.id) : null,
@@ -98,7 +99,11 @@ const BUTTONS: Record<string, (s: GameState, d: Dice, f: Film | undefined) => Pr
   borrow: (s, d) => ((x) => () => cmd.borrow(s, x))(money(d, 2e6)),
   payOff: (s, d) => { const l = d.pick(s.loans); const x = money(d, 1e6); return l ? () => cmd.payOff(s, l.id, x) : null; },
   decide: (s, d) => { const q = d.pick(s.decisions); const o = q && d.pick(q.options); return q && o ? () => cmd.decide(s, q.id, o.id) : null; },
-  toggleFollow: (s, d) => { const t = d.pick(Object.values(s.talent)); return t ? () => cmd.toggleFollow(s, 'talent', t.id) : null; },
+  toggleFollow: (s, d) => { const k = d.pick(['talent', 'studio', 'franchise', 'film', 'genre'] as const)!; const id = k === 'genre' ? d.int(12) : d.pick(Object.values(k === 'talent' ? s.talent : k === 'studio' ? s.studios : k === 'film' ? s.films : s.franchises))?.id; return id === undefined ? null : () => cmd.toggleFollow(s, k, id); },
+  togglePin: (s, d) => ((q) => () => cmd.togglePin(s, q))({ measure: d.pick(MEASURE_IDS)!, genre: d.pick([null, ...GENRES])!, span: d.pick([0, 1, 3] as const)!, small: d.chance(0.5) }),
+  newFilmTitle: (s, _, f) => f ? () => cmd.newFilmTitle(s, f.id) : null,
+  renameCharacters: (s, _, f) => f ? () => cmd.renameCharacters(s, f.id) : null,
+  rewritePremise: (s, _, f) => f ? () => cmd.rewritePremise(s, f.id) : null,
 };
 /** Ways to be paid that are sales or loans. Everything else may only cost money, and none of these may pay twice for one thing. */
 /** Good splits and ones that have to be refused. */

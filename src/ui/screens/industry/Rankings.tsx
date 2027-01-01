@@ -2,16 +2,20 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { GENRE_DEFS, type Genre, GENRES } from '../../../engine/config/genres';
 import { THEMES } from '../../../engine/config/themes';
 import { ageOf } from '../../../engine/core';
-import { career, studioRecord } from '../../../engine/insight/people';
+import { togglePin } from '../../../engine/commands';
+import { career } from '../../../engine/insight/people';
+import { MEASURE_IDS, MEASURES, pinName, places, samePin, SPANS } from '../../../engine/insight/standing';
+import { identityOf } from '../../../engine/systems/brand';
 import { seriesStatus } from '../../../engine/systems/series';
 import { isOriginal } from '../../../engine/insight/review';
 import { reportedBudget } from '../../../engine/insight/market';
-import type { Film, Talent, TalentKind } from '../../../engine/types';
+import type { Film, Pin, Talent, TalentKind } from '../../../engine/types';
 import { Check, type Column, Empty, Segmented, Select, Table } from '../../components/ui';
 import { num, usd, yearAt, yearOf, yearText } from '../../format';
 import { FilmLink, isOut, Mark, StudioLink, TalentLink, worldwide } from '../../lib';
 import { href, swap } from '../../router';
-import { useGame } from '../../store';
+import { act, useGame } from '../../store';
+import { Icon } from '../../components/Icon';
 import { RecordBook } from './Records';
 import { KIND_NAME } from '../../talentTools';
 
@@ -108,23 +112,35 @@ function People() {
   );
 }
 const who = (t: Talent, age: number) => (t.retired !== null ? 'Retired' : String(age));
+/** The same companies by several measures, so that a small one can be the best at something without being the biggest. */
 function StudioRecords() {
   const { s, v } = useGame();
-  const rows = useMemo(() => { const all = Object.values(s.films); return Object.values(s.studios).map((st) => ({ st, r: studioRecord(s, st, all) })).filter((x) => x.r.films.length > 0); }, [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [q, setQ] = useState<Question>({ measure: 'gross', genre: null, span: 3, small: false });
+  const set = (p: Partial<Question>) => setQ({ ...q, ...p });
+  const rows = useMemo(() => places(s, q), [s, v, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const on = (s.pins ?? []).some((x) => samePin(x, q));
+  const m = MEASURES[q.measure];
   return (
     <div className="stack">
-      <div className="panel">{rows.length ? <Table label="Studio records" rank sort="g" rows={rows} id={(x) => x.st.id} me={(x) => x.st.isPlayer} go={(x) => (x.st.isPlayer ? href('studio') : href('rival', x.st.id))} columns={[
-        { id: 'n', label: 'Studio', left: true, main: true, show: (x) => <span className="row"><Mark st={x.st} size={26} /><span className="strong"><StudioLink st={x.st} />{x.st.closed !== null && <span className="small dim"> closed</span>}</span></span> },
-        { id: 'g', label: 'Gross, all films', key: (x) => x.r.gross, show: (x) => usd(x.r.gross) },
-        { id: 'f', label: 'Films', key: (x) => x.r.films.length, show: (x) => num(x.r.films.length) },
-        { id: 'h', label: 'Over $100M', key: (x) => x.r.hits, show: (x) => x.r.hits || '-' },
-        { id: 'c', label: 'Critics', key: (x) => x.r.critics ?? 0, show: (x) => `${Math.round(x.r.critics ?? 0)}%` },
-        { id: 'w', label: 'Awards', key: (x) => x.r.wins, show: (x) => x.r.wins || '-' },
-      ]} /> : <Empty title="No releases yet" />}</div>
-      <p className="small dim">Counts films a studio made, whoever released them.</p>
+      <div className="fields">
+        <Select label="Ranked by" value={q.measure} onChange={(measure) => set({ measure })} options={MEASURE_IDS.map((id) => ({ id, label: MEASURES[id].label }))} />
+        <Select label="Genre" value={q.genre ?? ''} onChange={(g: Genre | '') => set({ genre: g || null })} options={[{ id: '', label: 'All genres' }, ...GENRES.map((g) => ({ id: g, label: GENRE_DEFS[g].label }))]} />
+        <Select label="Films from" value={q.span} onChange={(span) => set({ span })} options={SPANS.map((x) => ({ id: x.id, label: x.label }))} />
+        <Select label="Companies" value={q.small ? 'small' : 'all'} onChange={(x) => set({ small: x === 'small' })} options={[{ id: 'all', label: 'Everybody' }, { id: 'small', label: 'Outside the majors' }]} />
+      </div>
+      <div className="row wrap between"><p className="small dim grow">{m.note}</p><button type="button" className="btn sm follow" aria-pressed={on} onClick={() => act((g) => togglePin(g, q), on ? 'No longer on your Identity page.' : 'Your place in this table is on your Identity page.')}><Icon name={on ? 'check' : 'plus'} size={16} />{on ? 'Tracking' : 'Track this table'}</button></div>
+      <div className="panel">{rows.length ? <Table key={pinName(q)} label={pinName(q)} rows={rows} id={(x) => x.st.id} me={(x) => x.st.isPlayer} go={(x) => (x.st.isPlayer ? href('studio') : href('rival', x.st.id))} columns={[
+        { id: 'p', label: 'No.', left: true, show: (x) => x.place },
+        { id: 'n', label: 'Studio', left: true, main: true, show: (x) => <span className="row"><Mark st={x.st} size={26} /><span className="stack" style={{ gap: 0 }}><span className="strong"><StudioLink st={x.st} /></span>{x.st.closed !== null && <span className="small dim"> closed</span>}<span className="small dim hide-s">{identityOf(s, x.st).main ?? 'No settled reputation'}</span></span></span> },
+        { id: 'v', label: m.label, show: (x) => <b>{x.show}</b> },
+        { id: 'f', label: 'Films', hide: true, show: (x) => num(x.films) },
+        { id: 'b', label: q.measure === 'gross' || q.measure === 'series' ? 'Biggest' : q.measure === 'awards' ? 'Most honored' : 'Best', left: true, hide: true, show: (x) => <FilmLink f={x.best} /> },
+      ]} /> : <Empty title="Nobody qualifies yet">{m.least > 1 ? `A studio needs ${m.least} films of this kind from these years.` : 'Nothing of this kind has come out in these years.'}</Empty>}</div>
+      <p className="small dim">Films count for the studio that made them, whoever released them.</p>
     </div>
   );
 }
+type Question = Pick<Pin, 'measure' | 'genre' | 'span' | 'small'>;
 function SeriesRecords() {
   const { s } = useGame();
   const rows = Object.values(s.franchises).map((fr) => { const films = fr.films.flatMap((id) => (s.films[id] ? [s.films[id]!] : [])); return { fr, films, g: films.reduce((a, f) => a + worldwide(f), 0), w: films.reduce((a, f) => a + f.awards.filter((x) => x.won).length, 0) }; }).filter((x) => x.films.length > 0);

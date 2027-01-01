@@ -8,7 +8,9 @@ import { BAL } from './config/balance';
 import { CHANNEL_IDS } from './config/marketing';
 import { CHAINS_BY_REGION, REGIONS, type RegionVec } from './config/regions';
 import { ARCHETYPES, IMPORTANCE, isDocStructure, type RelationType, STRUCTURES, type Tone } from './config/story';
-import { backendShare, activeFilms, bumpRel, creditLimit, book, newId, news, player, receive, relValue, rngFor, spend, spendable, sum, vec } from './core';
+import { backendShare, activeFilms, bumpRel, creditLimit, book, newId, news, player, receive, relValue, rngFor, spend, spendable, sum, vec, isPublic } from './core';
+import { GENRES } from './config/genres';
+import { MEASURES, placeOf, samePin, SPANS } from './insight/standing';
 import { type Concept, type ConceptPrefs, followLead, followShape, generateConcept, makeCharacter, newFaces, newNames, newTitle, reshape, restory } from './gen/concept';
 import { linkNames, relink } from './gen/synopsis';
 import { clamp, noise01 } from './rng';
@@ -50,7 +52,7 @@ import { priceToWin } from './systems/bidding';
 import { developProperty, OPTION_WEEKS, optionPrice, scriptWorth } from './systems/properties';
 import { premiereOffers, sellWindow } from './systems/digital';
 import { book as bookScreening, screeningCost } from './systems/screening';
-import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Direction, Film, Job, Mode, Focus, Franchise, FranchiseMode, GameState, Loan, Negotiation, Split, ReleaseStyle, ReleaseType, RoadmapItem, Settings, DepartmentId, Talent, FestivalRun, Follow } from './types';
+import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Direction, Film, Job, Mode, Focus, Franchise, FranchiseMode, GameState, Loan, Negotiation, Split, ReleaseStyle, ReleaseType, RoadmapItem, Settings, DepartmentId, Talent, FestivalRun, Follow, Pin } from './types';
 
 export type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
@@ -1506,10 +1508,23 @@ export function toggleFollow(s: GameState, kind: Follow['kind'], id: number): Re
     s.follows = s.follows.filter((x) => x.kind !== kind || x.id !== id);
     return fine;
   }
-  if (!{ talent: s.talent, studio: s.studios, franchise: s.franchises }[kind][id]) return no('There is nothing there to follow.');
-  if (kind === 'studio' && id === s.playerId) return no('You will hear about your own studio anyway.');
+  if (kind === 'genre' ? !GENRES[id] : !{ talent: s.talent, studio: s.studios, franchise: s.franchises, film: s.films }[kind][id]) return no('There is nothing there to follow.');
+  if (kind === 'film' && !isPublic(s.films[id]!)) return no('Nobody has announced that film.');
+  if ((kind === 'studio' ? id : kind === 'film' ? s.films[id]!.studioId : 0) === s.playerId) return no('You will hear about your own studio anyway.');
   if (s.follows.length >= 80) return no('Eighty is the limit. Stop following something first.');
   s.follows.push({ kind, id, since: s.week });
+  return fine;
+}
+/** Keeps a table of studios in view, or lets it go. Nobody is told, and nothing depends on it. */
+export function togglePin(s: GameState, q: Pick<Pin, 'measure' | 'genre' | 'span' | 'small'>): Result {
+  const pins = s.pins ?? [];
+  if (pins.some((x) => samePin(x, q))) {
+    s.pins = pins.filter((x) => !samePin(x, q));
+    return fine;
+  }
+  if (!MEASURES[q.measure] || !SPANS.some((x) => x.id === q.span) || (q.genre !== null && !GENRES.includes(q.genre))) return no('There is no such table.');
+  if (pins.length >= 6) return no('Six is the limit. Stop tracking something first.');
+  s.pins = [...pins, { measure: q.measure, genre: q.genre, span: q.span, small: q.small, week: s.week, from: placeOf(s, q, s.playerId).at?.place ?? null }];
   return fine;
 }
 export function setSettings(s: GameState, patch: Partial<Settings>): Result {
