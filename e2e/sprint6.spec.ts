@@ -33,14 +33,14 @@ test('1a. a first film: priorities before anybody is hired, and the opening show
     if (await page.getByRole('dialog').count()) {
       const go = g.dialog.getByRole('button', { name: /^Greenlight/ });
       if (await go.count()) await go.last().click();
-      else await g.clear((t) => (/outside theatres/.test(t) ? 'Open it in theatres anyway' : undefined));
+      else await g.clear();
       await g.settled();
       continue;
     }
     const light = g.button('Greenlight').first();
     if (await light.count() && (await light.isEnabled())) await light.click();
     else if (await next.getByRole('button', { name: /^(Advance|Set|Plan|Compare|Finish|Answer|Go|Review|Hire|Cast|Greenlight|Look|Pick)/ }).count()) await next.getByRole('button').first().click();
-    else await next.getByRole('button', { name: 'Recommend' }).first().click();
+    else { await g.who(); await next.getByRole('button', { name: 'Recommend' }).first().click(); }
     await g.settled();
   }
   const due = /Opens (\w+ \d+)/.exec(await next.innerText())![1]!;

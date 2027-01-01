@@ -35,14 +35,14 @@ test('weeks are chosen from the keyboard, and a question stops the jump until it
   askDispute(s, f, cast[0]!, cast[1]!);
   await g.import(s);
   await expect(g.main).toContainText('Action required');
-  const date = await page.locator('.desk, .masthead').first().innerText();
+  const date = await page.locator('.when:visible').first().innerText();
   await g.button('How many weeks').first().click();
   await page.getByRole('menuitem', { name: /^8 weeks/ }).click();
   await g.settled();
   // Nothing moved. The question is in front of the player instead, and answering it is enough to go on.
   const d = page.getByRole('dialog');
   if (!(await d.count())) await page.getByRole('button', { name: /Action required|action required|Answer/ }).filter({ visible: true }).first().click();
-  expect(await page.locator('.desk, .masthead').first().innerText()).toBe(date);
+  expect(await page.locator('.when:visible').first().innerText()).toBe(date);
   await g.dialog.locator('.pick').first().click();
   await g.dialog.getByRole('button', { name: 'Done' }).click();
   await g.settled();
@@ -50,7 +50,7 @@ test('weeks are chosen from the keyboard, and a question stops the jump until it
   await g.button('How many weeks').first().click();
   await page.getByRole('menuitem', { name: /^2 weeks/ }).click();
   await g.settled();
-  expect(await page.locator('.desk, .masthead').first().innerText()).not.toBe(date);
+  expect(await page.locator('.when:visible').first().innerText()).not.toBe(date);
   expect(g.errors).toEqual([]);
 });
 
@@ -68,6 +68,7 @@ test('a studio hands over everything, takes one film back, and both go their own
     await expect(page.locator('.hero')).toContainText(title);
   }
   // The second film is the player's own from here.
+  await g.who();
   await g.button('Who decides what on this film').click();
   await g.dialog.getByRole('group', { name: 'Everything' }).getByRole('button', { name: 'Manual' }).click();
   await g.dialog.getByRole('button', { name: 'Done' }).click();
@@ -127,9 +128,9 @@ test('a career from version 0.11 opens, plays on, and its old film says what was
   await page.getByRole('menuitem', { name: /^4 weeks/ }).click();
   await g.settled();
   await g.clear();
-  const week = await page.locator('.desk, .masthead').first().innerText();
+  const week = await page.locator('.when:visible').first().innerText();
   await g.reopen();
-  expect(await page.locator('.desk, .masthead').first().innerText()).toBe(week);
+  expect(await page.locator('.when:visible').first().innerText()).toBe(week);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(g.errors).toEqual([]);
 });

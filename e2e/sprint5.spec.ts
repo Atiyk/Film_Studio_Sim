@@ -13,6 +13,7 @@ test('a first film from a starter idea, made with a team, reaches the end in a f
   let presses = 0;
   // Theatres once. If none will have it, the next certain offer is taken.
   let asked = 0;
+  let left = false;
   const press = async (l: ReturnType<Game['button']>) => {
     await l.click();
     presses++;
@@ -31,7 +32,14 @@ test('a first film from a starter idea, made with a team, reaches the end in a f
     if (await page.getByRole('dialog').count()) {
       const commit = g.dialog.getByRole('button', { name: /^Greenlight/ });
       if (await commit.count()) await press(commit.last());
-      else await g.clear((t) => { presses += 2; return /outside theatres/.test(t) ? (asked++ ? 'Sell for' : 'Open it in theatres anyway') : undefined; });
+      else await g.clear((t) => { presses += 2; return /nowhere to open/.test(t) ? (asked++ ? 'Sell to' : undefined) : undefined; });
+      continue;
+    }
+    // The way out can be left to the team as well. That choice is one line until it is opened.
+    if (!left && (await coach.innerText()).includes('Find its way') && await g.button('Change who decides').count()) {
+      left = true;
+      await press(g.button('Change who decides').first());
+      await press(page.locator('.handoff').getByRole('button', { name: 'Recommend', pressed: false }).first());
       continue;
     }
     const lit = page.locator('.coached[data-tour="needs"]').filter({ visible: true }).first();
@@ -44,7 +52,6 @@ test('a first film from a starter idea, made with a team, reaches the end in a f
     // The film's own button names what comes next, and moves time when that is all there is to do.
     else if (await page.locator('main [data-tour="skip"]').filter({ visible: true }).count()) await press(page.locator('main [data-tour="skip"]').filter({ visible: true }).first());
     else if (await g.button('Answer it').count()) await press(g.button('Answer it').first());
-    else if (await page.locator('.handoff').getByRole('button', { name: 'Recommend', pressed: false }).count()) await press(page.locator('.handoff').getByRole('button', { name: 'Recommend', pressed: false }).first());
     // Otherwise the tutorial has lit the control it means.
     else await press(page.locator('.coached').filter({ visible: true }).first());
   }

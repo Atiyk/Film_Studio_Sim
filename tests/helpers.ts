@@ -98,12 +98,12 @@ export const middle = (sorted: number[]) => sorted[Math.floor(sorted.length / 2)
 export const total = (list: { a: Film; b: Film }[], side: 'a' | 'b', get: (f: Film) => number = gross) => sum(list.map((x) => get(x[side])));
 /** Plays very cheap films people love, opened in the cities where they can be sold, until one has made a profit. Any single small film can still miss, and the tests that use this are not about that. */
 export function success(s: GameState, title = 'The Loud One'): Film {
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 12; i++) {
     const f = lab(s, { prefs: { title, scope: 'contained' }, type: 'limited', marketing: 3e6, week: s.week + 9, quality: 84, crowd: 86, critics: 92 });
     f.costs.physical = 2e5;
     f.costs.post = 1e5;
     play(s, f);
     if (filmProfit(f) > 0) return f;
   }
-  throw new Error('Six loved films in a row lost money.');
+  throw new Error('Twelve loved films in a row lost money.');
 }

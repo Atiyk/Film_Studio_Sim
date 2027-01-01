@@ -84,7 +84,8 @@ export function lessons(s: GameState): Lesson[] {
     { mark: 'pick-week', say: 'Open the film here, or press another week to compare. The words are your team\'s reading of the calendar, not a promise.' },
     { mark: 'week', say: 'Press a week to see who else opens then. Quiet weeks have smaller crowds and fewer rivals. Then choose it.' },
     ...(!f?.release ? [{ mark: 'date', say: 'Pick the opening week. Campaigns need a couple of months to work, so do not take the very first one unless you have to.' }]
-      : own.length && !f.campaign ? [{ mark: 'campaign', say: 'Nobody has heard of the film yet. Say how much and who it is for, then press Plan the campaign. Anything you leave open is filled in, and you can change it afterwards.' }]
+      : own.length && !f.campaign ? [{ mark: 'campaign-go', say: 'Say who the money is for, or leave that as it is. Planning the campaign approves the figure, and nobody can spend more than that. You can change it afterwards.' },
+        { mark: 'campaign', say: 'Nobody has heard of the film yet. Name a figure for advertising, or press Suggest a figure and change it. Nothing is spent until you plan the campaign.' }]
       : own.length && !booked && live ? [{ mark: 'booking', say: 'Theatres have answered. Accept their screens, or counter once. More screens only help if people come.' }]
       : own.length && !booked ? [{ mark: 'circuits', say: 'Ask the theatres for screens. They look at the film, the week and your campaign, and make one offer for each territory.' }]
       : [{ mark: 'confirm', say: 'Everything is in place. Confirm, and the date is public. Moving it later costs money.' }]),
@@ -105,14 +106,14 @@ export function lessons(s: GameState): Lesson[] {
       ]),
     },
     {
-      id: 'writer', title: 'Get it written', tab: 'script', done: at >= 1, to: go('script'), at: teamHas('writing') ? next : [...talks, { mark: 'writer' }],
-      say: teamHas('writing') ? `Your team is looking for a writer. ${move}` : 'Press Find a writer. The writer sets the ceiling for everything after, and better ones cost more.',
+      id: 'writer', title: 'Get it written', tab: 'script', done: at >= 1, to: go('script'), at: teamHas('writing') ? next : [...talks, { mark: 'writer-go' }, { mark: 'writer', say: 'Press Find a writer. The writer sets the ceiling for everything after, and better ones cost more.' }],
+      say: teamHas('writing') ? `Your team is looking for a writer. ${move}` : 'Press See who can write it. The writer sets the ceiling for everything after, and better ones cost more.',
     },
     { id: 'clock', title: 'Let time pass', done: at >= 2, to: go(''), at: next, say: move },
     { id: 'draft', title: 'Read the draft', tab: 'script', move: { label: 'Keep this draft', to: go('cast') }, done: seen('draft') || at >= 3 || f?.directorId != null, to: go('script'), at: [{ mark: 'revise', say: 'Every choice gives something and takes something. Pay for one, or cancel and go on with the draft you have.' }, { mark: 'report' }], say: "The reader's report says what is weak. You can ask for another draft now, and not once people have signed. You do not have to." },
     {
-      id: 'director', title: 'Hire a director', tab: 'cast', done: at >= 3 || f?.directorId != null, to: go('cast'), at: teamHas('casting') ? next : [...talks, { mark: 'director' }],
-      say: teamHas('casting') ? `Your team is hiring. ${move}` : 'Press Hire beside Director. A good one lifts everyone, and actors care who it is.',
+      id: 'director', title: 'Hire a director', tab: 'cast', done: at >= 3 || f?.directorId != null, to: go('cast'), at: teamHas('casting') ? next : [...talks, { mark: 'director-go' }, { mark: 'director', say: 'Press Hire beside Director. A good one lifts everyone, and actors care who it is.' }],
+      say: teamHas('casting') ? `Your team is hiring. ${move}` : 'Press See who can direct it. A good one lifts everyone, and actors care who it is.',
     },
     {
       id: 'cast', title: 'Cast the roles', tab: 'cast', done: at >= 3 || casting, to: go('cast'), at: teamHas('casting') ? next : [...talks, { mark: 'role' }],
