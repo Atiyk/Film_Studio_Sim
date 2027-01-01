@@ -397,6 +397,34 @@ const STEPS: Record<number, (s: Raw) => void> = {
     const st = s.settings as Any | undefined;
     if (st?.delegate) st.delegate.greenlight ??= false;
   },
+  // 13 -> 14: one setting for who decides, with three levels, in place of two switches and a sign-off that overruled them.
+  13: (s) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const jobs = ['writing', 'casting', 'greenlight', 'production', 'marketing', 'release'];
+    const st = (s.settings ??= {}) as Any;
+    const asked = st.signoff === true;
+    const auto = st.autoEvents === true;
+    // What was done by hand stays by hand. What the team prepared and the player signed is advice. Only what really ran without a question is handed over.
+    const read = (d: Any, capped: boolean): Any => Object.fromEntries(jobs.map((j) => [j, j === 'production' && auto ? 'delegate' : d[j] !== true ? 'manual' : asked && (j === 'release' || (j === 'marketing' && !capped)) ? 'recommend' : 'delegate']));
+    const studio = read((st.delegate ?? {}) as Any, false);
+    st.modes ??= studio;
+    delete st.delegate;
+    st.hints ??= true;
+    delete st.signoff;
+    delete st.autoEvents;
+    for (const f of Object.values((s.films ?? {}) as Record<string, Any>)) {
+      const own = f.delegate as Any | undefined;
+      delete f.delegate;
+      if (f.modes) continue;
+      f.modes = {};
+      if (f.studioId !== s.playerId || !own || ['library', 'abandoned'].includes(f.stage)) continue;
+      // A film set the same way as the studio follows it. Anything else was a choice about that film.
+      const mine = read(own, typeof f.brief?.budget === 'number');
+      for (const j of jobs) if (mine[j] !== st.modes[j]) f.modes[j] = mine[j];
+      // The team used to ask before it gave up theatres for a service, even with a free hand. It still does on films already in work.
+      if (mine.release === 'delegate') f.askHome = true;
+    }
+  },
 };
 
 export class SaveError extends Error {}

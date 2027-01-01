@@ -19,7 +19,7 @@ test('1a. a first film: priorities before anybody is hired, and the opening show
   await g.open('new');
   await g.button(/^A small/).click();
   await page.locator('.starters .pick').first().click();
-  await page.getByRole('radio', { name: 'My team' }).or(g.button('My team')).first().click();
+  await page.locator('[data-tour="hiring"]').getByRole('button', { name: 'Delegate' }).click();
   const looks = page.getByRole('radiogroup', { name: 'What the team should look for' });
   await expect(looks).toBeVisible();
   await looks.getByRole('radio').nth(3).focus();
@@ -40,7 +40,7 @@ test('1a. a first film: priorities before anybody is hired, and the opening show
     const light = g.button('Greenlight').first();
     if (await light.count() && (await light.isEnabled())) await light.click();
     else if (await next.getByRole('button', { name: /^(Advance|Set|Plan|Compare|Finish|Answer|Go|Review|Hire|Cast|Greenlight|Look|Pick)/ }).count()) await next.getByRole('button').first().click();
-    else await next.getByText('My team').first().click();
+    else await next.getByRole('button', { name: 'Recommend' }).first().click();
     await g.settled();
   }
   const due = /Opens (\w+ \d+)/.exec(await next.innerText())![1]!;
@@ -67,7 +67,10 @@ test('1b. a save from the last version stops at each opening on the day it happe
   await g.open(`film/${f.id}`);
   const due = /opens (\w+ \d+)/i.exec(await page.locator('.hero').innerText())![1]!;
   for (let i = 0; i < 8 && !(await page.locator('.hero').innerText()).includes('opened'); i++) {
-    await g.main.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Advance to opening weekend' }).click();
+    const next = g.main.getByRole('region', { name: 'Next' });
+    // A territory may be asking for something before then.
+    if (await next.getByRole('button', { name: 'Answer it' }).count()) await next.getByRole('button', { name: 'Answer it' }).click();
+    else await next.getByRole('button', { name: 'Advance to opening weekend' }).click();
     await g.settled();
     // A question on the way is answered, and the button is pressed again.
     await g.clear();
@@ -86,7 +89,7 @@ function offered(): { s: GameState; id: number } {
   const s = world('bids');
   const f = lab(s, { marketing: 1e6, week: s.week + 12, quality: 74, critics: 84, prefs: { title: 'The Extraordinary Disappearance of Marguerite Vandenberg', genre: 'drama', theme: 'family' } });
   Object.assign(f, { stage: 'finished', release: null, campaign: null, screened: s.week });
-  f.delegate.release = false;
+  f.modes.release = 'manual';
   player(s).cash = 12e6;
   for (let i = 0; i < 20 && s.distributionOffers.length < 4; i++) s.distributionOffers.push(...bidsFor(s, f, rngFor(s, 'offers')));
   return { s, id: f.id };
@@ -107,7 +110,8 @@ test('3. offers are compared term by term, one is countered, one signed, and onl
   const wide = viewport!.width >= 900;
   if (wide) {
     const table = page.getByRole('table', { name: /^Offers side by side/ }).first();
-    for (const x of ['Territories', 'Guarantee, paid to you today', 'Their fee', 'They recover first', 'Screens they aim for', 'Still yours afterwards', 'Films like this']) await expect(table.getByRole('rowheader', { name: new RegExp(`^${x}`) })).toBeVisible();
+    await table.getByRole('button', { name: 'All the terms' }).click();
+    for (const x of ['Covers', 'How it opens', 'Guarantee, paid to you today', 'Their fee', 'Campaign, paid by them', 'They hold it for', 'Still yours afterwards', 'Films like this']) await expect(table.getByRole('rowheader', { name: new RegExp(`^${x}`) })).toBeVisible();
   }
   // Offers for the same places stand together, and every one of them is on the page or behind a button that says how many are left.
   const left = (await g.button(/^Show \d+ more offer/).allInnerTexts()).reduce((a, x) => a + Number(/\d+/.exec(x)![0]), 0);

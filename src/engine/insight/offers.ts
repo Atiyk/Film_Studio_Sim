@@ -32,6 +32,24 @@ export function tagsFor(s: GameState, f: Film, o: DistributionOffer, all: Distri
   else if (only((x) => x.terms.feePct, 0.04, 1)) out.push('Highest fee');
   return out.slice(0, 3);
 }
+/** How a film meets its audience under a contract, in the words of the trade. */
+export const METHOD: Record<DistributionOffer['terms']['format'], { name: string; grows: string | null }> = {
+  wide: { name: 'Wide', grows: null },
+  limited: { name: 'Limited', grows: null },
+  platform: { name: 'Platform', grows: 'more theatres if the first ones fill' },
+  event: { name: 'Event', grows: null },
+};
+/** Opening theatres the company means to ask for. A target in round numbers, because theatres have not been asked. */
+export const scale = (o: DistributionOffer): number => { const n = sum(o.terms.reach); const step = n >= 1000 ? 100 : n >= 100 ? 10 : 5; return Math.max(step, Math.round(n / step) * step); };
+/** What kind of plan this is, from its own terms beside the others for the same places. It says how the plans differ and never which is better. */
+export function strategy(o: DistributionOffer, all: DistributionOffer[]): string {
+  const t = o.terms;
+  const peers = all.filter((x) => x !== o && x.terms.regions.some((r) => t.regions.includes(r)));
+  const more = (get: (x: DistributionOffer) => number) => peers.length > 0 && get(o) > 0 && peers.every((x) => get(o) > get(x) * 1.1);
+  const open = t.format === 'platform' ? 'A few theatres first, and more if they fill' : t.format === 'limited' ? 'A limited opening' : t.format === 'event' ? 'A few special nights' : more((x) => sum(x.terms.reach)) ? 'The widest opening' : 'A wide opening';
+  const money = t.recoupPct < 0.95 && t.marketing > 0 ? 'part of the campaign at their own risk' : more((x) => x.terms.minimumGuarantee) ? 'more paid to you today' : more((x) => x.terms.marketing) ? 'the largest campaign' : t.raise ? 'a guarantee that can grow' : peers.length && peers.every((x) => t.feePct < x.terms.feePct - 0.01) ? 'a lower fee' : !t.minimumGuarantee ? 'nothing guaranteed' : null;
+  return `${open}${money ? `, with ${money}` : ''}.`;
+}
 export interface Comparable { film: Film; gross: number; yours: boolean }
 /** Real films of this kind the company has released, newest first. Empty for a company that has never had one. */
 export function comparables(s: GameState, distributorId: number, f: Film, most = 3): { of: number; list: Comparable[] } {

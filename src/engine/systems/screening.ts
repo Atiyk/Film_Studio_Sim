@@ -1,3 +1,4 @@
+import { hands } from './authority';
 import { bumpRel, rngFor, spend } from '../core';
 import { clamp, noiseN } from '../rng';
 import type { Film, GameState, TestScreening } from '../types';
@@ -42,7 +43,7 @@ export function runScreening(s: GameState, f: Film): void {
   t.state = 'done';
   t.ready = s.week;
   const player = s.studios[f.studioId]!.isPlayer;
-  if (!player || f.delegate.production || s.settings.autoEvents) {
+  if (!player || hands(s, f, 'production')) {
     // A team only goes back in when the room said there was something to fix, and only with money already approved.
     const room = player ? exposure(f).room : Infinity;
     const how = t.weak === null ? 'keep' : t.weak === 'post' || room < reshootPrice(f) ? (room < recutPrice(f) ? 'keep' : 'recut') : 'reshoot';
@@ -100,7 +101,7 @@ export function stepScreening(s: GameState, f: Film): void {
     return runScreening(s, f);
   }
   const st = s.studios[f.studioId]!;
-  if (f.test || f.weeksLeft !== READY || (st.isPlayer && !(f.delegate.production && exposure(f).room > screeningCost(f) * 2))) return;
+  if (f.test || f.weeksLeft !== READY || (st.isPlayer && !(hands(s, f, 'production') && exposure(f).room > screeningCost(f) * 2))) return;
   // Bigger bets are tested more often. Prestige houses mostly trust their directors.
   const cost = f.budget.physical + f.budget.post;
   const taste = st.ai?.taste ?? 0.4;

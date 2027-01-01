@@ -5,7 +5,7 @@ import { exposure } from '../../engine/systems/budget';
 import type { Decision } from '../../engine/types';
 import { usd } from '../format';
 import { FilmLink, progressOf, TalentLink } from '../lib';
-import { Until } from '../screens/Report';
+import { Counsel, Until } from '../screens/Report';
 import { act, useGame } from '../store';
 import { Portrait } from './Portrait';
 import { Button, Sheet } from './ui';
@@ -38,6 +38,7 @@ export function Desk({ d, more, onClose }: { d: Decision; more: number; onClose:
           </div>
         )}
         <div className="stack s20 desk-answer">
+          <Counsel d={d} />
           <div className="stack s8" data-tour="decide">
             {d.options.map((o) => (
               <button key={o.id} type="button" className="pick" onClick={() => act((g) => decide(g, d.id, o.id))}>

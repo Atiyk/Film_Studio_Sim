@@ -119,7 +119,7 @@ describe('budgets are exact', () => {
 function booking(s: GameState): Film {
   const f = lab(s, { quality: 74, marketing: 12e6, week: s.week + 12 });
   f.stage = 'finished';
-  f.delegate.release = false;
+  f.modes.release = 'manual';
   f.release!.bookings = [];
   f.release!.promised.fill(0);
   must(cmd.askCircuits(s, f.id));
@@ -437,7 +437,7 @@ describe('fast-forward', () => {
     expect(s.week).toBe(r.length);
     expect(s.week).toBeLessThanOrEqual(6);
     const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama', scope: 'contained' }), 2e6));
-    must(cmd.setDelegation(s, f.id, { writing: true, casting: true }));
+    must(cmd.setDelegation(s, f.id, { writing: 'delegate', casting: 'delegate' }));
     for (let i = 0; i < 4 && f.stage === 'concept'; i++) advanceTo(s, { kind: 'milestone', filmId: f.id });
     expect(f.stage).not.toBe('concept');
   });

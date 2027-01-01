@@ -32,6 +32,34 @@ export function openingNews(s: GameState, f: Film): void {
   else if (st.isPlayer) news(s, { kind: 'release', text: line(s, 'firstWeek', f.id, { film: f.title, money: money(sum(wk.gross)) }), ...base, weight: 1 });
 }
 
+const STANDING = ['commercial', 'prestige', 'recognition'] as const;
+/** What a film of this size, return and reviews does for a studio's three standings, from where they would be without it. */
+function standingFrom(st: Studio, had: readonly number[], size: number, roi: number, critics: number): [number, number, number] {
+  const [c, p, r] = STANDING.map((k, i) => st[k] - had[i]!) as [number, number, number];
+  const earned = clamp(size * 86 + roi * 13, 0, 100);
+  const praised = clamp((critics - 22) * 1.12, 0, 88);
+  return [(earned - c) * (earned > c ? 0.085 : 0.045 * (0.5 + size)), (praised - p) * (praised > p ? 0.07 : 0.05), (size * 70 - r) * 0.05 + size * 1.2];
+}
+const sizeOf = (gross: number) => clamp(Math.log10(Math.max(1, gross) / 1e6) / 3, 0, 1);
+/** Weeks of tickets before anybody draws conclusions about the studio. */
+export const NOTICED = 4;
+/**
+ * A hit is public long before its last theatre closes. From the fourth week a studio is given what the tickets sold so far have already earned it, judged as if
+ * the film will lose everything it cost, so that the end of the run only ever adds to it. `studioResult` settles the rest against the same total.
+ */
+export function creditRun(s: GameState, f: Film): void {
+  const weeks = f.release?.weeks.length ?? 0;
+  if (weeks < NOTICED || !f.reception) return;
+  const st = s.studios[f.studioId]!;
+  const had = f.credited ?? [0, 0, 0];
+  const now = standingFrom(st, had, sizeOf(sum(f.gross)), -1, f.reception.critics).map((x, i) => Math.round(Math.max(had[i]!, x) * 1000) / 1000) as [number, number, number];
+  if (now.every((x, i) => x === had[i])) return;
+  const known = st.recognition;
+  STANDING.forEach((k, i) => { st[k] = clamp(st[k] + now[i]! - had[i]!, 0, 100); });
+  if (!f.credited && known < 25 && now[0] >= 2) news(s, { kind: 'studio', text: `${f.title} has taken ${money(sum(f.gross))} in ${weeks} weeks, and ${st.name} is no longer a name people have to look up.`, filmId: f.id, studioId: st.id, weight: st.isPlayer ? 3 : 2 });
+  f.credited = now;
+}
+
 export function studioResult(s: GameState, f: Film): void {
   const st = s.studios[f.studioId]!;
   const rec = f.reception!;
@@ -39,13 +67,13 @@ export function studioResult(s: GameState, f: Film): void {
   const cost = Math.max(1, filmCost(f));
   const outlook = f.receipts + projectedAncillary(f) * (1 - f.equity.share) - f.investorPaid + f.equity.amount - f.backendPaid;
   const roi = clamp(outlook / cost - 1, -1, 3);
-  const size = clamp(Math.log10(Math.max(1, gross) / 1e6) / 3, 0, 1);
+  const size = sizeOf(gross);
   // Both standings chase what the studio's recent films actually did, so neither can only go up.
-  const earned = clamp(size * 86 + clamp(roi, -1, 1.5) * 13, 0, 100);
-  st.commercial = clamp(st.commercial + (earned - st.commercial) * (earned > st.commercial ? 0.085 : 0.045 * (0.5 + size)), 0, 100);
-  const praised = clamp((rec.critics - 22) * 1.12, 0, 88);
-  st.prestige = clamp(st.prestige + (praised - st.prestige) * (praised > st.prestige ? 0.07 : 0.05), 0, 100);
-  st.recognition = clamp(st.recognition + (size * 70 - st.recognition) * 0.05 + size * 1.2, 0, 100);
+  // What the run already brought while it was playing is taken out first, so the whole film counts once.
+  const had = f.credited ?? [0, 0, 0];
+  delete f.credited;
+  const whole = standingFrom(st, had, size, clamp(roi, -1, 1.5), rec.critics);
+  STANDING.forEach((k, i) => { st[k] = clamp(st[k] - had[i]! + whole[i]!, 0, 100); });
   const g = genreIdx(f.genre);
   const liked = clamp((rec.audience - 5.4) / 3, 0, 1);
   for (let i = 0; i < NG; i++) st.identity.genre[i] = clamp(st.identity.genre[i]! * 0.93 + (i === g ? 0.16 * (0.35 + liked) : f.genre2 && i === genreIdx(f.genre2) ? 0.05 * liked : 0), 0, 1);

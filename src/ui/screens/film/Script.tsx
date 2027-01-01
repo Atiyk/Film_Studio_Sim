@@ -1,3 +1,4 @@
+import { hands } from '../../../engine/systems/authority';
 import { useState } from 'react';
 import { BAL } from '../../../engine/config/balance';
 import { FOCUS_IDS, REVISIONS } from '../../../engine/config/revisions';
@@ -12,7 +13,8 @@ import { READER_ERROR, readerReport } from '../../../engine/insight/script';
 import { crowding } from '../../../engine/systems/filmmath';
 import { revisionCost } from '../../../engine/systems/production';
 import { DIRECTION_IDS, DIRECTIONS } from '../../../engine/config/direction';
-import type { Character, CharRelation, Direction, Film, Focus } from '../../../engine/types';
+import { HEARTS } from '../../../engine/systems/weights';
+import type { Character, CharRelation, Direction, Film, Focus, Heart } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { Button, Confirm, KV, Note, Section, Select, Sheet, Slider, Text } from '../../components/ui';
 import { inWeeks, usd } from '../../format';
@@ -126,13 +128,17 @@ function Title({ f }: { f: Film }) {
 const CastRows = ({ f }: { f: Film }) => <div className="panel rows">{f.characters.map((c) => <div key={c.id} className="item"><span className="grow"><span className="strong">{c.name}</span><span className="small dim" style={{ display: 'block' }}>{roleLine(c)}</span></span></div>)}</div>;
 /** What the studio asks of everyone who joins. A choice of kind, with no better or worse on its own. */
 function DirectionPick({ f }: { f: Film }) {
+  const { s } = useGame();
   const can = ['concept', 'writing', 'packaging', 'preproduction'].includes(f.stage);
+  // Only what somebody still on the film asked for. An idea leaves with whoever had it.
+  const told = (f.readings ?? []).filter((x) => s.talent[x.talentId] && (x.kind === 'director' ? f.directorId : f.script.writerId) === x.talentId);
   const d = DIRECTIONS[f.direction];
   return (
     <Section title="Creative direction">
       <div className="panel pad stack s8">
         {can ? <Select label="Creative direction" hideLabel value={f.direction} onChange={(x: Direction) => act((g) => setDirection(g, f.id, x))} options={DIRECTION_IDS.map((id) => ({ id, label: DIRECTIONS[id].label }))} /> : <p className="strong">{d.label}</p>}
         <p className="small dim">{d.note}</p>
+        {told.map((x) => <p key={x.kind} className="small"><TalentLink t={s.talent[x.talentId]!} /> {x.kind === 'director' ? `wanted ${DIRECTIONS[x.take as Direction].label.toLowerCase()}` : `wanted to write it as ${HEARTS[x.take as Heart].short}`}. {x.answer === 'taken' ? 'That is the film being made.' : x.answer === 'open' ? 'You have not answered yet.' : 'It stays as it was asked for.'}</p>)}
       </div>
     </Section>
   );
@@ -207,7 +213,7 @@ export function ScriptTab({ f }: { f: Film }) {
       <div className="stack s28">
         <Section title="Screenplay">
           <div className="panel pad stack">
-            {f.stage === 'concept' && <><p>{f.script.drafts > 0 ? 'There is a draft, and nobody working on it. The next writer builds on what is there.' : 'No writer yet. They set the ceiling for everything that follows.'}</p>{mine && !f.delegate.writing && <div className="actions"><Button tour="writer" onClick={() => setHire(true)}>Find a writer</Button></div>}</>}
+            {f.stage === 'concept' && <><p>{f.script.drafts > 0 ? 'There is a draft, and nobody working on it. The next writer builds on what is there.' : 'No writer yet. They set the ceiling for everything that follows.'}</p>{mine && !hands(s, f, 'writing') && <div className="actions"><Button tour="writer" onClick={() => setHire(true)}>Find a writer</Button></div>}</>}
             {f.stage === 'writing' && <p>{writer && <TalentLink t={writer} />} delivers {inWeeks(f.weeksLeft)}.</p>}
             {f.script.drafts > 0 && <KV items={[['Writer', writer ? <TalentLink key="w" t={writer} /> : 'None'], ['Drafts', f.script.drafts]]} />}
             {f.stage === 'packaging' && (

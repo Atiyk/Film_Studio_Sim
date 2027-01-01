@@ -1,3 +1,4 @@
+import { hands } from './authority';
 import { line } from '../config/lines';
 import { CHANNELS, CHANNEL_IDS } from '../config/marketing';
 import { REGIONS } from '../config/regions';
@@ -17,7 +18,7 @@ export function addBuzz(f: Film, amount: number, region: number | null = null): 
   for (let r = 0; r < b.length; r++) if (region === null || r === region) b[r] = Math.round(clamp(b[r]! + amount, -0.5, 0.6) * 1000) / 1000;
 }
 /** Whether the player runs this campaign and wants to be asked. */
-const mine = (s: GameState, f: Film) => f.studioId === s.playerId && !f.delegate.release && !f.delegate.marketing && !s.settings.autoEvents && f.release!.selfReleased.length > 0;
+const mine = (s: GameState, f: Film) => f.studioId === s.playerId && !hands(s, f, 'release') && !hands(s, f, 'marketing') && f.release!.selfReleased.length > 0;
 
 /**
  * Something may happen to a campaign this week. Every event has a cause in the film, its people or its
@@ -100,7 +101,7 @@ export function campaignEvents(s: GameState, f: Film): void {
       { id: 'honest', label: 'Sell the film it is', detail: 'Switches to the pitch that fits best. A few percent of the budget is lost in the change.' },
       { id: 'stay', label: 'Keep the current pitch', detail: 'A bigger opening, perhaps, and a steeper fall.' },
     ], 'stay', { k: 5 });
-    else if (better !== c.angle && (s.studios[f.studioId]!.ai || f.delegate.marketing) && rng.chance(0.5)) retarget(s, f);
+    else if (better !== c.angle && (s.studios[f.studioId]!.ai || hands(s, f, 'marketing')) && rng.chance(0.5)) retarget(s, f);
   }
 }
 function question(s: GameState, f: Film, kind: 'campaign', title: string, body: string, options: { id: string; label: string; detail: string }[], fallback: string, data: Record<string, number>): void {

@@ -1,3 +1,5 @@
+import { hands } from '../../../engine/systems/authority';
+import { FilmMode } from '../../components/Handoff';
 import { useState } from 'react';
 import { briefCampaign, setDelegation, setReleaseType, useBeat as takeBeat } from '../../../engine/commands';
 import { BEAT_IDS, BEATS, beatState } from '../../../engine/systems/beats';
@@ -9,7 +11,7 @@ import { sum } from '../../../engine/core';
 import { angleFit } from '../../../engine/systems/marketing';
 import type { Angle, Beat, Brief as BriefOf, Film, Objective, ReleaseType } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
-import { Button, Check, MoneyInput, Section, Segmented, Select } from '../../components/ui';
+import { Button, MoneyInput, Section, Segmented, Select } from '../../components/ui';
 import { dateShort, usd } from '../../format';
 import { act, useGame } from '../../store';
 
@@ -33,13 +35,13 @@ export function Format({ f }: { f: Film }) {
 export function BriefForm({ f, own, most }: { f: Film; own: number[]; most: number }) {
   const { s } = useGame();
   const c = f.campaign;
-  const set = c || f.delegate.marketing;
+  const set = c || hands(s, f, 'marketing');
   const [b, setB] = useState<BriefOf>(() => ({ ...f.brief, objective: set ? f.brief.objective : suitedObjective(s, f), ...(c ? { budget: Math.round(c.budget - sum(f.deals.map((d) => d.marketing))) } : {}) }));
   const change = (p: Partial<BriefOf>, drop: 'audience' | 'regions' | 'angle' | null = null) => {
     const next = { ...b, ...p };
     if (drop) delete next[drop];
     setB(next);
-    if (f.delegate.marketing) act((g) => setDelegation(g, f.id, {}, { brief: next }));
+    if (hands(s, f, 'marketing')) act((g) => setDelegation(g, f.id, {}, { brief: next }));
   };
   const flip = (list: number[] | undefined, x: number, all: number) => { const on = list ?? []; const to = on.includes(x) ? on.filter((y) => y !== x) : [...on, x].sort((p, q) => p - q); return to.length === all ? [] : to; };
   const aim = (x: number) => { const to = flip(b.audience, x, SEGMENTS.length); change(to.length ? { audience: to } : {}, to.length ? null : 'audience'); };
@@ -54,8 +56,8 @@ export function BriefForm({ f, own, most }: { f: Film; own: number[]; most: numb
         <Select label="What it is sold on" value={b.angle ?? ''} onChange={(x: Angle | '') => change(x ? { angle: x } : {}, x ? null : 'angle')} options={[{ id: '', label: 'Whatever suits it' }, ...angles.map(({ a, fit }) => ({ id: a, label: `${ANGLES[a].label}${fit >= 0.7 ? ' (true to the film)' : fit < 0.4 ? ' (a stretch)' : ''}` }))]} hint={b.angle ? ANGLES[b.angle].note : 'People who feel misled say so.'} />
         <Select label="Style" value={b.objective} onChange={(x: Objective) => change({ objective: x })} options={(Object.keys(OBJECTIVES) as Objective[]).filter((k) => k !== 'franchise' || f.franchiseId !== null).map((k) => ({ id: k, label: OBJECTIVES[k].label }))} hint={OBJECTIVES[b.objective].note} />
       </div>
-      {!f.delegate.marketing && <div className="actions"><Button kind={c ? '' : 'primary'} tour="campaign-go" onClick={() => act((g) => briefCampaign(g, f.id, b.budget, b.objective, b), (x) => `Campaign planned at ${usd(x.budget)}.`)}>{c ? 'Plan it again from this' : 'Plan the campaign'}</Button></div>}
-      <Check label="Let my team run the campaign" note="They plan it from this brief, use each campaign moment and answer events. You still choose the date and the theatres." checked={f.delegate.marketing} onChange={(marketing) => act((g) => setDelegation(g, f.id, { marketing }, { brief: b }))} />
+      {!hands(s, f, 'marketing') && <div className="actions"><Button kind={c ? '' : 'primary'} tour="campaign-go" onClick={() => act((g) => briefCampaign(g, f.id, b.budget, b.objective, b), (x) => `Campaign planned at ${usd(x.budget)}.`)}>{c ? 'Plan it again from this' : 'Plan the campaign'}</Button></div>}
+      <div className="stack s4"><FilmMode f={f} k="marketing" /></div>
     </div>
   );
 }
@@ -63,7 +65,7 @@ export function BriefForm({ f, own, most }: { f: Film; own: number[]; most: numb
 export function Moments({ f }: { f: Film }) {
   const { s } = useGame();
   const rows = BEAT_IDS.map((id) => ({ id, x: beatState(s, f, id) })).filter(({ id, x }) => x.done !== null || (id !== 'awards' && (f.stage !== 'released' || id === 'extension')));
-  const auto = f.delegate.release || f.delegate.marketing || f.deals.length > 0;
+  const auto = hands(s, f, 'release') || hands(s, f, 'marketing') || f.deals.length > 0;
   if (!rows.length) return null;
   return (
     <Section title="Campaign moments">

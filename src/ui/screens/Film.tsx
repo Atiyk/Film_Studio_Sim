@@ -1,4 +1,5 @@
 import { pairsOf, perfWord, seen } from '../../engine/insight/performances';
+import { About } from '../components/About';
 import { useState } from 'react';
 import { abandon, holdCost, holdProject, projectValue, sellProject, startFranchise } from '../../engine/commands';
 import { DIRECTIONS } from '../../engine/config/direction';
@@ -18,13 +19,13 @@ import { Icon } from '../components/Icon';
 import { StepButton } from '../components/Slate';
 import { SeasonNote } from '../components/MarketBrief';
 import { Portrait } from '../components/Portrait';
-import { Poster } from '../components/Poster';
 import { Button, Confirm, cx, KV, LinkButton, Note, Section, SubTabs } from '../components/ui';
 import { date, dateShort, monthYear, num, STAGE_LABEL, usd, yearText } from '../format';
 import { genreName, isDoc, isMine, isOut, isPublic, primaryStep, reviewsOf, StageBar, StudioLink, TalentLink, themeName, worldwide } from '../lib';
 import { criticQuotes, reasonLabel } from '../reviews';
 import { go, href, swap } from '../router';
 import { act, useGame } from '../store';
+import { type Distinction, distinctions } from '../../engine/insight/distinctions';
 import { BudgetTab } from './film/Budget';
 import { CastTab } from './film/Cast';
 import { ReleaseTab } from './film/Release';
@@ -62,7 +63,6 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
         {mine && f.stage !== 'abandoned' && <FilmMenu f={f} />}
       </Back>
       <div className="hero">
-        <Poster f={f} />
         <div className="stack s8">
           <h1>{f.title}</h1>
           <p className="dim">{genreName(f)}. {themeName(f)}. {f.runtime} min, {f.rating}</p>
@@ -90,6 +90,7 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
       {at === 'ratings' && <RatingsTab f={f} />}
       {at === 'results' && <RunTab f={f} />}
       {at === 'money' && <MoneyTab f={f} />}
+      <About tab={at} />
     </>
   );
 }
@@ -127,11 +128,13 @@ function Overview({ f }: { f: Film }) {
   const sold = f.deals.map((d) => s.distributors[d.distributorId]?.name).filter(Boolean);
   const early = ['concept', 'writing', 'packaging'].includes(f.stage);
   const item = mine ? itemOf(s, f) : undefined;
+  const told = isOut(f) ? distinctions(s, f) : [];
   return (
     <div className="two">
       <div className="stack s28">
         {mine && isOut(f) && filmCost(f) > 0 && <BottomLine f={f} level="h2" />}
         {f.synopsis ? <p className="prose" style={{ fontSize: 16 }}>{synopsisText(f.synopsis, f.characters)}</p> : mine && f.stage === 'concept' ? <p className="dim">No premise yet. Write one under Script.</p> : null}
+        {told.length > 0 && <Meant list={told} />}
         {rec && (
           <Section title="Reception" action={<button type="button" className="link small" onClick={() => swap('film', f.id, 'ratings')}>All ratings</button>}>
             <div className="stack">
@@ -174,6 +177,15 @@ function Overview({ f }: { f: Film }) {
         {mine && f.stage === 'abandoned' && <Note>{player(s).name} gave up on this film. {filmCost(f) > 0 && `${usd(filmCost(f))} was spent.`}</Note>}
       </div>
     </div>
+  );
+}
+/** What the film is remembered for. The word is on the page, and when and why is one press away. */
+function Meant({ list }: { list: Distinction[] }) {
+  const { s } = useGame();
+  return (
+    <Section title="What it is remembered for">
+      <ul className="meant">{list.map((x) => <li key={x.label + x.week}><details><summary className={cx(x.past && 'dim')}>{x.label}</summary><p className="small dim">{x.why} {dateShort(s, x.week)}.</p></details></li>)}</ul>
+    </Section>
   );
 }
 export function Scores({ f }: { f: Film }) {

@@ -59,8 +59,8 @@ test('a studio hands over everything, takes one film back, and both go their own
   const g = new Game(page);
   await g.rich('hands', 'Two Hands');
   await g.open('studio/team');
-  await g.button('My team runs it').click();
-  for (const x of ['Script', 'Director and cast', 'Greenlight', 'Problems on set', 'Campaign', 'Release']) await expect(g.main.getByRole('checkbox', { name: new RegExp(`^${x}`) }).first()).toBeChecked();
+  await g.main.getByRole('group', { name: 'Everything' }).getByRole('button', { name: 'Delegate' }).click();
+  for (const x of ['Script', 'Director and cast', 'Greenlight', 'Problems on set', 'Campaign', 'Release']) await expect(g.main.getByRole('group', { name: `${x}: who decides` }).getByRole('button', { name: 'Delegate' })).toHaveAttribute('aria-pressed', 'true');
   for (const title of ['Theirs', 'Mine']) {
     await g.concept('Drama', title);
     await g.button('Create film').or(g.button(/^Add to|^Create/)).first().click();
@@ -69,7 +69,7 @@ test('a studio hands over everything, takes one film back, and both go their own
   }
   // The second film is the player's own from here.
   await g.button('Who decides what on this film').click();
-  await g.dialog.getByText('I decide everything').click();
+  await g.dialog.getByRole('group', { name: 'Everything' }).getByRole('button', { name: 'Manual' }).click();
   await g.dialog.getByRole('button', { name: 'Done' }).click();
   await expect(g.main).toContainText('Hire a writer');
   const mine = page.url();
@@ -81,8 +81,10 @@ test('a studio hands over everything, takes one film back, and both go their own
   }
   await expect(async () => expect(page.url()).toBe(mine)).toPass();
   await expect(g.main).toContainText('Hire a writer');
-  await g.open('projects');
+  // Theirs went all the way, whichever way out the team took.
+  await g.open('library');
   await expect(g.main).toContainText('Theirs');
+  await g.open('projects');
   await expect(g.main).not.toContainText('Your team is looking for a writer');
   await g.button(/^Inbox/).first().click();
   await expect(g.dialog).toContainText('to write Theirs');

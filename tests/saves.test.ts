@@ -40,6 +40,8 @@ describe('save format', () => {
     const old = copy(world()) as unknown as Record<string, unknown>;
     old.schema = 1;
     delete (old.market as Record<string, unknown>).standard;
+    // Films of that age said who does what with switches.
+    for (const f of Object.values(old.films as Record<string, Record<string, unknown>>)) { delete f.modes; f.delegate = {}; }
     const s = migrate(old);
     expect(s.schema).toBe(SCHEMA);
     expect(s.market.standard.craft).toBeGreaterThan(0);

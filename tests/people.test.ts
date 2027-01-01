@@ -111,7 +111,7 @@ describe('studios', () => {
     f.script = { quality: 66, originality: 50, drafts: 1, writerId: null, writerFee: 0, log: [] };
     f.stage = 'packaging';
     f.plan.start = s.week + f.plan.preWeeks + 12;
-    must(cmd.setDelegation(s, f.id, { casting: true }, { strategy: 'balanced' }));
+    must(cmd.setDelegation(s, f.id, { casting: 'delegate' }, { strategy: 'balanced' }));
     for (let i = 0; i < 11 && cmd.greenlightProblems(s, f).length; i++) run(s, 1);
     expect(f.directorId).not.toBeNull();
     expect(f.characters.filter((c) => c.importance !== 'minor' && c.actorId === null)).toHaveLength(0);

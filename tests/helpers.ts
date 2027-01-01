@@ -53,7 +53,7 @@ export function lab(s: GameState, o: Lab): Film {
   f.craft = { script: q, direction: q, cast: q, production: q, post: q, total: q, crowd: o.crowd ?? q, ...o.craft };
   f.script = { quality: q, originality: 52, drafts: 1, writerId: null, writerFee: 0, log: [] };
   f.stage = 'finished';
-  f.delegate.release = true;
+  f.modes.release = 'delegate';
   f.costs.physical = f.budget.physical;
   f.costs.post = f.budget.post;
   criticsScreening(s, f);

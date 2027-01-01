@@ -2,6 +2,7 @@
  * Every action a player can take. Commands validate, change state and return a Result; they never throw
  * for an ordinary refusal, so the interface can show the reason. Nothing here advances time.
  */
+import { dropStale, hands, setModes } from './systems/authority';
 import { usd } from './usd';
 import { BAL } from './config/balance';
 import { CHANNEL_IDS } from './config/marketing';
@@ -13,7 +14,11 @@ import { linkNames, relink } from './gen/synopsis';
 import { clamp, noise01 } from './rng';
 import { openLate, unsold } from './systems/late';
 import { cancelFilm, goDigital } from './systems/ai';
-import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistribution, counterExhibition, passedOver, pickReleaseWeek, rebooking, refreshOffer } from './systems/distribution';
+import { fridayLabel } from './config/calendar';
+import { earliestOpening } from './insight/ready';
+import { tell } from './systems/inbox';
+import { briefChanged } from './systems/vision';
+import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistribution, counterExhibition, passedOver, pickReleaseWeek, rebooking, refreshOffer, settleWeek } from './systems/distribution';
 import { beatState, runBeat } from './systems/beats';
 import { type Aimed, planBrief } from './systems/brief';
 import { loanTerms, repay, takeLoan } from './systems/loans';
@@ -43,7 +48,7 @@ import { priceToWin } from './systems/bidding';
 import { developProperty, OPTION_WEEKS, optionPrice, scriptWorth } from './systems/properties';
 import { premiereOffers, sellWindow } from './systems/digital';
 import { book as bookScreening, screeningCost } from './systems/screening';
-import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Direction, Film, FilmDelegation, Focus, Franchise, FranchiseMode, GameState, Loan, Negotiation, Objective, ReleaseStyle, ReleaseType, RoadmapItem, Settings, DepartmentId, Talent, FestivalRun, Follow } from './types';
+import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Direction, Film, Job, Mode, Focus, Franchise, FranchiseMode, GameState, Loan, Negotiation, Objective, ReleaseStyle, ReleaseType, RoadmapItem, Settings, DepartmentId, Talent, FestivalRun, Follow } from './types';
 
 export type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
@@ -505,16 +510,16 @@ export function setShootDate(s: GameState, filmId: number, start: number): Resul
   if (f.stage === 'preproduction') f.weeksLeft = start - s.week;
   return fine;
 }
-export function setDelegation(s: GameState, filmId: number, patch: Partial<FilmDelegation>, opts: { strategy?: CastStrategy; style?: ReleaseStyle; brief?: Film['brief'] } = {}): Result {
+export function setDelegation(s: GameState, filmId: number, patch: Partial<Record<Job, Mode | null>>, opts: { strategy?: CastStrategy; style?: ReleaseStyle; brief?: Film['brief'] } = {}): Result {
   const f = mine(s, filmId);
   if (opts.brief?.budget != null && !(opts.brief.budget >= 0)) return no('Enter a budget, or leave it to the team.');
-  Object.assign(f.delegate, patch);
+  setModes(s, f, patch);
   const changed = opts.brief && JSON.stringify(opts.brief) !== JSON.stringify(f.brief);
   if (opts.brief) f.brief = { ...opts.brief };
   if (opts.strategy) f.castStrategy = opts.strategy;
   if (opts.style) f.releaseStyle = opts.style;
   // A campaign already planned follows the new brief. What has been spent stays spent.
-  if (f.delegate.marketing && !f.delegate.release && f.campaign && (changed || patch.marketing) && f.release?.selfReleased.length && (f.stage === 'finished' || f.stage === 'scheduled')) {
+  if (hands(s, f, 'marketing') && !hands(s, f, 'release') && f.campaign && (changed || patch.marketing === 'delegate') && f.release?.selfReleased.length && (f.stage === 'finished' || f.stage === 'scheduled')) {
     const r = briefCampaign(s, filmId, f.brief.budget, f.brief.objective, f.brief);
     if (!r.ok) return r;
   }
@@ -633,7 +638,11 @@ export function takeDistribution(s: GameState, offerId: number): Result {
   if (f.release) f.release.selfReleased = f.release.selfReleased.filter((r) => !dealFor(f, r));
   if (f.campaign) f.campaign = null;
   const boss = f.deals.find((x) => x.timing === 'distributor');
-  if (boss) announce(s, f, pickReleaseWeek(s, f, s.week + leadWeeks(boss.marketing) + 2, 20, 0.95, rngFor(s, 'ai')));
+  const aim = f.pencil;
+  if (boss) {
+    announce(s, f, boss.week !== undefined ? settleWeek(s, f, boss) : pickReleaseWeek(s, f, s.week + leadWeeks(boss.marketing) + 2, 20, 0.95, rngFor(s, 'ai')));
+    if (aim !== undefined && aim !== f.release!.week) tell(s, f, `${d.name} will open ${f.title} on ${fridayLabel(f.release!.week)}, not ${fridayLabel(aim)} as you had planned.`);
+  } else if (!f.release && aim === undefined && o.terms.week !== undefined) f.pencil = o.terms.week;
   return fine;
 }
 export function haggleDistribution(s: GameState, offerId: number, ask: { feePct: number; marketing: number; minimumGuarantee: number }): Result<string> {
@@ -726,6 +735,22 @@ export function rescheduleCost(s: GameState, f: Film): number {
   const near = f.release.week - s.week;
   return roundMoney((f.campaign?.spent ?? 0) * 0.25 + (near < 6 ? 60_000 : 15_000) + sum(f.release.bookings.map((b) => b.openingScreens)) * 25);
 }
+/** Pencils in an opening. It is the studio's own note: nobody is told, nothing is booked and it can be changed or dropped for nothing. */
+export function setAim(s: GameState, filmId: number, week: number | null): Result {
+  const f = mine(s, filmId);
+  if (week === null) {
+    delete f.pencil;
+    return fine;
+  }
+  if (!AIMS.includes(f.stage) || f.release) return no('This film already has a date.');
+  if (!Number.isInteger(week)) return no('Pick a week.');
+  const first = earliestOpening(s, f);
+  if (week < first) return no(`It cannot be ready before ${fridayLabel(first)}.`);
+  if (week > s.week + 156) return no('Pick a date within three years.');
+  f.pencil = week;
+  return fine;
+}
+const AIMS: readonly Film['stage'][] = ['concept', 'writing', 'packaging', 'preproduction', 'shooting', 'post', 'finished'];
 export function setReleaseDate(s: GameState, filmId: number, week: number): Result {
   const f = mine(s, filmId);
   if (f.stage !== 'finished' && f.stage !== 'scheduled') return no('Finish the film first.');
@@ -940,6 +965,7 @@ export function setDirection(s: GameState, filmId: number, direction: Direction)
   const f = mine(s, filmId);
   if (!['concept', 'writing', 'packaging', 'preproduction'].includes(f.stage)) return no('The film is already shooting.');
   f.direction = direction;
+  briefChanged(s, f);
   return fine;
 }
 export const recutCost = (f: Film) => Math.max(40_000, Math.round((f.budget.post * 0.3) / 1000) * 1000);
@@ -1373,7 +1399,9 @@ export function decide(s: GameState, decisionId: number, option: string): Result
   if (!d) return no('That decision has passed.');
   const o = d.kind === 'extension' && option === 'accept' ? s.exhibitionOffers.find((x) => x.id === d.data.offerId) : undefined;
   if (o && refreshOffer(s, o)) return no(o.note);
-  applyDecision(s, decisionId, option);
+  // Parting with a director is the same act, at the same price, as on the cast page.
+  if (d.kind === 'vision' && option === 'part') return s.films[d.filmId!]?.directorId === d.data.talentId ? dismiss(s, d.filmId!, null) : no('They are no longer on the film.');
+  applyDecision(s, decisionId, option, 'answered', (f) => { const r = greenlight(s, f.id); return r.ok ? null : r.error; });
   return fine;
 }
 /** Offers a finished film to a festival. The entry fee is paid now and the travel only if it is chosen. */
@@ -1400,6 +1428,8 @@ export function toggleFollow(s: GameState, kind: Follow['kind'], id: number): Re
 }
 export function setSettings(s: GameState, patch: Partial<Settings>): Result {
   Object.assign(s.settings, patch);
+  // A proposal nobody is meant to answer any more is taken back. Nothing in it was signed.
+  if (patch.modes) dropStale(s);
   return fine;
 }
 export const debtRoom = (s: GameState) => ({ limit: creditLimit(s, player(s)), interest: BAL.difficulty[s.difficulty].interest });

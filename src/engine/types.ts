@@ -310,6 +310,8 @@ export interface DealTerms {
   rightsYears: number;
   /** A larger guarantee the film can earn: the gross in these territories that brings it, and what the guarantee becomes. */
   raise: { gross: number; to: number } | null;
+  /** The week the company means to open it, as things stand. A plan until the date is set, and missing from contracts older than this field. */
+  week?: number;
 }
 export interface Deal extends DealTerms {
   distributorId: number;
@@ -465,16 +467,12 @@ export interface Brief {
   /** What it is sold on. */
   angle?: Angle;
 }
-export interface FilmDelegation {
-  writing: boolean;
-  casting: boolean;
-  production: boolean;
-  /** Runs the campaign inside the brief: a budget and an objective. */
-  marketing: boolean;
-  release: boolean;
-  /** Starts pre-production once the package is complete and fits the approved budget. */
-  greenlight: boolean;
-}
+/** A kind of work the studio's people can prepare or take over. */
+export type Job = 'writing' | 'casting' | 'greenlight' | 'production' | 'marketing' | 'release';
+/** Who decides: the player, the player with a proposal from the team in front of them, or the team. */
+export type Mode = 'manual' | 'recommend' | 'delegate';
+/** Choices somebody made. A job that is not in it follows the level above: a film its studio, a studio its staff. Read it through `systems/authority.ts`. */
+export type Modes = Partial<Record<Job, Mode>>;
 
 /** One festival a finished film was sent to. */
 export interface FestivalRun {
@@ -592,7 +590,26 @@ export interface Film {
   purse: number;
   /** First-week worldwide gross the trade expected. */
   expected: number;
-  delegate: FilmDelegation;
+  /** Where this film differs from the studio's own settings. */
+  modes: Modes;
+  /** People the player has turned down when the team put them forward. */
+  passed?: number[];
+  /** The player is happy with a draft the team would have sent back. */
+  noted?: true;
+  /** When the player last told the team not to start it yet. */
+  startPassed?: number;
+  /** Carried over from before Delegate could sell a film straight to a service. The team asks first on this one. */
+/** The week the player would like it to open. It books nothing, costs nothing and goes when a real date is set. */
+  pencil?: number;
+  /** What the film rests on, when its writer and the studio agreed on something other than what its parts say. */
+  heart?: Heart;
+  /** What its writer and its director saw in it, and what the studio said. */
+  readings?: Reading[];
+  askHome?: true;
+  /** What it became, long after its run. Absent for the many films that became nothing in particular. */
+  legacy?: Legacy[];
+  /** Commercial standing, prestige and recognition its studio has already been given while it is still playing. Taken off what the end of the run brings. */
+  credited?: [number, number, number];
   /** Film predates the simulated record; its box office is a summary. */
   archival?: boolean;
   castStrategy: CastStrategy;
@@ -884,6 +901,15 @@ export interface Agreement {
 }
 
 /** Something the player's studio did, kept because it happened. It changes nothing else. */
+/** A word a film earned after its run, with the two figures it was given for: `a` is the film's own and `b` is what it is set against. */
+export interface Legacy {
+  kind: 'favorite' | 'cult' | 'breakthrough' | 'awards' | 'defining';
+  week: number;
+  a: number;
+  b: number;
+  /** The film it is set against, when there is one. */
+  filmId: number | null;
+}
 export interface Feat {
   /** What it is about, such as `gross:100000000` or `star:41`. No key is ever kept twice. */
   key: string;
@@ -1020,7 +1046,19 @@ export interface NewsItem {
   weight: number;
 }
 
+/** What a film rests on. See `systems/weights.ts`. */
+export type Heart = 'even' | 'one' | 'pair' | 'group' | 'against';
+/** Another way to make a film, put forward by somebody hired to make it. A director speaks about direction, a writer about whose story it is. */
+export interface Reading {
+  kind: 'writer' | 'director';
+  talentId: number;
+  week: number;
+  take: Direction | Heart;
+  was: Direction | Heart;
+  answer: 'open' | 'taken' | 'brief';
+}
 export type DecisionKind =
+  | 'vision'
   | 'conflict'
   | 'digital'
   | 'onset'
@@ -1056,6 +1094,8 @@ export interface Decision {
   options: DecisionOption[];
   fallback: string;
   data: Record<string, number>;
+  /** What a recommendation would sign, pay and date, line by line. */
+  terms?: [string, string][];
 }
 
 export interface Relation {
@@ -1264,16 +1304,15 @@ export interface YearStats {
 }
 
 export interface Settings {
-  autoEvents: boolean;
   autosave: boolean;
-  /** What the studio's people handle on every new film unless the film says otherwise. */
-  delegate: FilmDelegation;
+  /** Who decides each kind of work, on every film without a setting of its own. Only what the player chose: the rest follows from who the studio employs. */
+  modes: Modes;
   /** What the team looks for in people on a new film. Changing it touches no film already under way. */
   strategy: CastStrategy;
   /** The first-film tutorial. `offer` until the player picks. `seen` lists the notes already read. */
+  /** Short explanations beside the work. Off for a player who wants none. Says nothing about the game itself. */
+  hints: boolean;
   tour: { state: 'offer' | 'on' | 'off' | 'done'; filmId: number | null; seen: string[] };
-  /** A release plan drawn up by the player's team waits for a yes before anything is signed or spent. */
-  signoff: boolean;
 }
 /** One message to the studio. */
 export interface Note {

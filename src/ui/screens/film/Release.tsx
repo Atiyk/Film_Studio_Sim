@@ -1,11 +1,13 @@
+import { hands } from '../../../engine/systems/authority';
 import { useMemo, useState } from 'react';
-import { askCircuits, bookingFee, boostCampaign, confirmRelease, recut, recutCost, refuseExhibition, refuseWindow, releaseProblems, rescheduleCost, setCampaign, setReleaseDate, setSelfRelease, setTerritoryWait, shelve, suggestedMix, takeExhibition, takeWindow, uncovered, unshelve } from '../../../engine/commands';
+import { askCircuits, bookingFee, boostCampaign, confirmRelease, recut, recutCost, refuseExhibition, refuseWindow, releaseProblems, rescheduleCost, setCampaign, setAim, setReleaseDate, setSelfRelease, setTerritoryWait, shelve, suggestedMix, takeExhibition, takeWindow, uncovered, unshelve } from '../../../engine/commands';
 import { pending } from '../../../engine/systems/festivals';
 import { HOLIDAYS, weekOfYear } from '../../../engine/config/calendar';
 import { ANGLE_IDS, ANGLES, CHANNEL_IDS, CHANNELS } from '../../../engine/config/marketing';
 import { REGIONS } from '../../../engine/config/regions';
 import { player, spendable, sum } from '../../../engine/core';
-import { adviseDates, crowdWord, type DateAdvice, lookAt, VERDICT } from '../../../engine/insight/dates';
+import { earliestOpening } from '../../../engine/insight/ready';
+import { RIVALRY, rivalry, adviseDates, crowdWord, type DateAdvice, lookAt, VERDICT } from '../../../engine/insight/dates';
 import { liveOffers, raiseText, regionNames } from '../../../engine/insight/offers';
 import { campaignWord } from '../../../engine/insight/marketing';
 import { opensAt } from '../../../engine/systems/boxoffice';
@@ -31,7 +33,27 @@ export function ReleaseTab({ f }: { f: Film }) {
   if (f.stage === 'shelved') return <Shelf f={f} />;
   if (f.stage === 'finished') return f.screened === null ? <div className="panel"><Empty title="Critics see it next week">Distributors decide once the first reviews are in.</Empty></div> : <Planning f={f} />;
   if (f.stage === 'scheduled') return <Dated f={f} />;
-  return <div className="panel"><Empty title="Not yet">The film has to be finished before anyone can sell it.</Empty></div>;
+  return <Hoped f={f} />;
+}
+/** Before there is anything to sell, the only thing to settle is when it might open. It books nothing. */
+function Hoped({ f }: { f: Film }) {
+  const { s } = useGame();
+  const [pick, setPick] = useState(false);
+  const first = earliestOpening(s, f);
+  const late = f.pencil !== undefined && first > f.pencil;
+  return (
+    <Section title="When it might open">
+      <div className="panel pad stack">
+        <div className="row between wrap">
+          <div><div className="small dim">{f.pencil !== undefined ? 'Hoped for' : 'No week in mind'}</div><div className="strong" style={{ fontSize: 18 }}>{f.pencil !== undefined ? dateShort(s, f.pencil) : `Ready from about ${dateShort(s, first)}`}</div></div>
+          <div className="actions"><Button icon="calendar" onClick={() => setPick(true)}>{f.pencil !== undefined ? 'Change it' : 'Plan for a week'}</Button>{f.pencil !== undefined && <Button kind="quiet" onClick={() => act((g) => setAim(g, f.id, null))}>Remove</Button>}</div>
+        </div>
+        {late && <Note tone="warn">It can no longer be ready for that week. The first it could open is about {dateShort(s, first)}.</Note>}
+        <p className="small dim">A note on your calendar. Nobody is told and no theatre is booked. Distributors and theatres come in once the film is finished.</p>
+      </div>
+      {pick && <DatePicker f={f} onClose={() => setPick(false)} />}
+    </Section>
+  );
 }
 function Shelf({ f }: { f: Film }) {
   const [buyer, setBuyer] = useState<number | null>(null);
@@ -134,7 +156,7 @@ function SelfRelease({ f }: { f: Film }) {
         <div className="panel pad stack" data-tour="own-release">
           {!sold && <p className="dim">You pay for the campaign and the bookings, and keep the full distributor's share. You can do this in any territory you have not sold.</p>}
           {!sold && <Format f={f} />}
-          <div className="row between wrap"><div><div className="small dim">Opening</div><div className="strong" style={{ fontSize: 18 }}>{rel ? dateShort(s, rel.week) : 'No date yet'}</div></div>{!boss ? <Button kind={rel ? '' : 'primary'} icon="calendar" tour="date" onClick={() => setPick(true)}>{rel ? 'Change date' : 'Pick a date'}</Button> : <span className="small dim">Set by your distributor</span>}</div>
+          <div className="row between wrap"><div><div className="small dim">Opening</div><div className="strong" style={{ fontSize: 18 }}>{rel ? dateShort(s, rel.week) : f.pencil !== undefined ? `Hoped for ${dateShort(s, f.pencil)}` : 'No date yet'}</div></div>{!rel && !boss && f.pencil !== undefined && f.pencil >= s.week + 3 && <Button kind="primary" onClick={() => act((g) => setReleaseDate(g, f.id, f.pencil!))}>Use {dateShort(s, f.pencil).replace(/, .+$/, '')}</Button>}{!boss ? <Button kind={rel || f.pencil !== undefined ? '' : 'primary'} icon="calendar" tour="date" onClick={() => setPick(true)}>{rel ? 'Change date' : 'Pick a date'}</Button> : <span className="small dim">Set by your distributor</span>}</div>
           {rel && !sold && (
             <fieldset className="stack s4" data-tour="places">
               <legend className="flabel">Your territories</legend>
@@ -183,9 +205,13 @@ export const MARK_OF = { recommended: 'star', favorable: 'check', mixed: 'minus'
 function DatePicker({ f, onClose }: { f: Film; onClose: () => void }) {
   const { s, v } = useGame();
   const [n, setN] = useState(26);
-  const [open, setOpen] = useState<number | null>(f.release && f.release.week >= s.week + 3 ? f.release.week : null);
-  const span = Math.max(n, (open ?? 0) - s.week - 2);
-  const list = useMemo(() => adviseDates(s, f, s.week + 3, span), [s, f, span, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A film that can be booked starts three weeks from now. One that is still being made starts when it could be ready.
+  const note = f.stage !== 'finished' && f.stage !== 'scheduled';
+  const from = note ? earliestOpening(s, f) : s.week + 3;
+  const own = f.release?.week ?? f.pencil;
+  const [open, setOpen] = useState<number | null>(own !== undefined && own >= from ? own : null);
+  const span = Math.max(n, (open ?? 0) - from + 1);
+  const list = useMemo(() => adviseDates(s, f, from, span), [s, f, from, span, v]); // eslint-disable-line react-hooks/exhaustive-deps
   const level = s.departments.marketing.level;
   return (
     <Sheet title="Pick a release date" wide onClose={onClose}>
@@ -193,7 +219,7 @@ function DatePicker({ f, onClose }: { f: Film; onClose: () => void }) {
       <div className="panel rows" data-tour="week">
         {list.map((w) => {
           const woy = weekOfYear(w.week);
-          const now = f.release?.week === w.week;
+          const now = own === w.week;
           return (
             <div key={w.week} className={cx('week', `week-${w.verdict}`, open === w.week && 'on item-open')}>
               <button type="button" className="item" aria-expanded={open === w.week} onClick={() => setOpen(open === w.week ? null : w.week)}>
@@ -205,7 +231,7 @@ function DatePicker({ f, onClose }: { f: Film; onClose: () => void }) {
                 <span className={cx('tag', TONE_OF[w.verdict])}><Icon name={MARK_OF[w.verdict]} size={13} />{VERDICT[w.verdict]}</span>
                 <Icon name={open === w.week ? 'up' : 'down'} size={16} />
               </button>
-              {open === w.week && <WeekDetail f={f} advice={w} onPick={() => { if (now || act((g) => setReleaseDate(g, f.id, w.week), `Opening ${dateShort(s, w.week)}.`)) onClose(); }} />}
+              {open === w.week && <WeekDetail f={f} advice={w} onPick={() => { if ((now && (note || !!f.release)) || (note ? act((g) => setAim(g, f.id, w.week), `Hoping for ${dateShort(s, w.week)}.`) : act((g) => setReleaseDate(g, f.id, w.week), `Opening ${dateShort(s, w.week)}.`))) onClose(); }} />}
             </div>
           );
         })}
@@ -220,9 +246,10 @@ export function WeekDetail({ f, advice, onPick, brief }: { f: Film; advice: Date
   const { s } = useGame();
   const week = advice.week;
   const x = lookAt(s, f, week);
-  const now = f.release?.week === week;
+  const now = (f.release?.week ?? f.pencil) === week && (!!f.release || f.stage !== 'finished');
+  const note = f.stage !== 'finished' && f.stage !== 'scheduled';
   const cost = now ? 0 : rescheduleCost(s, f);
-  const moved = now ? [] : rebooking(s, f, week);
+  const moved = now || !f.release ? [] : rebooking(s, f, week);
   const lost = moved.filter((b) => b.open < b.had);
   return (
     <div className="pad stack s12" style={{ paddingTop: 2 }}>
@@ -232,11 +259,11 @@ export function WeekDetail({ f, advice, onPick, brief }: { f: Film; advice: Date
         ['Season', x.suits ? `${x.suits} suits this film` : 'No special season for this film'],
         ['North American screens still free', num(x.screens)],
       ]} />
-      {x.rivals.length > 0 && <div className="stack s4"><h3>Opening around then</h3>{[...x.rivals].filter((r) => r.film.stage !== 'released').sort((a, b) => b.overlap - a.overlap).slice(0, 5).map((r) => <div key={r.film.id} className="row between base wrap"><span className="grow">{r.film.title} {r.film.studioId === s.playerId && <span className="small warn">your own film, </span>}<span className="small dim">{genreName(r.film).toLowerCase()}{isTentpole(s, r.film) && ', tentpole'}, {hype(s.films[r.film.id]!)}</span></span><span className="small dim">{dateShort(s, r.film.release!.week)}, {crowdWord(r.overlap)}</span></div>)}</div>}
+      {x.rivals.length > 0 && <div className="stack s4"><h3>Opening around then</h3>{[...x.rivals].filter((r) => r.film.stage !== 'released').sort((a, b) => b.overlap - a.overlap).slice(0, 5).map((r) => <div key={r.film.id} className="row between base wrap"><span className="grow">{r.film.title} {r.film.studioId === s.playerId && <span className="small warn">your own film, </span>}<span className="small dim">{genreName(r.film).toLowerCase()}{isTentpole(s, r.film) && ', tentpole'}, {hype(s.films[r.film.id]!)}</span></span><span className="small dim">{dateShort(s, r.film.release!.week)}. {rivalry(s, f, r.film).map((k) => RIVALRY[k]).join(', ')}</span></div>)}</div>}
       {x.holdovers.length > 0 && <div className="stack s4"><h3>Still playing strongly</h3>{x.holdovers.slice(0, 3).map((h) => <div key={h.film.id} className="row between base"><span>{h.film.title}</span><span className="small dim">{crowdWord(h.overlap)}</span></div>)}</div>}
       {cost > 0 && <Note tone="warn">Moving costs {usd(cost)} and annoys your partners.</Note>}
       {moved.length > 0 && <Note tone={lost.length ? 'warn' : 'good'}>{lost.length ? `Theatres cannot move every booking. ${lost.map((b) => `${REGIONS[b.region]!.name} drops from ${num(b.had)} to ${num(b.open)} screens`).join(', ')}.` : 'Every theatre booking moves with you in full.'}</Note>}
-      {!(brief && now) && <div><Button kind={brief ? '' : 'primary'} {...(brief ? {} : { tour: 'pick-week' })} onClick={onPick}>{now ? 'Keep this date' : `Open ${dateShort(s, week)}`}</Button></div>}
+      {!(brief && now) && <div><Button kind={brief ? '' : 'primary'} {...(brief ? {} : { tour: 'pick-week' })} onClick={onPick}>{now ? 'Keep this date' : note ? `Plan for ${dateShort(s, week)}` : `Open ${dateShort(s, week)}`}</Button></div>}
     </div>
   );
 }
@@ -264,8 +291,8 @@ function CampaignEditor({ f, own }: { f: Film; own: number[] }) {
   return (
     <Section title="Campaign">
       <div className="stack">
-        {(f.delegate.marketing || team) && <div className="panel pad"><BriefForm f={f} own={own} most={cash} /></div>}
-        {f.delegate.marketing ? <div className="panel pad"><KV items={[['Planned spend', usd(mine)], ['Spent so far', usd(c.spent)], ['Selling it on', ANGLES[c.angle].label], ['Held back for after opening', pct(c.holdback)]]} /></div> : <div className="panel pad stack">
+        {(hands(s, f, 'marketing') || team) && <div className="panel pad"><BriefForm f={f} own={own} most={cash} /></div>}
+        {hands(s, f, 'marketing') ? <div className="panel pad"><KV items={[['Planned spend', usd(mine)], ['Spent so far', usd(c.spent)], ['Selling it on', ANGLES[c.angle].label], ['Held back for after opening', pct(c.holdback)]]} /></div> : <div className="panel pad stack">
           <MoneyInput label="Your campaign budget" value={Math.round(mine)} min={20_000} max={Math.max(mine, 20_000, Math.floor(cash))} onChange={(budget) => set({ budget })} hint={`${c.spent > 0 ? `${usd(c.spent)} already spent. ` : ''}Runs about ${weeks(lead)} before opening.${f.release!.week - s.week < lead - 2 ? ' There is less time than that, so money will go out fast.' : ''}`} />
           <Select label="Sell it on" value={c.angle} onChange={(angle: Angle) => set({ angle })} options={fits.map(({ a, fit }) => ({ id: a, label: `${ANGLES[a].label}${fit >= 0.7 ? ' (true to the film)' : fit < 0.4 ? ' (a stretch)' : ''}` }))} hint={ANGLES[c.angle].note} />
           {c.mismatch > 0.35 && <Note tone="warn">The film is not really this. More people may come, and more of them will feel misled.</Note>}

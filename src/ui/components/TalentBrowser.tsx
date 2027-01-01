@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { GENRES, GENRE_DEFS, genreIndex, type Genre } from '../../engine/config/genres';
+import { type FitBand, FIT_BANDS, fitLabel } from '../../engine/insight/fit';
 import type { TalentKind } from '../../engine/types';
 import { dateShort, plural, short, usd } from '../format';
 import { relationWord } from '../lib';
@@ -68,7 +69,7 @@ export function TalentBrowser({ kind, job, onPick }: { kind: TalentKind; job: Jo
             <div className="fields wide">
               <Slider label="Youngest" value={f.ageMin} min={16} max={90} onChange={(x) => setF({ ageMin: x, ageMax: Math.max(x, f.ageMax) })} show={String} />
               <Slider label="Oldest" value={f.ageMax} min={16} max={90} onChange={(x) => setF({ ageMax: x, ageMin: Math.min(x, f.ageMin) })} show={String} />
-              {job && <Slider label="Fit at least" value={f.fit} min={0} max={95} step={5} onChange={(fit) => setF({ fit })} show={String} />}
+              {job && <Select label="Fit" value={f.fit} onChange={(fit) => setF({ fit })} options={[{ id: '' as FitBand | '', label: 'Any' }, ...FIT_BANDS.slice(0, -1).map((b, i) => ({ id: b.id as FitBand | '', label: i ? `${b.label} or better` : b.label }))]} hint="Sorted by fit, people in the same group stand in order of what they ask." />}
               <Slider label={`${a} at least`} value={f.skill} min={0} max={95} step={5} onChange={(skill) => setF({ skill })} show={String} />
               <Slider label={`${b} at least`} value={f.second} min={0} max={95} step={5} onChange={(second) => setF({ second })} show={String} />
               <Slider label="Reputation at least" value={f.rep} min={0} max={95} step={5} onChange={(rep) => setF({ rep })} show={String} />
@@ -90,10 +91,10 @@ function Line({ r, job, sort, genre, picked, onPick }: { r: Row; job: Job | null
   const [a, b] = SKILLS[t.kind];
   const best = GENRES[t.prof.indexOf(Math.max(...t.prof))]!;
   const lead: Record<string, [string, string]> = {
-    fit: ['Fit', String(Math.round(r.fit ?? 0))], fame: ['Fame', String(Math.round(t.fame))], skill: [a, String(Math.round(t.skills[0]))], second: [b, String(Math.round(t.skills[1]))], prof: genre ? [GENRE_DEFS[genre].label, String(Math.round(t.prof[genreIndex[genre]]!))] : [GENRE_DEFS[best].label, String(Math.round(Math.max(...t.prof)))], rep: ['Reputation', String(Math.round(t.reputation))], followers: ['Followers', short(t.followers)], age: ['Age', String(r.age)], rel: [relationWord(r.rel), ''],
+    fit: [fitLabel(r.fit), ''], fame: ['Fame', String(Math.round(t.fame))], skill: [a, String(Math.round(t.skills[0]))], second: [b, String(Math.round(t.skills[1]))], prof: genre ? [GENRE_DEFS[genre].label, String(Math.round(t.prof[genreIndex[genre]]!))] : [GENRE_DEFS[best].label, String(Math.round(Math.max(...t.prof)))], rep: ['Reputation', String(Math.round(t.reputation))], followers: ['Followers', short(t.followers)], age: ['Age', String(r.age)], rel: [relationWord(r.rel), ''],
   };
   const [k, val] = lead[job && !['fame', 'skill', 'second', 'prof', 'rep', 'followers', 'age', 'rel'].includes(sort) ? 'fit' : sort] ?? lead.skill!;
-  const status = r.dead ? 'Talks are over' : r.fit === 0 ? 'Wrong for the part' : !r.free ? `Busy until ${dateShort(s, r.freeFrom)}` : r.willing === false ? 'Not interested' : job && r.ask > planFor(job) ? 'Over what is left for this' : null;
+  const status = r.dead ? 'Talks are over' : r.fit === 0 ? 'The part calls for somebody else' : !r.free ? `Busy until ${dateShort(s, r.freeFrom)}` : r.willing === false ? 'Not interested' : job && r.ask > planFor(job) ? 'Over what is left for this' : null;
   return (
     <button type="button" className={cx('item', picked && 'on')} aria-pressed={picked ?? undefined} onClick={() => onPick(r)}>
       <Portrait s={s} t={t} size={44} />

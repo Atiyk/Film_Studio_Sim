@@ -1,3 +1,4 @@
+import { hands } from './authority';
 import { line } from '../config/lines';
 import { activeFilms, bumpRel, news, relValue, rngFor, sum } from '../core';
 import { clamp } from '../rng';
@@ -109,7 +110,7 @@ export function stepWorldEvents(s: GameState): void {
  * `grade`: 0 awkward, 1 unproven, 2 proven.
  */
 function choose(s: GameState, f: Film, t: Talent, phase: Phase, title: string, body: string, grade: number, other: number | null): void {
-  if (f.delegate.production || s.settings.autoEvents) return;
+  if (hands(s, f, 'production')) return;
   const options: DecisionOption[] = [{ id: 'support', label: `Stand by ${t.name}`, detail: grade === 2 ? 'They will be grateful. Few others will.' : grade === 1 ? 'Shows loyalty before the facts are known.' : 'Give them what they need and carry on.' }];
   if (grade > 0) options.push({ id: 'review', label: 'Commission an independent review', detail: 'Costs $60K. Fair to everyone involved.' });
   if (phase === 'before') {

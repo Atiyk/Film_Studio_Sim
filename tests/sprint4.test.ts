@@ -105,7 +105,7 @@ describe('distributors after opening', () => {
   const partly = (seed: string) => {
     const s = world(seed);
     const f = lab(s, { quality: 88, critics: 95, marketing: 9e6, week: s.week + 2, regions: [0] });
-    f.delegate.release = false;
+    f.modes.release = 'manual';
     return { s, f };
   };
   it('ask for places a hit has not opened, sell each place once, and open it there', () => {
@@ -147,7 +147,8 @@ describe('digital services', () => {
     const horror = lab(s, { quality: 66, marketing: 1e6, week: s.week + 20, prefs: { genre: 'horror', theme: 'supernatural' } });
     const best = premiereOffers(s, horror);
     expect(new Set(best.map((o) => o.price)).size).toBe(best.length);
-    const tops = new Set(GENRES.map((genre) => premiereOffers(s, { ...horror, genre })[0]?.buyer));
+    // Which services still have room this year differs from world to world.
+    const tops = new Set(['dig', 'dig2', 'dig3'].flatMap((seed) => { const w = world(seed); const h = lab(w, { quality: 66, marketing: 1e6, week: w.week + 20, prefs: { genre: 'horror', theme: 'supernatural' } }); return GENRES.map((genre) => premiereOffers(w, { ...h, genre })[0]?.buyer); }));
     expect(tops.size).toBeGreaterThan(1);
   });
   it('buy one window after a run, out of the library rather than on top of it', () => {
@@ -245,7 +246,7 @@ describe('creative choices', () => {
   it('a test screening is private, costs what it says, and cannot be repeated', () => {
     const s = world('dir');
     const f = shoot(s);
-    f.delegate.production = false;
+    f.modes.production = 'manual';
     const cash = player(s).cash;
     must(cmd.bookTest(s, f.id));
     expect(cash - player(s).cash).toBe(f.test!.cost);

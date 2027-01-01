@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { callPromised, dismiss, promisedTo } from '../../../engine/commands';
 import { shootWindow, talentCommitments } from '../../../engine/systems/casting';
+import { HEARTS, heartOf } from '../../../engine/systems/weights';
+import { fitLabel } from '../../../engine/insight/fit';
 import { partContext, returning } from '../../../engine/insight/lineage';
 import type { Character, Film, Talent } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
@@ -42,7 +44,7 @@ export function Hire({ job, onClose: close }: { job: Job; onClose: () => void })
                   <button key={row.t.id} type="button" className="item" onClick={() => setWho(row.t)}>
                     <Portrait s={s} t={row.t} size={48} />
                     <span className="grow"><span className="strong clip" style={{ display: 'block' }}>{row.t.name}</span><span className="small dim">{(job.role && returning(s, job.film, job.role, row.t)) ?? why}</span><Why row={row} job={job} /><Fits row={row} job={job} /></span>
-                    <span style={{ textAlign: 'right' }} className="num"><span className="strong" style={{ display: 'block' }}>Fit {Math.round(row.fit!)}</span><span className="small dim">{usd(row.ask)}</span></span>
+                    <span style={{ textAlign: 'right' }} className="num"><span className="strong" style={{ display: 'block' }}>{fitLabel(row.fit)}</span><span className="small dim">{usd(row.ask)}</span></span>
                   </button>
                 ))}
               </div>
@@ -98,6 +100,7 @@ export function CastTab({ f }: { f: Film }) {
   const [a, b] = shootWindow(f);
   const left = f.people.director + f.people.cast - talentCommitments(f);
   const promised = promisedTo(s, f);
+  const heart = heartOf(f);
   // Returning parts say so, with who is known for them.
   const past = (c: Character) => { const x = partContext(s, f, c); if (!x) return ''; const own = c.actorId !== null ? returning(s, f, c, s.talent[c.actorId]!) : null; return `. ${x.word}${own ? `. ${own}` : x.faces[0] ? `, last played by ${x.faces[0].who.name}` : ''}`; };
   const seat = (key: string | number, t: Talent | null, title: string, line: string, fee: number, onCast: () => void, id: number | null, minor = false) => (
@@ -127,6 +130,7 @@ export function CastTab({ f }: { f: Film }) {
             ))}
           </div>
         )}
+        {f.characters.length > 1 && <p className="small" style={{ marginBottom: 10 }}><span className="strong">{HEARTS[heart].label}.</span> <span className="dim">{HEARTS[heart].note}</span></p>}
         <div className="panel rows">
           {seat('d', director, 'Director', director ? '' : 'Not hired', f.directorFee, () => setJob({ film: f, kind: 'director', role: null }), null)}
           {f.characters.map((c) => seat(c.id, c.actorId !== null ? s.talent[c.actorId]! : null, c.name, c.actorId === null && c.importance === 'minor' ? `${roleLine(c)}. Filled by a day player if left open` : `${roleLine(c)}${past(c)}`, c.salary, () => setJob({ film: f, kind: 'actor', role: c }), c.id, c.importance === 'minor'))}
@@ -158,7 +162,7 @@ function Ensemble({ f }: { f: Film }) {
     <Section title="The ensemble">
       <div className="panel pad stack">
         {notes.map((x) => <p key={x}>{x}</p>)}
-        {pairs.length > 0 && <ul className="stack s8">{pairs.map((p) => <li key={`${p.a.id}-${p.b.id}`} className="row between top"><span><span style={{ display: 'block' }}>{who(p.a.actorId, p.a.name)} and {who(p.b.actorId, p.b.name)}</span><span className="small dim">{p.label}</span></span><span className={`small nowrap ${p.tone}`}>{p.word}</span></li>)}</ul>}
+        {pairs.length > 0 && <ul className="stack s8">{pairs.map((p) => <li key={`${p.a.id}-${p.b.id}`} className="row between top"><span><span style={{ display: 'block' }}>{who(p.a.actorId, p.a.name)} and {who(p.b.actorId, p.b.name)}</span><span className="small dim">{p.label}</span></span><span className={`small ${p.tone}`} style={{ textAlign: 'right', maxWidth: '55%' }}>{p.word}</span></li>)}</ul>}
       </div>
     </Section>
   );

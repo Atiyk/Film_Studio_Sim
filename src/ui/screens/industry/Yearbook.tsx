@@ -8,7 +8,6 @@ import type { Film } from '../../../engine/types';
 import { Bars } from '../../components/charts';
 import { Icon } from '../../components/Icon';
 import { Portrait } from '../../components/Portrait';
-import { Poster } from '../../components/Poster';
 import { Empty, Facts, LinkButton, Section, Select } from '../../components/ui';
 import { num, pct, plural, usd, yearText } from '../../format';
 import { FilmItem, FilmLink, genreName, TalentLink, worldwide } from '../../lib';
@@ -44,7 +43,6 @@ export function YearbookScreen({ sub }: { sub: string }) {
       </div>
       {lead && (
         <a className="cover" href={href('film', lead.id)}>
-          <Poster f={lead} width={128} />
           <div className="stack s8"><span className="small dim">Biggest film of the year. {genreName(lead)}</span><span className="cover-title">{lead.title}</span><span>{s.studios[lead.studioId]!.name} took {usd(had(lead))} worldwide{b.took.length > 0 && ' by the end of the year'}{top[1] && `, ahead of ${top[1].title} on ${usd(had(top[1]))}`}.</span></div>
         </a>
       )}
@@ -70,8 +68,8 @@ export function YearbookScreen({ sub }: { sub: string }) {
       </div>
       <Section title="Names to remember">
         <div className="cards">
-          {surprise && <Honor title="Surprise of the year" art={<Poster f={surprise} width={52} />}><FilmLink f={surprise} /> opened far above what the trade expected.</Honor>}
-          {miss && <Honor title="Disappointment of the year" art={<Poster f={miss} width={52} />}><FilmLink f={miss} /> opened far below what the trade expected.</Honor>}
+          {surprise && <Honor title="Surprise of the year" ><FilmLink f={surprise} /> opened far above what the trade expected.</Honor>}
+          {miss && <Honor title="Disappointment of the year" ><FilmLink f={miss} /> opened far below what the trade expected.</Honor>}
           {breakout && <Honor title="Breakthrough" art={<Portrait s={s} t={breakout} size={52} />}><TalentLink t={breakout} /> became a name this year.</Honor>}
           {director && <Honor title="Director of the year" art={<Portrait s={s} t={director} size={52} />}><TalentLink t={director} /> made the strongest film.</Honor>}
           {won.map((x) => <Honor key={x.show + x.c} title={x.c} art={<span className="warn"><Icon name="award" size={28} /></span>}><FilmLink f={x.f} />, {x.show}</Honor>)}
@@ -91,4 +89,4 @@ function Ranked({ title, films, value }: { title: string; films: Film[]; value: 
   const { s } = useGame();
   return <Section title={title}><div className="panel rows">{films.map((f) => <FilmItem key={f.id} f={f} sub={s.studios[f.studioId]!.name} right={<b>{value(f)}</b>} />)}{!films.length && <p className="pad dim">None qualified.</p>}</div></Section>;
 }
-const Honor = ({ title, art, children }: { title: string; art: ReactNode; children: ReactNode }) => <div className="panel pad row" style={{ gap: 14 }}>{art}<div className="grow"><div className="small dim">{title}</div><div>{children}</div></div></div>;
+const Honor = ({ title, art, children }: { title: string; art?: ReactNode; children: ReactNode }) => <div className="panel pad row" style={{ gap: 14 }}>{art}<div className="grow"><div className="small dim">{title}</div><div>{children}</div></div></div>;

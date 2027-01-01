@@ -2,13 +2,13 @@ import { useMemo, useState } from 'react';
 import { toggleFollow } from '../../../engine/commands';
 import { activeFilms } from '../../../engine/core';
 import { followedIn, followingNews, followName, frontPage, topOfWeek } from '../../../engine/insight/frontpage';
+import { closeToHome, pastWeeks, pieces } from '../../../engine/insight/paper';
 import type { NewsItem, NewsKind } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { NewsList, newsTo } from '../../components/NewsList';
 import { Portrait } from '../../components/Portrait';
-import { Poster } from '../../components/Poster';
 import { cx, Empty, More, Section } from '../../components/ui';
-import { dateShort, shift, usd } from '../../format';
+import { date, dateShort, shift, usd } from '../../format';
 import { FilmLink, genreName, isMine, isOut, StudioLink, worldwide } from '../../lib';
 import { href } from '../../router';
 import { act, useGame } from '../../store';
@@ -20,14 +20,35 @@ const KINDS: { id: string; label: string; kinds: NewsKind[] | null }[] = [
 export function News() {
   const { s, v } = useGame();
   const page = useMemo(() => frontPage(s), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const near = useMemo(() => closeToHome(s, page), [s, v, page]); // eslint-disable-line react-hooks/exhaustive-deps
+  const due = useMemo(() => pieces(s), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="stack s28">
+      <header className="paper"><p className="paper-name">The Friday Ledger</p><p className="small"><span>{date(s, s.week)}</span><span>No. {s.week - s.playerStart + 1}</span></p></header>
       <div className="front">
         <div className="stack s20">
           {page.lead ? <Lead n={page.lead} /> : <div className="lead"><h2>A quiet week in the business</h2><p className="dim">Nothing has made the front page lately. The wire below has everything that was printed.</p></div>}
           {page.seconds.length > 0 && <div className="seconds">{page.seconds.map((n) => <Second key={n.id} n={n} />)}</div>}
+      {(near.length > 0 || due.length > 0) && (
+        <div className="stack s28" style={{ marginTop: 8 }}>
+          {near.length > 0 && (
+            <Section title="Close to home">
+              <ul className="lines near">{near.map(({ item, why }) => { const to = newsTo(s, item); return <li key={item.id}><span className="num dim">{dateShort(s, item.week).replace(/, .+$/, '')}</span><span className="grow">{to ? <a href={to}>{item.text}</a> : item.text}<span className="small dim">{why}</span></span></li>; })}</ul>
+            </Section>
+          )}
+          {due.length > 0 && (
+            <div className="stack s28">
+              {due.map((p) => (
+                <Section key={p.id} title={p.title} action={<a className="link small" href={href('industry', p.more.to)}>{p.more.label}</a>}>
+                  <div className="piece">{p.lines.map((x) => <p key={x.text}>{x.film ? <a href={href('film', x.film.id)}>{x.text}</a> : x.text}</p>)}</div>
+                </Section>
+              ))}
+            </div>
+          )}
         </div>
-        <aside className="front-side stack s28"><TopFive /><Next /></aside>
+      )}
+        </div>
+        <aside className="front-side stack s28"><TopFive /><Led /><Next /></aside>
       </div>
       <Wire />
     </div>
@@ -46,7 +67,7 @@ function Lead({ n }: { n: NewsItem }) {
   const t = !f && n.talentId !== undefined ? s.talent[n.talentId] : undefined;
   const to = newsTo(s, n);
   return (
-    <article className={cx('lead', (f || t) && 'pictured')}>
+    <article className={cx('lead', t && 'pictured')}>
       <div className="stack">
         <h2>{to ? <a href={to}>{headline(n.text)}</a> : headline(n.text)}</h2>
         <p className="row s6 wrap small dim"><span>{n.week >= s.week - 1 ? 'This week' : dateShort(s, n.week)}</span><Marked n={n} /></p>
@@ -57,7 +78,7 @@ function Lead({ n }: { n: NewsItem }) {
           </p>
         )}
       </div>
-      {f ? <a href={href('film', f.id)} aria-hidden="true" tabIndex={-1}><Poster f={f} width={210} /></a> : t ? <a href={href('person', t.id)} aria-hidden="true" tabIndex={-1}><Portrait s={s} t={t} size={190} /></a> : null}
+      {t ? <a href={href('person', t.id)} aria-hidden="true" tabIndex={-1}><Portrait s={s} t={t} size={190} /></a> : null}
     </article>
   );
 }
@@ -89,6 +110,17 @@ function TopFive() {
         ))}
       </ol>
       <p className="small dim" style={{ marginTop: 6 }}>Week of {dateShort(s, s.week - 1)}, all seven days.</p>
+    </Section>
+  );
+}
+/** Each of the last few weeks under its own date, for anyone who has skipped some. */
+function Led() {
+  const { s, v } = useGame();
+  const rows = useMemo(() => pastWeeks(s).slice(1), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (rows.length < 2) return null;
+  return (
+    <Section title="Number one before that" action={<a className="link small" href={href('industry', 'boxoffice', 'recap')}>Recap</a>}>
+      <ul className="lines">{rows.map((x) => <li key={x.week}><span className="num dim">{dateShort(s, x.week).replace(/, .+$/, '')}</span><span className="grow"><FilmLink f={x.film} />{x.fresh && <span className="small dim"> New</span>}</span><span className="num end">{usd(x.gross)}</span></li>)}</ul>
     </Section>
   );
 }

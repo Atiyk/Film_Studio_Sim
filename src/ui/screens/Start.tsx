@@ -21,7 +21,8 @@ export const DIFFICULTY: Record<Difficulty, { label: string; note: string }> = {
 };
 const START: { id: StartMode; label: string; note: string }[] = [
   { id: 'guided', label: 'Guided sandbox', note: 'Points out the next control on the real screens until your first film has its results. You choose everything, and can pause it at any time.' },
-  { id: 'free', label: 'Unrestricted sandbox', note: 'No pointers and nothing over the screens. Look around and start where you like.' },
+  { id: 'standard', label: 'Standard sandbox', note: 'Nothing is pointed out. Each part of a film has a short explanation you can open.' },
+  { id: 'none', label: 'Skip all guidance', note: 'Straight into the game, with no guide and no explanations.' },
 ];
 export function Start() {
   const { building } = useApp();
@@ -143,7 +144,7 @@ function Setup({ onBack }: { onBack: () => void }) {
       return;
     }
     keepStart(mode);
-    startGame({ seed: luck(), studioName: name.trim(), color: look.color, mark: look.mark, accent: look.accent, initials: look.initials, difficulty, guided: mode === 'guided' }).catch((e: Error) => toast(e.message, 'bad'));
+    startGame({ seed: luck(), studioName: name.trim(), color: look.color, mark: look.mark, accent: look.accent, initials: look.initials, difficulty, guided: mode === 'guided', hints: mode !== 'none' }).catch((e: Error) => toast(e.message, 'bad'));
   };
   return (
     <form className="welcome stack s28" style={{ maxWidth: 760 }} onSubmit={(e) => { e.preventDefault(); begin(); }}>
@@ -165,8 +166,8 @@ function Setup({ onBack }: { onBack: () => void }) {
         <p className="small dim">Audiences, prices and luck are the same at every level, and so are the companies and people you start among.</p>
       </fieldset>
       <fieldset className="stack s8">
-        <legend><h2>First film</h2></legend>
-        <div className="picks3" role="radiogroup" aria-label="First film">
+        <legend><h2>Guidance</h2></legend>
+        <div className="picks3" role="radiogroup" aria-label="Guidance">
           {START.map((x) => (
             <button key={x.id} type="button" role="radio" aria-checked={x.id === mode} className="pick" onClick={() => setMode(x.id)}>
               <span className="strong">{x.label}</span>
@@ -174,7 +175,7 @@ function Setup({ onBack }: { onBack: () => void }) {
             </button>
           ))}
         </div>
-        <p className="small dim">The game is the same either way. The guide can be turned on or off later in Settings.</p>
+        <p className="small dim">The game is the same with each of them. You can change this later in Settings.</p>
       </fieldset>
       <section className="stack">
         <h2>Logo</h2>

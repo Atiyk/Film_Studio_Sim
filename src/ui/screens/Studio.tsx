@@ -1,6 +1,6 @@
+import { useState } from 'react';
 import { debtRoom } from '../../engine/commands';
 import { player } from '../../engine/core';
-import { periods, statement } from '../../engine/insight/accounts';
 import { outlook as project, promised } from '../../engine/insight/finance';
 import { regard } from '../../engine/insight/studio';
 import { nextDates, SHOWS } from '../../engine/systems/awards';
@@ -12,9 +12,9 @@ import { Quiet } from '../components/Skip';
 import { SlateList, slateRows, Stretched, useKept } from '../components/Slate';
 import type { Film } from '../../engine/types';
 import { identityOf } from '../../engine/systems/brand';
-import { cx, LinkButton, Meter, Note, Section, SubTabs } from '../components/ui';
-import { dateShort, plural, signed, usd } from '../format';
-import { Mark, myFilms, profitTone } from '../lib';
+import { Button, cx, LinkButton, Meter, Note, Section, SubTabs } from '../components/ui';
+import { dateShort, plural, usd } from '../format';
+import { Mark, myFilms } from '../lib';
 import { href, swap } from '../router';
 import { openInbox, useGame } from '../store';
 import { Cash, owedTotal } from './studio/Cash';
@@ -51,18 +51,17 @@ function Overview() {
   const { s } = useGame();
   const st = player(s);
   const films = myFilms(s);
+  // A reputation is made by films people have seen.
+  const out = Object.values(s.films).some((f) => f.studioId === s.playerId && (f.digitalOnly || (f.release?.weeks.length ?? 0) > 0));
   const burn = weeklyPayroll(s);
   const room = debtRoom(s);
   const h = films.length || burn || s.loans.length ? project(s) : null;
   const ahead = h ? promised(s) : 0;
   const short = ahead > Math.max(0, st.cash) + room.limit;
-  const year = periods(s, 'year')[0];
-  const result = year?.now ? statement(year)?.profit : undefined;
   const due = h ? h.production + h.marketing + h.retainers : 0;
   const owed = owedTotal(s.loans, st.cash);
   // Only what applies. A studio with no debt or departments is not shown empty boxes for them.
   const facts: [string, React.ReactNode][] = [
-    ...(result !== undefined && Math.abs(result) >= 1000 ? [[result >= 0 ? 'Profit this year' : 'Loss this year', <span key="r" className={profitTone(result)}>{signed(Math.round(result))}</span>] as [string, React.ReactNode]] : []),
     ...(due > 0 ? [['Owed on films in progress', usd(due)] as [string, React.ReactNode]] : []),
     ...(burn > 0 ? [['Departments, a year', usd(yearlyPayroll(s))] as [string, React.ReactNode]] : []),
     ...(owed > 0 ? [['Debt', usd(owed)] as [string, React.ReactNode]] : []),
@@ -87,7 +86,7 @@ function Overview() {
           </div>
           <Recap />
           <Ahead />
-          <Standing />
+          {out && films.length < 10 && <Standing />}
         </div>
       </div>
     </div>
@@ -105,13 +104,23 @@ function Errands({ first }: { first: boolean }) {
     </nav>
   );
 }
-/** What needs the studio head today, questions first. The same messages stand in the inbox. */
+/** Everything that needs the studio head, all of it here. What time waits for comes first, then what runs out, soonest first. */
+const SHOWN = 8;
 function Waiting() {
   const list = useAttention();
-  const top = list.slice(0, 5);
+  const [all, setAll] = useState(false);
+  const stop = list.filter((m) => m.level === 'action');
+  const rest = list.filter((m) => m.level !== 'action');
+  // A question that stops time is never folded away.
+  const shown = all ? rest : rest.slice(0, Math.max(2, SHOWN - stop.length));
+  const rows = (of: typeof list) => <ul className="panel rows">{of.map((m) => <li key={m.key}><MessageItem m={m} /></li>)}</ul>;
   return (
-    <Section title="On your desk" action={<button type="button" className="link small" onClick={() => openInbox(list.length > top.length ? 'marked' : 'all')}>{list.length > top.length ? `All ${list.length} in the inbox` : 'Inbox'}</button>}>
-      {top.length ? <ul className="panel rows">{top.map((m) => <li key={m.key}><MessageItem m={m} /></li>)}</ul> : <Quiet />}
+    <Section title={list.length ? `On your desk (${list.length})` : 'On your desk'} action={<button type="button" className="link small" onClick={() => openInbox('all')}>Inbox</button>}>
+      {!list.length && <Quiet />}
+      {stop.length > 0 && rows(stop)}
+      {stop.length > 0 && rest.length > 0 && <h3 className="desk-rest">Can wait, but not for long</h3>}
+      {rest.length > 0 && rows(shown)}
+      {shown.length < rest.length && <div><Button small onClick={() => setAll(true)}>Show {rest.length - shown.length} more</Button></div>}
     </Section>
   );
 }
@@ -128,11 +137,9 @@ function Pipeline({ films }: { films: Film[] }) {
   const { s } = useGame();
   const rows = useKept(slateRows(s, films));
   if (!rows.length) return <Section title="Films in work"><div className="panel pad"><p className="dim">No film in work. Start from an idea of your own, a script an agent has sent, or somebody you want to work with. Nothing is paid until you hire.</p></div></Section>;
-  // A long slate shows what is pressing here. The rest is one press away.
-  const top = rows.length > 6 ? rows.slice(0, 6) : rows;
   return (
-    <Section title="Films in work" action={<a className="link small" href={href('projects')}>{rows.length > top.length ? `All ${rows.length} projects` : 'All projects'}</a>}>
-      <div className="stack"><Stretched /><SlateList rows={top} tools={false} /></div>
+    <Section title={rows.length > 1 ? `Films in work (${rows.length})` : 'Your film'} action={<a className="link small" href={href('projects')}>All projects</a>}>
+      <div className="stack"><Stretched /><SlateList rows={rows} tools={rows.length > 5} lead={rows.length === 1} /></div>
     </Section>
   );
 }
@@ -142,6 +149,7 @@ function Ahead() {
   const rows: { week: number; text: string; to: string }[] = [];
   for (const f of myFilms(s)) {
     if (f.release && f.release.week >= s.week) rows.push({ week: f.release.week, text: `${f.title} opens`, to: href('film', f.id, 'release') });
+    if (!f.release && f.pencil !== undefined && f.pencil >= s.week) rows.push({ week: f.pencil, text: `${f.title}, hoped for`, to: href('film', f.id, 'release') });
     if (f.stage === 'preproduction') rows.push({ week: f.plan.start, text: `${f.title} starts shooting`, to: href('film', f.id, 'budget') });
     else if (['writing', 'shooting', 'post'].includes(f.stage)) rows.push({ week: s.week + Math.max(1, f.weeksLeft), text: `${f.title}: ${f.stage === 'writing' ? 'script due' : f.stage === 'shooting' ? 'shoot wraps' : 'finished film'}`, to: href('film', f.id) });
   }

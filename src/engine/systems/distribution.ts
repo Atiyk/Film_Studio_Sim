@@ -1,3 +1,4 @@
+import { hands } from './authority';
 import { trustIn } from './trust';
 import { BAL } from '../config/balance';
 import { fridayLabel } from '../config/calendar';
@@ -210,7 +211,30 @@ export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: numbe
     }
   }
   for (const o of out) compete(o, out, keen);
+  // A studio choosing between plans is told when each company would open it. Rivals' own films are dated when they are signed.
+  if (studio.isPlayer && !late) for (const o of out) o.terms.week = intendWeek(s, f, o);
   return out;
+}
+/** How well a company reads the calendar. */
+const EYE: Record<Distributor['kind'], number> = { major: 0.95, specialty: 0.9, boutique: 0.75, digital: 0.85 };
+/** The opening a company has in mind, from the public calendar and its own judgement of it. It draws no luck, so asking twice gives the same answer. */
+function intendWeek(s: GameState, f: Film, o: DistributionOffer): number {
+  const d = s.distributors[o.distributorId]!;
+  const from = s.week + leadWeeks(o.terms.marketing) + 2;
+  let [best, v] = [from, -1];
+  for (let w = from; w < from + 20; w++) {
+    const x = scoreWeek(s, f, w).score * (1 + noiseN(s.seedNum, d.id * 131 + f.id, w, 97) * 0.16 * (1.15 - EYE[d.kind])) * (1 - (w - from) * 0.004);
+    if (x > v) [v, best] = [x, w];
+  }
+  return best;
+}
+/** What the date becomes when the contract is signed. The company keeps to its plan unless the calendar around it has changed for the worse. */
+export function settleWeek(s: GameState, f: Film, t: DealTerms): number {
+  const from = s.week + leadWeeks(t.marketing) + 2;
+  const want = Math.max(from, t.week ?? from);
+  let [best, v] = [want, scoreWeek(s, f, want).score * 1.12];
+  for (let w = Math.max(from, want - 4); w <= want + 4; w++) { const x = scoreWeek(s, f, w).score; if (x > v) [v, best] = [x, w]; }
+  return best;
 }
 /** What each region is expected to bring a buyer, from the screens it means to book there. */
 const worthOf = (t: DealTerms, r: number) => t.reach[r]! * REGIONS[r]!.ticketPrice * REGIONS[r]!.distributorShare;
@@ -439,6 +463,7 @@ function noteDate(s: GameState, g: Film, was: number | null, now: number): void 
 }
 export function announce(s: GameState, f: Film, week: number): Release {
   noteDate(s, f, f.release?.week ?? null, week);
+  delete f.pencil;
   if (f.release) {
     f.release.week = week;
     // Only a date the trade has been told about counts as moved.
@@ -643,7 +668,7 @@ export function reviewRuns(s: GameState, running: Film[], askPlayer: (f: Film, r
     const hot = per * trend > E.targetTickets * 1.05;
     const weeks = per * trend > E.targetTickets * 0.6 ? 2 : 1;
     const next = Math.max(E.minScreens, Math.round(clamp((per * trend) / E.targetTickets, 0.35, hot ? 2.6 : 1) * screens));
-    if (rel.selfReleased.includes(r) && !dealFor(f, r) && s.studios[f.studioId]!.isPlayer && !f.delegate.release) {
+    if (rel.selfReleased.includes(r) && !dealFor(f, r) && s.studios[f.studioId]!.isPlayer && !hands(s, f, 'release')) {
       if (!s.exhibitionOffers.some((o) => o.filmId === f.id && o.region === r && o.kind === 'extension' && (o.status === 'open' || o.status === 'final'))) askPlayer(f, r, next, weeks + 1);
       continue;
     }

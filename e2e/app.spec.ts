@@ -53,7 +53,8 @@ for (const [difficulty, cash] of [['Easy', '$15M'], ['Normal', '$10M'], ['Hard',
     await expect(page.getByLabel('Seed')).toHaveCount(0);
     await g.found('start', { difficulty });
     await expect(g.main).toContainText(cash);
-    await expect(g.main).toContainText('Treatment of talentUnknown');
+    // Nothing is said about a name nobody has formed a view of.
+    await expect(g.main).toContainText('A new name nobody knows yet');
     await g.open('studio/relationships');
     await expect(g.main).toContainText('Unestablished');
     await g.open('library/awards');

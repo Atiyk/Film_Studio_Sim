@@ -172,7 +172,7 @@ test('B: a self-released film: exact campaign, compared dates, bargained theatre
   const s = world('self');
   const f = lab(s, { prefs: { title: 'The Long Way Down', genre: 'horror', theme: 'survival' }, quality: 76, crowd: 80, marketing: 1, week: s.week + 20 });
   Object.assign(f, { stage: 'finished', release: null, campaign: null, awareness: f.awareness.map(() => 0.02) });
-  f.delegate.release = false;
+  f.modes.release = 'manual';
   s.distributionOffers = [];
   s.studios[s.playerId]!.cash = 20e6;
   const g = new Game(page);
@@ -374,7 +374,7 @@ test('second route: delegated casting, a negotiated distribution deal, and a ful
 
   await test.step('the casting team fills every job within the budget it was given', async () => {
     await g.tab('Cast');
-    await g.button('My team').click();
+    await g.main.getByRole('group', { name: 'Director and cast: who decides' }).getByRole('button', { name: 'Delegate' }).first().click();
     await g.dialog.getByRole('button', { name: 'Start looking' }).click();
     await g.until('a full cast', async () => /(Ready|Almost ready) to greenlight/.test(await g.text()), 20);
   });
@@ -448,7 +448,7 @@ test('circuits ask to extend a hit, and the player bargains for more', async ({ 
   // The engine plays up to the moment, then the game opens the save like any other import.
   const s = world('hold');
   const f = lab(s, { quality: 82, crowd: 84, marketing: 25e6, week: s.week + 14, regions: [0] });
-  f.delegate.release = false;
+  f.modes.release = 'manual';
   for (let i = 0; i < 30 && !s.decisions.some((d) => d.kind === 'extension'); i++) run(s, 1);
   const g = new Game(page);
   await g.import(s);

@@ -1,3 +1,6 @@
+import { hands } from '../systems/authority';
+import { fridayLabel } from '../config/calendar';
+import { earliestOpening } from './ready';
 import { greenlightProblems } from '../commands';
 import { activeFilms } from '../core';
 import { shootPeople } from '../systems/casting';
@@ -12,7 +15,7 @@ import type { Film, GameState } from '../types';
  */
 export interface Watch {
   filmId: number;
-  key: 'role' | 'people' | 'clash' | 'offer' | 'stalled' | 'budget' | 'series';
+  key: 'pencil' | 'role' | 'people' | 'clash' | 'offer' | 'stalled' | 'budget' | 'series';
   tone: 'bad' | 'warn';
   text: string;
   /** When it matters, for sorting and for the date beside it. */
@@ -49,6 +52,10 @@ export function watchesFor(s: GameState, f: Film, slate: Film[]): Watch[] {
       if (gap === 0 || same) add('clash', same ? 'bad' : 'warn', `Opens ${gap === 0 ? 'the same week as' : gap === 1 ? 'a week from' : 'two weeks from'} your own ${worst.title}${same ? ', for much the same audience' : ''}`, f.release.week, 'release');
     }
   }
+  if (!f.release && f.pencil !== undefined && !f.digitalOnly) {
+    const first = earliestOpening(s, f);
+    if (first > f.pencil) add('pencil', 'warn', `It can no longer be ready for ${fridayLabel(f.pencil)}. Plan a later week`, f.pencil, 'release');
+  }
   if (f.stage === 'finished' && f.screened !== null) {
     const offers = s.distributionOffers.filter((o) => o.filmId === f.id && live(o));
     const end = Math.min(...offers.map((o) => o.expires));
@@ -64,8 +71,8 @@ export function watchesFor(s: GameState, f: Film, slate: Film[]): Watch[] {
     const fell = f.approved.popularity - fr.popularity;
     if (fell >= 10) add('series', fell >= 20 ? 'bad' : 'warn', `People care less about ${fr.name} than when you approved this`, f.release?.week ?? s.week + 20, 'release');
   }
-  if (f.stage === 'concept' && !f.delegate.writing && s.week - f.created >= IDLE) add('stalled', 'warn', 'No writer has been hired in three months', s.week + 6, 'script');
-  if (f.stage === 'packaging' && !f.delegate.casting && f.plan.start - f.plan.preWeeks < s.week && greenlightProblems(s, f).length) add('stalled', 'warn', 'The planned shoot is too close to prepare for. Set a later date', s.week + 4, 'budget');
+  if (f.stage === 'concept' && !hands(s, f, 'writing') && s.week - f.created >= IDLE) add('stalled', 'warn', 'No writer has been hired in three months', s.week + 6, 'script');
+  if (f.stage === 'packaging' && !hands(s, f, 'casting') && f.plan.start - f.plan.preWeeks < s.week && greenlightProblems(s, f).length) add('stalled', 'warn', 'The planned shoot is too close to prepare for. Set a later date', s.week + 4, 'budget');
   return out.sort((a, b) => Number(b.tone === 'bad') - Number(a.tone === 'bad') || a.week - b.week);
 }
 export function slateWatch(s: GameState): Map<number, Watch[]> {

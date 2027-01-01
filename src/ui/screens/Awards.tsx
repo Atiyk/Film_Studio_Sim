@@ -4,7 +4,6 @@ import { awardRecords } from '../../engine/insight/records';
 import { href } from '../router';
 import { FilmLink, TalentLink } from '../lib';
 import { Icon } from '../components/Icon';
-import { Poster } from '../components/Poster';
 import { useGame } from '../store';
 import { nextDates, SHOWS, showName } from '../../engine/systems/awards';
 import { Empty, Section, Select } from '../components/ui';
@@ -23,7 +22,6 @@ export function AwardsTable({ rec }: { rec: AwardRecord }) {
     <div className="stack">
       {best && (
         <a className="cover" href={href('film', best.id)}>
-          <Poster f={best} width={104} />
           <span className="stack s4"><span className="small dim">{top!.name}</span><span className="cover-title">{best.title}</span><span className="dim">{s.studios[best.studioId]!.name}{(() => { const n = all.filter((x) => x.won && x.n.filmId === best.id).length; return n > 1 ? `, ${n} awards in all` : ''; })()}</span></span>
         </a>
       )}

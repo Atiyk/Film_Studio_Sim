@@ -1,3 +1,4 @@
+import { hands } from '../../../engine/systems/authority';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { sellDigital } from '../../../engine/commands';
 import { DIGITAL_BUYERS } from '../../../engine/config/digital';
@@ -64,7 +65,7 @@ export function Ways({ f, own }: { f: Film; own: (open: boolean) => ReactNode })
             <Way title="Release it yourself" line="Nobody takes a fee. You find the money, and all of the risk is yours." facts={[
               ['Paid to you today', 'Nothing'],
               ['You pay', o.planned ? `${usd(o.planned)} campaign, and booking theatres` : `The campaign and booking theatres. You can reach ${usd(o.free)}`],
-              ['Campaign', f.delegate.marketing ? 'Your team runs it' : 'You run it, or your team does'],
+              ['Campaign', hands(s, f, 'marketing') ? 'Your team runs it' : 'You run it, or your team does'],
               ['You give up', 'Nothing. You pick the date and the places'],
             ]} from={c ? `For scale, the distributors here would spend ${span(c.marketing, usd)}` : null}>
               <Button onClick={() => flip('own')} ariaExpanded={open}>{open && !f.release ? 'Close the plan' : 'Plan it'}</Button>

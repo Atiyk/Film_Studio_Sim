@@ -13,7 +13,7 @@ const SIZES = [{ width: 1024, height: 768 }, { width: 1440, height: 900 }, { wid
 function finished(s: GameState): Film {
   const f = lab(s, { marketing: 1e6, week: s.week + 20, quality: 80, crowd: 80, critics: 84, prefs: { title: 'Paper Boats', genre: 'drama', theme: 'family', scope: 'contained' } });
   Object.assign(f, { stage: 'finished', release: null, campaign: null, screened: s.week });
-  f.delegate.release = false;
+  f.modes.release = 'manual';
   return f;
 }
 /** What the guide covers, and whether the control it points at can be pressed where it stands. */
@@ -117,7 +117,7 @@ test('a greenlight sets the cost against the studio, in a window and never the w
     const s = world('lab1');
     player(s).cash = 80e6;
     const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama', theme: 'family', scope: 'contained', title: 'Paper Boats' }), 4e6));
-    must(cmd.setDelegation(s, f.id, { writing: true, casting: true }));
+    must(cmd.setDelegation(s, f.id, { writing: 'delegate', casting: 'delegate' }));
     // A team gets it ready, as far as a greenlight that would be accepted.
     for (let i = 0; i < 60; i++) {
       for (const d of [...s.decisions]) cmd.decide(s, d.id, d.fallback);
@@ -150,7 +150,7 @@ test('the studio opens on a desk: what needs an answer, the films in work and wh
   const g = new Game(page);
   await g.import(s);
   await g.open('studio');
-  for (const x of ['On your desk', 'Films in work', 'Coming up', 'Reputation']) await expect(g.main.getByRole('heading', { name: x })).toBeVisible();
+  for (const x of ['On your desk', 'Your film', 'Coming up']) await expect(g.main.getByRole('heading', { name: x })).toBeVisible();
   for (const x of ['Create a film', 'Schedule']) await expect(g.main.getByRole('link', { name: x, exact: true }).first()).toBeVisible();
   // The menu leads to the other three, and the desk does not say them twice.
   for (const x of ['Work with talent', 'Library', 'Industry news']) await expect(g.main.getByRole('link', { name: x, exact: true })).toHaveCount(0);

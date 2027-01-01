@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { studioMode } from '../../engine/systems/authority';
+import type { Mode } from '../../engine/types';
 import { courtDirector, createFromChapter, createProject, setDelegation, setSettings, draftChapter, draftConcept, draftFranchiseFilm, editDraft, editDraftCast, MAX_BUDGET, recastDraft, redraftConcept, repremiseDraft, reshapeDraft } from '../../engine/commands';
 import { GENRES, GENRE_DEFS, type Genre } from '../../engine/config/genres';
 import { CONTENT_RATINGS, type ContentRating, type Format, isDocStructure, type Scope, SCOPE_DEFS, SCOPES, STRUCTURE_IDS, STRUCTURES, type Tone, TONE_DEFS, TONES } from '../../engine/config/story';
@@ -15,7 +17,7 @@ import { freeText } from '../components/Purse';
 import { Back } from '../components/Back';
 import { MarketBrief } from '../components/MarketBrief';
 import { Portrait } from '../components/Portrait';
-import { Poster } from '../components/Poster';
+import { MODE_LABEL } from './studio/Delegation';
 import { Priority } from '../components/Priority';
 import { Button, Fold, KV, MoneyInput, Note, Section, Segmented, Select, Slider, Text } from '../components/ui';
 import { usd } from '../format';
@@ -127,7 +129,7 @@ function Editor({ c, partner, budget, chapter, onChange, onReset }: { c: Concept
   const { s } = useGame();
   const [typed, setTyped] = useState<number | null>(budget);
   const [preset, setPreset] = useState<BudgetPreset>('balanced');
-  const [hire, setHire] = useState<'me' | 'team'>(partner?.kind !== 'writer' && s.settings.delegate.writing && s.settings.delegate.casting ? 'team' : 'me');
+  const [hire, setHire] = useState<Mode>(partner?.kind === 'writer' ? 'manual' : studioMode(s, 'casting'));
   const [strategy, setStrategy] = useState(s.settings.strategy);
   const set = (p: Partial<Concept>) => onChange(editDraft(s, c, p));
   const series = !!c.franchiseId;
@@ -141,9 +143,10 @@ function Editor({ c, partner, budget, chapter, onChange, onReset }: { c: Concept
     const r = act((g) => (chapter !== null ? createFromChapter(g, chapter, c, total, preset) : createProject(g, c, total, preset)), 'Added to your slate.');
     if (!r) return;
     // Only what was changed here. The studio's own settings already apply to a new film.
-    const team = hire === 'team';
-    if (r.value.delegate.writing !== team || r.value.delegate.casting !== team || (team && r.value.castStrategy !== strategy)) act((g) => { if (team) setSettings(g, { strategy }); return setDelegation(g, r.value.id, { writing: team, casting: team }, team ? { strategy } : {}); });
-    if (partner?.kind === 'writer' && !team) {
+    const own = { ...(hire !== studioMode(s, 'writing') ? { writing: hire } : {}), ...(hire !== studioMode(s, 'casting') ? { casting: hire } : {}) };
+    const led = hire !== 'manual';
+    if (own.writing || own.casting || (led && r.value.castStrategy !== strategy)) act((g) => { if (led) setSettings(g, { strategy }); return setDelegation(g, r.value.id, own, led ? { strategy } : {}); });
+    if (partner?.kind === 'writer' && hire === 'manual') {
       holdHiring({ filmId: r.value.id, kind: 'writer', roleId: null, lens: 'all', who: partner.id });
       go('film', r.value.id, 'script');
       return;
@@ -191,13 +194,13 @@ function Editor({ c, partner, budget, chapter, onChange, onReset }: { c: Concept
           </Section>
           <Section title="Who does the hiring">
             <div className="panel pad stack s8" data-tour="hiring">
-              <Segmented label="Who does the hiring" value={hire} onChange={setHire} options={[{ id: 'me', label: 'I do' }, { id: 'team', label: 'My team' }]} />
-              <p className="small dim">{hire === 'team' ? 'Your team finds the writer, director and cast inside this budget, at the same prices you would get. You can take over at any point, and hand over more once it exists.' : 'You meet each person and make the offers. You can hand over any part of it later.'}</p>
-              {hire === 'team' && <><h3>What should they look for?</h3><Priority value={strategy} onChange={setStrategy} /></>}
+              <Segmented label="Who does the hiring" value={hire} onChange={setHire} options={(['manual', 'recommend', 'delegate'] as const).map((id) => ({ id, label: MODE_LABEL[id] }))} />
+              <p className="small dim">{hire === 'delegate' ? 'Your team signs the writer, director and cast inside this budget, at the same prices you would get.' : hire === 'recommend' ? 'Your team puts people forward with what they ask. Nobody is signed until you say so.' : 'You meet each person and make the offers.'} You can change it at any point.</p>
+              {hire !== 'manual' && <><h3>What should they look for?</h3><Priority value={strategy} onChange={setStrategy} /></>}
             </div>
           </Section>
           <Section title="What audiences want"><div className="panel pad"><MarketBrief genre={c.genre} theme={c.theme} earliest={earliestNew(s, c, parts)} /></div></Section>
-          <Section title="The idea"><div className="row top" style={{ gap: 16 }}><Poster f={{ id: c.characters[0]?.id ?? 1, title: c.title || 'Untitled', genre: c.genre, theme: c.theme }} width={96} /><div className="grow"><Notes list={shapeNotes(c)} /></div></div></Section>
+          <Section title="The idea"><Notes list={shapeNotes(c)} /></Section>
           <div className="stack s8">
             <div className="pinned"><Button kind="primary" full tour="approve" onClick={create}>Add to the slate</Button></div>
             <Button full onClick={onReset}>{series ? 'Back to the franchise' : 'Start over'}</Button>

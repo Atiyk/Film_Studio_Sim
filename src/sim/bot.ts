@@ -3,6 +3,7 @@
  * They share the habits of a careful producer: never stake more than the studio can lose, finish what is
  * started, sell for the best expected net, borrow only against income. What differs is the business plan.
  */
+import { allModes } from '../engine/systems/authority';
 import * as cmd from '../engine/commands';
 import type { Genre } from '../engine/config/genres';
 import type { Scope, Tone } from '../engine/config/story';
@@ -242,7 +243,7 @@ function sequel(s: GameState, p: Policy, free: number): boolean {
   return false;
 }
 function setup(s: GameState, f: Film, p: Policy): void {
-  cmd.setDelegation(s, f.id, { casting: !!p.delegate }, { strategy: p.strategy, ...(p.objective === 'prestige' ? { style: 'awards' as const } : {}) });
+  cmd.setDelegation(s, f.id, { ...allModes('manual'), casting: p.delegate ? 'delegate' : 'manual' }, { strategy: p.strategy, ...(p.objective === 'prestige' ? { style: 'awards' as const } : {}) });
 }
 function work(s: GameState, f: Film, p: Policy): void {
   if (f.stage === 'concept') {

@@ -2,24 +2,23 @@ import { useState } from 'react';
 import { buyFranchise, franchisePrice, haggleFranchise, listFranchise, unlistFranchise } from '../../engine/commands';
 import { listingOf, seriesValue } from '../../engine/systems/rights';
 import { ARCHETYPES, RELATION_TYPES } from '../../engine/config/story';
-import { outWeek } from '../../engine/core';
 import { MODE_LABEL, modesFor, rebootBlock } from '../../engine/systems/franchise';
 import { characterWord, eras, partnersFor, sharedWith } from '../../engine/insight/lineage';
 import { partOf, seriesStatus } from '../../engine/systems/series';
-import type { Film, Franchise, FranchiseCharacter, FranchiseMode } from '../../engine/types';
+import type { Franchise, FranchiseCharacter, FranchiseMode } from '../../engine/types';
 import { Back } from '../components/Back';
 import { FollowButton } from '../components/Follow';
 import { Icon } from '../components/Icon';
-import { Poster } from '../components/Poster';
 import { Portrait } from '../components/Portrait';
 import { MODE_NOTE, Roadmap } from '../components/Roadmap';
-import { Button, Confirm, Empty, Facts, LinkButton, MoneyInput, More, Section, Sheet, SubTabs, Table } from '../components/ui';
-import { dateShort, exact, plural, signed, usd, yearAt } from '../format';
-import { FilmLink, genreName, isOut, isPublic, myCatalogue, myFilms, outlook, profitTone, reviewsOf, StudioLink, TalentLink, worldwide } from '../lib';
+import { Button, Confirm, Empty, Facts, LinkButton, MoneyInput, Section, Sheet, SubTabs, Table } from '../components/ui';
+import { dateShort, exact, plural, usd, yearAt } from '../format';
+import { FilmLink, genreName, isOut, isPublic, reviewsOf, StudioLink, TalentLink, worldwide } from '../lib';
 import { href, swap } from '../router';
 import { act, useGame } from '../store';
 import { Awards } from './Awards';
 import { AllFilms } from './library/AllFilms';
+import { Mine } from './library/Mine';
 
 const TABS = [{ id: 'mine', label: 'My films' }, { id: 'all', label: 'All films' }, { id: 'series', label: 'Franchises' }, { id: 'awards', label: 'Awards' }];
 export function Library({ tab }: { tab: string }) {
@@ -35,65 +34,14 @@ export function Library({ tab }: { tab: string }) {
     </>
   );
 }
-const SORTS = { new: 'By year', gross: 'Gross', profit: 'Profit', critics: 'Reviews' } as const;
-/** Everything the studio has finished, newest year first. */
-function Mine() {
-  const { s } = useGame();
-  const [by, setBy] = useState<keyof typeof SORTS>('new');
-  const [q, setQ] = useState('');
-  const [n, setN] = useState(60);
-  const key: Record<keyof typeof SORTS, (f: Film) => number> = { new: (f) => outWeek(f), gross: worldwide, profit: (f) => outlook(f).now, critics: (f) => f.reception?.critics ?? 0 };
-  const all = myCatalogue(s);
-  if (!all.length) return <div className="panel"><Empty title="Your first film goes here" action={<LinkButton kind="primary" to={myFilms(s).length ? href('projects') : href('new')}>{myFilms(s).length ? 'See your projects' : 'Create a film'}</LinkButton>}>Everything the studio releases stays in the library and keeps earning for years.</Empty></div>;
-  const text = q.trim().toLowerCase();
-  const films = all.filter((f) => !text || f.title.toLowerCase().includes(text)).sort((a, b) => key[by](b) - key[by](a) || b.id - a.id);
-  const shown = films.slice(0, n);
-  const shelved = (f: Film) => f.stage === 'shelved';
-  const years = by === 'new' ? [...new Set(shown.filter((f) => !shelved(f)).map((f) => yearAt(s, outWeek(f))))] : [];
-  const group = (title: string, list: Film[]) => list.length > 0 && <section key={title}><h2>{title}<span className="small dim">{plural(list.length, 'film')}</span></h2><ul>{list.map((f) => <li key={f.id}><Shelf f={f} /></li>)}</ul></section>;
-  return (
-    <div className="stack s20">
-      <Facts items={[['Films', all.length], ['Worldwide gross', usd(all.reduce((a, f) => a + worldwide(f), 0))], ['Profit so far', signed(all.reduce((a, f) => a + outlook(f).now, 0))], ['Awards', all.reduce((a, f) => a + f.awards.filter((x) => x.won).length, 0)]]} />
-      {all.length > 3 && <div className="row between wrap">
-        <div className="chips" role="group" aria-label="Order">{(Object.keys(SORTS) as (keyof typeof SORTS)[]).map((k) => <button key={k} type="button" className="chip" aria-pressed={k === by} onClick={() => setBy(k)}>{SORTS[k]}</button>)}</div>
-        {all.length > 12 && <input className="input" style={{ maxWidth: 240 }} type="search" placeholder="Find a film" aria-label="Find a film" value={q} onChange={(e) => { setQ(e.target.value); setN(60); }} />}
-      </div>}
-      <div className="shelf">
-        {by === 'new' ? <>{group('Not released', shown.filter(shelved))}{years.map((y) => group(y, shown.filter((f) => !shelved(f) && yearAt(s, outWeek(f)) === y)))}</> : <ul>{shown.map((f) => <li key={f.id}><Shelf f={f} year /></li>)}</ul>}
-        {!films.length && <Empty title="No film by that name" />}
-        {films.length > n && <More left={films.length - n} onClick={() => setN(n + 120)} />}
-      </div>
-      <p className="small dim">The last figure is profit so far, or what is left before the film has paid for itself. Home income keeps adding to it.</p>
-    </div>
-  );
-}
-function Shelf({ f, year }: { f: Film; year?: boolean }) {
-  const { s } = useGame();
-  const now = outlook(f).now;
-  const won = f.awards.filter((a) => a.won).length;
-  return (
-    <a className="shelf-row" href={href('film', f.id)}>
-      <Poster f={f} width={34} />
-      <span style={{ minWidth: 0 }}><span className="strong clip" style={{ display: 'block' }}>{f.title}</span><span className="small dim clip" style={{ display: 'block' }}>{genreName(f)}{f.stage !== 'shelved' && `, ${year ? dateShort(s, outWeek(f)) : dateShort(s, outWeek(f)).replace(/, .+$/, '')}`}{won > 0 && `, ${plural(won, 'award')}`}</span></span>
-      {f.stage === 'shelved' ? <span className="small dim">Shelved</span> : (
-        <span className="figs small num">
-          <span style={{ display: 'block' }}>{f.digitalOnly ? 'Digital' : usd(worldwide(f))}</span>
-          <span className="dim" style={{ display: 'block' }}>{f.reception ? `${f.reception.critics}%` : ''}</span>
-          <span style={{ display: 'block' }} className={profitTone(now)}>{now >= 0 ? `${usd(now)} profit` : `${usd(-now)} to go`}</span>
-        </span>
-      )}
-    </a>
-  );
-}
 function SeriesList() {
   const { s } = useGame();
   const all = Object.values(s.franchises).filter((x) => x.films.length);
   const mine = all.filter((x) => x.ownerId === s.playerId);
   const rest = all.filter((x) => x.ownerId !== s.playerId).sort((a, b) => b.awareness - a.awareness);
   const row = (x: Franchise) => {
-    const f = s.films[x.films[0]!];
     const price = franchisePrice(s, x);
-    return <a key={x.id} className="item" href={href('series', x.id)}>{f && <Poster f={f} width={40} />}<span className="grow"><span className="strong" style={{ display: 'block' }}>{x.name}</span><span className="small dim">{seriesStatus(s, x).word}. {plural(x.films.length, 'film')}, {usd(x.films.reduce((a, id) => a + (s.films[id] ? worldwide(s.films[id]!) : 0), 0))}{x.ownerId !== s.playerId && `, ${s.studios[x.ownerId]!.name}`}</span></span>{x.ownerId !== s.playerId && price !== null && <span className="small dim nowrap">For sale</span>}</a>;
+    return <a key={x.id} className="item" href={href('series', x.id)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{x.name}</span><span className="small dim">{seriesStatus(s, x).word}. {plural(x.films.length, 'film')}, {usd(x.films.reduce((a, id) => a + (s.films[id] ? worldwide(s.films[id]!) : 0), 0))}{x.ownerId !== s.playerId && `, ${s.studios[x.ownerId]!.name}`}</span></span>{x.ownerId !== s.playerId && price !== null && <span className="small dim nowrap">For sale</span>}</a>;
   };
   return (
     <div className="stack s28">
@@ -122,7 +70,7 @@ export function FranchiseScreen({ fr }: { fr: Franchise }) {
           {!mine && price !== null && <div className="nextup"><p>{s.studios[fr.ownerId]!.name} would sell the rights for {usd(price)}.{listing && ` ${listing.why}`}</p><div className="actions"><Button kind="primary" onClick={() => setBuy(true)}>Buy the franchise</Button>{!listing?.countered && <Haggle fr={fr} price={price} />}</div></div>}
           {mine && <NextFilm fr={fr} />}
           <Roadmap fr={fr} />
-          {making.length > 0 && <Section title="In the works"><div className="panel rows">{making.map((f) => <a key={f.id} className="item" href={href('film', f.id)}><Poster f={f} width={40} /><span className="grow strong">{f.title}</span><span className="small dim">{f.mode && MODE_LABEL[f.mode]}</span></a>)}</div></Section>}
+          {making.length > 0 && <Section title="In the works"><div className="panel rows">{making.map((f) => <a key={f.id} className="item" href={href('film', f.id)}><span className="grow strong">{f.title}</span><span className="small dim">{f.mode && MODE_LABEL[f.mode]}</span></a>)}</div></Section>}
           {eras(s, fr).map((e, _, list) => (
             <Section key={e.films[0]!.id} title={list.length > 1 ? e.title : 'Films'}>
               <div className="stack s8">

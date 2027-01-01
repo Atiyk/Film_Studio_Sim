@@ -1,16 +1,14 @@
 import { type ReactNode, useState, useSyncExternalStore } from 'react';
 import { haggleDistribution, refuseDistribution, takeDistribution } from '../../../engine/commands';
 import { GENRE_DEFS } from '../../../engine/config/genres';
-import { sum } from '../../../engine/core';
 import { standingOf, standingWord } from '../../../engine/systems/standing';
-import { byGround, comparables, GROUND, leftAfter, raiseText, recouped, regionNames, tagsFor, waterfall } from '../../../engine/insight/offers';
+import { byGround, comparables, GROUND, leftAfter, METHOD, raiseText, recouped, regionNames, scale, strategy, tagsFor, waterfall } from '../../../engine/insight/offers';
 import { dealings, pitchOf } from '../../../engine/systems/distribution';
 import type { DistributionOffer, Film, GameState } from '../../../engine/types';
 import { Button, Confirm, Fold, KV, MoneyInput, neat, Note, Sheet, Slider } from '../../components/ui';
 import { dateShort, exact, num, pct, plural, usd, yearAt } from '../../format';
 import { FilmLink, Mark } from '../../lib';
 import { act, useGame } from '../../store';
-import { FORMATS } from './Campaign';
 
 /** What the companies bidding already know about the studio. Its films and nothing else: not its prizes, and never a guess about this one. */
 export function Record({ f }: { f: Film }) {
@@ -23,19 +21,24 @@ const wide = '(min-width: 900px)';
 /** One layout at a time, so nothing is read out twice. */
 const useWide = () => useSyncExternalStore((f) => { const m = matchMedia(wide); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, () => matchMedia(wide).matches);
 type Line = [label: string, show: (o: DistributionOffer) => ReactNode, note?: string];
-const linesFor = (s: GameState, f: Film, list: DistributionOffer[]): Line[] => [
-  ['Territories', (o) => regionNames(o.terms.regions)],
+/** When it would open, and how sure that is. Nothing is booked before a contract is signed. */
+const when = (s: GameState, o: DistributionOffer): ReactNode => (o.terms.week === undefined ? (o.terms.timing === 'distributor' ? 'They choose' : 'You choose') : <>{dateShort(s, o.terms.week)}<span className="small dim" style={{ display: 'block' }}>{o.terms.timing === 'distributor' ? 'Their choice. May move until signed' : 'Suggested. You set it'}</span></>);
+/** The plan and the price, side by side. What is left is one press away. */
+const linesFor = (): Line[] => [
+  ['Covers', (o) => regionNames(o.terms.regions)],
+  ['How it opens', (o) => <>{METHOD[o.terms.format].name}, about {num(scale(o))} theatres<span className="small dim" style={{ display: 'block' }}>{METHOD[o.terms.format].grows ?? 'A target. Theatres decide'}</span></>],
   ['Guarantee, paid to you today', (o) => (o.terms.minimumGuarantee ? usd(o.terms.minimumGuarantee) : 'None')],
-  ...(list.some((o) => o.terms.raise) ? [['And if it does well', (o: DistributionOffer) => (o.terms.raise ? raiseText(o.terms.raise, o.terms.minimumGuarantee) : 'Nothing more')] as Line] : []),
-  ['Their fee', (o) => pct(o.terms.feePct, 1), 'Of what theatres pay in, after theatres keep their share'],
-  ['Marketing, paid by them', (o) => usd(o.terms.marketing)],
-  ['They recover first', (o) => (recouped(o) > 0 ? `${usd(recouped(o))}${o.terms.recoupPct < 0.995 ? `, ${pct(o.terms.recoupPct)} of it` : ''}` : 'Nothing'), 'The marketing they get back, out of the film’s income and never out of your cash'],
-  ['Screens they aim for', (o) => `${num(sum(o.terms.reach))}, ${FORMATS[o.terms.format].label.toLowerCase()}`, 'A target, not a promise. Theatres decide'],
-  ['Release date', (o) => (o.terms.timing === 'distributor' ? 'They choose' : 'You choose')],
+  ['Their fee', (o) => pct(o.terms.feePct, 1), 'Of what theatres pay in'],
+  ['Campaign, paid by them', (o) => <>{usd(o.terms.marketing)}<span className="small dim" style={{ display: 'block' }}>{recouped(o) <= 0 ? 'At their own cost' : o.terms.recoupPct < 0.995 ? `They recover ${pct(o.terms.recoupPct)} before you are paid` : 'They recover it before you are paid'}</span></>],
   ['They hold it for', (o) => `${o.terms.rightsYears} years, exclusive`],
+];
+const moreFor = (s: GameState, f: Film, list: DistributionOffer[]): Line[] => [
+  ...(list.some((o) => o.terms.raise) ? [['If it does well', (o: DistributionOffer) => (o.terms.raise ? raiseText(o.terms.raise, o.terms.minimumGuarantee) : 'Nothing more')] as Line] : []),
   ['Still yours afterwards', (o) => { const r = leftAfter(f, o); return r.length ? regionNames(r) : 'No territories'; }],
   ['Answer by', (o) => dateShort(s, o.expires)],
 ];
+/** The one line that says what sort of plan it is, above its terms. */
+const Plan = ({ o, all }: { o: DistributionOffer; all: DistributionOffer[] }) => <p>{strategy(o, all)}</p>;
 
 /** Offers for the same ground are read together. With one kind on the table there is nothing to sort. */
 export function Offers({ f, offers }: { f: Film; offers: DistributionOffer[] }) {
@@ -53,20 +56,22 @@ function Ground({ f, offers }: { f: Film; offers: DistributionOffer[] }) {
   const { s } = useGame();
   const big = useWide();
   const [all, setAll] = useState(false);
+  const [detail, setDetail] = useState(false);
   const most = big ? 3 : 2;
   const list = offers.slice(0, all ? undefined : most);
   const more = offers.length > most && !all && <div><Button onClick={() => setAll(true)}>Show {plural(offers.length - most, 'more offer')}</Button></div>;
-  const lines = linesFor(s, f, offers);
+  const s0 = offers.some((o) => o.terms.week !== undefined && f.release === null);
+  const lines: Line[] = [linesFor()[0]!, linesFor()[1]!, ['Opens', (o) => (f.stage === 'released' ? 'As soon as theatres have room' : when(s, o)), s0 ? 'As things stand today' : undefined] as Line, ...linesFor().slice(2), ...(detail ? moreFor(s, f, offers) : [])];
   if (big && offers.length > 1) return (
     <div className="stack">
       {Array.from({ length: Math.ceil(list.length / most) }, (_, i) => list.slice(i * most, i * most + most)).map((row, i) => (
         <div key={row[0]!.id} className="panel">
           <table className="bids" aria-label={`Offers side by side${i ? ', continued' : ''}: ${regionNames(row[0]!.terms.regions)}`}>
-            <thead><tr><td />{row.map((o) => <th key={o.id} scope="col"><Who o={o} f={f} all={offers} /></th>)}{row.length < most && <td colSpan={most - row.length} />}</tr></thead>
+            <thead><tr><td />{row.map((o) => <th key={o.id} scope="col"><Who o={o} f={f} all={offers} /><Plan o={o} all={offers} /></th>)}{row.length < most && <td colSpan={most - row.length} />}</tr></thead>
             <tbody>
               {lines.map(([label, show, note]) => <tr key={label}><th scope="row">{label}{note && <span className="dimmer">{note}</span>}</th>{row.map((o) => <td key={o.id}>{show(o)}</td>)}</tr>)}
-              <tr><th scope="row">Films like this<span className="dimmer">{GENRE_DEFS[f.genre].label} they have released</span></th>{row.map((o) => <td key={o.id}><Past o={o} f={f} /></td>)}</tr>
-              <tr><th scope="row"><span className="sr">Your answer</span></th>{row.map((o) => <td key={o.id}><Answer f={f} o={o} />{o.note && <p className="small good">{o.note}</p>}</td>)}</tr>
+              {detail && <tr><th scope="row">Films like this<span className="dimmer">{GENRE_DEFS[f.genre].label} they have released</span></th>{row.map((o) => <td key={o.id}><Past o={o} f={f} /></td>)}</tr>}
+              <tr><th scope="row"><button type="button" className="link small" aria-expanded={detail} onClick={() => setDetail(!detail)}>{detail ? 'Fewer terms' : 'All the terms'}</button><span className="sr">Your answer</span></th>{row.map((o) => <td key={o.id}><Answer f={f} o={o} />{o.note && <p className="small good">{o.note}</p>}</td>)}</tr>
             </tbody>
           </table>
         </div>
@@ -83,10 +88,10 @@ export function Contract({ f, o, all }: { f: Film; o: DistributionOffer; all: Di
   return (
     <article className="contract stack offer">
       <Who o={o} f={f} all={all} />
-      <p>{pitchOf(d, f, dealings(s, d, f.studioId, f))}</p>
-      <KV items={linesFor(s, f, all).map(([label, show]) => [label, show(o)])} />
-      <Fold title="How the money moves"><ol className="stack s4 small">{waterfall(o).map((x, i) => <li key={x}>{i + 1}. {x}</li>)}</ol></Fold>
-      <div><div className="small dim">{GENRE_DEFS[f.genre].label} they have released</div><Past o={o} f={f} /></div>
+      <Plan o={o} all={all} />
+      <p className="small dim">{pitchOf(d, f, dealings(s, d, f.studioId, f))}</p>
+      <KV items={[linesFor()[0]!, linesFor()[1]!, ['Opens', (x: DistributionOffer) => (f.stage === 'released' ? 'As soon as theatres have room' : when(s, x))] as Line, ...linesFor().slice(2), ...moreFor(s, f, [o]).slice(-1)].map(([label, show]) => [label, show(o)])} />
+      <Fold title="The rest of the terms"><KV items={moreFor(s, f, [o]).slice(0, -1).map(([label, show]) => [label, show(o)])} /><ol className="stack s4 small">{waterfall(o).map((x, i) => <li key={x}>{i + 1}. {x}</li>)}</ol><div><div className="small dim">{GENRE_DEFS[f.genre].label} they have released</div><Past o={o} f={f} /></div></Fold>
       {o.note && <Note tone="good">{o.note}</Note>}
       <Answer f={f} o={o} />
     </article>
@@ -128,7 +133,7 @@ function Answer({ f, o }: { f: Film; o: DistributionOffer }) {
       {sure && (
         <Confirm title={`Sign with ${d.name}?`} yes="Sign" tour="sign" onClose={() => setSure(false)} onYes={() => act((g) => takeDistribution(g, o.id), `${d.name} has ${f.title}.`)}>
           <div className="stack">
-            <p>{regionNames(t.regions)} for {t.rightsYears} years, exclusive.{t.minimumGuarantee > 0 && ` ${exact(t.minimumGuarantee)} is paid today.`} {f.stage === 'released' ? 'It opens there as soon as theatres have room.' : t.timing === 'distributor' ? 'They set the date and run the campaign.' : 'You set the date. They run the campaign.'}</p>
+            <p>{regionNames(t.regions)} for {t.rightsYears} years, exclusive.{t.minimumGuarantee > 0 && ` ${exact(t.minimumGuarantee)} is paid today.`} {f.stage === 'released' ? 'It opens there as soon as theatres have room.' : t.timing === 'distributor' ? `They set the date, ${t.week !== undefined ? `likely ${dateShort(s, t.week)}, ` : ''}and run the campaign.` : 'You set the date. They run the campaign.'}</p>
             <ol className="stack s4">{waterfall(o).map((x, i) => <li key={x}>{i + 1}. {x}</li>)}</ol>
             <p className="small dim">{left.length ? `${regionNames(left)} stay${left.length === 1 ? 's' : ''} yours to sell or release.` : 'No territory is left to sell afterwards.'}{f.stage !== 'released' && ' Signing ends any other offer for the same territories.'}</p>
           </div>

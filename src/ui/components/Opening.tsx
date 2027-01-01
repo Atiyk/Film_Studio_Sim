@@ -8,7 +8,6 @@ import { href } from '../router';
 import { useGame } from '../store';
 import { BottomLine } from './BottomLine';
 import { Icon } from './Icon';
-import { Poster } from './Poster';
 import { Button, cx, Sheet } from './ui';
 
 /** One film's opening, for anyone who opens it. Every figure is the one the weekly chart is built from. */
@@ -23,7 +22,6 @@ export function OpeningSheet({ film, onClose }: { film: Film; onClose: () => voi
       <div className={cx('opening', r.feats.length > 0 && 'bright')}>
         <span className="opening-lamp" />
         <div className="opening-top">
-          <Poster f={film} width={148} />
           <div className="stack s8">
             <h1>{film.title}</h1>
             <p>Opened {date(s, r.week)}{r.screens > 0 && ` on ${num(r.screens)} screens`}</p>
@@ -104,7 +102,6 @@ function Licensed({ film, onClose }: { film: Film; onClose: () => void }) {
   return (
     <Sheet title="On digital" onClose={onClose} footer={<div className="actions"><Button kind="primary" onClick={onClose}>Done</Button><a className="btn" href={href('film', film.id, 'money')} onClick={onClose}>Profit and loss</a></div>}>
       <div className="hero" style={{ marginBottom: 0 }}>
-        <Poster f={film} />
         <div className="stack">
           <h1>{film.title}</h1>
           <p>{w ? `${DIGITAL_BUYERS[w.buyer]!.name} has it until ${dateShort(s, w.until)}.` : 'It goes straight to homes.'}</p>

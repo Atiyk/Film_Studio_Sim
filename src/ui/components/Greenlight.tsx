@@ -8,7 +8,6 @@ import { genreName, themeName } from '../lib';
 import { cue } from '../sound';
 import { act, useGame } from '../store';
 import { Portrait } from './Portrait';
-import { Poster } from './Poster';
 import { Button, KV, Sheet } from './ui';
 
 /** The one press that turns a plan into a film. It lays out who, how much and how much of everything the studio has, and then asks. */
@@ -32,7 +31,6 @@ export function Greenlight({ f, onClose }: { f: Film; onClose: () => void }) {
   return (
     <Sheet wide title={`Greenlight ${f.title}?`} onClose={onClose} footer={<div className="actions"><Button kind="primary" tour="sure" once onClick={yes}>Greenlight</Button><Button onClick={onClose}>Cancel</Button></div>}>
       <div className="hero" style={{ marginBottom: 0 }}>
-        <Poster f={f} />
         <div className="stack s8">
           <p className="dim">{genreName(f)}. {themeName(f)}.</p>
           <p className="big-fact"><b className="num">{usd(own)}</b> of your money, {pct(risk)} of everything you can reach.</p>

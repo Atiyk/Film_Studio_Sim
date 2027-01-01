@@ -1,3 +1,4 @@
+import { hands } from './authority';
 import { filmCost, isPublic, news, spend, spendable } from '../core';
 import { A_GENRE_FILM } from '../config/genres';
 import { line } from '../config/lines';
@@ -102,7 +103,7 @@ function announced(s: GameState, f: Film): string {
 export function autoBeats(s: GameState, f: Film): void {
   // Once every territory is sold, the campaign and its cost belong to the distributor.
   const theirs = f.release?.selfReleased.length ? undefined : f.deals[0];
-  const mine = f.studioId === s.playerId && !f.delegate.release && !f.delegate.marketing && !theirs;
+  const mine = f.studioId === s.playerId && !hands(s, f, 'release') && !hands(s, f, 'marketing') && !theirs;
   if (f.stage === 'scheduled' && f.campaign && f.beats.launch === undefined && s.week >= f.campaign.startWeek) f.beats.launch = s.week;
   if (mine) return;
   const go = (beat: Beat) => {

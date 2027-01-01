@@ -1,3 +1,4 @@
+import { hands } from './authority';
 import { bumpRel, relValue, rngFor } from '../core';
 import { clamp } from '../rng';
 import type { DecisionOption, Film, GameState, Talent } from '../types';
@@ -43,7 +44,7 @@ export function stepClash(s: GameState, f: Film): void {
   const c = rng.weighted(list, (x) => x.w).c;
   f.clash = true;
   const st = s.studios[f.studioId]!;
-  if (!st.isPlayer || f.delegate.production || s.settings.autoEvents) return applyClash(s, f, c.id, c.a.id, c.b.id, rng.weighted(['backA', 'backB', 'middle', 'leave'], (x) => ({ backA: 3, backB: 2, middle: 2.4, leave: 1.6 })[x]!));
+  if (!st.isPlayer || hands(s, f, 'production')) return applyClash(s, f, c.id, c.a.id, c.b.id, rng.weighted(['backA', 'backB', 'middle', 'leave'], (x) => ({ backA: 3, backB: 2, middle: 2.4, leave: 1.6 })[x]!));
   askClash(s, f, c);
 }
 function askClash(s: GameState, f: Film, c: Case): void {

@@ -1,3 +1,4 @@
+import { hands } from './authority';
 import { news } from '../core';
 import { IMPORTANCE } from '../config/story';
 import { clamp, noise01 } from '../rng';
@@ -111,7 +112,7 @@ export function stepCourtship(s: GameState): { filmId: number; text: string; ref
     if (!cares) continue;
     const text = `${s.studios[x.film.studioId]!.name} also wants ${t.name}, for ${x.film.title}.`;
     news(s, { kind: 'deal', text, talentId: t.id, filmId: mine.id, studioId: x.film.studioId, concernsId: mine.id, weight: 2 });
-    if (!mine.delegate.casting) out.push({ filmId: mine.id, text, ref: `t${n.key}` });
+    if (!hands(s, mine, 'casting')) out.push({ filmId: mine.id, text, ref: `t${n.key}` });
   }
   return out;
 }

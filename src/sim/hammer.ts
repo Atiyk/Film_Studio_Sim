@@ -9,6 +9,7 @@ import { FESTIVALS } from '../engine/config/festivals';
 import { GENRES } from '../engine/config/genres';
 import { ANGLE_IDS, CHANNEL_IDS } from '../engine/config/marketing';
 import { STRUCTURE_IDS } from '../engine/config/story';
+import { JOBS } from '../engine/systems/authority';
 import { player, sum } from '../engine/core';
 import { advanceWeek } from '../engine/game';
 import type { Film, GameState } from '../engine/types';
@@ -47,7 +48,8 @@ const BUTTONS: Record<string, (s: GameState, d: Dice, f: Film | undefined) => Pr
   addCharacter: (s, _, f) => f ? () => cmd.addCharacter(s, f.id) : null,
   setShootDate: (s, d, f) => f ? ((x) => () => cmd.setShootDate(s, f.id, x))(s.week + d.int(60) - 10) : null,
   setInvestors: (s, d, f) => f ? ((x) => () => cmd.setInvestors(s, f.id, x))(d.pick([0, 0.2, 0.5, 0.9, -1, 3])!) : null,
-  setDelegation: (s, d, f) => f ? ((p, b) => () => cmd.setDelegation(s, f.id, p, { brief: { budget: b, objective: 'reach' } }))({ writing: d.chance(0.8), casting: d.chance(0.8), production: d.chance(0.8), marketing: d.chance(0.7), release: d.chance(0.6) }, d.chance(0.5) ? null : 2e6) : null,
+  setAim: (s, d, f) => f ? ((x) => () => cmd.setAim(s, f.id, x))(d.pick([null, s.week + d.int(70) - 8, Number.NaN])!) : null,
+  setDelegation: (s, d, f) => f ? ((p, b) => () => cmd.setDelegation(s, f.id, p, { brief: { budget: b, objective: 'reach' } }))(Object.fromEntries(JOBS.map((j) => [j, d.pick(['manual', 'recommend', 'delegate', 'delegate', 'delegate', null] as const)!])), d.chance(0.5) ? null : 2e6) : null,
   greenlight: (s, _, f) => f ? () => cmd.greenlight(s, f.id) : null,
   abandon: (s, d, f) => f && d.chance(0.1) ? () => cmd.abandon(s, f.id) : null,
   sellProject: (s, d, f) => f && d.chance(0.2) ? () => cmd.sellProject(s, f.id) : null,
@@ -126,7 +128,7 @@ export function hammer(s: GameState, seed: number, weeks: number, presses: numbe
     }
     for (const x of checkInvariants(s)) say(x);
     // Most films are left to their teams, so that some of them get as far as a cinema.
-    for (const f of Object.values(s.films)) if (f.studioId === s.playerId && f.id % 3 && s.active.includes(f.id)) { cmd.setDelegation(s, f.id, { writing: true, casting: true, production: true, marketing: f.id % 2 === 0, release: f.id % 2 === 0 }, { brief: { budget: null, objective: 'efficient' } }); if (f.stage === 'packaging') cmd.greenlight(s, f.id); }
+    for (const f of Object.values(s.films)) if (f.studioId === s.playerId && f.id % 3 && s.active.includes(f.id)) { cmd.setDelegation(s, f.id, { writing: 'delegate', casting: 'delegate', production: 'delegate', marketing: f.id % 2 === 0 ? 'delegate' : 'manual', release: f.id % 2 === 0 ? 'delegate' : 'manual' }, { brief: { budget: null, objective: 'efficient' } }); if (f.stage === 'packaging') cmd.greenlight(s, f.id); }
     // And some are taken out by the studio itself, theatre by theatre.
     for (const f of Object.values(s.films)) if (f.studioId === s.playerId && f.stage === 'finished' && f.id % 2 === 1 && s.active.includes(f.id)) {
       if (!f.release) cmd.setReleaseDate(s, f.id, s.week + 10);

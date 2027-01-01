@@ -47,6 +47,12 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - Unknown is not zero. Screens show a new studio's reputation as unknown until there is a record, and formulas use neutral values.
 - What somebody will do in a part, and how a pair will be together, is never shown before the film has been seen. `insight/performances.ts` reads it from the finished film and nothing works it out again.
 - Only a question in `blockers()` stops a jump of several weeks. Nothing takes over the whole screen.
+- Who decides is read only through `systems/authority.ts` (`modeOf`, `hands`, `advises`). Recommend signs and spends nothing before a yes and checks everything again after it. Delegate never asks for a routine yes.
+- How well somebody suits a part is shown as one of the five words in `insight/fit.ts`, never as a number, and people with the same word are listed by what they ask. The number behind it still makes the film.
+- A hoped-for week (`f.pencil`) books, costs and tells nothing. Only `f.release` is a date.
+- A word for what a film became is given once in `systems/legacy.ts`, with its figures, and changes nothing else. `insight/received.ts` only reads what is settled.
+- What a run earns a studio's standing before it ends is kept in `f.credited` and taken out of the final result, so a film counts once.
+- Films have no pictures. Do not bring back generated posters.
 - The player's team may use only what the player could know. What it misses is set by `teamSkill()`, never by a penalty on the film.
 - Luck is never one roll on the final gross. What the public makes of a film lives in `systems/response.ts`, week by week, and anything known in advance belongs in `knownPull()`.
 - Theatrical money moves only in `settle()` in `systems/boxoffice.ts`. All cash goes through the ledger helpers in `core.ts`.

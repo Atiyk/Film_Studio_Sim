@@ -1,5 +1,6 @@
 import { filmProfit, isOut, news, outWeek, relOf, sum } from '../core';
 import type { Feat, Film, GameState, Talent } from '../types';
+import { isChapter, isOriginal } from '../insight/review';
 import { showName } from './awards';
 
 /**
@@ -26,6 +27,8 @@ interface Found {
   talent?: Talent;
   /** When it happened, for things that may already be long past the first time anybody asks. */
   when?: number;
+  /** Written down and printed, without stopping anybody who is moving several weeks. */
+  soft?: true;
 }
 /** Weeks after which something is history rather than news. */
 const STALE = 6;
@@ -53,6 +56,25 @@ function reached(s: GameState, have: Set<string>): Found[] {
   const played = mine.filter((f) => f.release && total(f) > 0).sort((a, b) => total(b) - total(a));
   const best = played[0];
   if (best && played.length > RECORD_FROM && total(best) >= 10e6 && s.week - best.release!.week >= 1) add({ key: `record:${best.id}`, text: `${best.title} is now the highest-grossing film ${name} has made.`, film: best });
+  // Studio records. Each film takes one once at most, so two films passing each other for years is two lines and not twenty.
+  const soft = (x: Omit<Found, 'soft'>) => add({ ...x, soft: true });
+  const rest = (f: Film, list: Film[], by: (x: Film) => number) => list.length > RECORD_FROM && list.every((x) => x === f || by(x) < by(f));
+  const openings = played.filter((f) => f.release!.openingWeekend > 0);
+  const wide = openings.slice().sort((a, b) => b.release!.openingWeekend - a.release!.openingWeekend)[0];
+  if (wide && wide.release!.openingWeekend >= 3e6 && rest(wide, openings, (f) => f.release!.openingWeekend)) soft({ key: `opening:${wide.id}`, text: `${wide.title} has the biggest opening weekend of any ${name} film.`, film: wide, when: wide.release!.week });
+  const over = played.filter((f) => f.stage === 'library' && f.reception?.votes);
+  for (const [key, say, by, least] of [
+    ['liked', 'the best-liked film', (f: Film) => f.reception!.audience, 7], ['praised', 'the best-reviewed film', (f: Film) => f.reception!.critics, 70],
+  ] as const) {
+    const f = over.slice().sort((a, b) => by(b) - by(a))[0];
+    if (f && by(f) >= least && rest(f, over, by)) soft({ key: `${key}:${f.id}`, text: `${f.title} is now ${say} ${name} has made.`, film: f, when: lastSeen(s, f) });
+  }
+  for (const [key, say, list] of [['origin', 'original film', over.filter(isOriginal)], ['chapter', 'series film', over.filter(isChapter)]] as const) {
+    const f = list.slice().sort((a, b) => filmProfit(b) - filmProfit(a))[0];
+    if (f && filmProfit(f) >= 1e6 && rest(f, list, filmProfit)) soft({ key: `${key}:${f.id}`, text: `${f.title} has now made more profit than any other ${say} from ${name}.`, film: f });
+  }
+  const latest = over.slice().sort((a, b) => a.release!.week - b.release!.week).slice(-3);
+  if (latest.length === 3 && latest.every((f) => f.reception!.audience >= 7.5)) soft({ key: 'three', text: `Three ${name} films in a row have been liked by nearly everybody who saw them.`, film: latest[2], when: lastSeen(s, latest[2]!) });
   for (const fr of Object.values(s.franchises)) {
     if (fr.ownerId !== s.playerId) continue;
     const films = fr.films.map((id) => s.films[id]).filter((f): f is Film => !!f && f.studioId === s.playerId && total(f) > 0);
@@ -62,7 +84,7 @@ function reached(s: GameState, have: Set<string>): Found[] {
     if (entries.length < 2) continue;
     for (const mark of GROSS_MARKS) {
       const f = entries.find((x) => total(x) >= mark);
-      if (f) add({ key: `entry:${fr.id}:${mark}`, text: `${f.title} is the first ${fr.name} film to pass ${label(mark)} worldwide.`, film: f, when: lastSeen(s, f) });
+      if (f) add({ key: `entry:${fr.id}:${mark}`, text: `${f.title} is the first film in ${fr.name} to pass ${label(mark)} worldwide.`, film: f, when: lastSeen(s, f) });
     }
     const prize = entries.find((f) => f.awards.some((a) => a.won));
     if (prize) add({ key: `prize:${fr.id}`, text: `${prize.title} brings the ${fr.name} series its first award.`, film: prize, when: Math.max(...s.awards.filter((a) => a.week <= s.week && a.categories.some((c) => c.nominees[c.winner]?.filmId === prize.id)).map((a) => a.week), outWeek(prize)) });
@@ -122,7 +144,9 @@ export function stepFeats(s: GameState): Feat[] {
   // An older save: what it had already done is noted without a word.
   const quiet = s.feats === null;
   const list = (s.feats ??= []);
-  const fresh = reached(s, new Set(list.map((x) => x.key))).map((x): Feat => ({ key: x.key, week: s.week, text: x.text, filmId: x.film?.id ?? null, talentId: x.talent?.id ?? null, ...(quiet || (x.when !== undefined && s.week - x.when > STALE) ? { old: true as const } : {}) }));
+  const found = reached(s, new Set(list.map((x) => x.key)));
+  const quietly = new Set(found.filter((x) => x.soft).map((x) => x.key));
+  const fresh = found.map((x): Feat => ({ key: x.key, week: s.week, text: x.text, filmId: x.film?.id ?? null, talentId: x.talent?.id ?? null, ...(quiet || (x.when !== undefined && s.week - x.when > STALE) ? { old: true as const } : {}) }));
   list.push(...fresh);
   if (quiet) return [];
   // One film that reaches several things in one week is one piece of news. Each is still written down.
@@ -133,6 +157,8 @@ export function stepFeats(s: GameState): Feat[] {
     if (same) same.text += ` ${x.text}`;
     else told.push({ ...x });
   }
-  for (const x of told) news(s, { kind: x.talentId !== null ? 'career' : 'record', text: x.text, studioId: s.playerId, weight: 3, ...(x.filmId !== null ? { filmId: x.filmId } : {}), ...(x.talentId !== null ? { talentId: x.talentId } : {}) });
-  return told;
+  // A record on its own is printed and waits to be read. With a first beside it, it is part of that story.
+  const loud = (x: Feat) => !quietly.has(x.key) || fresh.some((y) => !y.old && y.filmId === x.filmId && !quietly.has(y.key));
+  for (const x of told) news(s, { kind: x.talentId !== null ? 'career' : 'record', text: x.text, studioId: s.playerId, weight: loud(x) ? 3 : 2, ...(x.filmId !== null ? { filmId: x.filmId } : {}), ...(x.talentId !== null ? { talentId: x.talentId } : {}) });
+  return told.filter(loud);
 }

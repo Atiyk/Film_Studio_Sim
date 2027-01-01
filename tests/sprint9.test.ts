@@ -34,7 +34,7 @@ const rivals = (s: GameState) => Object.values(s.studios).filter((x) => !x.isPla
 function finished(s: GameState, o: Partial<Parameters<typeof lab>[1]> = {}): Film {
   const f = lab(s, { marketing: 1e6, week: s.week + 12, quality: 74, critics: 84, prefs: { genre: 'drama', theme: 'family', scope: 'contained' }, ...o });
   Object.assign(f, { stage: 'finished', release: null, campaign: null, screened: s.week });
-  f.delegate.release = false;
+  f.modes.release = 'manual';
   return f;
 }
 /** Every rule about money, seats and rights that a finished week has to satisfy. */
@@ -163,19 +163,18 @@ describe('selling a film in parts', () => {
 });
 
 describe('a team that asks before it signs', () => {
-  const ready = (seed: string) => { const s = world(seed); const f = finished(s, { quality: 78, critics: 86 }); f.delegate = { ...f.delegate, release: true, marketing: true }; return { s, f }; };
+  const ready = (seed: string) => { const s = world(seed); const f = finished(s, { quality: 78, critics: 86 }); f.modes = { release: 'recommend', marketing: 'recommend' }; return { s, f }; };
   const plan = (s: GameState, f: Film) => { for (let i = 0; i < 6 && !s.decisions.some((d) => d.kind === 'plan' && d.filmId === f.id); i++) { s.decisions = s.decisions.filter((d) => d.filmId === f.id); advanceWeek(s); } return s.decisions.find((d) => d.kind === 'plan' && d.filmId === f.id); };
-  it('is how a new studio starts, and commits nothing until it is answered', () => {
+  it('commits nothing until it is answered', () => {
     for (const seed of ['lab1', 'lab2']) {
       const { s, f } = ready(seed);
-      expect(s.settings.signoff).toBe(true);
       const d = plan(s, f)!;
       expect(d, seed).toBeTruthy();
       expect([f.stage, f.deals, f.campaign, f.release]).toEqual(['finished', [], null, null]);
       const no = copy(s);
       must(cmd.decide(no, no.decisions.find((x) => x.id === d.id)!.id, 'keep'));
       expect(no.films[f.id]!.stage).toBe('finished');
-      expect(no.films[f.id]!.delegate.release).toBe(false);
+      expect(no.films[f.id]!.modes.release).toBe('manual');
       expect(player(no).cash).toBe(player(s).cash);
       must(cmd.decide(s, d.id, 'go'));
       expect(f.stage).toBe('scheduled');
@@ -188,7 +187,7 @@ describe('a team that asks before it signs', () => {
   });
   it('keeps to a figure it was given without asking again, and never passes it', () => {
     const { s, f } = ready('lab1');
-    f.delegate.release = false;
+    f.modes = { release: 'manual', marketing: 'delegate' };
     must(cmd.setReleaseDate(s, f.id, s.week + 14));
     must(cmd.setSelfRelease(s, f.id, [0]));
     f.brief.budget = 900_000;
@@ -203,7 +202,7 @@ describe('what the code review found', () => {
   it('leaves every bid on the desk when the owner wants to choose', () => {
     const s = world('lab1');
     const f = finished(s, { quality: 82, critics: 90 });
-    f.delegate.release = true;
+    f.modes = { release: 'recommend', marketing: 'recommend' };
     const d = plan(s, f);
     const open = () => s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final'));
     const signed = Object.keys(d.data).filter((k) => /^o\d$/.test(k)).length;
@@ -216,7 +215,7 @@ describe('what the code review found', () => {
   it('says so when a contract in an approved plan has gone', () => {
     const s = world('lab1');
     const f = finished(s, { quality: 82, critics: 90 });
-    f.delegate.release = true;
+    f.modes = { release: 'recommend', marketing: 'recommend' };
     const d = plan(s, f);
     expect(d.data.o0).toBeDefined();
     s.distributionOffers.find((o) => o.id === d.data.o0)!.status = 'withdrawn';
@@ -227,7 +226,7 @@ describe('what the code review found', () => {
   it('asks before signing even when a digital sale has just been turned down for theatres', () => {
     const s = world('lab2');
     const f = finished(s, { quality: 80, critics: 84 });
-    f.delegate.release = true;
+    f.modes = { release: 'recommend', marketing: 'recommend' };
     s.decisions = [{ id: s.nextId++, kind: 'digital', week: s.week, expires: s.week + 2, filmId: f.id, title: '', body: '', options: [{ id: 'theatres', label: '', detail: '' }], fallback: 'theatres', data: {} }];
     must(cmd.decide(s, s.decisions[0]!.id, 'theatres'));
     expect(f.deals).toEqual([]);
@@ -525,7 +524,7 @@ describe('a career from version 0.9', () => {
     }
     expect(openings).toBeGreaterThan(5);
     // A question that was never answered is not asked again, and teams go on working the way they were told to.
-    expect(s.settings).toMatchObject({ signoff: false, tour: { state: 'off' } });
+    expect(s.settings).toMatchObject({ tour: { state: 'off' } });
     sound(s);
   });
   it('plays on, and an exact copy tells the same story', async () => {

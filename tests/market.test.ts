@@ -178,7 +178,7 @@ describe('risk', () => {
   it('charges for moving a dated release', () => {
     const s = world();
     const f = lab(s, { marketing: 5e6, week: s.week + 12 });
-    f.delegate.release = false;
+    f.modes.release = 'manual';
     const cost = cmd.rescheduleCost(s, f);
     const cash = player(s).cash;
     expect(cost).toBeGreaterThan(0);

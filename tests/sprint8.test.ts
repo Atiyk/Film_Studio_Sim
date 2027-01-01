@@ -196,7 +196,7 @@ describe('a slow release', () => {
     const s = world(seed);
     s.settings.tour.state = 'off';
     const f = lab(s, { type: 'platform', marketing: 6e6, week: s.week + 9, regions: [0], quality: good ? 88 : 46, crowd: good ? 88 : 44, critics: good ? 95 : 34, prefs: { genre: 'drama', theme: 'family', tone: 'serious', scope: 'moderate' } });
-    f.delegate.release = false;
+    f.modes.release = 'manual';
     for (let i = 0; i < 40 && !f.release!.weeks.length; i++) advanceWeek(s);
     return { s, f };
   };
@@ -253,7 +253,7 @@ describe('a slow release', () => {
       expect(f.campaign!.spent).toBeLessThanOrEqual(spent * 1.35 + 1e5);
     }
     const t = slow('lab2', true);
-    t.f.delegate.release = true;
+    t.f.modes.release = 'delegate';
     t.f.brief.budget = 4e6;
     play(t.s, t.f);
     expect(t.s.decisions.filter((x) => x.kind === 'platform')).toEqual([]);
@@ -546,8 +546,8 @@ describe('people nobody has heard of', () => {
     expect(list.every((x) => !/hardly|bargain|best/i.test(x.why))).toBe(true);
     expect(rowsFor(s, 'actor', { film: f, kind: 'actor', role: c }).some((r) => unsung(r.t) && r.ask < 1e6)).toBe(true);
     // A team looking for talent finds somebody able at the same prices, without being told where to look.
-    // Three hires say little about that, so each world fills four parts.
-    const hired = SEEDS.flatMap((seed) => {
+    // A few hires say little about that, so each of eight worlds fills four parts.
+    const hired = [...SEEDS, 'lab4', 'lab5', 'lab6', 'lab7', 'lab8'].flatMap((seed) => {
       const w = world(seed);
       player(w).cash = 60e6;
       return Array.from({ length: 4 }, () => {

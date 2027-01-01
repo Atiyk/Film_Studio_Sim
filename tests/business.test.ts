@@ -208,7 +208,7 @@ describe('campaign moments', () => {
   it('come once each, in order, for the price shown', () => {
     const s = world('beats', 0);
     const f = lab(s, { marketing: 8e6, week: 20 });
-    f.delegate.release = false;
+    f.modes.release = 'manual';
     const { cost, why } = beatState(s, f, 'trailer');
     expect(why).toBeNull();
     const [cash, aware] = [player(s).cash, sum(f.awareness)];
@@ -346,7 +346,7 @@ describe('time', () => {
     const s = world('stops', 0);
     const f = lab(s, { marketing: 1e6, week: 20, quality: 74 });
     Object.assign(f, { stage: 'finished', release: null, campaign: null, screened: null });
-    f.delegate.release = false;
+    f.modes.release = 'manual';
     f.deals = [];
     const kinds = new Set<string>();
     for (let i = 0; i < 12 && !kinds.has('expiring'); i++) {
@@ -371,7 +371,7 @@ describe('holes that stay closed', () => {
   it('charge for the final push', () => {
     const s = world('beats', 0);
     const f = lab(s, { marketing: 8e6, week: s.week + 2 });
-    f.delegate.release = false;
+    f.modes.release = 'manual';
     const { cost, why } = beatState(s, f, 'final');
     expect(why).toBeNull();
     const cash = player(s).cash;
@@ -382,7 +382,7 @@ describe('holes that stay closed', () => {
   it('send the bill for a sold campaign to the distributor', () => {
     const s = world('beats', 0);
     const f = lab(s, { marketing: 8e6, week: s.week + 8 });
-    f.delegate.release = false;
+    f.modes.release = 'manual';
     f.release!.selfReleased = [];
     f.deals = [deal(s, f)];
     const d = s.distributors[f.deals[0]!.distributorId]!;
@@ -455,22 +455,22 @@ describe('holes that stay closed', () => {
   it('leave a delegated campaign to the team', () => {
     const s = world('beats', 0);
     const f = lab(s, { marketing: 30e6, week: s.week + 12, quality: 50, crowd: 45 });
-    f.delegate.release = false;
-    f.delegate.marketing = true;
-    s.settings.autoEvents = false;
+    f.modes.release = 'manual';
+    f.modes.marketing = 'delegate';
+    s.settings.modes.production = 'manual';
     f.campaign!.startWeek = s.week;
     for (let i = 0; i < 200; i++) campaignEvents(s, f);
     expect(f.campaign!.log.length).toBeGreaterThan(3);
     expect(s.decisions.filter((d) => d.kind === 'campaign')).toEqual([]);
-    f.delegate.marketing = false;
+    f.modes.marketing = 'manual';
     for (let i = 0; i < 200; i++) campaignEvents(s, f);
     expect(s.decisions.some((d) => d.kind === 'campaign')).toBe(true);
   });
   it('plan a delegated campaign again when its brief changes', () => {
     const s = world('brief', 0);
     const f = lab(s, { marketing: 8e6, week: s.week + 12 });
-    f.delegate.release = false;
-    must(cmd.setDelegation(s, f.id, { marketing: true }, { brief: { budget: 6e6, objective: 'reach' } }));
+    f.modes.release = 'manual';
+    must(cmd.setDelegation(s, f.id, { marketing: 'delegate' }, { brief: { budget: 6e6, objective: 'reach' } }));
     expect(f.campaign!.budget).toBeCloseTo(6e6, -1);
     f.campaign!.spent = 1e6;
     must(cmd.setDelegation(s, f.id, {}, { brief: { budget: 3e6, objective: 'efficient' } }));

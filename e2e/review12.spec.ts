@@ -13,7 +13,7 @@ function three(): GameState {
     const who = (kind: 'director' | 'writer') => Object.values(s.talent).find((t) => t.kind === kind && t.retired === null)!.id;
     f.directorId = who('director');
     f.script.writerId = who('writer');
-    f.delegate.production = true;
+    f.modes = { ...f.modes, production: 'delegate', release: 'manual' };
     f.plan = { ...f.plan, start: s.week - 1, shootWeeks };
     if (!s.active.includes(f.id)) s.active.push(f.id);
   };
