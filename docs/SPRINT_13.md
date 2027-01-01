@@ -62,3 +62,19 @@ This sprint starts from 0.13, commit `ae7ff94`. Results are in [BALANCE.md](BALA
 ## What stayed as it was
 
 The starting world, difficulty, ticket prices, production costs, fees, box office, the quality curves, series appetite, screens and the three ways of deciding. No facilities, takeovers, rival accounts or staff simulation. Market screens speak in words, and no screen says why a film did what it did. The role-by-role automation, objectives, creative-control contracts, viewing simulator, fixed potential and navigation overhaul that the brief leaves out were not added.
+
+## How the design guide was used
+
+- **One thing to do first.** The film page, the slate and the guide now name the same main button. What can wait is quieter and below it.
+- **The cost of a choice is next to it.** The advertising figure is the first thing on the release page, a script shows its price and the size of film it makes, and scrapping a project shows what is lost before it asks.
+- **Less repeated.** One place for the date, one for the cash, one line for who decides. The logo is an option and not a step.
+- **Words that say what is counted.** Theatrical gross, viewers' votes, approved and spent are named as such, and a dash means that there is nothing to count.
+- **No decoration added.** No pictures, badges, gradients or new motion. Color never carries a meaning alone.
+- **Small phones.** Every page fits 320 pixels, and controls keep their size.
+
+## Limits
+
+- The studio page and the industry rules were checked with programs playing, and not with people.
+- Films of $5M to $15M did a little worse in automated careers than before. It is within chance and matched films do not show it, but the sample is small.
+- Advertising is approved once per film. A studio cannot set one yearly figure.
+- An old save sold to a service before this version may have no exact date for the sale. It says so and does not guess.

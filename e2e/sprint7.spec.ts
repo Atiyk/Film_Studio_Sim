@@ -123,7 +123,7 @@ test('it can be stopped, skipped and picked up again', async ({ page }) => {
   await follow(g, { until: (x) => x.mark === 'pick', pick: PICK });
   // Closing the list is allowed. The guide goes back to the button that opens it.
   await g.dialog.getByRole('button', { name: 'Close' }).first().click();
-  await expect(async () => expect((await look(page))!.mark).toBe('writer')).toPass();
+  await expect(async () => expect((await look(page))!.mark).toBe('writer-go')).toPass();
   await page.getByRole('button', { name: 'Stop the tutorial' }).click();
   await expect(page.locator('.coach')).toHaveCount(0);
   await g.open('settings');

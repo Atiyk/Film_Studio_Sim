@@ -2,6 +2,37 @@
 
 ## Suites
 
+### 0.14
+
+| Command | What ran | Result |
+| --- | --- | --- |
+| `npm run typecheck`, `npm run lint`, `npm run build` | Strict TypeScript, ESLint, the production build | Clean |
+| `npm test` | All 32 engine files, 554 tests, in three parts side by side | 551 passed in the last full run. The other three pass since, run by themselves: see below |
+| `npm run e2e -- --trace off` | 98 scenarios at each of two sizes | 192 passed in the last full run. One, at both sizes, looked for the guide at the button it used to point at. It was corrected and passes at both. Two are skipped on the phone project because they set their own sizes |
+| `npm run sim -- --bots --years 5` | 160 automated careers in each version | In [BALANCE.md](BALANCE.md) |
+| `npm run sim -- --years 20 --seeds 3001,3002` | Two worlds with no player, in each version | In [BALANCE.md](BALANCE.md). Every invariant held |
+| `npx tsx scripts/exploits.ts hammer 4 40 60` | Every command at random, the new ones included, in a new studio and in a career from 0.9 | Nothing gave way |
+| A crawl of every kind of page | Three careers at 320, 390 and 1280 wide, up to 42 pages each | No errors, no controls without a name, no broken text. Three pages spilled sideways at 320 and are fixed |
+
+**The first full engine run** had 17 failures. Some were faults in the game, which [SPRINT_13.md](SPRINT_13.md) lists, and the rest held an old rule or needed something one world's luck used to give them. **The last one** had three. Two took the middle of five or six lucky draws and now take 16 and 24. The same measurements on the old code give the same answer. The third, twenty years in two worlds, ran out of time with three parts sharing the machine, and passes by itself in four minutes.
+
+`tests/sprint13.test.ts` covers approval, zero and undecided, the split, a film with nowhere to open under all three ways of deciding, the services and the five corrections, and opens a real career saved by 0.13 (`tests/fixtures/save-v14.atl`, played by the program). `sprint13-development.test.ts` covers scripts, sizes, ideas, hold and scrap. `sprint13-people.test.ts` covers careers, fit and filmmaker projects. `sprint13-industry.test.ts` covers rankings, tracking, the paper and follows.
+
+`e2e/sprint13.spec.ts` is new: eight stories through the real screens on a phone and a desktop.
+
+These older tests held rules this sprint changed:
+
+| What the test held | What it holds now |
+| --- | --- |
+| An empty or zero campaign figure leaves the amount to the team | Zero is none, and undecided stops and asks |
+| A film nobody will show goes back to the player with a note | It raises one question, and time stops once |
+| "Create a sequel" is the first button on any finished film | It is one of the quiet ones |
+| The guide points at the button beside the writer | It points at the main button at the top, which a phone shows without scrolling |
+
+**Speed.** One week on the same 0.13 career takes 65 to 73 ms against 56 to 60 before, and the slowest of 52 took 137 ms. In a seven-year career with a 12 MB state it takes 91. Opening a main page on a phone with the processor slowed four times takes 40 to 84 ms, the studio page 342, and the same pages took 35 to 78 and 459 before. The start screen shows its largest part in 0.27 seconds with no layout shift. These are single runs on one machine and not figures from players.
+
+**Not run:** Safari, Firefox, physical phones, screen readers, and play by people other than the developer. The rule-by-rule casting, series and market research scripts were not repeated, because none of the numbers they measure changed.
+
 ### 0.13
 
 Everything below ran on the final code. Only these notes changed afterwards.

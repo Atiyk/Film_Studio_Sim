@@ -173,7 +173,7 @@ describe('digital services', () => {
   });
   it('pay about what the window replaces', () => {
     // Two keen services can push one price well past the middle, so one world says little.
-    const ratio = Array.from({ length: 5 }, (_, k) => {
+    const ratio = Array.from({ length: 16 }, (_, k) => {
       const s = world(`dig${k}`, 1);
       let f = play(s, lab(s, { quality: 84, critics: 90, marketing: 25e6, week: s.week + 6 }));
       for (let i = 0; i < 5 && gross(f) < BAL.ancillary.window.gross; i++) f = play(s, lab(s, { quality: 84, critics: 90, marketing: 25e6, week: s.week + 6 }));
@@ -182,8 +182,8 @@ describe('digital services', () => {
       const price = must(cmd.takeWindow(s, s.digitalOffers.find((o) => o.filmId === f.id)!.id));
       return price / (lib - f.library!.total);
     }).sort((a, b) => a - b);
-    expect(ratio[2]).toBeGreaterThan(0.6);
-    expect(ratio[2]).toBeLessThan(1.4);
+    expect(ratio[8]).toBeGreaterThan(0.6);
+    expect(ratio[8]).toBeLessThan(1.4);
   });
   it('are nobody\'s idea of a hit: a bad film gets no window', () => {
     const s = world('dig');

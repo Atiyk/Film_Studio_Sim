@@ -208,7 +208,8 @@ describe('asking for another draft', () => {
   });
   it('gives less every time, and cannot be drawn again by looking, saving or shelving', async () => {
     const gains: number[][] = [];
-    for (const seed of ['g1', 'g2', 'g3', 'g4', 'g5', 'g6']) {
+    // One rewrite is mostly luck, so it takes a couple of dozen scripts to see the trend.
+    for (const seed of Array.from({ length: 24 }, (_, i) => `g${i + 1}`)) {
       const s = world(seed, 0);
       const f = drafted(s);
       const row = [f.script.quality];

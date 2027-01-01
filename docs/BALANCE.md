@@ -1,6 +1,73 @@
 # Balance
 
-What 0.13 changed comes first, then 0.12 and 0.11. None of them touched what audiences do, what films cost or what they earn. The 0.10 and 0.9 tables below still describe those.
+What 0.14 changed comes first, then 0.13, 0.12 and 0.11. None of them touched what audiences do, what films cost or what they earn. The 0.10 and 0.9 tables below still describe those.
+
+# 0.14 beside 0.13
+
+The version before is commit `ae7ff94`. No price, fee, audience, screen, fatigue or box office number changed. What did change is who approves advertising, how services price a film, which scripts are sent to whom, a small lean of writers and directors toward some stories, and a team that looks further down the list. All of it reshuffles the luck of every world, so nothing below is the same film twice unless it says so.
+
+## The same films with the same luck
+
+Three films, each made 18 times in six worlds in both versions, with the same number behind its luck and the same advertising money. Ratio of worldwide gross, new to old, with one standard error.
+
+| Film | Limited | Wide |
+| --- | --- | --- |
+| A praised $9M family drama | 1.06 ± 0.13 | 1.04 ± 0.14 |
+| A $15M dance musical | 0.93 ± 0.11 | 1.12 ± 0.13 |
+| A $6M horror film | 1.21 ± 0.06 | 1.21 ± 0.09 |
+
+What can be known about a film in advance, and the luck on top of it, were also measured directly: -2.232 and -2.233, and 0.2722 in both over 4,000 draws. The horror films did better in these six worlds, which went different ways in the two versions. The six worlds are the sample there and not the 18 films.
+
+An earlier run of this comparison showed half the gross in the new version. It was not a fair one: the films had other luck, and the approved figure was exactly the plan, which left nothing for a trailer. In the game a team keeps the price of a trailer back.
+
+## Films made by automated studios
+
+Two and a half years each, seeds not used elsewhere, a third of the studios starting with $45M so that larger films turn up. Every finished film counts.
+
+| | Before | After |
+| --- | --- | --- |
+| Films | 850 | 868 |
+| Whole film, critics, audience | 68.6, 60.4, 6.80 | 68.3, 58.6, 6.79 |
+| Lost money | 36% | 36% |
+| Profit, lowest tenth, middle, highest tenth | -$1.7M, $0.7M, $17.9M | -$1.7M, $0.7M, $17.4M |
+| Mean profit | $7.0M | $7.1M |
+| Sold to a service | 20% | 21% |
+| Took $100M or more | 34 | 47 |
+| The largest | $923M | $541M |
+
+Critics were 3.5 points lower in the first third of these films and level in the second. With careers counted as the sample, neither is more than chance.
+
+## Automated careers
+
+`npm run sim -- --bots --years 5`, seeds 2101 to 2112 and 2201 to 2208: eight plans in twenty worlds, 160 careers in each version. These are automated plans and not people. The profits are averages of each plan's figure, weighted by its films.
+
+| Budget | Films | Lost money | Profit, lowest tenth, middle, highest tenth | Profit on each of the studio's own dollars |
+| --- | --- | --- | --- | --- |
+| Under $5M | 1,738 before, 1,638 after | 32%, 33% | -$1.3M, $1.8M, $24.0M before. -$1.3M, $1.7M, $22.4M after | $3.84, $3.63 |
+| $5M to $15M | 148, 123 | 32%, 39% | -$7.5M, $12.6M, $97.4M. -$9.7M, $7.8M, $81.9M | $2.58, $1.67 |
+| $15M to $40M | 64, 37 | 41%, 49% | -$9.8M, $8.4M, $67.1M. -$9.5M, $16.0M, $73.0M | $1.24, $1.07 |
+
+Nobody made a film above $40M in five years in either version. Every studio stayed open in both, and every one made a profit on some film. 71 careers had a $100M film before and 69 after.
+
+In the first twelve worlds seven of the eight plans were worth less after the change, which looked like a fault and is why the two comparisons above were made. In the next eight worlds five plans were worth more and three less. The $5M to $15M group is a little weaker in both halves. With this few films that is within chance (about 1.2 standard errors), and the matched films above do not show it, so nothing was retuned. It is the group to watch.
+
+## Twenty years with no player
+
+`npm run sim -- --years 20 --seeds 3001,3002`.
+
+| | Before | After |
+| --- | --- | --- |
+| Worldwide a year, low, mean, high | $19.2B, $30.9B, $34.4B | $18.8B, $31.1B, $34.5B |
+| Hits, losses | 33%, 34% | 32%, 37% |
+| Median return | 46% | 38% |
+| Critics, audience | 59, 6.98 | 59, 6.96 |
+| Work in the first, middle and last year | 67.4, 69.7, 70.1 | 67.7, 70.2, 70.5 |
+| Actors, directors, writers at the end | 626, 97, 124 | 618, 99, 127 |
+| Average fame of the top ten, actors over 60, of them new | 84, 105, 26 | 81, 117, 25 |
+| Sold straight to a service | 37% | 36% |
+| Studios closed | 0 | 0 |
+
+The median return was 40% in 0.12 on the same seeds, so 38% and 46% are the ordinary spread of two worlds.
 
 # 0.13 beside 0.12
 
