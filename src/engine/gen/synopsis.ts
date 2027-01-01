@@ -1,8 +1,8 @@
 import type { Genre } from '../config/genres';
 import { IDEA_MOOD, type Idea, type Place, STORIES } from '../config/stories';
-import type { Archetype, Tone } from '../config/story';
+import type { Archetype, RelationType, Tone } from '../config/story';
 import type { Rng } from '../rng';
-import type { Character } from '../types';
+import type { Character, CharRelation } from '../types';
 
 /** Which idea and place a story was built from. Titles and premises that share a seed belong together. */
 export interface Seed { idea: number; place: number }
@@ -65,6 +65,25 @@ const PAIRS: Partial<Record<string, string[]>> = {
   survival: ['{family} is hurt, and {wildcard} wants to go on alone.', 'There is enough left for two, and {wildcard} knows it.'],
 };
 
+/** What is between the lead and somebody else, when the story says. `{x}` is that person. Used for the tie they really have, so a married couple never falls in love by surprise. */
+const TIES: Partial<Record<RelationType, string[]>> = {
+  exPartner: ['It means asking {x} for help, years after they split up.', '{x} left for good reasons, and remembers all of them.'],
+  romanticPartner: ['At home, {x} has started to ask questions.', '{x} has heard this promise before.', 'If it goes wrong, {x} pays for it too.'],
+  romanticInterest: ['{x} turns up at the worst possible moment, and stays.', 'Telling {x} the truth would end it. So would lying.'],
+  bestFriends: ['{x} has always gone along with everything. Not this time.', 'It could cost a friendship with {x} that is older than either career.'],
+  friendship: ['{x} agrees to one favor, and it turns into six.'],
+  family: ['{x} swore never to speak of it again.', 'It was {x} who started all this, a long time ago.'],
+  mentorship: ['{x} made the same choice once, and has had years to regret it.'],
+  rivalry: ['Anything that helps {x} makes it harder.', '{x} has been waiting for a mistake like this.'],
+  enmity: ['{x} has as much to lose, and fewer doubts.', 'To stop it, {x} only has to wait.'],
+  colleagues: ['{x} signed the report that says none of this happened.'],
+  teammates: ['{x} is ready to quit, and would take the others along.'],
+  employment: ['{x} pays the wages, and wants a different ending.'],
+  alliance: ['{x} will help until it stops being useful.'],
+};
+/** Lines that only make sense before two people are together. */
+const EARLY = /^(Falling for|\{love\} (is leaving town|does not know|knows a way))/;
+
 /**
  * Premises refer to characters by id, written {#12}, and are given names only when shown. Renaming or
  * replacing a character therefore can never leave an old name behind.
@@ -103,7 +122,7 @@ type Part = Pick<Character, 'id' | 'archetype' | 'importance'>;
 export const leadOf = <T extends Part>(people: readonly T[]): T | undefined => people.find((c) => ['protagonist', 'antihero', 'subject'].includes(c.archetype)) ?? people.find((c) => c.importance === 'lead') ?? people[0];
 
 /** One premise: the idea, somebody else in the story, and what the genre makes of it. All from the same seed as the title. */
-export function synopsis(rng: Rng, c: { genre: Genre; theme: string; structure: string; characters: readonly Part[]; seed: Seed; mode?: string | null }): string {
+export function synopsis(rng: Rng, c: { genre: Genre; genre2?: Genre | null; theme: string; structure: string; characters: readonly Part[]; relations?: readonly CharRelation[]; seed: Seed; mode?: string | null }): string {
   const { idea, place } = ideaOf(c.theme, c.seed);
   const lead = leadOf(c.characters);
   const A = lead ? mention(lead.id) : 'someone';
@@ -118,8 +137,13 @@ export function synopsis(rng: Rng, c: { genre: Genre; theme: string; structure: 
     return ok ? out : null;
   };
   const filled = (list: readonly string[]) => list.map(fill).filter((x): x is string => x !== null);
-  const pairs = filled(PAIRS[c.structure] ?? []);
-  const singles = filled(PEOPLE);
+  // Who the lead already knows, and how. A line about a pair has to agree with that.
+  const ties = (c.relations ?? []).flatMap((r) => { const other = r.a === lead?.id ? r.b : r.b === lead?.id ? r.a : null; const x = c.characters.find((y) => y.id === other); return x ? [{ x, type: r.type }] : []; });
+  const settled = ties.some((t) => t.x.archetype === 'love' && (t.type === 'romanticPartner' || t.type === 'exPartner'));
+  const agree = (list: readonly string[]) => (settled ? list.filter((line) => !EARLY.test(line)) : list);
+  const pairs = filled(agree(PAIRS[c.structure] ?? []));
+  const own = c.genre === 'documentary' ? [] : ties.filter((t) => t.x.importance !== 'minor').flatMap((t) => (TIES[t.type] ?? []).map((line) => line.replaceAll('{x}', mention(t.x.id))));
+  const singles = [...filled(agree(PEOPLE)), ...own];
   const people = pairs.length && rng.chance(0.35) ? rng.pick(pairs) : singles.length ? rng.pick(singles) : '';
   const { who, event, want } = idea;
   const Event = event.charAt(0).toUpperCase() + event.slice(1);
@@ -132,11 +156,11 @@ export function synopsis(rng: Rng, c: { genre: Genre; theme: string; structure: 
     const again = c.mode === 'sequel' || c.mode === 'finale' ? `${A} thought it was over. Then ${event}, and it is time to ${want}.` : null;
     open = again ?? rng.pick([
       `When ${event}, ${A}, ${who}, has to ${want}.`, `${A} is ${who}. When ${event}, the only thing left is to ${want}.`, `${A}, ${who}, has to ${want} when ${event}.`,
-      ...(/\b(them|their|they|the clerk|the pilot)\b/.test(event) ? [] : [`${Event}. Now ${A}, ${who}, has to ${want}.`, `After ${event}, ${A}, ${who}, has to ${want}.`]),
+      ...(/\b(them|their|they|the clerk|the pilot)\b/.test(event) ? [] : [`${Event}. Now ${A}, ${who}, has to ${want}.`, ...(/\b(is|are|have|has)\b/.test(event) ? [] : [`After ${event}, ${A}, ${who}, has to ${want}.`])]),
     ]);
   }
-  const stakes = rng.pick(STAKES[c.genre]).replace('{At}', at.charAt(0).toUpperCase() + at.slice(1));
-  // Some pitches are one sentence long. Few need three.
-  const more = rng.weighted([[], [people], [stakes], [people, stakes], [stakes, people]], (_, i) => [2, 4, 4, 1.4, 0.8][i]!);
+  const stakes = rng.pick(STAKES[c.genre2 && c.genre2 !== 'documentary' && rng.chance(0.3) ? c.genre2 : c.genre]).replace('{At}', at.charAt(0).toUpperCase() + at.slice(1));
+  // Somebody wants something and something is in the way. A pitch that stops at the first half is rare.
+  const more = rng.weighted([[], [people], [stakes], [people, stakes], [stakes, people]], (_, i) => [0.5, 3, 3, 3.2, 1.8][i]!);
   return [open, ...more].filter(Boolean).join(' ');
 }

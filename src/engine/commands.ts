@@ -9,7 +9,7 @@ import { CHANNEL_IDS } from './config/marketing';
 import { CHAINS_BY_REGION, REGIONS, type RegionVec } from './config/regions';
 import { ARCHETYPES, IMPORTANCE, isDocStructure, type RelationType, STRUCTURES, type Tone } from './config/story';
 import { backendShare, activeFilms, bumpRel, creditLimit, book, newId, news, player, receive, relValue, rngFor, spend, spendable, sum, vec } from './core';
-import { type Concept, type ConceptPrefs, followLead, followShape, generateConcept, makeCharacter, newFaces, reshape, restory } from './gen/concept';
+import { type Concept, type ConceptPrefs, followLead, followShape, generateConcept, makeCharacter, newFaces, newNames, newTitle, reshape, restory } from './gen/concept';
 import { linkNames, relink } from './gen/synopsis';
 import { clamp, noise01 } from './rng';
 import { openLate, unsold } from './systems/late';
@@ -100,7 +100,9 @@ export const recastDraft = (s: GameState, c: Concept): Concept => {
   const next = { ...c, ...newFaces(s, rngFor(s, 'names'), c), own: c.own.filter((k) => k !== 'characters') };
   return { ...next, title: followLead(c, c.characters, next.characters) };
 };
-export const repremiseDraft = (s: GameState, c: Concept): Concept => ({ ...c, own: c.own.filter((k) => k !== 'synopsis'), ...restory(rngFor(s, 'names'), c, s.usedTitles, true) });
+export const repremiseDraft = (s: GameState, c: Concept): Concept => ({ ...c, own: c.own.filter((k) => k !== 'synopsis'), ...restory(rngFor(s, 'names'), c, s.usedTitles, true, true) });
+export const retitleDraft = (s: GameState, c: Concept): Concept => ({ ...c, title: newTitle(rngFor(s, 'names'), c, s.usedTitles), own: c.own.filter((k) => k !== 'title') });
+export const renameDraft = (s: GameState, c: Concept): Concept => { const characters = newNames(rngFor(s, 'names'), c.characters, c.relations); return { ...c, characters, title: followLead(c, c.characters, characters) }; };
 export const editDraftCast = (c: Concept, characters: Character[], relations: Concept['relations']): Concept => ({ ...c, characters, relations, own: claim(c.own, ['characters']), title: followLead(c, c.characters, characters), synopsis: relink(c.synopsis, c.characters, characters) });
 /** A project seen as a concept, so both follow the same rules. */
 const told = (f: Film) => ({ ...f, idea: f.idea ? { idea: f.idea.idea, place: f.idea.place } : null, own: f.idea?.own ?? ['title', 'synopsis'] });
@@ -165,12 +167,46 @@ export function recastStory(s: GameState, id: number): Result {
   f.title = followLead(before, before.characters, f.characters);
   return fine;
 }
-/** A new premise about the same people. */
+const WORDS_OPEN: Film['stage'][] = ['concept', 'writing', 'packaging'];
+/** A new premise about the same people. The title stays. */
 export function rewritePremise(s: GameState, id: number): Result {
   const f = mine(s, id);
   if (f.stage !== 'concept') return no('The screenplay is written around this premise now.');
   const x = told(f);
-  retell(s, f, restory(rngFor(s, 'names'), x, s.usedTitles, true), x.own.filter((k) => k !== 'synopsis'));
+  retell(s, f, restory(rngFor(s, 'names'), x, s.usedTitles, true, true), x.own.filter((k) => k !== 'synopsis'));
+  return fine;
+}
+/** Material with a name of its own keeps it unless the player types another. */
+export const ownName = (f: Pick<Film, 'source' | 'franchiseId'>) => !['book', 'graphic', 'remake', 'franchise'].includes(f.source) && f.franchiseId === null;
+export function newFilmTitle(s: GameState, id: number): Result {
+  const f = mine(s, id);
+  if (!WORDS_OPEN.includes(f.stage)) return no('The film is already in production.');
+  if (!ownName(f)) return no('It is known by this title.');
+  f.title = newTitle(rngFor(s, 'names'), told(f), s.usedTitles);
+  if (f.idea) f.idea.own = f.idea.own.filter((k) => k !== 'title');
+  return fine;
+}
+export function renameCharacters(s: GameState, id: number): Result {
+  const f = mine(s, id);
+  if (!WORDS_OPEN.includes(f.stage)) return no('The film is already in production.');
+  const before = f.characters;
+  if (before.every((c) => c.actorId !== null || c.originId !== null)) return no('Everybody in it is cast, or known from an earlier film.');
+  f.characters = newNames(rngFor(s, 'names'), before, f.relations);
+  f.title = followLead(told(f), before, f.characters);
+  return fine;
+}
+/** The words of a story as they stood, so that a generated change can be taken back. */
+export type Words = Pick<Film, 'title' | 'synopsis' | 'idea' | 'characters' | 'relations'>;
+export const wordsOf = (f: Film): Words => JSON.parse(JSON.stringify({ title: f.title, synopsis: f.synopsis, idea: f.idea, characters: f.characters, relations: f.relations })) as Words;
+export function restoreWords(s: GameState, id: number, was: Words): Result {
+  const f = mine(s, id);
+  if (!WORDS_OPEN.includes(f.stage)) return no('The film is already in production.');
+  const same = was.characters.length === f.characters.length && was.characters.every((c) => f.characters.some((x) => x.id === c.id));
+  if (!same && (f.stage !== 'concept' || f.characters.some((c) => c.actorId !== null))) return no('The people in the story have changed since.');
+  if (same) for (const c of f.characters) { if (c.actorId === null) c.name = was.characters.find((x) => x.id === c.id)!.name; }
+  else Object.assign(f, { characters: was.characters, relations: was.relations });
+  Object.assign(f, { title: was.title, synopsis: was.synopsis, idea: was.idea });
+  recalcPlan(s, f);
   return fine;
 }
 export function addCharacter(s: GameState, id: number): Result<Character> {
@@ -416,6 +452,8 @@ export function commissionRevision(s: GameState, filmId: number, focus: Focus = 
 export function revisionBlock(f: Film, focus: Focus): string | null {
   if (focus === 'smaller' && f.scope === 'contained') return 'It is already as small as it gets.';
   if (focus === 'bigger' && f.scope === 'epic') return 'It is already as big as it gets.';
+  if ((focus === 'places' || focus === 'people') && f.script.log.some((x) => x.focus === focus)) return 'An earlier draft has already done that.';
+  if (focus === 'places' && f.scope === 'contained') return 'It already keeps to a few places.';
   if (focus === 'broaden' && f.aim === 'broad') return 'It is already written that way.';
   if (focus === 'sharpen' && f.aim === 'core') return 'It is already written that way.';
   return null;
@@ -591,6 +629,7 @@ export function greenlight(s: GameState, filmId: number): Result {
 export function abandon(s: GameState, filmId: number): Result {
   const f = mine(s, filmId);
   if (['released', 'library', 'abandoned'].includes(f.stage)) return no('This film cannot be abandoned.');
+  if (['finished', 'scheduled', 'shelved'].includes(f.stage)) return no('The film is finished. Release it, sell it, or leave it waiting.');
   if (f.deals.length) return no('You have sold the rights. The film has to be delivered.');
   const people = shootPeople(s, f);
   for (const { t } of people) bumpRel(s, t.id, s.playerId, -9);
@@ -604,6 +643,8 @@ export function abandon(s: GameState, filmId: number): Result {
     }
   }
   cancelFilm(s, f);
+  f.held = null;
+  for (const n of Object.values(s.negotiations)) if (n.filmId === f.id && n.status === 'open') n.status = 'dead';
   return fine;
 }
 /** Sells an unmade project to whoever wants it. The script goes with it. */
@@ -623,7 +664,7 @@ export function sellProject(s: GameState, filmId: number): Result<number> {
   if (!a.ok) return a;
   book(s, player(s), v, 'Project sold', 'other', f);
   const id = newId(s);
-  s.properties[id] = { id, kind: 'turnaround', title: f.title, synopsis: f.synopsis, characters: f.characters.map((x) => ({ ...x, actorId: null, salary: 0 })), relations: f.relations.map((x) => ({ ...x })), genre: f.genre, genre2: f.genre2, theme: f.theme, theme2: f.theme2, tone: f.tone, structure: f.structure, scope: f.scope, following: 0, quality: Math.round(f.script.quality), reader: Math.round(f.script.quality), originality: f.script.originality, ask: Math.max(10_000, v), ownerId: null, optionUntil: null, optionedBy: null, optionPaid: 0, created: s.week, writerId: f.script.writerId, sourceFilmId: null, franchiseId: null, attached: [] };
+  s.properties[id] = { id, kind: 'turnaround', title: f.title, synopsis: f.synopsis, characters: f.characters.map((x) => ({ ...x, actorId: null, salary: 0 })), relations: f.relations.map((x) => ({ ...x })), genre: f.genre, genre2: f.genre2, theme: f.theme, theme2: f.theme2, tone: f.tone, structure: f.structure, scope: f.scope, following: 0, quality: Math.round(f.script.quality), reader: Math.round(f.script.quality), originality: f.script.originality, ...(f.staged !== undefined ? { staged: f.staged } : {}), ask: Math.max(10_000, v), ownerId: null, optionUntil: null, optionedBy: null, optionPaid: 0, created: s.week, writerId: f.script.writerId, sourceFilmId: null, franchiseId: null, attached: [] };
   return ok(v);
 }
 
@@ -1075,6 +1116,7 @@ function purchase(s: GameState, propertyId: number, price: number, done: () => v
   if (!affordable(s, cost)) return broke(s, cost);
   done();
   const f = developProperty(s, rngFor(s, 'names'), p, s.playerId, cost);
+  if (p.broughtBy !== undefined) bumpRel(s, p.broughtBy, s.playerId, 5);
   applyBudget(f, allocate(usualBudget(s, f), f));
   recalcPlan(s, f);
   for (const t of honour(s, f, p)) news(s, { kind: 'career', text: `${t.name} had signed on to ${f.title}, but cannot make the dates.`, filmId: f.id, studioId: s.playerId, weight: 2 });

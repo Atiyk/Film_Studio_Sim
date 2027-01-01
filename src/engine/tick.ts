@@ -243,7 +243,7 @@ function runWeek(s: GameState): TickReport {
   stepResearch(s);
   for (const d of s.decisions) if (!known.has(d.id)) stop({ kind: 'decision', text: d.title, ref: `d${d.id}`, ...(d.filmId !== null ? { filmId: d.filmId } : {}) });
   for (const o of s.propertyOffers) if (o.rival && o.rival.by === s.week + ANSWER) stop({ kind: 'offer', text: `${s.studios[o.rival.studioId]!.name} wants to buy ${s.properties[o.propertyId]!.title} too.`, ref: `p${o.id}` });
-  for (const o of s.propertyOffers) if (o.id > knownOffers) stop({ kind: 'offer', text: `New material: ${s.properties[o.propertyId]!.title}.`, ref: `p${o.id}` });
+  for (const o of s.propertyOffers) if (o.id > knownOffers) stop({ kind: 'offer', text: o.by !== undefined ? `${o.from} brings you ${s.properties[o.propertyId]!.title}.` : `New material: ${s.properties[o.propertyId]!.title}.`, ref: `p${o.id}` });
   if (me && had >= 0 && me.cash < 0) stop({ kind: 'money', text: 'The studio has run out of cash and is living on credit.' });
   // The last week an answer still counts.
   const last = new Set(s.distributionOffers.filter((o) => (o.status === 'open' || o.status === 'final') && o.expires === s.week).map((o) => o.filmId));

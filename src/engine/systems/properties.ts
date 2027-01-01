@@ -1,4 +1,5 @@
 import { GENRES, GENRE_LIST, type Genre } from '../config/genres';
+import { GENRE_THEMES } from '../config/themes';
 
 
 import { newId, player, rngFor, spend, sum } from '../core';
@@ -11,12 +12,14 @@ import { createFilm } from './film';
 import { effect } from './departments';
 import { attach } from './attached';
 import { stepBidding } from './bidding';
+import { suggestedTotal } from './budget';
+import { stepPitches } from './pitches';
 
 const KINDS: Property['kind'][] = ['screenplay', 'pitch', 'book', 'graphic', 'remake', 'turnaround'];
 export const KIND_LABEL: Record<Property['kind'], string> = { screenplay: 'Finished screenplay', pitch: 'Original pitch', book: 'Book adaptation', graphic: 'Graphic novel', remake: 'Remake rights', turnaround: 'Abandoned project', franchise: 'Franchise rights' };
 
-export function makeProperty(s: GameState, rng: Rng, want: { genre?: Genre; quality?: number } = {}): Property {
-  let kind = rng.weighted(KINDS, (k) => ({ screenplay: 5, pitch: 3, book: 3, graphic: 1.6, remake: 1.2, turnaround: 1.6, franchise: 0 })[k]);
+export function makeProperty(s: GameState, rng: Rng, want: { genre?: Genre; quality?: number; kind?: Property['kind']; scope?: Film['scope'] } = {}): Property {
+  let kind = want.kind ?? rng.weighted(KINDS, (k) => ({ screenplay: 5, pitch: 3, book: 3, graphic: 1.6, remake: 1.2, turnaround: 1.6, franchise: 0 })[k]);
   let source: Film | null = null;
   if (kind === 'remake') {
     const taken = new Set(Object.values(s.properties).map((p) => p.sourceFilmId));
@@ -25,7 +28,7 @@ export function makeProperty(s: GameState, rng: Rng, want: { genre?: Genre; qual
     else kind = 'screenplay';
   }
   const genre = source?.genre ?? want.genre ?? rng.pick(kind === 'graphic' ? (['action', 'scifi', 'horror', 'thriller', 'comedy'] as const) : GENRES);
-  const c = generateConcept(s, rng, source ? { genre, genre2: source.genre2, theme: source.theme, theme2: source.theme2, title: source.title } : { genre, blend: true });
+  const c = generateConcept(s, rng, source ? { genre, genre2: source.genre2, theme: source.theme, theme2: source.theme2, title: source.title } : { genre, blend: true, ...(want.scope ? { scope: want.scope } : {}) });
   const title = c.title;
   const ready = kind === 'screenplay' || kind === 'turnaround';
   const quality = clamp(rng.normal(want.quality ?? 57, 10), 22, 94);
@@ -90,6 +93,7 @@ export function stepProperties(s: GameState, target: number): void {
   const me = s.studios[s.playerId];
   if (!me) return;
   stepBidding(s);
+  stepPitches(s);
   // An offer nobody answered goes at the end of its last week, once any other studio after the same script has had its turn.
   s.propertyOffers = s.propertyOffers.filter((o) => (o.status !== 'open' && o.status !== 'final') || o.expires > s.week);
   const inbox = s.propertyOffers.filter((o) => o.status === 'open').length;
@@ -98,16 +102,33 @@ export function stepProperties(s: GameState, target: number): void {
   const scouted = effect(s, me.id, 'development', 'scripts') * (0.8 + (me.prestige + me.commercial) / 400);
   if (scouted > 0 && inbox < 10 && rng.chance(Math.min(0.75, scouted / 52))) incoming(s, rng, me, effect(s, me.id, 'development', 'taste'));
 }
-/** One submission. Standing attracts better material, and a studio's identity attracts the matching kind. */
+/** A script as the film it would be if it were made the way it is written. */
+export const asWritten = (p: Property) => ({ genre: p.genre, genre2: p.genre2, theme: p.theme, theme2: p.theme2, format: 'live' as const, scope: p.scope, characters: p.characters ?? [], runtime: 110, ...(p.staged !== undefined ? { staged: p.staged } : {}) });
+/**
+ * The size of film a studio is known to make: what its last few cost, or what somebody starting out could plausibly pay for. It moves with what the studio really
+ * does, and it only ever says which scripts people think of sending.
+ */
+export function usualSize(s: GameState, me: Studio): number {
+  const made = Object.values(s.films).filter((f) => f.studioId === me.id && f.authorized !== null && !['abandoned', 'held'].includes(f.stage)).sort((a, b) => b.id - a.id).slice(0, 5).map((f) => f.authorized!);
+  const means = clamp(me.cash * 0.3, 600_000, 150e6);
+  return made.length ? Math.exp((made.reduce((a, x) => a + Math.log(Math.max(100_000, x)), 0) / made.length) * 0.7 + Math.log(means) * 0.3) : means;
+}
+/** How likely a film of some size is to be sent to a studio of another: most for its own size, and never nothing, because people do send the wrong thing. */
+export const sized = (total: number, usual: number) => 0.12 + Math.exp(-((Math.log(total / usual) / 1.5) ** 2));
+/** One submission. Standing attracts better material, a studio's films attract the matching kind and size, and now and then something else entirely turns up. */
 function incoming(s: GameState, rng: Rng, me: Studio, taste: number): void {
-  const weight = me.identity.genre;
-  const pool = availableProperties(s).filter((p) => p.ask < Math.max(250_000, me.cash * 0.6));
+  const usual = usualSize(s, me);
+  const odd = rng.chance(0.18);
+  const weight = odd ? me.identity.genre.map(() => 0.2) : me.identity.genre;
+  const fits = (p: Property) => (odd ? 1 : sized(suggestedTotal(asWritten(p)), usual));
+  const pool = availableProperties(s).filter((p) => p.ask < Math.max(250_000, me.cash * 0.6) && p.broughtBy === undefined);
   if (rng.chance(0.55) || !pool.length) {
     const g = rng.weighted(GENRE_LIST, (_, i) => 0.25 + weight[i]! * 2).id;
+    const scope = rng.weighted(['contained', 'moderate', 'epic'] as const, (x) => (odd ? 1 : sized(suggestedTotal({ genre: g, genre2: null, theme: GENRE_THEMES[g][0]!, theme2: null, format: 'live', scope: x, characters: [], runtime: 110 }), usual)));
     pool.length = 0;
-    pool.push(makeProperty(s, rng, { genre: g, quality: 52 + me.prestige * 0.2 + taste }));
+    pool.push(makeProperty(s, rng, { genre: g, scope, quality: 52 + me.prestige * 0.2 + taste }));
   }
-  offerProperty(s, rng, rng.weighted(pool, (p) => 0.3 + weight[GENRES.indexOf(p.genre)]!));
+  offerProperty(s, rng, rng.weighted(pool, (p) => (0.3 + weight[GENRES.indexOf(p.genre)]!) * fits(p)));
 }
 export function offerProperty(s: GameState, rng: Rng, p: Property): PropertyOffer {
   const me = player(s);
@@ -135,6 +156,7 @@ export function developProperty(s: GameState, rng: Rng, p: Property, studioId: n
   spend(s, f, 'rights', price);
   p.ownerId = studioId;
   f.script.originality = p.originality;
+  if (p.staged !== undefined) f.staged = p.staged;
   if (p.kind === 'screenplay' || p.kind === 'turnaround') {
     f.script.quality = p.quality;
     f.script.drafts = 1;
@@ -143,7 +165,7 @@ export function developProperty(s: GameState, rng: Rng, p: Property, studioId: n
     f.plan.start = s.week + f.plan.preWeeks + 4;
     // Somebody wrote it: credit a working screenwriter whose strengths match.
     const w = Object.values(s.talent).filter((t) => t.kind === 'writer' && t.retired === null);
-    f.script.writerId = rng.weighted(w, (t) => Math.exp(-(((t.skills[0] * 0.8 + t.prof[GENRES.indexOf(p.genre)]! * 0.2 - p.quality) / 9) ** 2))).id;
+    f.script.writerId = p.writerId !== null && s.talent[p.writerId] ? p.writerId : rng.weighted(w, (t) => Math.exp(-(((t.skills[0] * 0.8 + t.prof[GENRES.indexOf(p.genre)]! * 0.2 - p.quality) / 9) ** 2))).id;
   }
   return f;
 }

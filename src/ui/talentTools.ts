@@ -10,7 +10,7 @@ import { teamSkill } from '../engine/systems/departments';
 import { noiseN } from '../engine/rng';
 import { isPartnership } from '../engine/systems/partners';
 import { auditioned, chemistry, earliestFree, heardOf, interest, isFree, isOriginalActor, lookout, marketRate, negotiationOf, openingAsk, roleFit, shootWindow, talentCommitments } from '../engine/systems/casting';
-import { genreProf } from '../engine/systems/filmmath';
+import { atHome, genreProf } from '../engine/systems/filmmath';
 import { writerAbility, writingWeeks } from '../engine/systems/production';
 import type { Character, Film, GameState, Talent, TalentKind } from '../engine/types';
 
@@ -43,7 +43,7 @@ export interface Row {
 }
 /** What the approved budget still has for this job. */
 export const planFor = ({ film: f, kind }: Pick<Job, 'film' | 'kind'>): number => Math.max(0, kind === 'writer' ? f.people.development - f.costs.development : kind === 'director' ? f.people.director : f.people.cast - (talentCommitments(f) - f.directorFee));
-export const directorFit = (t: Talent, f: Film) => t.skills[0] * 0.55 + genreProf(t, f) * 0.25 + t.skills[1] * 0.1 + t.skills[2] * 0.1;
+export const directorFit = (t: Talent, f: Film) => t.skills[0] * 0.55 + genreProf(t, f) * 0.25 + t.skills[1] * 0.1 + t.skills[2] * 0.1 + atHome(t, f);
 export function describeRow(s: GameState, t: Talent, job: Job | null): Row {
   const age = ageOf(s, t);
   const rel = relValue(s, t.id, s.playerId);
@@ -52,7 +52,7 @@ export function describeRow(s: GameState, t: Talent, job: Job | null): Row {
     return { t, age, rel, fit: null, ask: marketRate(t), free: freeFrom <= s.week, freeFrom, willing: null, dead: false, returning: false, suggested: 0 };
   }
   const { film: f, role } = job;
-  const fit = t.kind === 'actor' ? roleFit(s, t, role!, f) : t.kind === 'director' ? directorFit(t, f) : writerAbility(t, f);
+  const fit = t.kind === 'actor' ? roleFit(s, t, role!, f) : t.kind === 'director' ? directorFit(t, f) : writerAbility(t, f) + atHome(t, f);
   const len = t.kind === 'writer' ? writingWeeks(f, t) : f.plan.shootWeeks;
   const [a, b] = t.kind === 'writer' ? [s.week, s.week + len] : shootWindow(f);
   const free = isFree(t, a, b, f.id);

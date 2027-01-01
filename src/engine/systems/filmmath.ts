@@ -35,6 +35,20 @@ export function complexityEffect(cx: number, ability: number): number {
   return over > 0 ? depth * 0.4 - over * 4.2 : depth;
 }
 
+/**
+ * What a maker is better at than their own average decides which stories come easily: somebody good with people is at home with many parts, somebody with an eye is at
+ * home on a big canvas, and somebody quick is at home in a few rooms. It says nothing about how good they are, and across all films it comes to nothing.
+ */
+export function craftLean(t: Talent, f: Pick<FilmShape, 'scope' | 'characters'>): number {
+  if (t.kind === 'actor') return 0;
+  const mean = (t.skills[0] + t.skills[1] + t.skills[2] + t.skills[3]) / 4;
+  const parts = f.characters.filter((c) => c.importance !== 'minor').length;
+  const many = clamp((parts - 3.5) / 3, -1, 1);
+  const big = f.scope === 'epic' ? 1 : f.scope === 'contained' ? -1 : 0;
+  return clamp(((t.skills[2] - mean) * many + (t.skills[1] - mean) * big * 0.7 - (t.skills[3] - mean) * big * 0.5) * 0.06, -1.6, 1.6);
+}
+/** What wanting to make a kind of film, and being at home with a story of this shape, add to the work. Used for the work itself and by everybody who hires. */
+export const atHome = (t: Talent, f: Pick<FilmShape, 'genre' | 'scope' | 'characters'>): number => t.pref[genreIdx(f.genre)]! * 2.5 + craftLean(t, f);
 export const genreProf = (t: Talent, f: Pick<FilmShape, 'genre' | 'genre2'>) => {
   const i = GENRE_DEFS[f.genre] && genreIdx(f.genre);
   const a = t.prof[i]!;
@@ -168,14 +182,14 @@ export interface Needs {
   post: number;
 }
 /** Budget at which the production looks right for what it is trying to be. */
-export function productionNeeds(f: Pick<FilmShape, 'genre' | 'genre2' | 'theme' | 'theme2' | 'format' | 'scope' | 'characters' | 'runtime'> & { lift?: number }): Needs {
+export function productionNeeds(f: Pick<FilmShape, 'genre' | 'genre2' | 'theme' | 'theme2' | 'format' | 'scope' | 'characters' | 'runtime'> & { lift?: number; staged?: number }): Needs {
   const g = f.genre2 ? GENRE_DEFS[f.genre].cost * 0.7 + GENRE_DEFS[f.genre2].cost * 0.3 : GENRE_DEFS[f.genre].cost;
   const t1 = THEME_DEFS[f.theme]!.cost ?? 1;
   const t2 = f.theme2 ? (THEME_DEFS[f.theme2]!.cost ?? 1) : 1;
   let roles = 0;
   for (const c of f.characters) roles += IMPORTANCE[c.importance].complexity;
   const size = 0.75 + 0.05 * roles;
-  const base = SCOPE_DEFS[f.scope].need * g * t1 * (1 + (t2 - 1) * 0.5) * size * (0.6 + f.runtime / 275) * (f.format === 'animation' ? 1.25 : 1) * (f.lift ?? 1);
+  const base = SCOPE_DEFS[f.scope].need * g * t1 * (1 + (t2 - 1) * 0.5) * size * (0.6 + f.runtime / 275) * (f.format === 'animation' ? 1.25 : 1) * (f.lift ?? 1) * (f.staged ?? 1);
   const postShare = (f.scope === 'epic' ? 0.42 : f.scope === 'moderate' ? 0.28 : 0.2) * (f.genre === 'scifi' || f.genre === 'documentary' ? 1.3 : 1) * (f.format === 'animation' ? 1.4 : 1);
   return { physical: Math.round(base), post: Math.round(base * postShare) };
 }
@@ -189,7 +203,7 @@ export function ambitionOf(f: Parameters<typeof productionNeeds>[0]): number {
   const theme = Math.max(THEME_DEFS[f.theme]!.cost ?? 1, f.theme2 ? (THEME_DEFS[f.theme2]!.cost ?? 1) : 1);
   const genre = f.genre2 ? Math.max(GENRE_DEFS[f.genre].cost, GENRE_DEFS[f.genre2].cost) : GENRE_DEFS[f.genre].cost;
   const x = 0.12 + clamp((genre - 0.7) / 0.65, 0, 1) * 0.38 + clamp((theme - 0.95) / 0.55, 0, 1) * 0.3 + clamp((roles - 3) / 4, 0, 1) * 0.25 + clamp((f.runtime - 105) / 60, 0, 1) * 0.1 + (f.format === 'animation' ? 0.2 : 0);
-  return clamp(x, 0, 1) * (f.scope === 'contained' ? 0.25 : 1);
+  return clamp(x, 0, 1) * (f.scope === 'contained' ? 0.25 : 1) * (f.staged ?? 1);
 }
 /** The most a sensible producer puts into a film. Past it, each further dollar shows for little, and for a small story for almost nothing. */
 export const usable = (f: Parameters<typeof productionNeeds>[0]): number => {

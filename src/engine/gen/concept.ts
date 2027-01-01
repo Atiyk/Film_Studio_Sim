@@ -154,16 +154,37 @@ export function pickStructure(rng: Rng, genre: Genre, theme: string): string {
   );
 }
 
-type Told = Pick<Concept, 'title' | 'synopsis' | 'genre' | 'theme' | 'structure' | 'characters' | 'idea' | 'own'> & { mode?: FranchiseMode | null; tone?: Tone };
+type Told = Pick<Concept, 'title' | 'synopsis' | 'genre' | 'theme' | 'structure' | 'characters' | 'idea' | 'own'> & Partial<Pick<Concept, 'genre2' | 'relations' | 'scope'>> & { mode?: FranchiseMode | null; tone?: Tone };
 type Story = Pick<Concept, 'title' | 'synopsis' | 'idea'>;
 const mine = (c: Pick<Concept, 'own'>, key: string) => c.own.includes(key);
-/** A different idea for the same people. Whatever the player wrote stays; a generated title changes with its premise. */
-export function restory(rng: Rng, c: Told, used: Record<string, 1>, force = false): Story {
+/** A different idea for the same people. Whatever the player wrote stays; a generated title changes with its premise, unless the title is to be left alone. */
+export function restory(rng: Rng, c: Told, used: Record<string, 1>, force = false, leave = false): Story {
   const idea = rollSeed(rng, c, c.idea);
-  const keep = mine(c, 'title') || !!c.mode;
+  const keep = leave || mine(c, 'title') || !!c.mode;
   const title = keep ? c.title : movieTitle(rng, { genre: c.genre, theme: c.theme, seed: idea, lead: leadOf(c.characters)?.name, partner: partnerOf(c.characters) }, used);
   const told = !force && mine(c, 'synopsis');
   return { idea: told && keep ? null : idea, title, synopsis: told ? c.synopsis : synopsis(rng, { ...c, seed: idea }) };
+}
+/** Another title for the film as it stands. It is drawn from the idea the premise was built on, and nothing else about the film moves. */
+export const newTitle = (rng: Rng, c: Told, used: Record<string, 1>): string => movieTitle(rng, { genre: c.genre, theme: c.theme, seed: c.idea ?? rollSeed(rng, c), lead: leadOf(c.characters)?.name, partner: partnerOf(c.characters), big: c.scope === 'epic' }, used);
+/** Other names for the same people. Parts, ages and ties stay. Anybody already cast, or known from an earlier film, keeps theirs, and families still share a surname. */
+export function newNames(rng: Rng, characters: readonly Character[], relations: readonly CharRelation[]): Character[] {
+  const fixed = (c: Character) => c.originId !== null || c.actorId !== null;
+  const out = characters.map((c) => ({ ...c }));
+  const first = new Set(out.filter(fixed).map((c) => c.name.split(' ')[0]!));
+  for (const c of out) {
+    if (fixed(c)) continue;
+    do c.name = characterName(rng, c.gender); while (first.has(c.name.split(' ')[0]!));
+    first.add(c.name.split(' ')[0]!);
+  }
+  for (const r of relations) {
+    if (r.type !== 'family') continue;
+    const [a, b] = [out.find((c) => c.id === r.a), out.find((c) => c.id === r.b)];
+    if (!a || !b || (fixed(a) && fixed(b))) continue;
+    const [from, to] = fixed(b) ? [b, a] : [a, b];
+    to.name = `${to.name.split(' ')[0]} ${surnameOf(from.name)}`;
+  }
+  return out;
 }
 /** Keeps generated words in step after the genre, theme or structure changes. Written ones are left alone. */
 export function followShape(rng: Rng, before: Told, c: Told, used: Record<string, 1>): Story {
@@ -209,7 +230,7 @@ export function generateConcept(state: GameState, rng: Rng, prefs: ConceptPrefs 
   }
   return {
     title: prefs.title ?? movieTitle(rng, { genre, theme, seed: idea!, lead: leadOf(characters)?.name, partner: partnerOf(characters), big: scope === 'epic' }, state.usedTitles),
-    synopsis: prefs.synopsis ?? synopsis(rng, { genre, theme, structure, characters, seed: idea!, mode: prefs.mode ?? null }),
+    synopsis: prefs.synopsis ?? synopsis(rng, { genre, genre2, theme, structure, characters, relations, seed: idea!, mode: prefs.mode ?? null }),
     genre,
     genre2,
     theme,

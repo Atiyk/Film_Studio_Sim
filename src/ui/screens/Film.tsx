@@ -103,14 +103,25 @@ function FilmMenu({ f }: { f: Film }) {
   const early = f.stage === 'concept' || f.stage === 'packaging';
   const cost = early ? holdCost(s, f) : 0;
   const developing = (f.stage === 'packaging' || f.stage === 'held') && f.script.drafts > 0 && !f.franchiseId;
-  const can = !isOut(f) && f.stage !== 'shelved' && !f.deals.length;
+  const can = ['concept', 'writing', 'packaging', 'held', 'preproduction', 'shooting', 'post'].includes(f.stage) && !f.deals.length;
+  // Before the greenlight it is a project that is scrapped. After it, a production that is stopped, with everything that costs.
+  const unmade = ['concept', 'writing', 'packaging', 'held'].includes(f.stage);
+  const signed = [f.directorId, ...f.characters.map((c) => c.actorId)].filter((x) => x !== null).length;
   return (
     <>
       {f.franchiseId !== null && <LinkButton small to={href('series', f.franchiseId)}>Franchise</LinkButton>}
       {early && <Button small onClick={() => setAsk('hold')}>Put on hold</Button>}
       {developing && <Button small onClick={() => setAsk('sell')}>Sell project</Button>}
-      {can && <button type="button" className="iconbtn" aria-label="Abandon this film" title="Abandon this film" onClick={() => setAsk('abandon')}><Icon name="trash" size={18} /></button>}
-      {ask === 'abandon' && <Confirm title={`Abandon ${f.title}?`} yes="Abandon the film" danger onClose={() => setAsk(null)} onYes={() => { if (act((g) => abandon(g, f.id), `${f.title} is over.`)) go('projects'); }}><p>{filmCost(f) > 0 ? `The ${usd(filmCost(f))} spent so far is gone.` : 'Nothing has been spent yet.'} {f.directorId !== null || f.characters.some((c) => c.actorId !== null) ? 'Everyone attached is released and will remember it.' : ''}</p></Confirm>}
+      {can && <Button small kind="quiet" onClick={() => setAsk('abandon')}>{unmade ? 'Scrap project' : 'Stop production'}</Button>}
+      {ask === 'abandon' && (
+        <Confirm title={unmade ? `Scrap ${f.title}?` : `Stop making ${f.title}?`} yes={unmade ? 'Scrap it for good' : 'Stop production'} danger onClose={() => setAsk(null)} onYes={() => { if (act((g) => abandon(g, f.id), `${f.title} is over.`)) go('projects', unmade ? 'development' : ''); }}>
+          <p>{filmCost(f) > 0 ? `The ${usd(filmCost(f))} you have spent is gone.` : 'Nothing has been spent yet.'} {f.script.drafts > 0 || f.costs.rights > 0 ? 'The script and its rights go with it.' : ''}</p>
+          {signed > 0 && <p>{signed === 1 ? 'One person has signed. They are' : `${signed} people have signed. They are`} released from their dates, and will remember it.{!unmade && ' Your name as a reliable studio suffers too.'}</p>}
+          {f.stage === 'writing' && <p>The writer is let go and keeps the fee.</p>}
+          {f.equity.amount > 0 && <p>Investors get back whatever of their money is still unspent.</p>}
+          <p className="small dim">This cannot be undone. What it cost stays in your records.{developing && ` You could sell it for ${usd(projectValue(s, f))} instead.`}{f.stage !== 'held' && early && ' Putting it on hold keeps the script.'}</p>
+        </Confirm>
+      )}
       {ask === 'hold' && <Confirm title={`Put ${f.title} on hold?`} yes={cost > 0 ? `Pay ${usd(cost)} and hold` : 'Put it on hold'} onClose={() => setAsk(null)} onYes={() => { if (act((g) => holdProject(g, f.id), `${f.title} is on hold.`)) go('projects', 'development'); }}><p>The script stays as it is and costs nothing while it waits. Pick it up again whenever you like.</p>{cost > 0 && <p>Everyone who has signed is let go with a tenth of their fee, and they will remember it.</p>}</Confirm>}
       {ask === 'sell' && <Confirm title={`Sell ${f.title}?`} yes={`Sell for ${usd(projectValue(s, f))}`} onClose={() => setAsk(null)} onYes={() => { if (act((g) => sellProject(g, f.id), (v) => `Sold for ${usd(v)}.`)) go('projects'); }}><p>The script goes to whoever wants it. You have put {usd(filmCost(f))} into it so far. A rival may make it.</p></Confirm>}
     </>
@@ -200,7 +211,7 @@ function Overview({ f }: { f: Film }) {
           <Section title="Awards"><ul className="panel rows">{f.awards.map((a, i) => <li key={i} className="item" style={{ minHeight: 44 }}><span className={a.won ? 'warn' : 'dimmer'}><Icon name="award" size={18} /></span><span className="grow">{a.category}{a.talentId !== null && !isDoc(f) && s.talent[a.talentId] ? <span className="small dim">, {s.talent[a.talentId]!.name}</span> : null}</span><span className="small dim">{a.won ? 'Won' : 'Nominated'}, {showName(a.show)}, {yearText(a.year)}</span></li>)}</ul></Section>
         )}
         {mine && f.incidents.length > 0 && <Section title={isOut(f) ? 'The story so far' : 'During production'}><ul className="panel rows">{f.incidents.slice(-6).reverse().map((x, i) => <li key={i} className="pad" style={{ paddingBlock: 9 }}>{x.text}<span className="small dimmer"> {dateShort(s, x.week)}</span></li>)}</ul></Section>}
-        {mine && f.stage === 'abandoned' && <Note>{player(s).name} gave up on this film. {filmCost(f) > 0 && `${usd(filmCost(f))} was spent.`}</Note>}
+        {mine && f.stage === 'abandoned' && <Note>{player(s).name} gave up on this project. {filmCost(f) > 0 && `${usd(filmCost(f))} was spent on it.`}</Note>}
       </div>
     </div>
   );

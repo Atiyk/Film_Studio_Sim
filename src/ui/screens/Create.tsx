@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { studioMode } from '../../engine/systems/authority';
 import type { Mode } from '../../engine/types';
-import { courtDirector, createFromChapter, createProject, setDelegation, setSettings, draftChapter, draftConcept, draftFranchiseFilm, editDraft, editDraftCast, MAX_BUDGET, recastDraft, redraftConcept, repremiseDraft, reshapeDraft } from '../../engine/commands';
+import { courtDirector, createFromChapter, createProject, setDelegation, setSettings, draftChapter, draftConcept, draftFranchiseFilm, editDraft, editDraftCast, MAX_BUDGET, recastDraft, redraftConcept, renameDraft, repremiseDraft, retitleDraft, reshapeDraft } from '../../engine/commands';
 import { GENRES, GENRE_DEFS, type Genre } from '../../engine/config/genres';
 import { CONTENT_RATINGS, type ContentRating, type Format, isDocStructure, type Scope, SCOPE_DEFS, SCOPES, STRUCTURE_IDS, STRUCTURES, type Tone, TONE_DEFS, TONES } from '../../engine/config/story';
 import { GENRE_THEMES, THEME_DEFS, THEMES } from '../../engine/config/themes';
@@ -131,13 +131,16 @@ function Editor({ c, partner, budget, chapter, onChange, onReset }: { c: Concept
   const [preset, setPreset] = useState<BudgetPreset>('balanced');
   const [hire, setHire] = useState<Mode>(partner?.kind === 'writer' ? 'manual' : studioMode(s, 'casting'));
   const [strategy, setStrategy] = useState(s.settings.strategy);
-  const set = (p: Partial<Concept>) => onChange(editDraft(s, c, p));
+  const set = (p: Partial<Concept>) => { setWas(null); onChange(editDraft(s, c, p)); };
   const series = !!c.franchiseId;
   const usual = usualBudget(s, c);
   const total = typed ?? usual;
   const parts = allocate(total, c, preset);
   const cash = player(s).cash;
-  const again = () => onChange(redraftConcept(s, c));
+  // What the last button replaced, until something is typed over it.
+  const [was, setWas] = useState<Concept | null>(null);
+  const change = (next: Concept) => { setWas(c); onChange(next); };
+  const again = () => change(redraftConcept(s, c));
   const kept = [c.own.includes('title') && c.title && 'title', c.own.includes('synopsis') && c.synopsis && 'premise', c.own.includes('characters') && 'characters'].filter(Boolean).join(', ');
   const create = () => {
     const r = act((g) => (chapter !== null ? createFromChapter(g, chapter, c, total, preset) : createProject(g, c, total, preset)), 'Added to your slate.');
@@ -164,11 +167,14 @@ function Editor({ c, partner, budget, chapter, onChange, onReset }: { c: Concept
             <Text label="Title" value={c.title} maxLength={60} placeholder="Untitled" onChange={(title) => set({ title })} />
             <Text label="Premise" area value={synopsisText(c.synopsis, c.characters)} maxLength={600} placeholder="Who wants what, and what stands in the way?" onChange={(text) => set({ synopsis: linkNames(text, c.characters) })} hint="Names stay in step with the characters below." />
             <div className="actions">
-              <Button small icon="dice" onClick={() => onChange(repremiseDraft(s, c))}>{c.own.includes('title') || series ? 'New premise' : 'New title and premise'}</Button>
-              {!series && <Button small icon="talent" onClick={() => onChange(recastDraft(s, c))}>New characters</Button>}
+              {!series && <Button small icon="dice" onClick={() => change(retitleDraft(s, c))}>New title</Button>}
+              <Button small icon="dice" onClick={() => change(repremiseDraft(s, c))}>New premise</Button>
+              <Button small icon="dice" onClick={() => change(renameDraft(s, c))}>New names</Button>
+              {!series && <Button small icon="talent" onClick={() => change(recastDraft(s, c))}>New characters</Button>}
               {!series && <Button small icon="swap" onClick={again}>New concept</Button>}
+              {was && <Button small kind="quiet" onClick={() => { onChange(was); setWas(null); }}>Undo</Button>}
             </div>
-            {!series && <p className="small dim">A new concept keeps every choice you have made{kept ? `, including your ${kept}` : ''}.</p>}
+            {!series && <p className="small dim">Each button changes only what it says. A new concept keeps every choice you have made{kept ? `, including your ${kept}` : ''}.</p>}
           </div>
           <Section title="The film"><Basics c={c} set={set} restructure={(x) => onChange(reshapeDraft(s, c, x))} locked={series} /></Section>
           <Section title="Who is in it">

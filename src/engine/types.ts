@@ -109,7 +109,7 @@ export type Direction = 'balanced' | 'commercial' | 'artistic' | 'character' | '
 export type FranchiseMode = 'sequel' | 'prequel' | 'spinoff' | 'crossover' | 'generation' | 'reboot' | 'finale' | 'standalone';
 
 /** What a new draft was asked to do. */
-export type Focus = 'polish' | 'tighten' | 'tone' | 'smaller' | 'bigger' | 'broaden' | 'sharpen';
+export type Focus = 'polish' | 'tighten' | 'tone' | 'smaller' | 'bigger' | 'places' | 'people' | 'broaden' | 'sharpen';
 export interface Script {
   /** Every revision asked for, oldest first, with what changed on the page. */
   log: { week: number; focus: Focus; text: string }[];
@@ -581,6 +581,8 @@ export interface Film {
   digitalWhy: 'paid' | 'unwanted' | 'chosen' | 'meant' | null;
   /** How much bigger than an ordinary film of its kind people expect this one to look, because of the chapters before it. 1 for anything new. */
   lift: number;
+  /** What it takes to stage the story against an ordinary one of its size, once a draft has given it fewer places or put its people first. Missing means 1. */
+  staged?: number;
   /** Developed for people who would rather watch it at home. It can still open in theatres if somebody wants it there. */
   homeFirst: boolean;
   /** How the market for it stood when the money was committed: how keen people were on this kind of film, and on the series it belongs to. Never corrected afterwards. */
@@ -992,6 +994,10 @@ export interface Property {
   writerId: number | null;
   sourceFilmId: number | null;
   franchiseId: number | null;
+  /** As on the film it was adapted for, when somebody sold it on. */
+  staged?: number;
+  /** A director, writer or actor whose own project it is. */
+  broughtBy?: number;
   attached: Attachment[];
   /** The people in the story, so a bought script keeps the cast its premise describes. */
   characters?: Character[];
@@ -1023,6 +1029,8 @@ export interface PropertyOffer {
   note: string;
   /** Another studio that has made an offer. It buys the script in `by` unless it is outbid. */
   rival: { studioId: number; price: number; by: number } | null;
+  /** The person who brought it to this studio because they want to make it there. They are in the business, not an agent. */
+  by?: number;
 }
 
 export interface NegotiationEntry {
