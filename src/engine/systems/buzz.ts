@@ -16,7 +16,7 @@ const note = (s: GameState, f: Film, kind: CampaignEvent['kind'], text: string, 
 /** Changes how much people want to see the film. Log-odds, so the same event matters less to a sure thing. */
 export function addBuzz(f: Film, amount: number, region: number | null = null): void {
   const b = f.campaign!.buzz;
-  for (let r = 0; r < b.length; r++) if (region === null || r === region) b[r] = Math.round(clamp(b[r]! + amount, -0.5, 0.6) * 1000) / 1000;
+  for (let r = 0; r < b.length; r++) if (region === null || r === region) b[r] = Math.round(clamp(b[r]! + amount, -0.5, 0.6) * 1000) / 1000 + 0; // never -0, which a save would not keep
 }
 /** Whether the player runs this campaign and wants to be asked. */
 const mine = (s: GameState, f: Film) => f.studioId === s.playerId && !hands(s, f, 'release') && !hands(s, f, 'marketing') && f.release!.selfReleased.length > 0;

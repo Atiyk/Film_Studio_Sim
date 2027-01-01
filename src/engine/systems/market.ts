@@ -73,7 +73,7 @@ export function stepMarket(s: GameState): void {
   if (m.history.length > 13 * 31) m.history.shift();
   if (s.week % 12 === 0) reportTrends(s);
 }
-const r2 = (x: number) => Math.round(x * 100) / 100;
+const r2 = (x: number) => Math.round(x * 100) / 100 + 0;
 /** How far sustained oversupply is holding a genre below its long-run level. Negative when it has been scarce. */
 export const fatigueOf = (s: GameState, g: number) => clamp((s.market.genreLoad[g]! - usualLoad(g)) * BAL.market.fatigue, -0.08, 0.3);
 

@@ -182,7 +182,7 @@ test('B: a self-released film: exact campaign, compared dates, bargained theatre
   await pickDate(g, 'Pick a date', 11);
   await g.button('North America').click();
   await g.button('Europe').click();
-  await g.money('Money', '6,250,000');
+  await g.money('Approved for advertising', '6,250,000');
   await g.button('Plan the campaign').click();
   await expect(g.main).toContainText('$6.25M');
   await g.button('Channels and regions').click();
@@ -374,6 +374,7 @@ test('second route: delegated casting, a negotiated distribution deal, and a ful
 
   await test.step('the casting team fills every job within the budget it was given', async () => {
     await g.tab('Cast');
+    await g.who();
     await g.main.getByRole('group', { name: 'Director and cast: who decides' }).getByRole('button', { name: 'Delegate' }).first().click();
     await g.dialog.getByRole('button', { name: 'Start looking' }).click();
     await g.until('a full cast', async () => /(Ready|Almost ready) to greenlight/.test(await g.text()), 20);

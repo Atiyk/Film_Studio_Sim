@@ -28,7 +28,7 @@ export function sizeNote(s: GameState, f: Written): string | null {
   const me = player(s);
   const room = spendable(s, me);
   if (low > room) return f.scope === 'contained' ? 'Written for more money than you can reach today. It can wait.' : 'Written for a larger production than you can pay for today. It can wait, or be adapted to a smaller one.';
-  if (low > usualSize(s, me) * 2.5) return f.scope === 'contained' ? 'Larger than the films you usually make.' : 'Larger than the films you usually make. It could be adapted to a smaller version.';
+  if (Object.values(s.films).some((x) => x.studioId === me.id && x.authorized !== null && x.stage !== 'abandoned') && low > usualSize(s, me) * 2.5) return f.scope === 'contained' ? 'Larger than the films you usually make.' : 'Larger than the films you usually make. It could be adapted to a smaller version.';
   return null;
 }
 /** The same story after a draft that changes its size, to compare before paying for one. */

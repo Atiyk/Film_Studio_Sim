@@ -49,9 +49,11 @@ describe('a script for sale', () => {
   it('reaches studios of its own size more often, and never only those', () => {
     const s = world('scripts', 0);
     const me = player(s);
-    me.cash = 4e6;
     const small = usualSize(s, me);
+    // A bank account is private. A name is not.
     me.cash = 400e6;
+    expect(usualSize(s, me)).toBe(small);
+    Object.assign(me, { prestige: 55, commercial: 80 });
     expect(usualSize(s, me)).toBeGreaterThan(small * 10);
     expect(sized(2e6, 2e6)).toBeGreaterThan(sized(60e6, 2e6) * 3);
     expect(sized(200e6, 1e6)).toBeGreaterThan(0.1);

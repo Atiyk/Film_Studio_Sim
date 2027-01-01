@@ -105,13 +105,13 @@ export function stepProperties(s: GameState, target: number): void {
 /** A script as the film it would be if it were made the way it is written. */
 export const asWritten = (p: Property) => ({ genre: p.genre, genre2: p.genre2, theme: p.theme, theme2: p.theme2, format: 'live' as const, scope: p.scope, characters: p.characters ?? [], runtime: 110, ...(p.staged !== undefined ? { staged: p.staged } : {}) });
 /**
- * The size of film a studio is known to make: what its last few cost, or what somebody starting out could plausibly pay for. It moves with what the studio really
- * does, and it only ever says which scripts people think of sending.
+ * The size of film a studio is known to make: what its last few cost, and how big a name it has. Nobody outside can see its bank account, so that is not read. It
+ * only ever says which scripts people think of sending.
  */
 export function usualSize(s: GameState, me: Studio): number {
   const made = Object.values(s.films).filter((f) => f.studioId === me.id && f.authorized !== null && !['abandoned', 'held'].includes(f.stage)).sort((a, b) => b.id - a.id).slice(0, 5).map((f) => f.authorized!);
-  const means = clamp(me.cash * 0.3, 600_000, 150e6);
-  return made.length ? Math.exp((made.reduce((a, x) => a + Math.log(Math.max(100_000, x)), 0) / made.length) * 0.7 + Math.log(means) * 0.3) : means;
+  const name = clamp(2e6 * Math.exp((me.prestige + me.commercial) * 0.022), 2e6, 90e6);
+  return made.length ? Math.exp((made.reduce((a, x) => a + Math.log(Math.max(100_000, x)), 0) / made.length) * 0.75 + Math.log(name) * 0.25) : name;
 }
 /** How likely a film of some size is to be sent to a studio of another: most for its own size, and never nothing, because people do send the wrong thing. */
 export const sized = (total: number, usual: number) => 0.12 + Math.exp(-((Math.log(total / usual) / 1.5) ** 2));

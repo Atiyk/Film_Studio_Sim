@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { inflateSync, strFromU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../src/engine/commands';
 import { PRIORITY_IDS, SPLITS, split, USUAL } from '../src/engine/config/marketing';
@@ -354,5 +356,34 @@ describe('the approved budget', () => {
     expect(making(s.films[f.id]!)).toEqual({ approved: 2e6, spent: 1_500_000, done: true, saved: 500_000 });
     f.costs.overrun = 700_000;
     expect(making(f).saved).toBe(-200_000);
+  });
+});
+
+describe('a career from version 0.13', () => {
+  it('keeps every film, contract, person and dollar, and plays on', async () => {
+    const bytes = new Uint8Array(readFileSync('tests/fixtures/save-v14.atl'));
+    const was = JSON.parse(strFromU8(inflateSync(bytes.slice(8)))) as GameState;
+    const s = await decode(bytes);
+    expect((was as { schema: number }).schema).toBe(14);
+    expect(player(s).cash).toBe(player(was).cash);
+    expect(Object.keys(s.films)).toEqual(Object.keys(was.films));
+    expect(Object.keys(s.talent)).toEqual(Object.keys(was.talent));
+    expect(s.ledger).toEqual(was.ledger);
+    const own = Object.values(s.films).filter((f) => f.studioId === s.playerId);
+    for (const f of own) {
+      const old = was.films[f.id]!;
+      expect([f.title, f.stage, f.release?.week, f.gross, f.costs, f.characters.map((c) => c.actorId)]).toEqual([old.title, old.stage, old.release?.week, old.gross, old.costs, old.characters.map((c) => c.actorId)]);
+      expect(sum(Object.values(f.brief.split))).toBe(100);
+    }
+    // A campaign already agreed to goes on. Nothing beyond it is approved.
+    const going = own.filter((f) => f.stage === 'scheduled' && f.campaign);
+    expect(going.length).toBeGreaterThan(0);
+    // Where a distributor pays, its money is not the player's to approve.
+    for (const f of going) if (!f.deals.length) expect(f.brief.budget).toBeGreaterThanOrEqual(Math.floor(f.campaign!.budget));
+    clean(s);
+    const t = await decode(await encode(s));
+    expect(t).toEqual(s);
+    run(s, 12);
+    clean(s);
   });
 });

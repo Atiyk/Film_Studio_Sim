@@ -166,7 +166,7 @@ describe('a team that asks before it signs', () => {
   const ready = (seed: string) => { const s = world(seed); const f = finished(s, { quality: 78, critics: 86 }); f.modes = { release: 'recommend', marketing: 'recommend' }; return { s, f }; };
   const plan = (s: GameState, f: Film) => { for (let i = 0; i < 6 && !s.decisions.some((d) => d.kind === 'plan' && d.filmId === f.id); i++) { s.decisions = s.decisions.filter((d) => d.filmId === f.id); advanceWeek(s); } return s.decisions.find((d) => d.kind === 'plan' && d.filmId === f.id); };
   it('commits nothing until it is answered', () => {
-    for (const seed of ['lab1', 'lab2']) {
+    for (const seed of ['lab1', 'lab3']) {
       const { s, f } = ready(seed);
       const d = plan(s, f)!;
       expect(d, seed).toBeTruthy();

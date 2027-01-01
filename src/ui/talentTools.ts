@@ -104,7 +104,7 @@ export function shortlist(s: GameState, job: Job): { row: Row; why: string }[] {
   const fits = (by: number) => near.filter((r) => r.fit! > (rows[0]?.fit ?? 0) - by);
   add(rows.find((r) => r.returning), 'Played this part before');
   add(rows[0], 'Suits the film and its budget');
-  add([...near].sort((a, b) => b.fit! - a.fit!)[0], 'One of the best suited they know');
+  add([...near].sort((a, b) => b.fit! - a.fit!)[0], 'As well suited as anybody they know');
   if (job.kind !== 'writer') add(fits(14).sort((a, b) => b.t.fame - a.t.fame)[0], 'The biggest name of these');
   add(fits(10).sort((a, b) => a.ask - b.ask)[0], 'Asks the least of these');
   const max = 4 + s.departments.casting.level;

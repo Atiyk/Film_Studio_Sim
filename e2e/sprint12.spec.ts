@@ -97,6 +97,7 @@ test('3. manual, recommend and delegate each do what they say, and taking a job 
   await g.concept('Comedy', 'Asked First');
   await g.button('Add to the slate').click();
   await g.settled();
+  await g.who();
   await group(g, 'Script').getByRole('button', { name: 'Recommend' }).click();
   await expect(g.main).toContainText('Your team is looking for a writer');
   await g.button('Advance to their proposal').first().click();
@@ -110,6 +111,7 @@ test('3. manual, recommend and delegate each do what they say, and taking a job 
   await g.settled();
   if (await page.getByRole('dialog').count()) await g.dialog.getByRole('button', { name: 'Done' }).click();
   await expect(g.main).toContainText('being written');
+  await g.who();
   await g.button('Who decides what on this film').click();
   await g.dialog.getByRole('group', { name: 'Everything' }).getByRole('button', { name: 'Manual' }).click();
   await g.dialog.getByRole('button', { name: 'Done' }).click();

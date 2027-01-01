@@ -446,6 +446,8 @@ const STEPS: Record<number, (s: Raw) => void> = {
         const left = Math.max(0, (Number(f.campaign.budget) || 0) - (Number(f.campaign.spent) || 0) - add(deals.map((d) => Math.max(0, (Number(d.marketing) || 0) - (Number(d.marketingSpent) || 0)))));
         budget = Math.max(budget ?? 0, Math.ceil(f.adsPaid + left));
       } else if (budget !== null) budget = Math.max(budget, f.adsPaid);
+      // Before a campaign there were only screenings and festival fees, and nobody has approved a figure yet.
+      else if (mine && f.stage !== 'library' && f.stage !== 'abandoned') f.adsPaid = 0;
       f.brief = { ...rest, budget, split: rest.split ?? { ...(SPLIT[objective as string] ?? SPLIT.franchise) }, ...(objective === 'franchise' && f.franchiseId != null && !rest.angle ? { angle: 'franchise' } : {}) };
       delete f.askHome;
       // Critics see a film weeks before a service buys it. Only a record of the sale itself dates the release, and without one the film has no exact date.

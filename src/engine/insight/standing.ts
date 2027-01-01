@@ -121,5 +121,5 @@ export function strengths(s: GameState, st: Studio, n = 3): Strength[] {
     for (const m of ['gross', 'audience', 'critics'] as const) look({ measure: m, genre, span: 3, small: false }, by, 4.6);
   }
   const seen = new Set<string>();
-  return out.sort((a, b) => b.x - a.x).filter((a) => { const k = a.pin.measure + (a.pin.genre ?? ''); return !seen.has(k) && !!seen.add(k); }).slice(0, n).map(({ x: _, ...rest }) => rest);
+  return out.sort((a, b) => b.x - a.x).filter((a) => { const k = a.pin.measure + (a.pin.genre ?? ''); return !seen.has(k) && !!seen.add(k); }).slice(0, n).map(({ text, place, of, pin, show }) => ({ text, place, of, pin, show }));
 }

@@ -88,7 +88,7 @@ const ABROAD = sum(REGIONS.slice(1).map((r) => r.population));
 const abroad = (v: readonly number[]) => REGIONS.slice(1).reduce((a, r, i) => a + v[i + 1]! * r.population, 0) / ABROAD;
 /** Weekly audience tracking, kept for the player's own films. */
 export function track(s: GameState, f: Film): void {
-  const r3 = (x: number) => Math.round(x * 1000) / 1000;
+  const r3 = (x: number) => Math.round(x * 1000) / 1000 + 0;
   const last = f.tracking[f.tracking.length - 1];
   if (last?.week === s.week) f.tracking.pop();
   f.tracking.push({ week: s.week, aware: [r3(f.awareness[0]), r3(abroad(f.awareness))], want: [r3(f.interest[0]), r3(abroad(f.interest))], spent: Math.round(f.campaign?.spent ?? 0) });

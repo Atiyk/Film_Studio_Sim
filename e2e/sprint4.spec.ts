@@ -143,6 +143,7 @@ test('films in work are listed with where they are and what they need', async ({
   await row.click();
   await expect(page).toHaveURL(new RegExp(`film/${f.id}`));
   await expect(g.main.getByRole('region', { name: 'Next' })).toBeVisible();
+  await g.who();
   await g.main.locator('.handoff').getByRole('button', { name: 'Delegate' }).click();
   await expect(g.main.getByRole('region', { name: 'Next' })).toContainText('What they aim for');
   await g.fits();

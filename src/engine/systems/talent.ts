@@ -85,7 +85,7 @@ export function makeTalent(s: GameState, rng: Rng, kind: TalentKind, opts: { age
     pref: pref.map((x) => hundredth(x)),
     regional: regional.map(Math.round) as RegionVec,
     traits,
-    form: Math.round(rng.bounded(0, 0.4, -1, 1) * 100) / 100,
+    form: hundredth(rng.bounded(0, 0.4, -1, 1)),
     lastSalary: 0,
     bookings: [],
     films: [],
