@@ -1,10 +1,25 @@
 # Saves and upgrades
 
-A save is the whole game as JSON, compressed, with a checksum. The current format is 14. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
+A save is the whole game as JSON, compressed, with a checksum. The current format is 15. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
 
 The game saves at least every four weeks and whenever a week brings something that needs you. It also saves when you pause for two and a half seconds. A long career is tens of megabytes, so ordinary autosaves are put together between frames (`encodeGently()`) and never hold up the page. If the game moves on before one is whole it is dropped and started again, and after twelve weeks without one the plain autosave runs. Leaving the tab, closing the game and saving by hand always write at once.
 
 The first time an older game is opened, the original file is copied to its own slot before anything is written, so it can always be reached again.
+
+## What format 15 changed
+
+This is the step for games begun in version 0.13 (format 14). No cash moves, and no contract, offer, score, filmography or date of an opening changes.
+
+| Part of the game | After the upgrade |
+| --- | --- |
+| Advertising already running | Approved as far as it was planned, and no further. It goes on to its end |
+| A cap you had set | Becomes the figure you approved |
+| Films with no cap and no campaign | Nothing is approved. The film asks for a figure when it needs one |
+| Objectives (reach, efficient and so on) | Become shares of the figure in percent, as close to the old plan as they go |
+| Sales to a service | Dated from the record of the sale. Where there is none, no date is made up |
+| Advertising spent on old films | The accounts never said which part of marketing was advertising, so all of it is counted for films with a campaign. Costs in the accounts do not move |
+| Films that closed before the upgrade | Keep their costs. They have no approved figure, and none is shown |
+| Scripts, people, followed items, tracked tables | Nothing to change. What is new starts empty |
 
 ## What format 14 changed
 

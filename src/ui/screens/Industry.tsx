@@ -106,7 +106,7 @@ function Home() {
             { id: 'a', label: 'FilmIndex', key: (x) => x.f.reception!.audience, show: (x) => x.f.reception!.audience.toFixed(1) },
             { id: 'w', label: 'Came home', hide: true, key: (x) => x.from, show: (x) => <>{dateShort(s, x.from)}{x.weeks < 4 && <div className="small dim">{x.weeks === 1 ? 'First week' : `${x.weeks} weeks so far`}</div>}</> },
             { id: 'v', label: 'All votes', hide: true, key: (x) => x.f.reception!.votes, show: (x) => num(x.f.reception!.votes) },
-          ]} /> : <Empty title="Nothing new at home">{way === 'theatres' ? 'Films arrive here some weeks after they leave theatres.' : 'No film has gone straight to a digital service lately.'}</Empty>}
+          ]} /> : <Empty title="Nothing new at home">{way === 'theatres' ? 'Films arrive here some weeks after they leave theatres.' : way === 'all' ? 'No film at home has drawn new votes in the past four weeks.' : 'No film sold straight to a service has drawn new votes in the past four weeks.'}</Empty>}
         </div>
       </Section>
     </div>

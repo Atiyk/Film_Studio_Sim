@@ -54,6 +54,11 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - What a run earns a studio's standing before it ends is kept in `f.credited` and taken out of the final result, so a film counts once.
 - Films have no pictures. Do not bring back generated posters.
 - The player's team may use only what the player could know. What it misses is set by `teamSkill()`, never by a penalty on the film.
+- The player's advertising money is spent only through `payAds()` in `systems/approval.ts`, and never beyond `f.brief.budget`. `null` is undecided and zero is none. Nobody but the player raises it.
+- A finished film with nowhere to go raises one question through `raise()` in `systems/impasse.ts`. Its options are what could be done that day, no team answers it, and it comes back only when `prospects()` has somebody new.
+- What people are known for is read from their films in `insight/identity.ts`. There is no stored potential or type.
+- A position in a table comes from `insight/standing.ts`. It is a reading, not a goal, and nothing in the engine rewards it.
+- News about one film in one week is one story, put together in `insight/stories.ts`.
 - Luck is never one roll on the final gross. What the public makes of a film lives in `systems/response.ts`, week by week, and anything known in advance belongs in `knownPull()`.
 - Theatrical money moves only in `settle()` in `systems/boxoffice.ts`. All cash goes through the ledger helpers in `core.ts`.
 - State changes in place, so `useMemo` in the UI must depend on the store version `v`.

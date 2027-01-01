@@ -41,8 +41,8 @@ export function beatState(s: GameState, f: Film, beat: Beat): BeatState {
   else if (f.stage === 'released' && beat !== 'extension' && beat !== 'awards') why = 'The film is already out.';
   else if (beat === 'announcement') why = !isPublic(f) ? 'Greenlight the film first.' : f.beats.trailer !== undefined ? 'The trailer has already told everyone.' : null;
   else if (beat === 'trailer') why = !['post', 'finished', 'scheduled'].includes(f.stage) ? 'There is nothing to show until filming ends.' : away !== null && away < 2 ? 'Too close to opening to matter.' : null;
-  else if (beat === 'launch') why = f.stage !== 'scheduled' || !f.campaign ? 'Confirm a release plan first.' : null;
-  else if (beat === 'final') why = f.stage !== 'scheduled' || !f.campaign || !f.release?.selfReleased.length ? 'For films you are releasing yourself.' : away! > 2 ? `Opens ${away! - 2} week${away! - 2 > 1 ? 's' : ''} from now.` : null;
+  else if (beat === 'launch') why = f.stage !== 'scheduled' ? 'Confirm a release plan first.' : !f.campaign ? 'Plan the campaign first.' : null;
+  else if (beat === 'final') why = f.stage !== 'scheduled' || !f.release?.selfReleased.length ? 'For films you are releasing yourself.' : !f.campaign ? 'Plan the campaign first.' : away! > 2 ? `Opens ${away! - 2} week${away! - 2 > 1 ? 's' : ''} from now.` : null;
   else if (beat === 'extension') why = f.stage !== 'released' ? 'Opens with the film.' : !f.release!.selfReleased.length ? 'Your distributor is running this campaign.' : s.week - f.release!.week > 3 ? 'The first month is over.' : null;
   else why = 'Waits for a nomination.';
   return { done, why, cost };

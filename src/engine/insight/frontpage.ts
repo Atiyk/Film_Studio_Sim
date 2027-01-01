@@ -42,6 +42,7 @@ const LOOK = 8;
 export const subject = (n: NewsItem): string => (n.filmId !== undefined ? `f${n.filmId}` : n.talentId !== undefined ? `t${n.talentId}` : n.franchiseId !== undefined ? `s${n.franchiseId}` : n.studioId !== undefined ? `c${n.studioId}` : `n${n.id}`);
 /** How much each kind of news is worth a headline, before how loud it was. Money trouble and moved dates are rarely the story of the week. */
 const PULL: Partial<Record<NewsItem['kind'], number>> = { record: 1.2, award: 1, hit: 0.8, breakout: 0.7, career: 0.5, franchise: 0.4, flop: 0.4, studio: 0.4, trend: 0.2, trouble: 0.1, dates: -0.4, delay: -0.3, deal: -0.1 };
+const opener = (n: NewsItem) => n.text.split(' ').slice(0, 4).join(' ');
 export function frontPage(s: GameState): FrontPage {
   const recent = s.news.filter((n) => n.week >= s.week - LOOK && n.week <= s.week);
   const score = (n: NewsItem) => n.weight + (PULL[n.kind] ?? 0) - (s.week - n.week) * 0.42 + (s.follows.length && followedIn(s, n).length ? 0.6 : 0);
@@ -52,10 +53,14 @@ export function frontPage(s: GameState): FrontPage {
   for (const { n, x } of ranked) {
     if (picks.length >= 4 || x < -1) break;
     if (seen.has(subject(n))) continue;
-    // A routine announcement never makes the front page, and no kind of news fills it.
-    if (n.weight < 2 || (kinds.get(n.kind) ?? 0) >= 2) continue;
-    kinds.set(n.kind, (kinds.get(n.kind) ?? 0) + 1);
+    // A routine announcement never makes the front page.
+    if (n.weight < 2) continue;
     seen.add(subject(n));
+    // Under the lead, no kind of news fills the row, and a film passed over does not come back for something smaller.
+    if (picks.length && (kinds.get(n.kind) ?? 0) >= 2) continue;
+    // Two headlines that begin with the same words read as one printed twice.
+    if (picks.some((o) => opener(o) === opener(n))) continue;
+    if (picks.length) kinds.set(n.kind, (kinds.get(n.kind) ?? 0) + 1);
     picks.push(n);
   }
   return { lead: picks[0] ?? null, also: picks[0] ? alongside(s, picks[0]).slice(0, 2) : [], seconds: picks.slice(1), week: picks[0]?.week ?? null };

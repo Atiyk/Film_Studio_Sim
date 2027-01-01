@@ -168,8 +168,8 @@ function SelfRelease({ f }: { f: Film }) {
           )}
         </div>
       </Section>
-      <Moments f={f} />
       {rel && own.length > 0 && <CampaignEditor f={f} own={own} />}
+      <Moments f={f} />
       {rel && own.length > 0 && f.campaign && <Circuits f={f} own={own} />}
       {rel && <Forecasts f={f} />}
       {rel && (own.length > 0 || f.deals.length > 0) && (
@@ -383,12 +383,12 @@ function Dated({ f }: { f: Film }) {
         {f.campaign && <p className="small dim" style={{ marginTop: 8 }}>Campaign: {usd(f.campaign.spent)} of {usd(f.campaign.budget)} spent, selling {ANGLES[f.campaign.angle].label.toLowerCase()}.</p>}
       </Section>
       <Festivals f={f} />
+      {own.length > 0 && <CampaignEditor f={f} own={own} />}
+      <CampaignSoFar f={f} />
       <Moments f={f} />
+      <CampaignLog f={f} />
       <TrackingCharts f={f} />
       <Forecasts f={f} />
-      <CampaignSoFar f={f} />
-      <CampaignLog f={f} />
-      {own.length > 0 && <CampaignEditor f={f} own={own} />}
       {own.length > 0 && <Circuits f={f} own={own} />}
       {f.deals.length > 0 && <Deals f={f} />}
       {move && <DatePicker f={f} onClose={() => setMove(false)} />}

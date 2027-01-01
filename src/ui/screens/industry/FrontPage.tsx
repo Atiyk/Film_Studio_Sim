@@ -75,7 +75,7 @@ function Lead({ n, also }: { n: NewsItem; also: NewsItem[] }) {
         <p className="row s6 wrap small dim"><span>{n.week >= s.week - 1 ? 'This week' : dateShort(s, n.week)}</span><Marked n={n} /></p>
         {f && (
           <p className="prose">
-            <FilmLink f={f} /> is a {genreName(f).toLowerCase()} film from <StudioLink st={s.studios[f.studioId]!} />.
+            <FilmLink f={f} /> is {/^[aeiou]/i.test(genreName(f)) ? 'an' : 'a'} {genreName(f).toLowerCase()} film from <StudioLink st={s.studios[f.studioId]!} />.
             {isOut(f) && f.release?.weeks.length ? <> So far it has taken {usd(worldwide(f))} worldwide in {f.release.weeks.length} week{f.release.weeks.length === 1 ? '' : 's'}{f.reception?.votes ? <>, with {f.reception.critics}% from critics and {f.reception.audience.toFixed(1)} out of 10 from audiences</> : null}.</> : f.release && !f.digitalOnly ? <> It opens {dateShort(s, f.release.week)}.</> : null}
           </p>
         )}

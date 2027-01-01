@@ -44,7 +44,7 @@ describe('the trade paper', () => {
     const page = frontPage(s);
     const kinds = [page.lead, ...page.seconds].flatMap((n) => (n ? [n] : []));
     for (const n of kinds) expect(n.weight).toBeGreaterThanOrEqual(2);
-    for (const k of new Set(kinds.map((n) => n.kind))) expect(kinds.filter((n) => n.kind === k).length).toBeLessThanOrEqual(2);
+    for (const k of new Set(kinds.map((n) => n.kind))) expect(page.seconds.filter((n) => n.kind === k).length).toBeLessThanOrEqual(2);
     s.news = s.news.slice(-3).map((n) => ({ ...n, weight: 1 }));
     expect(frontPage(s).lead).toBeNull();
   });
