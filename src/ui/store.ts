@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { advanceTo, type Goal } from '../engine/advance';
+import { type Goal, weeksTo } from '../engine/advance';
 import { calendarYear } from '../engine/core';
 import type { NewGameOptions } from '../engine/gen/world';
 import type { Stop } from '../engine/tick';
@@ -16,6 +16,8 @@ export interface Toast {
 export interface Digest {
   from: number;
   to: number;
+  /** Weeks asked for, when the jump had a length. */
+  of: number | null;
   stops: Stop[];
 }
 interface AppState {
@@ -29,10 +31,14 @@ interface AppState {
   saving: 'idle' | 'saving' | 'saved' | 'failed';
   savedAt: number | null;
   saveError: string | null;
+  /** A jump under way. */
+  busy: { done: number; of: number | null } | null;
   /** The list of open decisions is on screen. */
-  asking: boolean;
+  asking: boolean | number;
+  /** The inbox, when it is open, and whether it opened on what needs attention. */
+  inbox: 'all' | 'marked' | null;
 }
-let app: AppState = { v: 0, game: null, career: '', toasts: [], digest: null, building: false, saving: 'idle', savedAt: null, saveError: null, asking: false };
+let app: AppState = { v: 0, game: null, career: '', toasts: [], digest: null, building: false, saving: 'idle', savedAt: null, saveError: null, busy: null, asking: false, inbox: null };
 const subs = new Set<() => void>();
 const set = (patch: Partial<AppState>) => {
   app = { ...app, ...patch, v: app.v + 1 };
@@ -52,11 +58,14 @@ export function toast(text: string, tone: Toast['tone'] = 'plain'): void {
   set({ toasts: [t] }); // one at a time: a stack would hide the page underneath
   setTimeout(() => dismissToast(t.id), tone === 'bad' ? 6500 : 4200);
 }
-export const ask = (asking = true) => set({ asking });
+export const openInbox = (inbox: AppState['inbox']) => set({ inbox });
+/** Opens the questions, with one of them first when its id is given. */
+export const ask = (asking: boolean | number = true) => set({ asking });
 export const dismissToast = (id: number) => set({ toasts: app.toasts.filter((t) => t.id !== id) });
 
 /** Runs an engine command, re-renders, and explains a refusal. Returns the value, or null when refused. */
 export function act<T>(run: (s: GameState) => Result<T>, done?: string | ((value: T) => string)): { value: T } | null {
+  if (app.busy) return null;
   const r = run(app.game!);
   if (!r.ok) {
     toast(r.error, 'bad');
@@ -77,16 +86,46 @@ export const touch = () => {
 
 // ---------------------------------------------------------------- time
 
-export function advance(goal: Goal): void {
+/**
+ * Runs a jump one real week at a time and hands the page back in between, so a long one never freezes it. One week is done before the press is over.
+ * Until it ends nothing else can change the game, and a second press asks it to stop after the week it is on.
+ */
+export async function advance(goal: Goal): Promise<void> {
   const s = app.game!;
   if (s.gameOver) return;
+  if (app.busy) return stopAdvance();
   const from = s.week;
-  const stops: Stop[] = advanceTo(s, goal).flatMap((r) => r.stops);
-  changed();
-  set({ digest: { from, to: s.week, stops } });
-  if (s.settings.autosave && (s.week - lastAuto >= 4 || stops.some((x) => x.kind !== 'production') || s.gameOver)) saveSoon(s);
-  else rest();
+  const of = goal.kind === 'weeks' ? goal.n : goal.kind === 'date' ? goal.week - s.week : null;
+  const stops: Stop[] = [];
+  halted = false;
+  let shown = performance.now();
+  const end = () => {
+    if (s.week === from) return set({ busy: null });
+    set({ busy: null, digest: { from, to: s.week, of, stops } });
+    if (s.settings.autosave && (s.week - lastAuto >= 4 || stops.some((x) => x.kind !== 'production') || s.gameOver)) saveSoon(s);
+    else rest();
+  };
+  try {
+    for (const r of weeksTo(s, goal)) {
+      stops.push(...r.stops);
+      changed();
+      if (of === 1) continue;
+      if (halted || app.game !== s) break;
+      if (!app.busy || performance.now() - shown > 140) {
+        set({ busy: { done: s.week - from, of } });
+        shown = performance.now();
+      }
+      since = 0;
+      await breathe();
+      if (halted || app.game !== s) break;
+    }
+  } finally {
+    if (app.game === s) end();
+    else set({ busy: null });
+  }
 }
+let halted = false;
+export const stopAdvance = (): void => { halted = true; };
 
 // ---------------------------------------------------------------- saves
 
@@ -131,12 +170,12 @@ export function autosave(): Promise<boolean> {
 /** Hands the page back when 12 milliseconds have gone, which leaves time to draw a frame. A message arrives sooner than a timer would. */
 let since = 0;
 const line = new MessageChannel();
-let woken: (() => void) | null = null;
+const woken: (() => void)[] = [];
 line.port1.onmessage = () => {
   since = performance.now();
-  woken?.();
+  for (const go of woken.splice(0)) go();
 };
-const breathe = (): Promise<void> => (performance.now() - since < 12 ? Promise.resolve() : new Promise((r) => { woken = r; line.port2.postMessage(0); }));
+const breathe = (): Promise<void> => (performance.now() - since < 12 ? Promise.resolve() : new Promise((r) => { woken.push(r); line.port2.postMessage(0); }));
 let quiet = false;
 /**
  * The autosave of ordinary play. A long career is tens of megabytes, and writing it out in one go would stop the page for a third of a second,
@@ -294,13 +333,3 @@ const keep = (key: string, value: string): void => { try { localStorage.setItem(
 export type StartMode = 'guided' | 'free';
 export const getStart = (): StartMode => (read('start') === 'free' ? 'free' : 'guided');
 export const keepStart = (m: StartMode) => keep('start', m);
-/** How a big moment is shown: a line at a time on the whole screen, all at once on the whole screen, or in an ordinary window. */
-export type Moments = 'full' | 'short' | 'off';
-// Whoever had already asked for openings all at once gets the short version of everything.
-let show: Moments = ((x) => (x === 'full' || x === 'short' || x === 'off' ? x : read('openings') === 'now' ? 'short' : 'full'))(read('moments'));
-export const moments = () => show;
-export function setMoments(v: Moments): void {
-  show = v;
-  keep('moments', v);
-  set({});
-}

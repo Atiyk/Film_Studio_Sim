@@ -1,5 +1,6 @@
 import { greenlightProblems, uncovered } from '../engine/commands';
 import { usd } from './format';
+import { blockers } from '../engine/insight/inbox';
 import type { Film, GameState } from '../engine/types';
 import { missingRoles } from '../engine/systems/production';
 import { href } from './href';
@@ -39,12 +40,9 @@ const refused = (s: GameState, f: Film | null) => (f ? Object.values(s.negotiati
 export function interruptions(s: GameState): Cue[] {
   const seen = (c: Cue) => !c.id || !s.settings.tour.seen.includes(c.id);
   return [
-    { mark: 'opening-more', say: 'This is the first weekend: how many people had heard of the film, and how many of them came. What they tell their friends decides the weeks after. Press Full results to follow them.' },
-    { mark: 'opening-all', say: 'The first weekend comes in a line at a time. Watch it, or press here to see everything now.' },
-    { mark: 'opening-paid', say: 'The service has paid, and the film is out. Open Profit and loss to see what it left you with.' },
-    { mark: 'decide', say: 'Pick an answer. Each one says what it costs, and there is no trick answer.' },
-    { mark: 'carry-on', say: 'This is what happened while time passed. Read it, then carry on here.' },
-    ...(s.decisions.length ? [{ mark: 'needs', say: 'Something needs an answer from you. Open it here. Time waits.' }] : []),
+    { mark: 'decide', say: 'Pick an answer. Each one says what it costs, and time waits while you read.' },
+    { mark: 'carry-on', say: 'That is settled. Close this and carry on.' },
+    ...(blockers(s).length ? [{ mark: 'needs', say: 'A question is waiting. Time stops for it, so open it here. Everything else you have been told is in the inbox.' }] : []),
   ].filter(seen);
 }
 /**
@@ -58,15 +56,15 @@ export function lessons(s: GameState): Lesson[] {
   const go = (tab: string) => (f ? href('film', f.id, tab) : href('new'));
   const placed = !!f && (f.digitalOnly || (f.deals.length > 0 && uncovered(f).length === 0) || (f.release?.selfReleased.length ?? 0) > 0);
   const out = !!f && (f.digitalOnly || (f.release?.weeks.length ?? 0) > 0);
-  const next = [{ mark: 'skip' }, { mark: 'advance', say: 'Open the arrow beside Next week and choose Until I have to decide. Time runs until something needs you.' }];
+  const next = [{ mark: 'skip' }, { mark: 'advance', say: 'Press Next week, or the arrow beside it to go 2, 4 or 8 weeks. Time stops for a question only you can answer.' }];
   const move = `Press ${(f && nextStep(s, f).run?.label) || 'Go to the next decision'}. Time stops sooner if something needs you.`;
   const casting = !!f && missingRoles(f).length === 0;
   const cues = (l: Cue[]) => l.filter((c) => !c.id || !seen(c.id));
   const no = refused(s, f);
   const talks: Cue[] = [
-    { mark: 'offer', say: no ? `They said no and now ask ${usd(no.ask)}. You have ${3 - no.attempts === 1 ? 'one offer' : `${3 - no.attempts} offers`} left. Raise yours, match the ask, or close this and talk to someone else.` : 'You get three offers, and a refusal raises the price. This one is a little under the ask, which they will take today. Press Offer, or change it first.' },
+    { mark: 'offer', say: no ? `They said no and now ask ${usd(no.ask)}. ${3 - no.attempts === 1 ? 'One offer is' : `${3 - no.attempts} offers are`} left before they walk away from this film. Raise yours, match the ask, or close this and talk to somebody else. Your team can do the hiring too.` : 'They are willing to talk, and this is the price they ask. You may offer less. You have three offers, and every refusal raises the price. Move the amount if you like, then press Offer.' },
     { mark: 'no-talks', say: 'This one will not work out. The reason is above. Close this and pick someone else.' },
-    { mark: 'pick', say: 'Press a name to open the talks. Fit is how well they suit this film, and the figure below it is what they ask. These suit the film and are available.' },
+    { mark: 'pick', say: 'Press a name to open the talks. Fit is how well they suit this film, and the figure below it is what they ask. These are free and would talk. The full list is below, and it sorts by anything you care about.' },
     { mark: 'everyone', say: 'Nobody suitable is free and affordable just now. Look through everyone here, or close this and change the dates under Budget and dates.' },
   ];
   // What stands between this package and a greenlight, in the order it can be fixed.
@@ -83,7 +81,7 @@ export function lessons(s: GameState): Lesson[] {
     { mark: 'pick-week', say: 'Open the film here, or press another week to compare. The words are your team\'s reading of the calendar, not a promise.' },
     { mark: 'week', say: 'Press a week to see who else opens then. Quiet weeks have smaller crowds and fewer rivals. Then choose it.' },
     ...(!f?.release ? [{ mark: 'date', say: 'Pick the opening week. Campaigns need a couple of months to work, so do not take the very first one unless you have to.' }]
-      : own.length && !f.campaign ? [{ mark: 'campaign', say: 'Nobody has heard of the film yet. Press Plan it for me for a sensible plan, or set every part yourself. You can change it afterwards.' }]
+      : own.length && !f.campaign ? [{ mark: 'campaign', say: 'Nobody has heard of the film yet. Say how much and who it is for, then press Plan the campaign. Anything you leave open is filled in, and you can change it afterwards.' }]
       : own.length && !booked && live ? [{ mark: 'booking', say: 'Theatres have answered. Accept their screens, or counter once. More screens only help if people come.' }]
       : own.length && !booked ? [{ mark: 'circuits', say: 'Ask the theatres for screens. They look at the film, the week and your campaign, and make one offer for each territory.' }]
       : [{ mark: 'confirm', say: 'Everything is in place. Confirm, and the date is public. Moving it later costs money.' }]),
@@ -136,12 +134,13 @@ export function lessons(s: GameState): Lesson[] {
       at: f?.delegate.release ? next : [
         { mark: 'sign', say: 'Read what they take and what is left for you. Signing ends the other offers for the same places.' },
         { mark: 'sign-digital', say: 'One payment, and no box office. It is certain and usually small.' },
+        { mark: 'services', say: 'Each service wants a different kind of film, and its price is final. Sell to one, or look at the other two ways above.' },
         { mark: 'deal', say: 'This is the whole contract. Accept it, counter it once, or close it and look at the others.' },
         ...plan.slice(0, 2),
         ...(f?.release ? [{ mark: 'places', say: 'Now choose where you open it. North America alone is plenty for a small film. Every place needs its own share of the campaign.' }] : []),
         ...(f?.release ? [] : [{ mark: 'own-release', say: 'Pick a date to start. You pay for the campaign and keep the distributor\'s share.' }]), { mark: 'offers' }, { mark: 'ways' },
       ],
-      say: f?.delegate.release ? `Your team is arranging the release. ${move}` : 'Compare what is certain today with what could come later. Anything past the line is profit. No answer here is a trick.',
+      say: f?.delegate.release ? `Your team is arranging the release. ${move}` : 'There are up to three ways to release it. Each says what you are paid now, what you have to pay and who does the work.',
     },
     { id: 'date', title: 'Set the date and the campaign', tab: 'release', done: at >= 7 || (!!f?.digitalOnly), to: go('release'), at: plan, say: 'Look for a week that suits the film with nothing like it nearby.' },
     { id: 'open', title: 'Opening day', done: out, to: go('release'), at: next, say: `Time stops when the first weekend is in. ${move}` },

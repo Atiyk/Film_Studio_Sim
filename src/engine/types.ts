@@ -454,6 +454,17 @@ export interface Incident {
 /** How the studio's own staff should sell a film. */
 export type ReleaseStyle = 'return' | 'awareness' | 'conservative' | 'international' | 'awards';
 
+/** What a campaign is told to do. Everything but the first two can be left to whoever plans it. */
+export interface Brief {
+  budget: number | null;
+  objective: Objective;
+  /** Audience segments it is aimed at. */
+  audience?: number[];
+  /** Territories its money goes to. Places left out still open, with nothing spent on them. */
+  regions?: number[];
+  /** What it is sold on. */
+  angle?: Angle;
+}
 export interface FilmDelegation {
   writing: boolean;
   casting: boolean;
@@ -461,6 +472,8 @@ export interface FilmDelegation {
   /** Runs the campaign inside the brief: a budget and an objective. */
   marketing: boolean;
   release: boolean;
+  /** Starts pre-production once the package is complete and fits the approved budget. */
+  greenlight: boolean;
 }
 
 /** One festival a finished film was sent to. */
@@ -585,7 +598,7 @@ export interface Film {
   castStrategy: CastStrategy;
   releaseStyle: ReleaseStyle;
   /** What the marketing team has been told to do. A null budget means whatever they judge best. */
-  brief: { budget: number | null; objective: Objective };
+  brief: Brief;
   /** Region whose industry and language the film comes from. 0 is North America. */
   origin: number;
   /** The rest of the production budget: what is set aside for the script and the people. */
@@ -601,8 +614,8 @@ export interface Film {
   test: TestScreening | null;
   /** A creative disagreement has already come up on this film. */
   clash: boolean;
-  /** The shoot has put a question to the player. */
-  asked?: true;
+  /** How the pairs that mattered came across together, written down when the film was finished. Absent on films from before this was kept. */
+  chem?: PairResult[];
   /** The week the player's film first had more in than out. */
   paidOff?: number;
   moment: Moment | null;
@@ -611,6 +624,8 @@ export interface Film {
   /** The exclusive digital window sold after theatres. */
   window: { buyer: number; price: number; from: number; until: number } | null;
 }
+/** Two characters whose relationship carries weight on screen, and how the people playing them worked together. -1 to 1. */
+export interface PairResult { a: number; b: number; v: number }
 /** A paid screen test. It says how someone plays one part today and nothing about their future. */
 export interface Audition {
   characterId: number;
@@ -952,6 +967,8 @@ export interface Attachment {
   fee: number;
   /** After this week they have moved on. */
   until: number;
+  /** The studio went to them, before there was anything to sign. */
+  asked?: true;
 }
 /** A property being shown to the player. */
 export interface PropertyOffer {
@@ -1258,6 +1275,20 @@ export interface Settings {
   /** A release plan drawn up by the player's team waits for a yes before anything is signed or spent. */
   signoff: boolean;
 }
+/** One message to the studio. */
+export interface Note {
+  /** Week and place within it, so that it is the same however the week was reached. */
+  id: string;
+  week: number;
+  kind: 'script' | 'reviews' | 'offer' | 'decision' | 'talent' | 'release' | 'run' | 'award' | 'milestone' | 'money' | 'team' | 'deadline';
+  text: string;
+  filmId?: number;
+  talentId?: number;
+  /** The decision, offer or talks it is about, named as `deadlines()` names them. */
+  ref?: string;
+  /** How a question ended. Absent while it is open, and for everything that is not a question. */
+  end?: 'answered' | 'team' | 'lapsed';
+}
 /** Somebody or something the player follows in the trades. It changes what they are shown and nothing else. */
 export interface Follow {
   kind: 'talent' | 'studio' | 'franchise';
@@ -1300,8 +1331,8 @@ export interface GameState {
   digitalOffers: DigitalOffer[];
   /** What each digital service has bought this year. Their money is finite and shared by everyone who sells to them. */
   services: Services;
-  /** The player's films that have opened and whose opening report has not been read. */
-  openings: number[];
+  /** What has been put in front of the player, oldest first. Whether any of it still needs them is read from the thing itself. */
+  inbox: Note[];
   /** Firsts and records the player's studio has reached, each once. Null until the first week has looked at what an older save already did. */
   feats: Feat[] | null;
   /** How known each person was when they first worked for the player's studio, by talent id. */

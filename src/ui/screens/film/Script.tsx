@@ -19,6 +19,7 @@ import { inWeeks, usd } from '../../format';
 import { genreName, isMine, TalentLink, themeName } from '../../lib';
 import { act, useGame } from '../../store';
 import { Shape } from '../Create';
+import { resumeHiring } from '../../hiring';
 import { Hire } from './Cast';
 import { Notes } from './Notes';
 
@@ -164,7 +165,7 @@ function Revise({ f, onClose }: { f: Film; onClose: () => void }) {
 }
 export function ScriptTab({ f }: { f: Film }) {
   const { s } = useGame();
-  const [hire, setHire] = useState(false);
+  const [hire, setHire] = useState(() => f.stage === 'concept' && resumeHiring(f, true) !== null);
   const [edit, setEdit] = useState(false);
   const [rev, setRev] = useState<'draft' | 'writer' | null>(null);
   const mine = isMine(s, f);

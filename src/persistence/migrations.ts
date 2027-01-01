@@ -384,6 +384,19 @@ const STEPS: Record<number, (s: Raw) => void> = {
       if (['released', 'library'].includes(f.stage) && (f.receipts ?? 0) + (f.equity?.amount ?? 0) - (f.investorPaid ?? 0) - (f.backendPaid ?? 0) - spent > 0) f.paidOff = f.release?.weeks?.at(-1)?.week ?? s.week;
     }
   },
+  12: (s) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    // No shoot owes the player a question any more, and openings are read where the film is.
+    for (const f of Object.values((s.films ?? {}) as Record<string, Any>)) {
+      delete f.asked;
+      // Teams were never allowed to start a shoot, and still are not until they are told to. How pairs came across on old films was not written down.
+      if (f.delegate) f.delegate.greenlight ??= false;
+    }
+    delete s.openings;
+    s.inbox ??= [];
+    const st = s.settings as Any | undefined;
+    if (st?.delegate) st.delegate.greenlight ??= false;
+  },
 };
 
 export class SaveError extends Error {}

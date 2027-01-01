@@ -2,6 +2,37 @@
 
 ## Suites
 
+### 0.12
+
+| Command | Covers | Result for 0.12 |
+| --- | --- | --- |
+| `npm run typecheck`, `npm run lint`, `npm run build` | Strict TypeScript, ESLint, the production build | Clean |
+| `npm test` | All 26 engine files on the final engine code, 469 tests | 468 passed in the full run. The last, in `review.test.ts`, held the old number of names in a shortlist, was changed and passed alone |
+| `npm run e2e` | 79 scenarios at each of two sizes | 155 of 157 passed in the full run of the final build, and one is skipped on a phone because it sets its own sizes. The other two were tests behind the design: the shortcuts a phone leaves to its dock, and a list longer than its window. Both were corrected and passed alone |
+| `npx tsx scripts/casting.ts 210` and the same in 0.11 | The same film cast by nine rules | In [BALANCE.md](BALANCE.md) |
+| `npx tsx scripts/package.ts shoots 300` and the same in 0.11 | 1,800 shoots in each version | In [BALANCE.md](BALANCE.md) |
+| `npm run sim -- --years 20 --seeds 3001` and the same in 0.11 | A world with no player | Identical, film by film |
+| `npm run sim -- --bots --years 5`, seeds 2101 to 2106 | 48 automated careers in each version | In [BALANCE.md](BALANCE.md) |
+
+`tests/sprint11.test.ts` is new. It covers one jump of eight weeks against eight of one and four of two, questions that stop time and news that does not, the inbox against the things it is about, offers for a film already in theatres, what a stretch of weeks settled however it is cut, a team that takes a film from idea to theatres, one that may not, one that would have to borrow, jobs taken back, clashes between films, saves in the middle of its work, what departments add, the full list in exact order, pairs and performances before and after, readings that can mislead, directors who say no, the marketing brief, the schedule, the three routes and a real 0.11 save.
+
+`e2e/sprint11.spec.ts` is new. It plays the week menu from the keyboard, a question in the way of a jump, a studio that hands over everything and takes one film back, a film that starts with a director, and a career from 0.11.
+
+These older tests held rules the owner has reversed, and were rewritten for the new ones:
+
+| What the test held | What it holds now |
+| --- | --- |
+| Every shoot the player runs asks something | Quiet shoots exist, trouble still comes, and both the player and the team can settle it |
+| Openings, drafts, reviews and a greenlight take the whole screen, and can be shortened in Settings | Each is told in place, stays on the film's page, and no window opens by itself |
+| A jump of weeks stops for an opening or an offer | It goes on, and the message is in the inbox |
+| The studio's page opens on a story | It opens on what needs an answer and the films in work |
+| Ways out are drawn on one break-even scale | Three cards with the contract's own terms |
+| Chemistry between strangers is shown, and exact after an audition | Only what two people have made together, and an impression |
+| Delegation is under Settings | It is under Departments |
+| Three names on a shortlist with no department | Four, and one more for each level |
+
+An accessibility check (axe, WCAG 2.2 A and AA) of 27 pages in two careers, with the inbox and the week menu open, in light and dark at 375 by 812, 1024 by 768 and 1440 by 900 found no fault. A message that was still fading in was reported once for contrast. Nothing scrolled sideways.
+
 ### 0.11
 
 | Command | Covers | Result for 0.11 |

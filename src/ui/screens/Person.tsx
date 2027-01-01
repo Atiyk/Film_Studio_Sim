@@ -4,6 +4,7 @@ import { honoursOf } from '../../engine/insight/records';
 import { careerHistory, type History } from '../../engine/insight/histories';
 import { collaborations } from '../../engine/insight/partnerships';
 import { career } from '../../engine/insight/people';
+import { perfWord } from '../../engine/insight/performances';
 import { PACT_DEFS, pactOf } from '../../engine/systems/agreements';
 import { liveProposals } from '../../engine/systems/proposals';
 import { showName } from '../../engine/systems/awards';
@@ -23,10 +24,11 @@ import { FollowButton } from '../components/Follow';
 import { Icon } from '../components/Icon';
 import { Portrait } from '../components/Portrait';
 import { Poster } from '../components/Poster';
-import { Button, Empty, Facts, KV, Meter, Note, Section, Select, Table } from '../components/ui';
+import { Button, Empty, Facts, LinkButton, KV, Meter, Note, Section, Select, Table } from '../components/ui';
 import { date, dateShort, short, usd, yearAt, yearText } from '../format';
 import { FilmLink, isPublic, Mark, relationWord, reviewsOf, StudioLink, TalentItem, waitingFilms, worldwide } from '../lib';
 import { href } from '../router';
+import { hiringNow } from '../hiring';
 import { useGame } from '../store';
 import { KIND_NAME, SKILLS } from '../talentTools';
 
@@ -47,6 +49,9 @@ export function Person({ t }: { t: Talent }) {
   const pact = pactOf(s, t);
   const tie = tieOf(s, t);
   const [deal, setDeal] = useState(false);
+  const h = hiringNow();
+  const hiring = h ? s.films[h.filmId] : undefined;
+  const canStart = t.retired === null && t.kind !== 'actor';
   const team = new Set(partnersOf(s, t.id).map((p) => p.id));
   const phase = careerPhase(s, t);
   const best = highlights(s, t);
@@ -54,6 +59,7 @@ export function Person({ t }: { t: Talent }) {
   return (
     <>
       <Back to="talent" />
+      {h && hiring && <a className="panel item" style={{ marginBottom: 16 }} href={href('film', hiring.id, h.kind === 'writer' ? 'script' : 'cast')}><span className="grow">{h.kind === 'writer' ? 'Hiring a writer' : h.kind === 'director' ? 'Hiring a director' : `Casting ${hiring.characters.find((x) => x.id === h.roleId)?.name ?? 'a part'}`} for <b>{hiring.title}</b><span className="small dim" style={{ display: 'block' }}>Go back to where you were</span></span><Icon name="right" size={16} /></a>}
       <div className="who">
         <Portrait s={s} t={t} size={104} />
         <div className="stack s8 grow">
@@ -95,7 +101,7 @@ export function Person({ t }: { t: Talent }) {
                 {team.has(s.playerId) && <p className="good">A regular partner of your studio. Two good films together made them easier to sign and calmer on set.</p>}
                 {pact ? <p>{PACT_DEFS[pact.kind].label} agreement with {pact.studioId === s.playerId ? 'you' : s.studios[pact.studioId]!.name}, until {dateShort(s, pact.end)}.{pact.kind === 'multi' && pact.studioId === s.playerId && ` ${pact.used.length} of ${pact.films} films used${pact.franchiseId !== null && s.franchises[pact.franchiseId] ? `, all for ${s.franchises[pact.franchiseId]!.name}${pact.role !== null ? ` as ${s.franchises[pact.franchiseId]!.characters.find((x) => x.id === pact.role)?.name ?? 'one part'}` : ''}` : ''}. The next costs ${usd(pact.base * (1 + pact.raise) ** pact.used.length)} for a lead.`}{pact.studioId !== s.playerId && pact.kind === 'exclusive' && ' They cannot work for anyone else.'}</p> : <p className="dim">No long-term agreement with anyone.</p>}
                 {liveProposals(s).some((p) => p.talentId === t.id) && <Note tone="good">They have a plan for several films with you. <a className="link" href={href('projects', 'incoming')}>Read it</a></Note>}
-                {!pact && <div><Button onClick={() => setDeal(true)}>Offer an agreement</Button></div>}
+                <div className="actions">{canStart && <LinkButton kind="primary" to={href('new', `with-${t.id}`)}>Develop a film with {t.name.split(' ')[0]}</LinkButton>}{!pact && <Button onClick={() => setDeal(true)}>Offer an agreement</Button>}</div>
               </div>
               {deal && <PactSheet t={t} onClose={() => setDeal(false)} />}
             </Section>
@@ -154,9 +160,9 @@ function Films({ t, h }: { t: Talent; h: History }) {
             {rows.length ? (
               <Table key={show + genre} label="Filmography" rows={rows} step={20} go={(f) => href('film', f.id)} id={(f) => f.id} columns={[
                 { id: 'y', label: 'Year', left: true, key: (f) => outWeek(f), show: (f) => yearAt(s, outWeek(f)) },
-                { id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{roleIn(f)}</div></> },
+                { id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{roleIn(f)}{t.kind === 'actor' && part(f)?.perf !== undefined && `. ${perfWord(part(f)!.perf!)[0]}`}</div></> },
                 { id: 'c', label: 'Critics', key: (f) => reviewsOf(s, f)?.critics ?? -1, show: (f) => (reviewsOf(s, f) ? `${reviewsOf(s, f)!.critics}%` : '') },
-                ...(t.kind === 'actor' ? [{ id: 'p', label: 'Performance', hide: true, key: (f: Film) => part(f)?.perf ?? -1, show: (f: Film) => (part(f)?.perf ? Math.round(part(f)!.perf!) : '') }] : []),
+                ...(t.kind === 'actor' ? [{ id: 'p', label: 'Performance', hide: true, key: (f: Film) => part(f)?.perf ?? -1, show: (f: Film) => { const p = part(f)?.perf; if (p === undefined) return <span className="dimmer">Not recorded</span>; const [w, tone] = perfWord(p); return <span className={tone}>{w}</span>; } }] : []),
                 { id: 'g', label: 'Worldwide', key: worldwide, show: (f) => (worldwide(f) ? usd(worldwide(f)) : 'Digital') },
               ]} />
             ) : h.done.length ? <Empty title="None of those" /> : <Empty title="No released credits yet">{t.debut < 0 ? 'Earlier work is not in this record, which begins in Year 1.' : 'Everyone starts somewhere.'}</Empty>}

@@ -32,7 +32,7 @@ import type { Film, GameState, Proposal, Talent } from '../src/engine/types';
 import { decode, encode } from '../src/persistence/codec';
 import { checkInvariants } from '../src/sim/invariants';
 import { cohorts, linesOf, milestonesOf } from '../src/sim/milestones';
-import { shortlist, unsung } from '../src/ui/talentTools';
+import { rowsFor, shortlist } from '../src/ui/talentTools';
 import { interruptions, lessons } from '../src/ui/tour';
 import { byFame, copy, gross, lab, luck, middle, must, play, run, world } from './helpers';
 
@@ -541,11 +541,10 @@ describe('people nobody has heard of', () => {
     player(s).cash = 60e6;
     const { f, c } = cast(s);
     const list = shortlist(s, { film: f, kind: 'actor', role: c });
-    const found = list.find((x) => x.why === 'Very good, and hardly known');
-    if (found) {
-      expect(unsung(found.row.t)).toBe(true);
-      expect(found.row.ask).toBeLessThan(1e6);
-    }
+    // Nobody is pointed out as a find. The full list has them, in exact order, for whoever looks.
+    const unsung = (x: (typeof s.talent)[number]) => x.skills[0] >= 76 && x.fame < 18;
+    expect(list.every((x) => !/hardly|bargain|best/i.test(x.why))).toBe(true);
+    expect(rowsFor(s, 'actor', { film: f, kind: 'actor', role: c }).some((r) => unsung(r.t) && r.ask < 1e6)).toBe(true);
     // A team looking for talent finds somebody able at the same prices, without being told where to look.
     // Three hires say little about that, so each world fills four parts.
     const hired = SEEDS.flatMap((seed) => {
@@ -558,7 +557,7 @@ describe('people nobody has heard of', () => {
     });
     expect(hired.filter(Boolean).length).toBeGreaterThan(8);
     expect(mean(hired.filter((x) => x !== null).map((x) => x.t.skills[0]))).toBeGreaterThan(60);
-    const t = Object.values(s.talent).find((x) => unsung(x) && x.retired === null)!;
+    const t = Object.values(s.talent).find((x) => x.kind === 'actor' && unsung(x) && x.retired === null)!;
     const before = marketRate(t);
     t.fame = 72;
     expect(marketRate(t)).toBeGreaterThan(before * 4);

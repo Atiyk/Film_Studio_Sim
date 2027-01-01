@@ -37,7 +37,8 @@ export function attachedPull(s: GameState, f: Film, t: Talent): { x: number; sho
   const a = f.attached.find((x) => x.talentId === t.id);
   if (!a || standing(s, a, shootWindow(f)) !== 'in') return { x: 0, short: 0 };
   const short = shortOf(f, a);
-  return { x: short > 0 ? -8 : a.status === 'conditional' ? 20 : 14, short };
+  // Somebody who said yes to an idea is a little easier to sign for the film it became. Somebody who brought the script is a good deal easier.
+  return { x: short > 0 ? -8 : a.status === 'conditional' ? 20 : a.asked ? 5 : 14, short };
 }
 
 /** Puts signed people on the film a script has become. Whoever cannot make the dates is not on it, and nothing is paid for them. Returns who that was. */

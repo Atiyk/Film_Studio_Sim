@@ -3,9 +3,10 @@ import { player } from '../../engine/core';
 import { voices } from '../../engine/insight/desk';
 import { exposure } from '../../engine/systems/budget';
 import type { Decision } from '../../engine/types';
-import { dateShort, usd } from '../format';
+import { usd } from '../format';
 import { FilmLink, progressOf, TalentLink } from '../lib';
-import { act, moments, useGame } from '../store';
+import { Until } from '../screens/Report';
+import { act, useGame } from '../store';
 import { Portrait } from './Portrait';
 import { Button, Sheet } from './ui';
 
@@ -16,7 +17,7 @@ export function Desk({ d, more, onClose }: { d: Decision; more: number; onClose:
   const people = voices(s, d);
   const x = exposure(f);
   return (
-    <Sheet full={moments() !== 'off'} wide title={d.title} onClose={onClose} footer={<div className="row wrap between"><p className="small dim">{d.expires <= s.week ? 'Needs an answer this week.' : `Answer by ${dateShort(s, d.expires)}.`} Without one: {d.options.find((o) => o.id === d.fallback)?.label.toLowerCase()}.</p><Button onClick={onClose}>{more ? `Later, ${more} more waiting` : 'Later'}</Button></div>}>
+    <Sheet wide title={d.title} onClose={onClose} footer={<div className="row wrap between"><Until d={d} /><Button onClick={onClose}>{more ? `Later, ${more} more waiting` : 'Later'}</Button></div>}>
       <div className="desk">
         <div className="stack s20 desk-ask">
           <p className="small dim">From the unit manager, <FilmLink f={f} />. {progressOf(s, f)}.</p>

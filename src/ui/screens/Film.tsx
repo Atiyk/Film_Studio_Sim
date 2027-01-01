@@ -1,3 +1,4 @@
+import { pairsOf, perfWord, seen } from '../../engine/insight/performances';
 import { useState } from 'react';
 import { abandon, holdCost, holdProject, projectValue, sellProject, startFranchise } from '../../engine/commands';
 import { DIRECTIONS } from '../../engine/config/direction';
@@ -142,11 +143,12 @@ function Overview({ f }: { f: Film }) {
         )}
         <Section title="People" action={mine && early ? <button type="button" className="link small" onClick={() => swap('film', f.id, 'cast')}>Casting</button> : undefined}>
           <div className="panel rows">
-            {writer && <Credit f={f} id={writer.id} job="Screenplay" />}
-            {director && <Credit f={f} id={director.id} job="Director" />}
-            {cast.map((c) => <Credit key={c.id} f={f} id={c.actorId!} job={`${c.name}. ${roleLine(c).split(',')[0]}`} perf={c.perf} />)}
+            {writer && <Credit id={writer.id} job="Screenplay" />}
+            {director && <Credit id={director.id} job="Director" />}
+            {cast.map((c) => <Credit key={c.id} id={c.actorId!} job={`${c.name}. ${roleLine(c).split(',')[0]}`} perf={seen(s, f) ? c.perf : undefined} />)}
             {!writer && !director && !cast.length && <p className="pad dim">Nobody is attached yet.</p>}
           </div>
+          <Together f={f} />
         </Section>
       </div>
       <div className="stack s28">
@@ -184,10 +186,23 @@ export function Scores({ f }: { f: Film }) {
     </div>
   );
 }
-function Credit({ f, id, job, perf }: { f: Film; id: number; job: string; perf?: number | undefined }) {
+/** How the cast played off each other, once the film has been seen. */
+function Together({ f }: { f: Film }) {
+  const { s } = useGame();
+  if (!seen(s, f) || isDoc(f) || f.characters.filter((c) => c.actorId !== null && c.importance !== 'minor').length < 2) return null;
+  const pairs = pairsOf(s, f);
+  if (pairs && !pairs.length) return null;
+  return (
+    <div className="stack s8" style={{ marginTop: 14 }}>
+      <h3>On screen together</h3>
+      {pairs ? <ul className="stack s8">{pairs.slice(0, 5).map((p) => <li key={`${p.a}-${p.b}`} className="row between top"><span>{s.talent[p.a]?.name} and {s.talent[p.b]?.name}</span><span className={`small ${p.tone || 'dim'}`} style={{ textAlign: 'right' }}>{p.word}</span></li>)}</ul> : <p className="small dim">Not recorded for this film.</p>}
+    </div>
+  );
+}
+function Credit({ id, job, perf }: { id: number; job: string; perf?: number | undefined }) {
   const { s } = useGame();
   const t = s.talent[id]!;
-  const word = perf === undefined || !f.reception ? null : perf >= 80 ? ['Superb', 'good'] : perf >= 68 ? ['Strong', 'good'] : perf >= 52 ? ['Solid', ''] : perf >= 42 ? ['Uneven', 'warn'] : ['Weak', 'bad'];
+  const word = perf === undefined ? null : perfWord(perf);
   return (
     <div className="item">
       <Portrait s={s} t={t} size={40} />

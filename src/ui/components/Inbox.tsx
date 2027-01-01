@@ -1,60 +1,64 @@
-import { useState } from 'react';
-import { followedSince } from '../../engine/insight/frontpage';
-import type { GameState, NewsItem } from '../../engine/types';
-import { nextStep, waitingFilms } from '../lib';
-import { href } from '../router';
-import { Icon } from './Icon';
-import { Poster } from './Poster';
-import { NewsList, newsTo } from './NewsList';
+import { useMemo, useState } from 'react';
+import { inbox, type Message } from '../../engine/insight/inbox';
+import type { GameState } from '../../engine/types';
+import { dateShort } from '../format';
 import { useApp, useGame } from '../store';
-import { Button, Empty, Sheet } from './ui';
+import { MessageItem } from './Attention';
+import { newsTo } from './NewsList';
+import { Button, Empty, More, Sheet } from './ui';
 
-const KEY = (career: string) => `above-the-line:read:${career}`;
-/** Newest notice already looked at, per career. A reading position, so it lives beside the theme and not in the save. */
+const KEY = (career: string) => `above-the-line:inbox:${career}`;
+/** The last week whose messages have been looked at, per career. A reading position, so it lives beside the theme and not in the save. */
 const memory = new Map<string, number>();
-function readTo(career: string): number {
+function readTo(s: GameState, career: string): number {
   if (!memory.has(career)) {
-    let x = 0;
-    try {
-      x = Number(localStorage.getItem(KEY(career))) || 0;
-    } catch {
-      /* private windows may refuse; notices then count from this visit */
-    }
-    memory.set(career, x);
+    let x: string | null = null;
+    try { x = localStorage.getItem(KEY(career)); } catch { /* private windows may refuse; messages then count from this visit */ }
+    memory.set(career, x === null ? s.week - 2 : Number(x));
   }
-  return memory.get(career)!;
+  // A save from before the last visit has its own past.
+  return Math.min(memory.get(career)!, s.week - 1);
 }
-const mark = (career: string, id: number) => {
-  memory.set(career, id);
-  try {
-    localStorage.setItem(KEY(career), String(id));
-  } catch {
-    /* as above */
-  }
+const mark = (career: string, week: number) => {
+  memory.set(career, week);
+  try { localStorage.setItem(KEY(career), String(week)); } catch { /* as above */ }
 };
-/** News about the player's own studio, films and series. */
-export const notices = (s: GameState): NewsItem[] => s.news.filter((n) => n.week >= s.playerStart && (n.studioId === s.playerId || (n.filmId !== undefined && s.films[n.filmId]?.studioId === s.playerId) || (n.concernsId !== undefined && s.films[n.concernsId]?.studioId === s.playerId) || (n.franchiseId !== undefined && s.franchises[n.franchiseId]?.ownerId === s.playerId) || (n.talentId !== undefined && s.shortlist.includes(n.talentId))));
-export const unread = (s: GameState, career: string) => { const to = readTo(career); return notices(s).filter((n) => n.id > to && (to > 0 || n.week >= s.week - 4)).length + followedSince(s, to).length; };
+export const unread = (s: GameState, career: string, list: Message[]): number => { const to = readTo(s, career); return list.filter((m) => m.week > to && m.week < s.week).length; };
 
-export function Inbox({ onClose }: { onClose: () => void }) {
-  const { s } = useGame();
+/** Everything the studio has been told, newest first. What needs an answer is marked where it stands. */
+export function Inbox({ onClose, only = false }: { onClose: () => void; only?: boolean }) {
+  const { s, v } = useGame();
   const { career } = useApp();
-  const list = notices(s);
-  const [to] = useState(() => readTo(career));
-  const fresh = list.filter((n) => n.id > to && (to > 0 || n.week >= s.week - 4));
-  const names = followedSince(s, to);
-  const old = list.filter((n) => !fresh.includes(n)).slice(-30);
-  const todo = waitingFilms(s).map((f) => ({ f, step: nextStep(s, f) }));
-  const done = () => { const last = Math.max(list.at(-1)?.id ?? 0, ...names.map((x) => x.latest.id)); if (last > to) mark(career, last); onClose(); };
+  const all = useMemo(() => inbox(s), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [to] = useState(() => readTo(s, career));
+  const marked = all.filter((m) => m.level !== 'info');
+  const [show, setShow] = useState<'all' | 'marked'>(only && marked.length ? 'marked' : 'all');
+  const [n, setN] = useState(40);
+  const list = (show === 'marked' ? marked : all).slice(0, n);
+  const size = show === 'marked' ? marked.length : all.length;
+  const done = () => { mark(career, s.week - 1); onClose(); };
+  const weeks = [...new Set(list.map((m) => m.week))];
   return (
-    <Sheet title="Notices" onClose={done} footer={<Button kind="primary" onClick={done}>Done</Button>}>
-      <div className="stack s20" onClick={(e) => { if ((e.target as HTMLElement).closest('a')) done(); }}>
-        {todo.length > 0 && <div className="stack s8"><h3>Needs you</h3><ul className="panel rows">{todo.map(({ f, step }) => <li key={f.id}><a className="item" href={href('film', f.id, step.tab ?? '')}><Poster f={f} width={34} /><span className="grow"><span className="strong clip" style={{ display: 'block' }}>{f.title}</span><span className="small dim">{step.title}</span></span><Icon name="right" size={16} /></a></li>)}</ul></div>}
-        {fresh.length > 0 && <NewsList items={fresh.slice(-60).reverse()} />}
-        {names.length > 0 && <div className="stack s8"><h3>You follow</h3><ul className="panel rows">{names.slice(0, 8).map((x) => <li key={x.name}><a className="item" href={newsTo(s, x.latest) ?? href('industry')}><span className="grow"><span className="strong" style={{ display: 'block' }}>{x.name}</span><span className="small dim">{x.latest.text}{x.more > 0 && ` ${x.more} more since you last looked.`}</span></span><Icon name="right" size={16} /></a></li>)}</ul><p className="small dim">Everything about them is in the news under Following.</p></div>}
-        {old.length > 0 && <div className="stack s8"><h3>Earlier</h3><NewsList items={old.reverse()} /></div>}
-        {!list.length && !todo.length && !names.length && <div className="panel"><Empty title="Nothing yet">News about your studio, your films and anyone on your shortlist collects here.</Empty></div>}
+    <Sheet title="Inbox" onClose={done} footer={<Button kind="primary" onClick={done}>Done</Button>}>
+      <div className="stack s20">
+        <div className="chips" role="group" aria-label="Show">
+          <button type="button" className="chip" aria-pressed={show === 'all'} onClick={() => setShow('all')}>Everything</button>
+          <button type="button" className="chip" aria-pressed={show === 'marked'} onClick={() => setShow('marked')}>Needs attention ({marked.length})</button>
+        </div>
+        {weeks.map((w) => (
+          <section key={w} className="stack s8">
+            <h3>{w >= s.week ? 'Now' : dateShort(s, w)}{w > to && w < s.week && <span className="small dim"> New</span>}</h3>
+            <ul className="panel rows">{list.filter((m) => m.week === w).map((m) => <li key={m.key}><MessageItem m={m.news ? { ...m, ...leads(s, m) } : m} onGo={done} /></li>)}</ul>
+          </section>
+        ))}
+        {!list.length && <div className="panel"><Empty title={show === 'marked' ? 'Nothing needs you' : 'Nothing yet'}>{show === 'marked' ? 'Questions and deadlines are marked here when there are any.' : 'News about your studio, your films and anyone you follow collects here.'}</Empty></div>}
+        {size > n && <More left={size - n} onClick={() => setN(n + 60)} />}
       </div>
     </Sheet>
   );
+}
+/** Printed news already has a page it is about. */
+function leads(s: GameState, m: Message): Pick<Message, 'to'> {
+  const x = newsTo(s, m.news!)?.replace(/^#\//, '').split('/');
+  return { to: x && x.length > 1 ? (x as unknown as Message['to']) : null };
 }

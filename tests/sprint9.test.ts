@@ -1,3 +1,4 @@
+import { inbox } from '../src/engine/insight/inbox';
 import { readdirSync, readFileSync } from 'node:fs';
 import { inflateSync, strFromU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
@@ -9,7 +10,7 @@ import { THEME_IDS } from '../src/engine/config/themes';
 import { filmCost, isOut, isPublic, outWeek, player, rngFor, sum } from '../src/engine/core';
 import { advanceWeek, newGame } from '../src/engine/game';
 import { adviseDates } from '../src/engine/insight/dates';
-import { followedIn, followedSince, followingNews, frontPage, topOfWeek } from '../src/engine/insight/frontpage';
+import { followedIn, followingNews, frontPage, topOfWeek } from '../src/engine/insight/frontpage';
 import { careerHistory } from '../src/engine/insight/histories';
 import { readMarket } from '../src/engine/insight/intel';
 import { byGround, raiseText } from '../src/engine/insight/offers';
@@ -363,10 +364,11 @@ describe('the trades', () => {
     const news = followingNews(s);
     expect(news.length).toBeGreaterThan(3);
     expect(new Set(news.map((x) => x.item.id)).size).toBe(news.length);
-    const lines = followedSince(s, 0);
-    expect(lines.length).toBeLessThanOrEqual(2);
-    expect(sum(lines.map((x) => x.more + 1))).toBeLessThanOrEqual(news.length);
-    expect(followedSince(s, Math.max(...news.map((x) => x.item.id)))).toEqual([]);
+    // They reach the inbox as ordinary news, once each.
+    const told = inbox(s).filter((m) => m.news && news.some((x) => x.item.id === m.news!.id));
+    expect(told.length).toBeGreaterThan(3);
+    expect(new Set(told.map((m) => m.key)).size).toBe(told.length);
+    expect(told.every((m) => m.level === 'info')).toBe(true);
     must(cmd.toggleFollow(s, 'talent', star.id));
     expect(s.news.every((n) => !followedIn(s, n).includes(star.name))).toBe(true);
   });

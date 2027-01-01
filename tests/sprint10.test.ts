@@ -9,16 +9,15 @@ import { advanceWeek } from '../src/engine/game';
 import { rollSeed } from '../src/engine/gen/synopsis';
 import { adviseDates } from '../src/engine/insight/dates';
 import { refusal, voices } from '../src/engine/insight/desk';
-import { deadlines, homePage } from '../src/engine/insight/home';
+import { deadlines } from '../src/engine/insight/deadlines';
 import { bottomLine, netAfter, purse } from '../src/engine/insight/money';
 import { routes } from '../src/engine/insight/routes';
 import { stages, wall, YEAR } from '../src/engine/insight/wall';
-import { entitlement } from '../src/engine/systems/boxoffice';
 import { marketRate } from '../src/engine/systems/casting';
 import { usd } from '../src/engine/usd';
 import { decode } from '../src/persistence/codec';
 import type { Film, GameState, Talent } from '../src/engine/types';
-import { fitParts, unsung } from '../src/ui/talentTools';
+import { fitParts } from '../src/ui/talentTools';
 import { actors, copy, lab, must, play, run, success, world } from './helpers';
 
 const frozen = <T>(s: GameState, read: () => T): T => { const before = JSON.stringify(s); const x = read(); expect(JSON.stringify(s)).toBe(before); return x; };
@@ -72,22 +71,22 @@ describe('money, said one way everywhere', () => {
 });
 
 describe('the ways out for a finished film', () => {
-  it('puts the break-even of a contract where the contract itself starts to pay the film back', () => {
+  it('states each way out as its own contract does, and guesses at nothing', () => {
     const s = world('routes');
     const f = unsold(s);
     for (let i = 0; i < 6 && !s.distributionOffers.some((o) => o.filmId === f.id); i++) { s.decisions = []; advanceWeek(s); }
     const r = frozen(s, () => routes(s, f))!;
-    expect(r).not.toBeNull();
     expect(r.spent).toBe(-netAfter(f, 0));
-    if (r.signed && r.signed.even) {
-      const t = r.signed.offer.terms;
-      const share = 0.5;
-      const pays = (gross: number) => entitlement({ ...t, receipts: gross * share, marketingSpent: t.marketing } as never) * (1 - f.equity.share) + netAfter(f, 0);
-      // Whatever the average share of a ticket is, the film is short well below the line and ahead well above it.
-      expect(pays(r.signed.even * 0.6)).toBeLessThan(0);
-      expect(pays(r.signed.even * 1.6)).toBeGreaterThan(0);
+    expect(Object.keys(r).sort()).toEqual(['digital', 'own', 'signed', 'spent']);
+    if (r.signed) {
+      const terms = r.signed.offers.map((o) => o.terms);
+      expect(r.signed.guarantee).toEqual([Math.min(...terms.map((t) => t.minimumGuarantee)), Math.max(...terms.map((t) => t.minimumGuarantee))]);
+      expect(r.signed.fee[0]).toBe(Math.min(...terms.map((t) => t.feePct)));
+      expect(r.signed.offers.every((o) => o.filmId === f.id)).toBe(true);
     }
-    if (r.own) { expect(r.own.even!).toBeGreaterThan(r.own.campaign); expect(r.own.today).toBe(netAfter(f, 0) - r.own.campaign); }
+    expect(r.own).toMatchObject({ planned: null });
+    player(s).cash = -1e9;
+    expect(routes(s, f)!.own).toBeNull();
   });
 });
 
@@ -99,10 +98,6 @@ describe('people ask for what they are worth', () => {
     expect(at(actor, 85)).toBeGreaterThan(at(actor, 45) * 1.8);
     const writer = Object.values(s.talent).find((x) => x.kind === 'writer' && x.retired === null)!;
     expect(at(writer, 85)).toBeLessThan(at(writer, 45) * 1.6);
-  });
-  it('names a find only when nobody has heard of somebody good', () => {
-    const s = world();
-    for (const t of actors(s)) if (unsung(t)) { expect(t.fame).toBeLessThan(18); expect(t.skills[0]).toBeGreaterThanOrEqual(76); }
   });
   it('gives reasons for a fit that can be read without changing anything', () => {
     const s = world();
@@ -132,8 +127,9 @@ describe('trouble on set', () => {
     expect(f.stage).toBe('shooting');
     return { s, f };
   };
-  it('asks something on every shoot, and only once when nothing else came up', () => {
-    for (const seed of ['set1', 'set2']) {
+  it('never invents trouble, and gives every side of it a voice when there is some', () => {
+    let quiet = 0;
+    for (const seed of ['set1', 'set2', 'set3', 'set4', 'set5', 'set6']) {
       const { s, f } = shooting(seed);
       let asked = 0;
       for (let i = 0; i < 40 && f.stage === 'shooting'; i++) {
@@ -142,8 +138,10 @@ describe('trouble on set', () => {
         for (const d of [...s.decisions]) cmd.decide(s, d.id, d.fallback);
         advanceWeek(s);
       }
-      expect(asked).toBeGreaterThan(0);
+      if (!asked) quiet++;
     }
+    // Until 0.12 every shoot was made to ask something. Some now simply go well.
+    expect(quiet).toBeGreaterThan(0);
   });
   it('has enough to say that no line comes round again within ten films', () => {
     for (const sides of Object.values(QUARREL)) for (const lines of sides) expect(new Set(lines).size).toBe(lines.length);
@@ -171,24 +169,8 @@ describe('stories that suit their genre', () => {
   });
 });
 
-describe('the front page of the studio', () => {
-  it('leads with the studio\'s own news while it is fresh, with the sale beside it, and with the business when there is none', () => {
-    const s = world('front');
-    const quiet = frozen(s, () => homePage(s));
-    expect(quiet.lead?.own ?? false).toBe(false);
-    const f = play(s, lab(s, { marketing: 6e6, week: s.week + 6, quality: 72, regions: [0] }));
-    const page = frozen(s, () => homePage(s));
-    expect(page.lead).toMatchObject({ own: true, filmId: f.id });
-    const sale = bottomLine(s, f).rights;
-    if (sale && page.lead!.item?.talentId === undefined) expect(page.lead!.call).toEqual({ kind: 'rights', filmId: f.id, ...sale });
-    const about = [page.lead!, ...page.seconds].map((x) => x.filmId ?? x.key);
-    expect(new Set(about).size).toBe(about.length);
-    s.decisions = [];
-    s.news = s.news.filter((n) => n.filmId !== f.id && n.studioId !== s.playerId);
-    s.week += 6;
-    expect(homePage(s).lead?.own ?? false).toBe(false);
-  });
-  it('lists every deadline whether or not it made the paper, soonest first', () => {
+describe('what is waiting', () => {
+  it('lists every deadline soonest first', () => {
     const s = world('front');
     const f = unsold(s);
     for (let i = 0; i < 8 && !s.distributionOffers.some((o) => o.filmId === f.id && o.status === 'open'); i++) { s.decisions = []; advanceWeek(s); }
@@ -201,7 +183,7 @@ describe('the front page of the studio', () => {
 });
 
 describe('the year on one wall', () => {
-  it('lays out one year for every film, slot, season and rival without touching the game', () => {
+  it('lays out one year for every film, season and rival without touching the game', () => {
     const s = world('wall');
     const f = lab(s, { marketing: 3e6, week: s.week + 12, regions: [0] });
     const w = frozen(s, () => wall(s));
@@ -210,13 +192,8 @@ describe('the year on one wall', () => {
     expect(stages(s, f).find((b) => b.kind === 'run')!.from).toBe(f.release!.week);
     for (const r of w.rivals) { expect(r.week).toBeGreaterThanOrEqual(s.week); expect(r.week).toBeLessThan(w.to); expect(r.film.studioId).not.toBe(s.playerId); }
     for (const a of w.seasons) { const d = WINDOWS.find((x) => x.name === a.name)!; for (let k = a.from; k < a.to; k++) { expect(weekOfYear(k)).toBeGreaterThanOrEqual(d.from); expect(weekOfYear(k)).toBeLessThanOrEqual(d.to); } }
-    expect(w.cash[0]).toEqual({ week: s.week, cash: player(s).cash });
-  });
-  it('offers an empty slot for every film the studio could still look after', () => {
-    const s = world('wall');
-    const before = wall(s).empty;
-    must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama', scope: 'contained' }), 3e6));
-    expect(wall(s).empty).toBe(before - 1);
+    // Nothing on it is a forecast of money, and nothing says what an empty place would bring.
+    expect(Object.keys(w).sort()).toEqual(['films', 'from', 'rivals', 'seasons', 'to']);
   });
   it('shows first a reason that agrees with the rating', () => {
     const s = world('wall');
@@ -236,7 +213,7 @@ describe('older saves', () => {
     const settled = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.paidOff !== undefined).map((f) => f.id);
     const said = () => Object.values(s.films).filter((f) => f.studioId === s.playerId && f.paidOff === s.week).map((f) => f.id);
     expect(copy(s)).toEqual(s);
-    homePage(s); deadlines(s); wall(s);
+    deadlines(s); wall(s);
     run(s, 2);
     for (const id of said()) expect(settled).not.toContain(id);
   });

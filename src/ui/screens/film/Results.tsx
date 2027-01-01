@@ -12,7 +12,7 @@ import { isMine, worldwide } from '../../lib';
 import { act, useGame } from '../../store';
 import { useState } from 'react';
 import { Icon } from '../../components/Icon';
-import { OpeningEvent } from '../../components/Opening';
+import { OpeningSheet } from '../../components/Opening';
 import { sinceOpening } from '../../../engine/insight/weekly';
 import { receptionNote } from '../../../engine/systems/audience';
 import { talkWord } from '../../../engine/systems/response';
@@ -49,7 +49,7 @@ export function RunTab({ f }: { f: Film }) {
           </div>
         </Section>
       )}
-      {event && <OpeningEvent film={f} again onClose={() => setEvent(false)} />}
+      {event && <OpeningSheet film={f} onClose={() => setEvent(false)} />}
       <div className="two even">
         {w.length > 1 && <Section title="Week by week"><div className="panel pad"><Columns label="Weekly gross, domestic and international" show={usd} labels={w.map((_, i) => String(i + 1))} series={[{ name: 'Domestic', color: 'var(--c0)', points: w.map((x) => x.gross[0]!) }, { name: 'International', color: 'var(--c1)', points: w.map((x) => sum(x.gross) - x.gross[0]!) }]} /></div></Section>}
         {w.length > 1 && <Section title="Screens"><div className="panel pad"><LineChart label="Screens by week" show={num} labels={w.map((_, i) => String(i + 1))} series={[{ name: 'Domestic', color: 'var(--c0)', points: w.map((x) => x.screens[0]!) }, { name: 'International', color: 'var(--c1)', points: w.map((x) => sum(x.screens) - x.screens[0]!) }]} /></div></Section>}

@@ -79,40 +79,28 @@ test('direction and a private test screening are choices made on the film', asyn
   expect(g.errors).toEqual([]);
 });
 
-test('an opening weekend is shown once, matches the chart, and stays on the film', async ({ page }) => {
-  // The figure counts up for a moment. This reads it once it has settled.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+test('an opening weekend is told where the player is, matches the chart, and stays on the film', async ({ page }) => {
   const s = world('event');
   const f = lab(s, { prefs: { title: 'Salt and Iron', genre: 'horror', theme: 'survival' }, quality: 80, crowd: 84, marketing: 20e6, week: s.week + 3 });
   f.delegate.release = false;
-  s.openings = [];
   const g = new Game(page);
   await g.import(s);
-  let sheet = '';
-  for (let i = 0; i < 6 && !sheet; i++) {
+  await g.open('library');
+  let told = '';
+  for (let i = 0; i < 6 && !told; i++) {
     await g.button('Next week').first().click();
     await g.settled();
-    for (let k = 0; k < 6 && (await page.getByRole('dialog').count()); k++) {
-      const t = await g.dialog.innerText();
-      if (/Opening weekend/.test(t)) {
-        sheet = t;
-        await g.fits();
-      }
-      const pick = g.dialog.locator('.pick');
-      if (await pick.count()) await pick.first().click();
-      else await g.dialog.getByRole('button', { name: /^(Continue|Done|Close|See (the decision|\d+ decisions))/ }).first().click();
-      await g.settled();
-    }
+    // Nothing covers the page or moves the player off it.
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page).toHaveURL(/library/);
+    told = (await g.clear()).find((x) => x.includes('Salt and Iron') && x.includes('$')) ?? '';
   }
-  expect(sheet).toContain('Salt and Iron');
-  const weekend = /\$[\d.]+[KMB]/.exec(sheet)![0];
-  await page.waitForTimeout(11_000);
-  await page.reload();
-  await g.button(/^Continue/).first().click();
-  await expect(g.button('Next week').first()).toBeVisible();
-  await expect(page.getByText('Opening weekend', { exact: true })).toHaveCount(0);
-  await g.open(`film/${f.id}/results`);
+  const weekend = /\$[\d.]+[KMB]/.exec(told)![0];
+  await g.fits();
+  await g.news.getByRole('link', { name: /Salt and Iron/ }).click();
+  await expect(page).toHaveURL(new RegExp(`film/${f.id}/results`));
   await expect(g.main).toContainText(weekend);
+  await g.reopen();
   await g.open('studio');
   await expect(g.main).toContainText('Salt and Iron');
   await g.fits();
@@ -128,9 +116,10 @@ test('a film can go straight to a digital service, once, for one price', async (
   const g = new Game(page);
   await g.import(s);
   await g.open(`film/${f.id}/release`);
-  const way = g.main.locator('.way').filter({ hasText: 'Streaming only' });
-  await expect(way).toContainText('No theatres, so no opening weekend.');
-  await way.getByRole('button', { name: 'See the deal' }).click();
+  const way = g.main.locator('.way').filter({ hasText: 'Sell to a streaming service' });
+  await expect(way).toContainText('No theatres');
+  await way.getByRole('button', { name: /^(See the offer|Compare)/ }).click();
+  if (!(await page.getByRole('dialog').count())) await g.main.locator('[data-part=digital]').getByRole('button').first().click();
   await expect(g.dialog).toContainText('Skip theatres?');
   await g.dialog.getByRole('button', { name: /^Take \$/ }).click();
   await g.settled();

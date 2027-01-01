@@ -15,6 +15,7 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - `npx tsx scripts/outcomes.ts films.csv` turns a `--csv` run into tables by budget, package and kind. `npx tsx scripts/effects.ts ratings 6` measures what a tenth of a point is worth. `npx tsx scripts/spend.ts 4` measures what more money does for a film of each size
 - `npx tsx scripts/exploits.ts hammer 4 40 60` presses every command at random, twice, and reports what gave way. Add new commands to `src/sim/hammer.ts`
 - `npx tsx scripts/package.ts casting 30` casts small films with the first suggestions and with the strongest people, and compares price and quality. `npx tsx scripts/package.ts shoots 1000` counts shoots that never ask the player anything
+- `npx tsx scripts/casting.ts 210` casts the same film by nine modeled rules, from lowest fee to a team at each level, and compares cost, quality and result. `WORKERS=2 JSON=out.json` in the environment
 - `npx tsx scripts/series.ts` puts one film into healthy, tired and burned series. `npx tsx scripts/routes.ts` sells or opens the same film every way out
 
 ## Layout
@@ -44,6 +45,9 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - Anything that says what a film made or still needs uses `insight/money.ts` and `insight/routes.ts`, and every amount is written by `usd()` in `engine/usd.ts`.
 - Physical facilities are out of scope: no stages, buildings, construction or rent.
 - Unknown is not zero. Screens show a new studio's reputation as unknown until there is a record, and formulas use neutral values.
+- What somebody will do in a part, and how a pair will be together, is never shown before the film has been seen. `insight/performances.ts` reads it from the finished film and nothing works it out again.
+- Only a question in `blockers()` stops a jump of several weeks. Nothing takes over the whole screen.
+- The player's team may use only what the player could know. What it misses is set by `teamSkill()`, never by a penalty on the film.
 - Luck is never one roll on the final gross. What the public makes of a film lives in `systems/response.ts`, week by week, and anything known in advance belongs in `knownPull()`.
 - Theatrical money moves only in `settle()` in `systems/boxoffice.ts`. All cash goes through the ledger helpers in `core.ts`.
 - State changes in place, so `useMemo` in the UI must depend on the store version `v`.

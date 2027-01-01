@@ -6,6 +6,18 @@ The game saves at least every four weeks and whenever a week brings something th
 
 The first time an older game is opened, the original file is copied to its own slot before anything is written, so it can always be reached again.
 
+## What format 13 changed
+
+This is the step for games begun in version 0.11 (format 12). No cash moves, and no contract, offer, score or date changes.
+
+| Part of the game | After the upgrade |
+| --- | --- |
+| The inbox | Starts empty. Questions, offers and deadlines still open are read from the game itself, so none is lost. Older news stays in the trades |
+| Delegation | The greenlight is a job of its own and starts as yours, for every film and as the studio's default |
+| How pairs of actors were together | Kept from now on. Films finished before say that there is no record. Nothing is made up for them |
+| Each actor's performance | Kept since earlier versions, and shown as before |
+| Opening reports waiting to be shown | Gone as a queue. The reports stay on each film's page |
+
 ## What format 12 changed
 
 This is the step for games begun in version 0.10 (format 11). No cash moves, and no contract, offer, score or date changes.

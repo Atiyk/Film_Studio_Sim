@@ -1,123 +1,16 @@
-import { openingReport } from '../../engine/insight/weekly';
-import { showName } from '../../engine/systems/awards';
-import { onSet } from '../../engine/insight/desk';
-import { FirstReviews, ScriptIn } from './Moments';
+import { useState } from 'react';
 import { decide, haggleExhibition } from '../../engine/commands';
 import { player } from '../../engine/core';
-import type { Decision, ExhibitionOffer, Film, GameState } from '../../engine/types';
-import type { Stop } from '../../engine/tick';
-import { Button, Facts, Note, Sheet, Slider } from '../components/ui';
-import { Icon } from '../components/Icon';
-import { Recap } from '../components/Recap';
-import { BottomLine } from '../components/BottomLine';
+import { onSet } from '../../engine/insight/desk';
+import { blocks } from '../../engine/insight/inbox';
+import type { Decision, ExhibitionOffer } from '../../engine/types';
+import { Flag } from '../components/Attention';
 import { Desk } from '../components/Desk';
-import { Feat } from '../components/Opening';
-import { Poster } from '../components/Poster';
-import { dateShort, num, pct, plural, usd, weeks } from '../format';
-import { FilmLink, nextStep, worldwide } from '../lib';
-import { act, type Digest, useGame } from '../store';
-import { href } from '../router';
-import { useState } from 'react';
-import { criticQuotes } from '../reviews';
-import { AwardsTable } from './Awards';
+import { Button, Facts, Sheet, Slider } from '../components/ui';
+import { dateShort, num, pct, usd, weeks } from '../format';
+import { FilmLink, worldwide } from '../lib';
+import { act, useGame } from '../store';
 
-const LOUD: Stop['kind'][] = ['milestone', 'decision', 'offers', 'talent', 'reviews', 'release', 'run', 'awards', 'over', 'money', 'expiring', 'production'];
-/** An opening with results has its own screen. */
-const shown = (s: GameState, x: Stop) => x.kind === 'release' && x.filmId !== undefined && !!s.films[x.filmId]?.release?.weeks.length;
-/** Something the opening screen has already said about the same week. */
-const told = (s: GameState, x: Stop) => {
-  const f = x.kind === 'milestone' && x.filmId !== undefined ? s.films[x.filmId] : undefined;
-  return !!f && (openingReport(s, f)?.feats.includes(x.text) ?? false);
-};
-export const worthReporting = (s: GameState, d: Digest) => d.stops.some((x) => LOUD.includes(x.kind) && !shown(s, x) && !told(s, x));
-
-/** What just happened. Only appears when something did. */
-export function ReportSheet({ digest, onClose, onDecide }: { digest: Digest; onClose: () => void; onDecide: () => void }) {
-  const { s } = useGame();
-  const [past, setPast] = useState(false);
-  const has = (k: Stop['kind']) => digest.stops.filter((x) => x.kind === k);
-  if (s.gameOver) return <Closed onClose={onClose} />;
-  const awards = has('awards').length > 0;
-  const night = s.awards[s.awards.length - 1];
-  const reviews = has('reviews');
-  const opened = has('release').filter((x) => !shown(s, x));
-  const feats = has('milestone').filter((x) => !told(s, x));
-  const ended = has('run');
-  const rest = digest.stops.filter((x) => !['milestone', 'awards', 'reviews', 'release', 'decision', 'run'].includes(x.kind) && !(x.kind === 'offers' && reviews.some((r) => r.filmId === x.filmId)));
-  const decisions = s.decisions.length;
-  const films = (l: Stop[]) => [...new Set(l.map((x) => x.filmId))].filter((x): x is number => x !== undefined).map((id) => s.films[id]!);
-  // One film's big moment gets the whole screen. Several at once, or a prize night, stay a list.
-  const big = digest.stops.filter((x) => x.moment);
-  const star = big.length === 1 && !awards ? s.films[big[0]!.filmId!] : undefined;
-  if (star) {
-    const list = rest.some((x) => x !== big[0]) || feats.length + ended.length + opened.length > 0 || reviews.some((x) => x !== big[0]);
-    const props = { f: star, more: list || decisions > 0, onClose: list ? () => setPast(true) : decisions ? onDecide : onClose, leave: onClose };
-    if (!past) return big[0]!.moment === 'script' ? <ScriptIn {...props} /> : <FirstReviews {...props} />;
-    rest.splice(0, rest.length, ...rest.filter((x) => x !== big[0]));
-    reviews.splice(0, reviews.length, ...reviews.filter((x) => x !== big[0]));
-  }
-  const title = awards && night ? showName(night.show) : reviews.length ? 'The reviews are in' : feats.length === 1 && rest.length === 0 ? 'A milestone' : has('run').length ? 'End of the run' : `Week of ${dateShort(s, digest.to)}`;
-  return (
-    <Sheet title={title} wide={awards} onClose={onClose} footer={<div className="actions">{decisions > 0 ? <Button kind="primary" tour="carry-on" onClick={onDecide}>See {decisions === 1 ? 'the decision' : `${decisions} decisions`}</Button> : <Button kind={reviews.length ? '' : 'primary'} tour="carry-on" onClick={onClose}>Continue</Button>}{decisions > 0 && <Button onClick={onClose}>Later</Button>}</div>}>
-      <div className="stack s20">
-        {awards && night && <AwardsTable rec={night} />}
-        {films(reviews).map((f) => <Reviews key={f.id} f={f} onClose={onClose} />)}
-        {opened.map((x) => <Note key={x.text} tone="warn">{x.text}</Note>)}
-        {feats.map((x) => <div key={x.text} className="stack s8"><Feat text={x.text} />{x.filmId !== undefined && s.films[x.filmId]?.paidOff !== undefined && x.text.endsWith('paid for itself.') && !ended.some((e) => e.filmId === x.filmId) && <BottomLine f={s.films[x.filmId]!} />}</div>)}
-        {films(ended).map((f) => <Ended key={f.id} f={f} onClose={onClose} />)}
-        {rest.length > 0 && (
-          <ul className="panel rows">
-            {rest.map((x, i) => {
-              const f = x.filmId !== undefined ? s.films[x.filmId] : undefined;
-              const step = f && f.studioId === s.playerId ? nextStep(s, f) : null;
-              const body = <><span className="grow"><span className="strong" style={{ display: 'block' }}>{x.text}</span>{step?.mine && <span className="small dim">{step.title}. {step.detail}</span>}</span></>;
-              return <li key={i}>{f ? <a className="item" href={href('film', f.id, x.kind === 'offers' ? (f.stage === 'released' ? 'results' : f.stage === 'library' ? 'money' : 'release') : step?.tab ?? '')} onClick={onClose}>{body}<Icon name="right" size={18} /></a> : <div className="item">{body}</div>}</li>;
-            })}
-          </ul>
-        )}
-        <Recap slim />
-        {has('decision').length > 0 && <div className="stack s4">{has('decision').map((x, i) => <Note key={i} tone="warn">{x.text}</Note>)}</div>}
-      </div>
-    </Sheet>
-  );
-}
-/** The last week of a run: what the film took and whether that paid for it. */
-function Ended({ f, onClose }: { f: Film; onClose: () => void }) {
-  const { s } = useGame();
-  const w = f.release!.weeks.length;
-  return (
-    <div className="stack">
-      <div className="hero" style={{ marginBottom: 0 }}>
-        <Poster f={f} />
-        <div className="stack s8">
-          <h1>{f.title}</h1>
-          <p className="big-fact">It took {usd(worldwide(f))} worldwide in {plural(w, 'week')}.</p>
-          <p className="dim">{usd(f.gross[0])} of that was in North America. {f.reception && `${f.reception.critics}% of critics recommend it, and audiences give it ${f.reception.audience.toFixed(1)} out of 10.`}</p>
-        </div>
-      </div>
-      <BottomLine f={f} quiet={f.studioId !== s.playerId} />
-      <div className="actions"><a className="btn" href={href('film', f.id, 'money')} onClick={onClose}>Profit and loss</a><a className="btn quiet" href={href('film', f.id, 'results')} onClick={onClose}>The whole run</a></div>
-    </div>
-  );
-}
-function Reviews({ f, onClose }: { f: Film; onClose: () => void }) {
-  const { s } = useGame();
-  const offers = s.distributionOffers.filter((o) => o.filmId === f.id && o.status === 'open').length;
-  return (
-    <div className="stack">
-      <div className="hero" style={{ marginBottom: 0 }}>
-        <Poster f={f} />
-        <div className="stack">
-          <h1>{f.title}</h1>
-          <Facts items={[['CriticWire', `${f.reception!.critics}%`], ['Reviews', num(f.reception!.reviews)]]} />
-          <p className="dim">{offers ? `${plural(offers, 'distributor has made an offer', 'distributors have made offers')}.` : 'No distributor has made an offer. You can still release it yourself.'}</p>
-        </div>
-      </div>
-      <Quotes list={criticQuotes(s, f, 4)} />
-      <a className="btn primary" data-tour="carry-on" href={href('film', f.id, 'release')} onClick={onClose}>Plan the release</a>
-    </div>
-  );
-}
 export const Quotes = ({ list }: { list: { text: string; by: string; outlet: string; good: boolean }[] }) => (
   <div className="rows">
     {list.map((q, i) => (
@@ -128,7 +21,7 @@ export const Quotes = ({ list }: { list: { text: string; by: string; outlet: str
     ))}
   </div>
 );
-function Closed({ onClose }: { onClose: () => void }) {
+export function Closed({ onClose }: { onClose: () => void }) {
   const { s } = useGame();
   const st = player(s);
   const mine = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.release?.weeks.length);
@@ -144,14 +37,16 @@ function Closed({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function DecisionsSheet({ onClose }: { onClose: () => void }) {
+/** The questions waiting, those time waits for first. `first` puts one of them in front. */
+export function DecisionsSheet({ first = true, onClose }: { first?: boolean | number; onClose: () => void }) {
   const { s } = useGame();
-  if (!s.decisions.length) return <Sheet title="Decisions" onClose={onClose} footer={<Button kind="primary" tour="carry-on" onClick={onClose}>Done</Button>}><p className="dim">All settled.</p></Sheet>;
-  const desk = s.decisions.find(onSet);
-  if (desk) return <Desk key={desk.id} d={desk} more={s.decisions.length - 1} onClose={onClose} />;
+  const at = (d: Decision) => (d.id === first ? 0 : blocks(d) ? 1 : 2);
+  const list = s.decisions.slice().sort((a, b) => at(a) - at(b) || a.expires - b.expires || a.id - b.id);
+  if (!list.length) return <Sheet title="Decisions" onClose={onClose} footer={<Button kind="primary" tour="carry-on" onClick={onClose}>Done</Button>}><p className="dim">All settled.</p></Sheet>;
+  if (onSet(list[0]!)) return <Desk key={list[0]!.id} d={list[0]!} more={list.length - 1} onClose={onClose} />;
   return (
-    <Sheet title={s.decisions.length === 1 ? 'A decision to make' : `${s.decisions.length} decisions to make`} onClose={onClose}>
-      <div className="stack s28">{s.decisions.map((d) => <DecisionCard key={d.id} d={d} />)}</div>
+    <Sheet title={list.length === 1 ? 'A decision to make' : `${list.length} decisions to make`} onClose={onClose}>
+      <div className="stack s28">{list.map((d) => <DecisionCard key={d.id} d={d} />)}</div>
     </Sheet>
   );
 }
@@ -162,6 +57,7 @@ function DecisionCard({ d }: { d: Decision }) {
   return (
     <article className="stack">
       <div>
+        <Flag level={blocks(d) ? 'action' : 'important'} />
         <h3 style={{ fontSize: 18 }}>{d.title}</h3>
         {f && <div className="small"><FilmLink f={f} /></div>}
       </div>
@@ -175,9 +71,14 @@ function DecisionCard({ d }: { d: Decision }) {
         ))}
       </div>
       {offer && offer.status === 'open' && <Counter o={offer} />}
-      <p className="small dim">{d.expires <= s.week ? 'Needs an answer this week.' : `Answer by ${dateShort(s, d.expires)}.`} Without one: {d.options.find((o) => o.id === d.fallback)?.label.toLowerCase()}.</p>
+      <Until d={d} />
     </article>
   );
+}
+/** How long a question can wait, and what happens if it is left. Time never passes over one that only the player can answer. */
+export function Until({ d }: { d: Decision }) {
+  const { s } = useGame();
+  return <p className="small dim">{blocks(d) ? 'Time waits for your answer. You can close this and look around first.' : `${d.expires <= s.week ? 'Open this week.' : `Open until ${dateShort(s, d.expires)}.`} Without an answer: ${d.options.find((o) => o.id === d.fallback)?.label.toLowerCase()}.`}</p>;
 }
 /** One counteroffer on screens, share and length, for bookings and extensions alike. */
 export function Counter({ o }: { o: ExhibitionOffer }) {

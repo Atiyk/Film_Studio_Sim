@@ -5,7 +5,7 @@ import { TRAITS } from '../../engine/config/story';
 import { careerPhase } from '../../engine/insight/careers';
 import { career } from '../../engine/insight/people';
 import { partnersOf } from '../../engine/systems/partners';
-import { compatibility } from '../../engine/systems/casting';
+import { relOf } from '../../engine/core';
 import { dateShort, short, usd } from '../format';
 import { relationWord } from '../lib';
 import { href } from '../router';
@@ -46,7 +46,7 @@ export function CompareSheet({ rows, job, onPick, onClose }: { rows: Row[]; job:
     { label: 'Followers', show: (r) => short(r.t.followers), best: (r) => r.t.followers },
     { label: 'Age', show: (r) => r.age },
     { label: 'With your studio', show: (r) => relationWord(r.rel), best: (r) => Math.round(r.rel / 10) },
-    ...(director && kind === 'actor' ? [{ label: `With ${director.name}`, show: (r: Row) => { const x = compatibility(s, director, r.t); return x > 0.25 ? 'Good match' : x < -0.25 ? 'May clash' : 'No strong signs'; } }] : []),
+    ...(director && kind === 'actor' ? [{ label: `With ${director.name}`, show: (r: Row) => { const n = relOf(s, director.id, r.t.id)?.n ?? 0; return n ? `${n} film${n === 1 ? '' : 's'} together` : 'Never worked together'; } }] : []),
     ...([...teams.values()].some((x) => x.length) ? [{ label: crew ? 'Regular team here' : 'Regular team with', show: (r: Row) => teams.get(r.t.id)!.join(', ') || 'Nobody' }] : []),
     { label: 'Films released', show: (r) => c(r).films.length },
     { label: 'Best gross', show: (r) => (c(r).best ? usd(c(r).best!.gross.reduce((a, b) => a + b, 0)) : 'None'), best: (r) => (c(r).best ? c(r).best!.gross.reduce((a, b) => a + b, 0) : 0) },

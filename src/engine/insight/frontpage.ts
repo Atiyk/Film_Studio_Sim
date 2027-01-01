@@ -23,21 +23,6 @@ export function followingNews(s: GameState): { item: NewsItem; names: string[] }
   return s.news.filter((n) => n.week >= from).flatMap((item) => { const names = followedIn(s, item); return names.length ? [{ item, names }] : []; }).reverse();
 }
 
-/** The same, one entry for each name, so that a busy month about somebody is one line and not twelve. `after` is the last story already read. */
-export function followedSince(s: GameState, after: number): { name: string; latest: NewsItem; more: number }[] {
-  const out = new Map<string, { name: string; latest: NewsItem; more: number }>();
-  const mine = new Set(Object.values(s.films).flatMap((f) => (f.studioId === s.playerId ? [f.id] : [])));
-  for (const { item, names } of followingNews(s)) {
-    // The studio's own news is told as its own.
-    if (item.id <= after || item.studioId === s.playerId || (item.filmId !== undefined && mine.has(item.filmId))) continue;
-    const name = names[0]!;
-    const x = out.get(name);
-    if (x) x.more++;
-    else out.set(name, { name, latest: item, more: 0 });
-  }
-  return [...out.values()];
-}
-
 export interface FrontPage {
   lead: NewsItem | null;
   /** Up to three more stories with a headline of their own. */

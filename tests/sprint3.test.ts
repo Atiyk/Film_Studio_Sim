@@ -19,7 +19,7 @@ import { adviseDates } from '../src/engine/insight/dates';
 import { TIERS, classify, marketList, quality, readMarket, research } from '../src/engine/insight/intel';
 import { filmPnl } from '../src/engine/insight/pnl';
 import { anticipated, predictions, recap, trending } from '../src/engine/insight/trades';
-import { chemistry, knownChemistry, negotiationOf, openNegotiation, shootWindow } from '../src/engine/systems/casting';
+import { negotiationOf, openNegotiation, shootWindow } from '../src/engine/systems/casting';
 import { signPact } from '../src/engine/systems/agreements';
 import { stepCourtship, suitor } from '../src/engine/systems/courtship';
 import { nextLevel } from '../src/engine/systems/departments';
@@ -395,11 +395,11 @@ describe('casting', () => {
     s = await decode(await encode(s));
     const f = s.films[f0.id]!;
     const t = s.talent[t0.id]!;
-    const m = s.talent[mate.id]!;
     expect(reading(s, f, t, f.characters.find((c) => c.id === lead!.id)!)).toEqual([]);
     s.week++;
     expect(reading(s, f, t, f.characters.find((c) => c.id === lead!.id)!).length).toBe(2);
-    expect(knownChemistry(s, t, m, f)).toBe(chemistry(s, t, m));
+    // A reading is an impression. It never turns into a figure or a promise about the pair.
+    expect(ensemble(s, f).pairs.every((p) => !/chemistry|spark/i.test(p.word))).toBe(true);
     expect(ensemble(s, f).pairs.every((p) => p.word.length > 0)).toBe(true);
   });
   it('offers different people through different lenses, all of them possible', () => {
@@ -550,7 +550,7 @@ describe('delegation without departments', () => {
   it('works from the first film and stays inside the approved money', () => {
     const s = world('del', 0);
     player(s).cash = 30e6;
-    must(cmd.setSettings(s, { delegate: { writing: true, casting: true, production: true, marketing: true, release: false } }));
+    must(cmd.setSettings(s, { delegate: { writing: true, casting: true, greenlight: false, production: true, marketing: true, release: false } }));
     const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama', scope: 'contained' }), 3e6));
     expect(f.delegate).toMatchObject({ writing: true, casting: true, production: true, marketing: true, release: false });
     const plan = f.people.cast + f.people.director;

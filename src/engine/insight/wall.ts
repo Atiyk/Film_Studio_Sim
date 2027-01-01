@@ -1,12 +1,10 @@
 import { WINDOWS, weekOfYear } from '../config/calendar';
 import { activeFilms } from '../core';
-import { capacity } from '../systems/departments';
 import { clashes, isTentpole } from '../systems/distribution';
 import type { Film, GameState } from '../types';
-import { outlook } from './finance';
-import { earliestOpening, readyWeek, SMALL_SHOOT_WEEKS } from './ready';
+import { earliestOpening, readyWeek } from './ready';
 
-/** The next year on one line: what every film is doing, what is empty, what everybody else has announced and what it leaves in the bank. */
+/** A year on one line: what every film of the studio is doing and what everybody else has announced. Nothing on it is a guess at money. */
 export const YEAR = 52;
 export interface Bar {
   kind: 'write' | 'prep' | 'shoot' | 'edit' | 'sell' | 'run';
@@ -42,24 +40,26 @@ export interface Wall {
   from: number;
   to: number;
   films: { f: Film; bars: Bar[] }[];
-  /** Films the studio could look after and does not have. */
-  empty: number;
-  /** When a small film started now could be shooting. */
-  shootBy: number;
   seasons: Season[];
   rivals: RivalDate[];
-  cash: { week: number; cash: number }[];
-  low: { week: number; cash: number };
 }
-export function wall(s: GameState): Wall {
-  const [from, to] = [s.week, s.week + YEAR];
+/** Which of the other studios' dates to show. `near` is the handful that matter to the films in work. */
+export type RivalShow = 'near' | 'big' | 'all' | 'none';
+export const EARLIEST = -YEAR;
+export const LATEST = YEAR * 2;
+/** `at`: weeks from today to the left edge, which can be up to a year back or two ahead. */
+export function wall(s: GameState, at = 0, show: RivalShow = 'near'): Wall {
+  const from = s.week + Math.max(EARLIEST, Math.min(LATEST, at));
+  const to = from + YEAR;
   const mine = activeFilms(s).filter((f) => f.studioId === s.playerId && f.stage !== 'held');
-  const working = mine.filter((f) => !['finished', 'scheduled', 'released'].includes(f.stage)).length;
   const unopened = mine.filter((f) => f.stage !== 'released');
+  const rows = mine.map((f) => ({ f, bars: stages(s, f) }));
+  // Finished runs are part of a year that has passed.
+  if (from < s.week) for (const f of Object.values(s.films)) if (f.studioId === s.playerId && f.stage === 'library' && f.release?.weeks.length) rows.push({ f, bars: [{ kind: 'run', from: f.release.week, to: f.release.week + f.release.weeks.length, label: 'In theatres' }] });
   const seasons: Season[] = [];
   for (const x of WINDOWS) {
     // Two years of each season cover any fifty-two weeks.
-    const first = s.week - (weekOfYear(s.week) - 1);
+    const first = from - (weekOfYear(from) - 1);
     for (const year of [first, first + 52]) {
       const [a, b] = [Math.max(from, year + x.from - 1), Math.min(to, year + x.to)];
       if (b > a) seasons.push({ id: `${x.id}${year}`, name: x.name, from: a, to: b, suits: unopened.filter((f) => (x.boosts[f.genre] ?? 0) + (x.boosts[f.theme] ?? 0) > 0) });
@@ -67,16 +67,16 @@ export function wall(s: GameState): Wall {
   }
   const rivals: RivalDate[] = [];
   for (const g of activeFilms(s)) {
-    if (g.studioId === s.playerId || g.stage !== 'scheduled' || !g.release || g.release.week < from || g.release.week >= to) continue;
-    const same = unopened.find((f) => clashes(s, f, g) === 'same');
+    if (show === 'none' || g.studioId === s.playerId || g.stage !== 'scheduled' || !g.release || g.release.week < from || g.release.week >= to) continue;
+    const same = show === 'big' ? undefined : unopened.find((f) => clashes(s, f, g) === 'same');
     if (same) rivals.push({ film: g, week: g.release.week, why: unopened.length > 1 ? `same crowd as ${same.title}` : 'same crowd as yours' });
     else if (isTentpole(s, g)) rivals.push({ film: g, week: g.release.week, why: 'tentpole' });
+    else if (show === 'all') rivals.push({ film: g, week: g.release.week, why: s.studios[g.studioId]!.name });
   }
   const near = (r: RivalDate) => Math.min(99, ...unopened.map((f) => Math.abs((f.release?.week ?? earliestOpening(s, f)) - r.week)));
-  const kept = rivals.sort((a, b) => Number(a.why === 'tentpole') - Number(b.why === 'tentpole') || near(a) - near(b) || a.film.id - b.film.id).slice(0, 6);
-  const h = outlook(s, YEAR);
+  const kept = rivals.sort((a, b) => Number(a.why === 'tentpole') - Number(b.why === 'tentpole') || near(a) - near(b) || a.film.id - b.film.id).slice(0, show === 'near' ? 6 : 40);
   return {
-    from, to, films: mine.map((f) => ({ f, bars: stages(s, f) })), empty: Math.max(0, capacity(s) - working), shootBy: s.week + SMALL_SHOOT_WEEKS,
-    seasons: seasons.sort((a, b) => a.from - b.from), rivals: kept.sort((a, b) => a.week - b.week || a.film.id - b.film.id), cash: h.points, low: h.low,
+    from, to, films: rows.filter((x) => at === 0 || x.bars.some((b) => b.to > from && b.from < to)),
+    seasons: seasons.sort((a, b) => a.from - b.from), rivals: kept.sort((a, b) => a.week - b.week || a.film.id - b.film.id),
   };
 }

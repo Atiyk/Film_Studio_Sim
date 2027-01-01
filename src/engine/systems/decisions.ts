@@ -14,16 +14,18 @@ import { answerBuild } from './platform';
 import { libraryValue } from './results';
 import { answerRights } from './rights';
 import { applyClash } from './clash';
+import { closeQuestion } from './inbox';
 import { applyScreening } from './screening';
 import { applyDispute, applyInjury, applyTest, ask, displace, moveShoot, payAgreed, resolveConflict } from './production';
 import { earliestFree, isFree, shootPeople } from './casting';
 
 /** Carries out the player's choice, or the stated default when they did not make one. */
-export function applyDecision(s: GameState, id: number, choice: string): void {
+export function applyDecision(s: GameState, id: number, choice: string, end: 'answered' | 'lapsed' = 'answered'): void {
   const d = s.decisions.find((x) => x.id === id);
   if (!d) throw new Error('That decision has passed.');
   if (!d.options.some((o) => o.id === choice)) throw new Error('Unknown option.');
   s.decisions = s.decisions.filter((x) => x !== d);
+  closeQuestion(s, d, end);
   const f = d.filmId !== null ? s.films[d.filmId]! : null;
   switch (d.kind) {
     case 'conflict':

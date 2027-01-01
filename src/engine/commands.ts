@@ -15,7 +15,7 @@ import { openLate, unsold } from './systems/late';
 import { cancelFilm, goDigital } from './systems/ai';
 import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistribution, counterExhibition, passedOver, pickReleaseWeek, rebooking, refreshOffer } from './systems/distribution';
 import { beatState, runBeat } from './systems/beats';
-import { planBrief } from './systems/brief';
+import { type Aimed, planBrief } from './systems/brief';
 import { loanTerms, repay, takeLoan } from './systems/loans';
 import { lowerLevel, nextLevel, payFee, setLevel } from './systems/departments';
 import { ARM_LEVEL, DEPARTMENTS, LEVEL_NAMES } from './config/departments';
@@ -36,7 +36,7 @@ import { canFound, crossWith, foundFranchise, franchiseConcept, modesFor } from 
 import { crossBlock, partOf } from './systems/series';
 import { angleMismatch, autoMix, dealFor, leadWeeks, jointCampaign, refreshInterest } from './systems/marketing';
 import { beginPreproduction, missingRoles, moveShoot, recalcPlan, revisionCost, startRevision, startWriting, writingWeeks } from './systems/production';
-import { honour } from './systems/attached';
+import { honour, standing } from './systems/attached';
 import { FESTIVAL } from './config/festivals';
 import { festivalBlock, pending, sendTo } from './systems/festivals';
 import { priceToWin } from './systems/bidding';
@@ -249,6 +249,30 @@ function blocked(s: GameState, f: Film, t: Talent, c: Character | null): string 
   const [a, b] = shootWindow(f);
   if (!isFree(t, a, b)) return `${t.name} is committed elsewhere during your shoot.`;
   return null;
+}
+/** How long a director who likes an idea keeps it in mind. */
+const MINDED = 52;
+/**
+ * Takes a film to a director before it has a script, or before anybody has been cast. They say whether it interests them as it stands. A yes books nothing,
+ * costs nothing and can lapse: the contract is made in the usual way once there is a screenplay and a date.
+ */
+export function courtDirector(s: GameState, filmId: number, talentId: number): Result<{ keen: boolean; reasons: { good: boolean; text: string }[] }> {
+  const f = mine(s, filmId);
+  const t = s.talent[talentId];
+  if (!t || t.kind !== 'director') return no('Only a director can be asked to lead a film.');
+  if (!['concept', 'writing', 'packaging'].includes(f.stage)) return no('This film is past that point.');
+  if (f.directorId !== null) return no('The film has a director.');
+  if (t.retired !== null) return no(`${t.name} has retired.`);
+  if (heldElsewhere(s, t, s.playerId)) return no(`${t.name} works only for ${s.studios[pactOf(s, t)!.studioId]!.name}.`);
+  const had = f.attached.find((a) => a.role === 'director' && standing(s, a) !== 'gone');
+  if (had?.talentId === talentId) return no(`${t.name} already knows about this film.`);
+  if (had && had.status !== 'interested') return no(`${s.talent[had.talentId]!.name} came with this script.`);
+  const i = interest(s, t, f, player(s), null);
+  if (i.willing) {
+    f.attached = f.attached.filter((a) => a.role !== 'director');
+    f.attached.push({ talentId, role: 'director', status: 'interested', budget: null, fee: 0, until: s.week + MINDED, asked: true });
+  }
+  return ok({ keen: i.willing, reasons: i.reasons });
 }
 export function offer(s: GameState, filmId: number, talentId: number, characterId: number | null, amount: number): Result<{ accepted: boolean; negotiation: Negotiation }> {
   if (!Number.isFinite(amount) || amount <= 0) return no('Enter an offer.');
@@ -485,13 +509,13 @@ export function setDelegation(s: GameState, filmId: number, patch: Partial<FilmD
   const f = mine(s, filmId);
   if (opts.brief?.budget != null && !(opts.brief.budget >= 0)) return no('Enter a budget, or leave it to the team.');
   Object.assign(f.delegate, patch);
-  const changed = opts.brief && (opts.brief.budget !== f.brief.budget || opts.brief.objective !== f.brief.objective);
+  const changed = opts.brief && JSON.stringify(opts.brief) !== JSON.stringify(f.brief);
   if (opts.brief) f.brief = { ...opts.brief };
   if (opts.strategy) f.castStrategy = opts.strategy;
   if (opts.style) f.releaseStyle = opts.style;
   // A campaign already planned follows the new brief. What has been spent stays spent.
   if (f.delegate.marketing && !f.delegate.release && f.campaign && (changed || patch.marketing) && f.release?.selfReleased.length && (f.stage === 'finished' || f.stage === 'scheduled')) {
-    const r = briefCampaign(s, filmId, f.brief.budget, f.brief.objective);
+    const r = briefCampaign(s, filmId, f.brief.budget, f.brief.objective, f.brief);
     if (!r.ok) return r;
   }
   return fine;
@@ -534,6 +558,9 @@ export function greenlightProblems(s: GameState, f: Film): string[] {
   if (!affordable(s, cost)) out.push(`You need ${usd(cost)} and can reach ${usd(Math.max(0, spendable(s, player(s))))}, credit included.`);
   return out;
 }
+/** Why the player's team may not start a finished package by itself. It follows the same rules, and never spends money the studio would have to borrow. */
+export const teamCannotStart = (s: GameState, f: Film): string | null =>
+  greenlightProblems(s, f)[0] ?? (greenlightCost(f) - investorCash(f) > player(s).cash ? 'The studio would have to borrow for it.' : null);
 export function greenlight(s: GameState, filmId: number): Result {
   const f = mine(s, filmId);
   if (f.stage !== 'packaging') return no('This film is not ready to greenlight.');
@@ -684,14 +711,14 @@ export function useBeat(s: GameState, filmId: number, beat: Beat): Result {
   return fine;
 }
 /** Has the marketing team plan and set the campaign now, inside a budget and an objective. */
-export function briefCampaign(s: GameState, filmId: number, budget: number | null, objective: Objective): Result<Campaign> {
+export function briefCampaign(s: GameState, filmId: number, budget: number | null, objective: Objective, aimed: Aimed = {}): Result<Campaign> {
   const f = mine(s, filmId);
   if (budget !== null && !(budget >= 0)) return no('Enter a budget, or leave it to the team.');
   if (!f.release) return no('Pick a release date first.');
   if (!f.release.selfReleased.length) return no('Your distributor is running this campaign.');
-  const plan = planBrief(s, f, budget, objective);
+  const plan = planBrief(s, f, budget, objective, aimed);
   const r = setCampaign(s, filmId, plan);
-  if (r.ok) f.brief = { budget, objective };
+  if (r.ok) f.brief = { budget, objective, ...(aimed.audience?.length ? { audience: aimed.audience } : {}), ...(aimed.regions?.length ? { regions: aimed.regions } : {}), ...(aimed.angle ? { angle: aimed.angle } : {}) };
   return r;
 }
 export function rescheduleCost(s: GameState, f: Film): number {
@@ -1369,11 +1396,6 @@ export function toggleFollow(s: GameState, kind: Follow['kind'], id: number): Re
   if (kind === 'studio' && id === s.playerId) return no('You will hear about your own studio anyway.');
   if (s.follows.length >= 80) return no('Eighty is the limit. Stop following something first.');
   s.follows.push({ kind, id, since: s.week });
-  return fine;
-}
-/** Marks opening reports as read, so a loaded game does not play them again. The reports themselves stay on each film's page. */
-export function closeOpenings(s: GameState, ids: number[] = s.openings): Result {
-  s.openings = s.openings.filter((id) => !ids.includes(id));
   return fine;
 }
 export function setSettings(s: GameState, patch: Partial<Settings>): Result {

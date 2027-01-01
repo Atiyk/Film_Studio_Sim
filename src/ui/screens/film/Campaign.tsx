@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { briefCampaign, setDelegation, setReleaseType, useBeat as takeBeat } from '../../../engine/commands';
 import { BEAT_IDS, BEATS, beatState } from '../../../engine/systems/beats';
 import { OBJECTIVES, suitedObjective } from '../../../engine/systems/brief';
-import type { Beat, Film, Objective, ReleaseType } from '../../../engine/types';
+import { SEGMENTS } from '../../../engine/config/genres';
+import { ANGLE_IDS, ANGLES } from '../../../engine/config/marketing';
+import { REGIONS } from '../../../engine/config/regions';
+import { sum } from '../../../engine/core';
+import { angleFit } from '../../../engine/systems/marketing';
+import type { Angle, Beat, Brief as BriefOf, Film, Objective, ReleaseType } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { Button, Check, MoneyInput, Section, Segmented, Select } from '../../components/ui';
 import { dateShort, usd } from '../../format';
@@ -24,21 +29,33 @@ export function Format({ f }: { f: Film }) {
     </div>
   );
 }
-/** Hands the campaign to the team, inside a budget and an objective the player sets. */
-export function Brief({ f, most }: { f: Film; most: number }) {
+/** The whole campaign in four answers: how much, for whom, where and on what. Anything left open is filled in by whoever plans it. */
+export function BriefForm({ f, own, most }: { f: Film; own: number[]; most: number }) {
   const { s } = useGame();
-  const [objective, setObjective] = useState<Objective>(f.campaign || f.delegate.marketing ? f.brief.objective : suitedObjective(s, f));
-  const [budget, setBudget] = useState(f.brief.budget ?? 0);
-  const brief = { budget: budget > 0 ? budget : null, objective };
-  const save = (p: Partial<typeof brief>) => f.delegate.marketing && act((g) => setDelegation(g, f.id, {}, { brief: { ...brief, ...p } }));
+  const c = f.campaign;
+  const set = c || f.delegate.marketing;
+  const [b, setB] = useState<BriefOf>(() => ({ ...f.brief, objective: set ? f.brief.objective : suitedObjective(s, f), ...(c ? { budget: Math.round(c.budget - sum(f.deals.map((d) => d.marketing))) } : {}) }));
+  const change = (p: Partial<BriefOf>, drop: 'audience' | 'regions' | 'angle' | null = null) => {
+    const next = { ...b, ...p };
+    if (drop) delete next[drop];
+    setB(next);
+    if (f.delegate.marketing) act((g) => setDelegation(g, f.id, {}, { brief: next }));
+  };
+  const flip = (list: number[] | undefined, x: number, all: number) => { const on = list ?? []; const to = on.includes(x) ? on.filter((y) => y !== x) : [...on, x].sort((p, q) => p - q); return to.length === all ? [] : to; };
+  const aim = (x: number) => { const to = flip(b.audience, x, SEGMENTS.length); change(to.length ? { audience: to } : {}, to.length ? null : 'audience'); };
+  const go = (x: number) => { const to = flip(b.regions, x, own.length); change(to.length ? { regions: to } : {}, to.length ? null : 'regions'); };
+  const angles = ANGLE_IDS.filter((a) => a !== 'franchise' || f.franchiseId !== null).map((a) => ({ a, fit: angleFit(s, f, a) })).sort((x, y) => y.fit - x.fit);
   return (
     <div className="stack">
-      <div className="partgrid">
-        <Select label="Objective" value={objective} onChange={(x: Objective) => { setObjective(x); save({ objective: x }); }} options={(Object.keys(OBJECTIVES) as Objective[]).filter((k) => k !== 'franchise' || f.franchiseId !== null).map((k) => ({ id: k, label: OBJECTIVES[k].label }))} hint={OBJECTIVES[objective].note} />
-        <MoneyInput label="Budget" value={budget} max={Math.max(0, Math.floor(most))} onChange={(x) => { setBudget(x); save({ budget: x > 0 ? x : null }); }} hint={budget > 0 ? 'They will not go over it.' : 'Zero lets the team choose.'} />
+      <MoneyInput label="Money" value={b.budget ?? 0} max={Math.max(0, Math.floor(most))} onChange={(x) => change({ budget: x > 0 ? x : null })} hint={b.budget ? 'The campaign never goes over this.' : 'At $0 your team proposes a figure.'} />
+      <fieldset className="stack s4"><legend className="flabel">Who it is for</legend><div className="chips">{SEGMENTS.map((x, i) => <button key={x} type="button" className="chip" aria-pressed={!!b.audience?.includes(i)} onClick={() => aim(i)}>{x}</button>)}</div><p className="small dim">{b.audience?.length ? 'Money moves to the channels these people use.' : 'Nobody picked, so it is aimed at whoever the film suits.'}</p></fieldset>
+      {own.length > 1 && <fieldset className="stack s4"><legend className="flabel">Where the money goes</legend><div className="chips">{own.map((r) => <button key={r} type="button" className="chip" aria-pressed={!!b.regions?.includes(r)} onClick={() => go(r)}>{REGIONS[r]!.name}</button>)}</div><p className="small dim">{b.regions?.length ? 'The film still opens in the others, with nothing spent there.' : 'Nowhere picked, so it is shared among all your territories.'}</p></fieldset>}
+      <div className="fields">
+        <Select label="What it is sold on" value={b.angle ?? ''} onChange={(x: Angle | '') => change(x ? { angle: x } : {}, x ? null : 'angle')} options={[{ id: '', label: 'Whatever suits it' }, ...angles.map(({ a, fit }) => ({ id: a, label: `${ANGLES[a].label}${fit >= 0.7 ? ' (true to the film)' : fit < 0.4 ? ' (a stretch)' : ''}` }))]} hint={b.angle ? ANGLES[b.angle].note : 'People who feel misled say so.'} />
+        <Select label="Style" value={b.objective} onChange={(x: Objective) => change({ objective: x })} options={(Object.keys(OBJECTIVES) as Objective[]).filter((k) => k !== 'franchise' || f.franchiseId !== null).map((k) => ({ id: k, label: OBJECTIVES[k].label }))} hint={OBJECTIVES[b.objective].note} />
       </div>
-      <div className="actions"><Button onClick={() => act((g) => briefCampaign(g, f.id, brief.budget, objective), (c) => `Campaign planned at ${usd(c.budget)}.`)}>Plan it for me</Button></div>
-      <Check label="Let my team run the campaign" note="They set the plan, use each campaign moment and answer events, inside this brief. You still choose the date and the theatres." checked={f.delegate.marketing} onChange={(marketing) => act((g) => setDelegation(g, f.id, { marketing }, { brief }))} />
+      {!f.delegate.marketing && <div className="actions"><Button kind={c ? '' : 'primary'} tour="campaign-go" onClick={() => act((g) => briefCampaign(g, f.id, b.budget, b.objective, b), (x) => `Campaign planned at ${usd(x.budget)}.`)}>{c ? 'Plan it again from this' : 'Plan the campaign'}</Button></div>}
+      <Check label="Let my team run the campaign" note="They plan it from this brief, use each campaign moment and answer events. You still choose the date and the theatres." checked={f.delegate.marketing} onChange={(marketing) => act((g) => setDelegation(g, f.id, { marketing }, { brief: b }))} />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import type { DepartmentId } from '../../../engine/types';
 import { Button, Confirm, Facts, KV, Note, Section } from '../../components/ui';
 import { dateShort, plural, usd, weeks } from '../../format';
 import { act, useGame } from '../../store';
+import { Delegation } from './Delegation';
 
 /** What a level does, in words. Never what it might return. */
 function benefit(d: DepartmentId, l: number): string {
@@ -66,6 +67,7 @@ export function Team() {
           })}
         </div>
       </Section>
+      <Section title="Who decides"><Delegation /></Section>
       {now > cap && <Note tone="warn">{plural(now - cap, 'film')} more in production than the studio can look after. Every set runs a little rougher until one finishes.</Note>}
       {grow && up && (
         <Confirm title={`${s.departments[grow].level ? 'Expand' : 'Open'} ${DEPARTMENTS[grow].label}?`} yes={`Pay ${usd(up.fee)}`} onClose={() => setGrow(null)} onYes={() => act((g) => expandDepartment(g, grow), `${DEPARTMENTS[grow].label} will be ${LEVEL_NAMES[up.to]} in ${weeks(up.weeks)}.`)}>

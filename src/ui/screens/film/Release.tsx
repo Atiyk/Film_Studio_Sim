@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { adviseAngle, askCircuits, bookingFee, boostCampaign, confirmRelease, recut, recutCost, refuseExhibition, refuseWindow, releaseProblems, rescheduleCost, setCampaign, setReleaseDate, setSelfRelease, setTerritoryWait, shelve, suggestedMix, takeExhibition, takeWindow, uncovered, unshelve } from '../../../engine/commands';
+import { askCircuits, bookingFee, boostCampaign, confirmRelease, recut, recutCost, refuseExhibition, refuseWindow, releaseProblems, rescheduleCost, setCampaign, setReleaseDate, setSelfRelease, setTerritoryWait, shelve, suggestedMix, takeExhibition, takeWindow, uncovered, unshelve } from '../../../engine/commands';
 import { pending } from '../../../engine/systems/festivals';
 import { HOLIDAYS, weekOfYear } from '../../../engine/config/calendar';
 import { ANGLE_IDS, ANGLES, CHANNEL_IDS, CHANNELS } from '../../../engine/config/marketing';
@@ -7,19 +7,19 @@ import { REGIONS } from '../../../engine/config/regions';
 import { player, spendable, sum } from '../../../engine/core';
 import { adviseDates, crowdWord, type DateAdvice, lookAt, VERDICT } from '../../../engine/insight/dates';
 import { liveOffers, raiseText, regionNames } from '../../../engine/insight/offers';
-import { campaignWord, channelValues } from '../../../engine/insight/marketing';
+import { campaignWord } from '../../../engine/insight/marketing';
 import { opensAt } from '../../../engine/systems/boxoffice';
-import { isTentpole, passedOver, planRelease, rebooking, scoreWeek } from '../../../engine/systems/distribution';
-import { angleFit, dealFor, leadWeeks, plannedAwareness } from '../../../engine/systems/marketing';
+import { isTentpole, passedOver, rebooking, scoreWeek } from '../../../engine/systems/distribution';
+import { angleFit, dealFor, leadWeeks } from '../../../engine/systems/marketing';
 import { DIGITAL_BUYERS } from '../../../engine/config/digital';
 import type { Angle, Channel, Film } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
-import { Button, Confirm, cx, Empty, KV, MoneyInput, neat, Note, Section, Select, Sheet, Slider, Table } from '../../components/ui';
+import { Button, Confirm, cx, Empty, KV, MoneyInput, Note, Section, Select, Sheet, Slider, Table } from '../../components/ui';
 import { dateShort, exact, num, pct, plural, usd, weeks } from '../../format';
 import { FilmLink, genreName } from '../../lib';
 import { act, useGame } from '../../store';
 import { Counter } from '../Report';
-import { Brief, Format, FORMATS, Moments } from './Campaign';
+import { BriefForm, Format, FORMATS, Moments } from './Campaign';
 import { Festivals } from './Festivals';
 import { Offers, Record } from './Offers';
 import { DigitalList, DigitalSale, Ways } from './Ways';
@@ -128,13 +128,11 @@ function SelfRelease({ f }: { f: Film }) {
   const boss = f.deals.some((d) => d.timing === 'distributor');
   const problems = releaseProblems(s, f);
   const sold = free.length === 0;
-  const max = Math.max(60_000, Math.min(spendable(s, player(s)), 150e6));
-  const advice = !sold && !f.campaign ? planRelease(s, f, own.length ? own : free, max, 0.9) : null;
   return (
     <>
       <Section title={sold ? 'Release date' : 'Release it yourself'}>
         <div className="panel pad stack" data-tour="own-release">
-          {!sold && <p className="dim">You pay for the campaign and the bookings, and keep the full distributor's share. You can do this in any territory you have not sold.{advice && advice.receipts > 0 && ` For ${own.length ? 'the territories below' : 'everything unsold'}, a campaign of about ${usd(advice.marketing)} would be usual.`}</p>}
+          {!sold && <p className="dim">You pay for the campaign and the bookings, and keep the full distributor's share. You can do this in any territory you have not sold.</p>}
           {!sold && <Format f={f} />}
           <div className="row between wrap"><div><div className="small dim">Opening</div><div className="strong" style={{ fontSize: 18 }}>{rel ? dateShort(s, rel.week) : 'No date yet'}</div></div>{!boss ? <Button kind={rel ? '' : 'primary'} icon="calendar" tour="date" onClick={() => setPick(true)}>{rel ? 'Change date' : 'Pick a date'}</Button> : <span className="small dim">Set by your distributor</span>}</div>
           {rel && !sold && (
@@ -148,7 +146,7 @@ function SelfRelease({ f }: { f: Film }) {
         </div>
       </Section>
       <Moments f={f} />
-      {rel && own.length > 0 && <CampaignEditor f={f} own={own} advised={advice?.marketing ?? 0} />}
+      {rel && own.length > 0 && <CampaignEditor f={f} own={own} />}
       {rel && own.length > 0 && f.campaign && <Circuits f={f} own={own} />}
       {rel && <Forecasts f={f} />}
       {rel && (own.length > 0 || f.deals.length > 0) && (
@@ -243,7 +241,7 @@ export function WeekDetail({ f, advice, onPick, brief }: { f: Film; advice: Date
   );
 }
 const hype = (f: Film) => { const x = f.awareness[0] * (0.4 + f.interest[0] * 2); return x > 0.38 ? 'heavy buzz' : x > 0.16 ? 'some buzz' : 'little buzz so far'; };
-function CampaignEditor({ f, own, advised }: { f: Film; own: number[]; advised: number }) {
+function CampaignEditor({ f, own }: { f: Film; own: number[] }) {
   const { s } = useGame();
   const [deep, setDeep] = useState(false);
   const [team, setTeam] = useState(false);
@@ -251,10 +249,9 @@ function CampaignEditor({ f, own, advised }: { f: Film; own: number[]; advised: 
   const cash = spendable(s, player(s));
   const theirs = sum(f.deals.map((d) => d.marketing));
   if (!c) {
-    const start = neat(Math.max(60_000, Math.min(advised || 200_000, Math.max(60_000, cash * 0.8))));
     return (
       <Section title="Campaign">
-        <div className="panel pad stack" data-tour="campaign"><p className="dim">Few people will hear about the film unless you tell them. Circuits also want to see a plan. Give your team a brief, or set every part yourself.</p><Brief f={f} most={cash} /><div><Button kind="primary" onClick={() => act((g) => setCampaign(g, f.id, { budget: start, angle: adviseAngle(g, f), mix: suggestedMix(g, f, start), holdback: 0.12 }))}>Plan it myself from {usd(start)}</Button></div></div>
+        <div className="panel pad stack" data-tour="campaign"><p className="dim">Few people will hear about the film unless you tell them. Theatres also want to see a plan before they give it screens.</p><BriefForm f={f} own={own} most={cash} /></div>
       </Section>
     );
   }
@@ -264,40 +261,37 @@ function CampaignEditor({ f, own, advised }: { f: Film; own: number[]; advised: 
     act((g) => setCampaign(g, f.id, { budget: mine, angle: c.angle, mix: c.mix, holdback: c.holdback, regions: weights as typeof c.regions, ...p } as Parameters<typeof setCampaign>[2]));
   const fits = ANGLE_IDS.filter((a) => a !== 'franchise' || f.franchiseId !== null).map((a) => ({ a, fit: angleFit(s, f, a) })).sort((x, y) => y.fit - x.fit);
   const lead = leadWeeks(c.budget);
-  const values = channelValues(s, f, c.mix, mine);
   return (
     <Section title="Campaign">
       <div className="stack">
-        {(f.delegate.marketing || team) && <div className="panel pad"><Brief f={f} most={cash} /></div>}
+        {(f.delegate.marketing || team) && <div className="panel pad"><BriefForm f={f} own={own} most={cash} /></div>}
         {f.delegate.marketing ? <div className="panel pad"><KV items={[['Planned spend', usd(mine)], ['Spent so far', usd(c.spent)], ['Selling it on', ANGLES[c.angle].label], ['Held back for after opening', pct(c.holdback)]]} /></div> : <div className="panel pad stack">
           <MoneyInput label="Your campaign budget" value={Math.round(mine)} min={20_000} max={Math.max(mine, 20_000, Math.floor(cash))} onChange={(budget) => set({ budget })} hint={`${c.spent > 0 ? `${usd(c.spent)} already spent. ` : ''}Runs about ${weeks(lead)} before opening.${f.release!.week - s.week < lead - 2 ? ' There is less time than that, so money will go out fast.' : ''}`} />
           <Select label="Sell it on" value={c.angle} onChange={(angle: Angle) => set({ angle })} options={fits.map(({ a, fit }) => ({ id: a, label: `${ANGLES[a].label}${fit >= 0.7 ? ' (true to the film)' : fit < 0.4 ? ' (a stretch)' : ''}` }))} hint={ANGLES[c.angle].note} />
           {c.mismatch > 0.35 && <Note tone="warn">The film is not really this. More people may come, and more of them will feel misled.</Note>}
           <Slider label="Held back for after opening" value={c.holdback} min={0} max={0.5} step={0.01} onChange={(holdback) => set({ holdback })} show={pct} />
-          <div className="actions"><Button small kind="quiet" onClick={() => setDeep(!deep)}><Icon name={deep ? 'up' : 'down'} size={16} />Channels and regions</Button><Button small kind="quiet" onClick={() => setTeam(!team)}><Icon name={team ? 'up' : 'down'} size={16} />Give it to my team</Button></div>
+          <div className="actions"><Button small kind="quiet" onClick={() => setDeep(!deep)}><Icon name={deep ? 'up' : 'down'} size={16} />Channels and regions</Button><Button small kind="quiet" onClick={() => setTeam(!team)}><Icon name={team ? 'up' : 'down'} size={16} />Change the brief</Button></div>
           {deep && (
             <div className="stack">
-              <div className="row between"><h3>Channels</h3><Button small onClick={() => set({ mix: suggestedMix(s, f, mine) })}>Use the suggested mix</Button></div>
+              <div className="row between"><h3>Channels</h3><Button small onClick={() => set({ mix: suggestedMix(s, f, mine) })}>Spread it the usual way</Button></div>
               <p className="small dim">Every channel fades as you put more into it, and some suit this film better than others.{c.spent > 0 && ' Changes apply to the money not yet spent.'}</p>
-              {CHANNEL_IDS.map((ch) => <Slider key={ch} label={CHANNELS[ch].label} value={Math.round(c.mix[ch] ?? 0)} min={0} max={100} onChange={(x) => { const rest = sum(CHANNEL_IDS.filter((k) => k !== ch).map((k) => c.mix[k] ?? 0)); if (rest <= 0 && x <= 0) return; const k = rest > 0 ? (100 - x) / rest : 0; set({ mix: Object.fromEntries(CHANNEL_IDS.map((y) => [y, y === ch ? Math.max(x, rest > 0 ? 0 : 1) : (c.mix[y] ?? 0) * k])) }); }} show={(x) => `${x}%, ${usd((x / 100) * mine)}`} note={<ChannelNote v={values.find((y) => y.ch === ch)!} />} />)}
+              {CHANNEL_IDS.map((ch) => <Slider key={ch} label={CHANNELS[ch].label} value={Math.round(c.mix[ch] ?? 0)} min={0} max={100} onChange={(x) => { const rest = sum(CHANNEL_IDS.filter((k) => k !== ch).map((k) => c.mix[k] ?? 0)); if (rest <= 0 && x <= 0) return; const k = rest > 0 ? (100 - x) / rest : 0; set({ mix: Object.fromEntries(CHANNEL_IDS.map((y) => [y, y === ch ? Math.max(x, rest > 0 ? 0 : 1) : (c.mix[y] ?? 0) * k])) }); }} show={(x) => `${x}%, ${usd((x / 100) * mine)}`} note={CHANNELS[ch].note} />)}
               {own.length > 1 && <><h3>Regions</h3>{own.map((r) => <Slider key={r} label={REGIONS[r]!.name} value={Math.round((weights[r]! / (sum(weights) || 1)) * 100)} min={0} max={100} onChange={(x) => { const rest = sum(own.filter((k) => k !== r).map((k) => weights[k]!)); const k = rest > 0 ? (100 - x) / rest : 0; set({ regions: REGIONS.map((_, q) => (q === r ? x : own.includes(q) ? weights[q]! * k : 0)) }); }} show={(x) => `${x}%, ${usd((x / 100) * mine)}`} />)}</>}
             </div>
           )}
         </div>}
         <div className="panel">
-          <Table label="Campaign outlook by region" rows={own} id={(r) => r} columns={[
+          <Table label="Campaign by region" rows={own} id={(r) => r} columns={[
             { id: 'r', label: 'Territory', left: true, show: (r) => REGIONS[r]!.name },
-            { id: 'a', label: 'Will know it', show: (r) => pct(Math.max(f.awareness[r]!, plannedAwareness(s, f, c, r))) },
-            { id: 'i', label: 'Of those, will want it', show: (r) => pct(f.interest[r]!) },
+            { id: 'm', label: 'Money', show: (r) => usd((weights[r]! / (sum(weights) || 1)) * mine) },
+            { id: 'a', label: 'Know it now', show: (r) => pct(f.awareness[r]!) },
+            { id: 'i', label: 'Of those, want it', show: (r) => pct(f.interest[r]!) },
           ]} />
         </div>
       </div>
     </Section>
   );
 }
-const ChannelNote = ({ v }: { v: ReturnType<typeof channelValues>[number] }) => (
-  <>{CHANNELS[v.ch].note} {v.spend > 0 && <span className={v.word === 'Working hard' ? 'good' : v.word === 'Poor value' ? 'warn' : ''}>{v.word}, about {pct(v.part)} of your reach.</span>}</>
-);
 function Circuits({ f, own }: { f: Film; own: number[] }) {
   const { s } = useGame();
   const offers = s.exhibitionOffers.filter((o) => o.filmId === f.id && o.kind === 'opening');
@@ -365,7 +359,7 @@ function Dated({ f }: { f: Film }) {
       <TrackingCharts f={f} />
       <Forecasts f={f} />
       <CampaignLog f={f} />
-      {own.length > 0 && <CampaignEditor f={f} own={own} advised={0} />}
+      {own.length > 0 && <CampaignEditor f={f} own={own} />}
       {own.length > 0 && <Circuits f={f} own={own} />}
       {f.deals.length > 0 && <Deals f={f} />}
       {move && <DatePicker f={f} onClose={() => setMove(false)} />}

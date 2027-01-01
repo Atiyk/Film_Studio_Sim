@@ -59,11 +59,6 @@ export class Game {
     await this.page.goto('/');
     await this.page.locator('input[type=file]').setInputFiles({ name: 'story.studio', mimeType: 'application/octet-stream', buffer: Buffer.from(await encode(s)) });
     await expect(this.button('Next week').first()).toBeVisible({ timeout: 30_000 });
-    // A film the engine has already opened gets its opening shown first.
-    if (s.openings.length) {
-      await expect(this.dialog).toBeVisible();
-      await this.clear();
-    }
   }
   /** Closes the game and comes back to it, once it has had its pause to save. */
   async reopen() {
@@ -73,8 +68,12 @@ export class Game {
     await expect(this.button('Next week').first()).toBeVisible({ timeout: 30_000 });
     await this.clear();
   }
-  /** Two frames, so React has rendered whatever just changed. */
-  settled = () => this.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  /** Time has stopped, and React has drawn whatever just changed. */
+  settled = async () => {
+    await this.page.getByRole('group', { name: 'Time is moving' }).waitFor({ state: 'detached', timeout: 30_000 });
+    await this.frames();
+  };
+  private frames = () => this.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   async tab(name: string) {
     await this.page.getByRole('tab', { name }).click();
     await this.settled();
@@ -83,21 +82,28 @@ export class Game {
   async fits() {
     expect(await this.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `sideways scroll at ${this.page.url()}`).toBeLessThanOrEqual(0);
   }
-  /** Works through whatever the week brought. Returns the titles of the sheets it saw. */
+  /** The strip that says what the last weeks brought. It covers nothing. */
+  get news(): Locator { return this.page.getByRole('status', { name: 'What happened' }); }
+  /** Opens a question from the strip, the way a player does. */
+  answer = () => this.news.getByRole('button', { name: /^Answer/ }).click();
+  /** Reads what the week brought and answers every question in it. Returns what it read. */
   async clear(choose?: (title: string) => string | undefined): Promise<string[]> {
     const seen: string[] = [];
-    for (let i = 0; i < 20 && (await this.page.getByRole('dialog').count()); i++) {
+    if (await this.news.count()) seen.push(await this.news.innerText());
+    for (let i = 0; i < 20; i++) {
+      if (!(await this.page.getByRole('dialog').count())) {
+        if (!(await this.news.getByRole('button', { name: /^Answer/ }).count())) break;
+        await this.answer();
+        await this.settled();
+        if (!(await this.page.getByRole('dialog').count())) break;
+      }
       const d = this.dialog;
       seen.push(await d.innerText());
       const picks = d.locator('.pick');
-      const past = d.getByRole('button', { name: /^(Skip to the score|Not now)$/ });
-      const see = d.getByRole('button', { name: /^See (the decision|\d+ decisions)/ });
       if (await picks.count()) {
         const want = choose?.(seen[seen.length - 1]!);
         await (want ? picks.filter({ hasText: want }) : picks).first().click();
-      } else if (await see.count()) await see.click();
-      else if (await past.count()) await past.first().click();
-      else await d.getByRole('button', { name: /^(Continue|Next|Done|Look around|Close)$/ }).first().click();
+      } else await d.getByRole('button', { name: /^(Done|Look around|Close)$/ }).first().click();
       await this.settled();
     }
     return seen;

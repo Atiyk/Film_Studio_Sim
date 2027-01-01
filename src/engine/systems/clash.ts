@@ -1,7 +1,7 @@
 import { bumpRel, relValue, rngFor } from '../core';
-import { clamp, noise01 } from '../rng';
+import { clamp } from '../rng';
 import type { DecisionOption, Film, GameState, Talent } from '../types';
-import { ask, askDispute, coverNote, extendShoot, money, payAgreed } from './production';
+import { ask, coverNote, extendShoot, money, payAgreed } from './production';
 
 /**
  * Two people who both want the film to be good and do not agree how. It comes up at most once on a film, on perhaps one in eight,
@@ -57,24 +57,6 @@ function askClash(s: GameState, f: Film, c: Case): void {
   ];
   if (c.extra) options.push({ id: 'extra', label: `${c.extra}, ${money(cost)}`, detail: `Adds a week. Both feel heard. ${coverNote(f, cost)}`.trim() });
   ask(s, { kind: 'creative', film: f, title: c.title, body: c.body, options, fallback: 'leave', weeks: 1, data: { a: c.a.id, b: c.b.id, id: c.id, cost } });
-}
-/**
- * A producer who runs the set themselves is asked something on every shoot. When nothing has come up by the last third of one, the likeliest
- * quarrel between the people on it does. Who quarrels follows from their traits and what lies between them, and picking it draws no luck, so
- * nothing else about the week is different.
- */
-export function dayOnSet(s: GameState, f: Film): void {
-  if (f.asked || f.clash || f.stage !== 'shooting' || f.weeksLeft < 2 || f.weeksLeft > Math.max(2, Math.ceil(f.plan.shootWeeks / 3))) return;
-  if (!s.studios[f.studioId]!.isPlayer || f.delegate.production || s.settings.autoEvents === true) return;
-  const d = f.directorId !== null ? s.talent[f.directorId]! : null;
-  const cast = f.characters.filter((x) => x.actorId !== null && x.importance !== 'minor').map((x) => s.talent[x.actorId!]!);
-  const list: { w: number; run: () => void }[] = cases(s, f).map((x) => ({ w: x.w, run: () => { f.clash = true; askClash(s, f, x.c); } }));
-  const heat = (t: Talent) => (t.traits.includes('temperamental') ? 4 : t.traits.includes('easygoing') ? 0.3 : 1);
-  const a = [...cast].sort((x, y) => heat(y) - heat(x) || x.id - y.id)[0];
-  const b = a && (d ?? cast.find((x) => x !== a));
-  if (a && b) list.push({ w: Math.max(0.15, 1 - f.environment * 1.6) * heat(a) * clamp(1 - relValue(s, a.id, b.id) / 45, 0.15, 2), run: () => askDispute(s, f, a, b) });
-  let at = noise01(s.seedNum, f.id, 1300) * list.reduce((n, x) => n + x.w, 0);
-  (list.find((x) => (at -= x.w) <= 0) ?? list.at(-1))?.run();
 }
 export function applyClash(s: GameState, f: Film, id: number, a: number, b: number, how: string, cost = 0): void {
   const A = s.talent[a];

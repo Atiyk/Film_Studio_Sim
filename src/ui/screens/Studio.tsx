@@ -1,24 +1,23 @@
 import { debtRoom } from '../../engine/commands';
 import { player } from '../../engine/core';
 import { periods, statement } from '../../engine/insight/accounts';
-import { outlook as project, trouble } from '../../engine/insight/finance';
-import { deadlines } from '../../engine/insight/home';
-import { milestones, regard } from '../../engine/insight/studio';
+import { outlook as project, promised } from '../../engine/insight/finance';
+import { regard } from '../../engine/insight/studio';
 import { nextDates, SHOWS } from '../../engine/systems/awards';
 import { weeklyPayroll, yearlyPayroll } from '../../engine/systems/departments';
+import { MessageItem, useAttention } from '../components/Attention';
 import { Icon } from '../components/Icon';
 import { Recap } from '../components/Recap';
 import { Quiet } from '../components/Skip';
 import { SlateList, slateRows, Stretched } from '../components/Slate';
 import type { Film } from '../../engine/types';
 import { identityOf } from '../../engine/systems/brand';
-import { cx, Meter, Note, Section, SubTabs } from '../components/ui';
+import { cx, LinkButton, Meter, Note, Section, SubTabs } from '../components/ui';
 import { dateShort, plural, signed, usd } from '../format';
 import { Mark, myFilms, profitTone } from '../lib';
 import { href, swap } from '../router';
-import { useGame } from '../store';
+import { openInbox, useGame } from '../store';
 import { Cash, owedTotal } from './studio/Cash';
-import { Desk, SmallAds, Stories } from './studio/Front';
 import { History } from './studio/History';
 import { Identity } from './studio/Identity';
 import { Relationships } from './studio/Relationships';
@@ -55,7 +54,8 @@ function Overview() {
   const burn = weeklyPayroll(s);
   const room = debtRoom(s);
   const h = films.length || burn || s.loans.length ? project(s) : null;
-  const risk = h ? trouble(s, h) : null;
+  const ahead = h ? promised(s) : 0;
+  const short = ahead > Math.max(0, st.cash) + room.limit;
   const year = periods(s, 'year')[0];
   const result = year?.now ? statement(year)?.profit : undefined;
   const due = h ? h.production + h.marketing + h.retainers : 0;
@@ -67,40 +67,55 @@ function Overview() {
     ...(burn > 0 ? [['Departments, a year', usd(yearlyPayroll(s))] as [string, React.ReactNode]] : []),
     ...(owed > 0 ? [['Debt', usd(owed)] as [string, React.ReactNode]] : []),
   ];
-  // The quiet line would be wrong beside something that goes away this week.
-  const pressing = deadlines(s).some((d) => d.week <= s.week + 1);
-  const latest = milestones(s).slice(0, 3);
   return (
     <div className="stack s28">
-      <div className="front home">
-        <Stories />
-        <div className="purse stack s20">
-          <a className="cashline" href={href('studio', 'cash')}>
-            <span>Cash</span>
-            <span className={cx('num big', st.cash < 0 && 'bad')}>{usd(st.cash)}</span>
-            <Icon name="right" size={18} />
-          </a>
-          {facts.length > 0 && <dl className="account">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>}
-          <Desk />
-        </div>
-        <Recap />
-      </div>
-      {st.cash < -room.limit ? <Note tone="bad">Past the credit limit. The studio closes if this lasts ten weeks. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : st.cash < 0 ? <Note tone="warn">Living on credit at {(room.interest * 5200).toFixed(0)}% a year. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : risk && h ? <Note tone={risk === 'limit' ? 'bad' : 'warn'}>{risk === 'limit' ? 'On current plans you run out of credit' : 'On current plans you go into credit'} around {dateShort(s, h.low.week)}. <a className="link" href={href('studio', 'cash')}>See commitments</a></Note> : null}
-      <div className="two">
+      <Errands first={!films.length} />
+      {st.cash < -room.limit ? <Note tone="bad">Past the credit limit. The studio closes if this lasts ten weeks. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : st.cash < 0 ? <Note tone="warn">Living on credit at {(room.interest * 5200).toFixed(0)}% a year. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : short ? <Note tone="warn">{usd(ahead)} is already promised over the next six months, which is more than your cash and credit together. <a className="link" href={href('studio', 'cash')}>See commitments</a></Note> : null}
+      <div className="desktop">
         <div className="stack s28">
-          {!pressing && <Quiet />}
-          {films.length > 0 && <Pipeline films={films} />}
-          <SmallAds />
+          <Waiting />
+          <Pipeline films={films} />
         </div>
         <div className="stack s28">
+          <div className="purse">
+            <a className="cashline" href={href('studio', 'cash')}>
+              <span>Cash</span>
+              <span className={cx('num big', st.cash < 0 && 'bad')}>{usd(st.cash)}</span>
+              <Icon name="right" size={18} />
+            </a>
+            {facts.length > 0 && <dl className="account">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>}
+          </div>
+          <Recap />
           <Ahead />
           <Standing />
-          <Section title="Milestones" action={<a className="link small" href={href('studio', 'history')}>History</a>}>
-            <ul className="panel rows">{latest.map((m, i) => <li key={i}>{m.filmId !== undefined || m.talentId !== undefined ? <a className="item" href={m.talentId !== undefined ? href('person', m.talentId) : href('film', m.filmId!)}><span className="grow">{m.text}</span><span className="small dim nowrap">{dateShort(s, m.week)}</span></a> : <div className="item"><span className="grow">{m.text}</span><span className="small dim nowrap">{dateShort(s, m.week)}</span></div>}</li>)}</ul>
-          </Section>
         </div>
       </div>
     </div>
+  );
+}
+/** The places a studio head goes most, all one press from the desk. */
+function Errands({ first }: { first: boolean }) {
+  const { s } = useGame();
+  const scripts = s.propertyOffers.filter((o) => o.status === 'open' || o.status === 'final').length;
+  return (
+    <nav className="errands" aria-label="Start something">
+      <LinkButton kind={first ? 'primary' : ''} tour="new-film" to={href('new')}>Create a film</LinkButton>
+      <LinkButton to={href('projects', 'incoming')}>Browse scripts{scripts > 0 && ` (${scripts})`}</LinkButton>
+      <LinkButton to={href('talent')}>Work with talent</LinkButton>
+      <LinkButton to={href('projects', 'schedule')}>Schedule</LinkButton>
+      <LinkButton to={href('library')}>Library</LinkButton>
+      <LinkButton to={href('industry')}>Industry news</LinkButton>
+    </nav>
+  );
+}
+/** What needs the studio head today, questions first. The same messages stand in the inbox. */
+function Waiting() {
+  const list = useAttention();
+  const top = list.slice(0, 5);
+  return (
+    <Section title="On your desk" action={<button type="button" className="link small" onClick={() => openInbox(list.length > top.length ? 'marked' : 'all')}>{list.length > top.length ? `All ${list.length} in the inbox` : 'Inbox'}</button>}>
+      {top.length ? <ul className="panel rows">{top.map((m) => <li key={m.key}><MessageItem m={m} /></li>)}</ul> : <Quiet />}
+    </Section>
   );
 }
 
@@ -115,6 +130,7 @@ function Known() {
 function Pipeline({ films }: { films: Film[] }) {
   const { s } = useGame();
   const rows = slateRows(s, films);
+  if (!rows.length) return <Section title="Films in work"><div className="panel pad"><p className="dim">No film in work. Start from an idea of your own, a script an agent has sent, or somebody you want to work with. Nothing is paid until you hire.</p></div></Section>;
   // A long slate shows what is pressing here. The rest is one press away.
   const top = rows.length > 6 ? rows.slice(0, 6) : rows;
   return (
@@ -138,7 +154,7 @@ function Ahead() {
   rows.sort((a, b) => a.week - b.week);
   if (!rows.length) return null;
   return (
-    <Section title="Coming up" action={<a className="link small" href={href('industry', 'calendar')}>Release calendar</a>}>
+    <Section title="Coming up" action={<a className="link small" href={href('projects', 'schedule')}>Schedule</a>}>
       <ul className="panel rows">{rows.slice(0, 6).map((r, i) => <li key={i}><a className="item" style={{ minHeight: 44 }} href={r.to}><span className="num dim" style={{ width: 50 }}>{dateShort(s, r.week).replace(/, .+$/, '')}</span><span className="grow">{r.text}</span></a></li>)}</ul>
     </Section>
   );

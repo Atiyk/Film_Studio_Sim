@@ -141,6 +141,7 @@ describe('a casting department', () => {
       return shortlist(s, { film: f, kind: 'actor', role }).length;
     };
     expect(actors(s).length).toBeGreaterThan(100);
-    expect([0, 2, 5].map(size)).toEqual([3, 6, 9]);
+    // Four to start with. Until 0.12 a studio without a department was shown only the names that led on something, which here was three.
+    expect([0, 2, 5].map(size)).toEqual([4, 6, 9]);
   });
 });

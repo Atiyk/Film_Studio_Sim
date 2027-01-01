@@ -34,6 +34,7 @@ const BUTTONS: Record<string, (s: GameState, d: Dice, f: Film | undefined) => Pr
   setBudget: (s, d, f) => { if (!f) return null; const b = Object.fromEntries(BUDGET_KEYS.map((k) => [k, money(d, 2e6)])) as unknown as FullBudget; return () => cmd.setBudget(s, f.id, b); },
   raiseBudget: (s, d, f) => f ? ((x) => () => cmd.raiseBudget(s, f.id, x))(money(d, 1e6)) : null,
   offer: (s, d, f) => { if (!f) return null; const t = d.pick(Object.values(s.talent)); const c = d.pick(f.characters); if (!t) return null; const x = money(d, 1e6); return () => cmd.offer(s, f.id, t.id, t.kind === 'actor' ? c?.id ?? null : null, x); },
+  courtDirector: (s, d, f) => { const t = d.pick(Object.values(s.talent).filter((x) => x.kind === 'director')); return f && t ? () => cmd.courtDirector(s, f.id, t.id) : null; },
   setBackend: (s, d, f) => { const n = f && d.pick(Object.values(s.negotiations).filter((x) => x.filmId === f.id)); const x = d.pick([0.02, 0.1, -1, 5])!; return n ? () => cmd.setBackend(s, f.id, n.talentId, x) : null; },
   holdAudition: (s, d, f) => { const t = d.pick(Object.values(s.talent).filter((x) => x.kind === 'actor')); const c = f && d.pick(f.characters); return t && c ? () => cmd.holdAudition(s, f.id, t.id, c.id) : null; },
   callPromised: (s, d, f) => { const a = d.pick(Object.values(s.agreements).filter((x) => x.studioId === s.playerId)); return f && a ? () => cmd.callPromised(s, f.id, a.talentId) : null; },
@@ -93,7 +94,6 @@ const BUTTONS: Record<string, (s: GameState, d: Dice, f: Film | undefined) => Pr
   payOff: (s, d) => { const l = d.pick(s.loans); const x = money(d, 1e6); return l ? () => cmd.payOff(s, l.id, x) : null; },
   decide: (s, d) => { const q = d.pick(s.decisions); const o = q && d.pick(q.options); return q && o ? () => cmd.decide(s, q.id, o.id) : null; },
   toggleFollow: (s, d) => { const t = d.pick(Object.values(s.talent)); return t ? () => cmd.toggleFollow(s, 'talent', t.id) : null; },
-  closeOpenings: (s) => () => cmd.closeOpenings(s),
 };
 /** Ways to be paid that are sales or loans. Everything else may only cost money, and none of these may pay twice for one thing. */
 const PAYS = new Set(['sellProject', 'takeDistribution', 'sellDigital', 'takeWindow', 'sellHomeRights', 'cancelExpansion', 'borrow', 'decide', 'greenlight', 'abandon']);

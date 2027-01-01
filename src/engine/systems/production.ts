@@ -15,7 +15,7 @@ import { developFromFilm } from './talent';
 import { isPartnership, partnerSpirit } from './partners';
 import { effect, strain } from './departments';
 import { marketHeat } from './boxoffice';
-import { dayOnSet, stepClash } from './clash';
+import { stepClash } from './clash';
 import { directionLean } from './direction';
 import { stepScreening } from './screening';
 
@@ -24,7 +24,6 @@ import { stepScreening } from './screening';
 export function ask(s: GameState, d: { kind: DecisionKind; film: Film | null; title: string; body: string; options: DecisionOption[]; fallback: string; weeks?: number; data?: Record<string, number> }): Decision {
   const dec: Decision = { id: newId(s), kind: d.kind, week: s.week, expires: s.week + (d.weeks ?? 1), filmId: d.film?.id ?? null, title: d.title, body: d.body, options: d.options, fallback: d.fallback, data: d.data ?? {} };
   s.decisions.push(dec);
-  if (d.film?.stage === 'shooting') d.film.asked = true;
   return dec;
 }
 
@@ -506,7 +505,6 @@ export function stepProduction(s: GameState, f: Film): string | null {
       if (!avoid || !rng.chance(avoid)) e.run(s, f, rng);
     }
     stepClash(s, f);
-    dayOnSet(s, f);
     if (--f.weeksLeft > 0) return started;
     f.stage = 'post';
     f.weeksLeft = f.plan.postWeeks;
@@ -601,6 +599,7 @@ export function assembleCraft(s: GameState, f: Film): void {
     weight += k;
   }
   const chem = castChemistry(s, f);
+  f.chem = chem.pairs;
   const romance = [f.theme, f.theme2].includes('romance') ? 1.5 : 1;
   cast = clamp(cast / Math.max(0.1, weight) - 2.5 + chem.value * 6.5 * romance + f.adjust.cast + aim.cast, 4, 99);
   const need = productionNeeds(f);

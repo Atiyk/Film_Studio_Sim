@@ -3,15 +3,9 @@ import * as cmd from '../src/engine/commands';
 import { player } from '../src/engine/core';
 import { goDigital } from '../src/engine/systems/ai';
 import { foundFranchise } from '../src/engine/systems/franchise';
-import { advanceWeek } from '../src/engine/game';
 import { stepFeats } from '../src/engine/systems/feats';
-import type { GameState } from '../src/engine/types';
 import { lab, must, play, run, success, world } from '../tests/helpers';
 import { Game } from './game';
-
-const openWeek = (s: GameState) => {
-  for (let i = 0; i < 30 && !s.openings.length; i++) advanceWeek(s);
-};
 
 test('a first film from a starter idea, made with a team, reaches the end in a few dozen presses', async ({ page }) => {
   const g = new Game(page);
@@ -29,7 +23,7 @@ test('a first film from a starter idea, made with a team, reaches the end in a f
   await expect(page.getByLabel('Title', { exact: true })).not.toHaveValue('');
   await g.fits();
   await press(page.getByRole('radio', { name: 'My team' }).or(g.button('My team')).first());
-  await expect(g.main).toContainText('the greenlight and the release stay with you');
+  await expect(g.main).toContainText('You can take over at any point');
   await press(g.button('Add to the slate'));
   for (let i = 0; i < 90 && !(await coach.innerText().catch(() => '')).includes('whole business'); i++) {
     if (await page.getByRole('dialog').count()) {
@@ -38,6 +32,8 @@ test('a first film from a starter idea, made with a team, reaches the end in a f
       else await g.clear((t) => { presses += 2; return /outside theatres/.test(t) ? 'Open it in theatres anyway' : undefined; });
       continue;
     }
+    const asked = page.locator('.coached[data-tour="needs"]').filter({ visible: true }).first();
+    if (await asked.count()) { await press(asked); continue; }
     const mine = page.locator('[data-tour="greenlight"]').filter({ visible: true }).first();
     const on = coach.getByRole('button', { name: /^(Keep|Skip the test|Follow the money)/ });
     if (await on.count()) await press(on.first());
@@ -80,32 +76,27 @@ test('every choice about a story is still there, one press away, and survives be
   expect(g.errors).toEqual([]);
 });
 
-test('an opening is told in full, twice when there are two, and holds still for people who ask for that', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+test('two openings on one Friday are two results, and eight weeks in one press still tells both', async ({ page }) => {
   const s = world('test');
-  const a = lab(s, { prefs: { title: 'The Loud One' }, marketing: 40e6, week: s.week + 9, quality: 84, crowd: 86, critics: 92 });
-  lab(s, { prefs: { title: 'The Quiet One' }, marketing: 2e6, week: s.week + 9, quality: 42, crowd: 40, critics: 12 });
-  openWeek(s);
-  expect(s.openings).toHaveLength(2);
+  lab(s, { prefs: { title: 'The Loud One' }, marketing: 40e6, week: s.week + 5, quality: 84, crowd: 86, critics: 92 });
+  lab(s, { prefs: { title: 'The Quiet One' }, marketing: 2e6, week: s.week + 5, quality: 42, crowd: 40, critics: 12 });
   const g = new Game(page);
-  await page.goto('/');
-  s.settings.tour.state = 'off';
-  const { encode } = await import('../src/persistence/codec');
-  await page.locator('input[type=file]').setInputFiles({ name: 'x.studio', mimeType: 'application/octet-stream', buffer: Buffer.from(await encode(s)) });
-  await expect(g.dialog).toContainText('Opening weekend');
-  const seen: string[] = [];
-  for (let i = 0; i < 4 && (await page.getByRole('dialog').count()); i++) {
-    seen.push(await g.dialog.innerText());
-    await g.fits();
-    await g.dialog.getByRole('button', { name: /^(Next opening|Continue)$/ }).first().click();
-    await g.settled();
-  }
-  const text = seen.join('\n');
-  expect(text).toContain('The Loud One');
-  expect(text).toContain('The Quiet One');
-  // Still pictures show the final figure at once.
-  expect(seen[0]).toMatch(/\$[\d.]+[KM]/);
-  expect(a.release!.weeks.length).toBeGreaterThan(0);
+  await g.import(s);
+  // Read where the player is. On the studio page the recap says it instead.
+  await g.open('library');
+  await g.button('How many weeks').first().click();
+  await page.getByRole('menuitem', { name: /^8 weeks/ }).click();
+  await g.settled();
+  // Anything that stops it is answered, and the rest of the weeks are run.
+  for (let i = 0; i < 8 && !/The Loud One/.test((await g.news.count()) ? await g.news.innerText() : ''); i++) { await g.clear(); await g.button('Next week').first().click(); await g.settled(); }
+  const strip = await g.news.innerText();
+  for (const x of ['The Loud One', 'The Quiet One']) expect(strip).toContain(x);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await g.open('studio');
+  const recap = g.main.locator('.recap');
+  for (const x of ['The Loud One', 'The Quiet One']) await expect(recap).toContainText(x);
+  await expect(recap).toContainText('in tickets worldwide');
+  await g.fits();
   expect(g.errors).toEqual([]);
 });
 
@@ -127,7 +118,6 @@ test('milestones are kept in the history once each, and a reload does not repeat
   expect(stepFeats(s)).toEqual([]);
   const told = s.feats!.find((x) => x.key === 'profit')!;
   expect(told).toBeTruthy();
-  s.openings = [];
   const g = new Game(page);
   await g.import(s);
   await g.open('studio/history');
@@ -151,7 +141,6 @@ test('someone signed for a series comes back in their part at the price agreed, 
   const next = must(cmd.createProject(s, must(cmd.draftFranchiseFilm(s, fr.id, 'sequel')), 30e6));
   next.script = { ...next.script, drafts: 1, quality: 72 };
   next.stage = 'packaging';
-  s.openings = [];
   const [due] = cmd.promisedTo(s, next);
   expect(due!.problem).toBeNull();
   const g = new Game(page);

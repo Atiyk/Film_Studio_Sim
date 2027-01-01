@@ -1,5 +1,5 @@
 import { REGIONS } from '../config/regions';
-import { activeFilms, creditLimit, filmCost, filmProfit, libraryLeft, player, sum } from '../core';
+import { activeFilms, filmCost, filmProfit, libraryLeft, player, sum } from '../core';
 import { projectValue } from '../commands';
 import { debt } from '../systems/loans';
 import { seriesValue } from '../systems/rights';
@@ -181,10 +181,10 @@ export function filmBooks(s: GameState, f: Film): FilmBooks {
   return { film: f, approved: f.authorized, spent: filmCost(f), committed, marketing, received: f.receipts, toCome, result: toCome === null ? null : filmProfit(f) + toCome - committed - marketing };
 }
 
-/** Whether the projection ends up past the credit limit, or merely on credit. */
-export function trouble(s: GameState, h: Horizon): 'limit' | 'credit' | null {
-  if (h.low.cash < -creditLimit(s, player(s))) return 'limit';
-  return h.low.cash < 0 && player(s).cash >= 0 ? 'credit' : null;
+/** What contracts, campaigns, staff and loans already take over the next `weeks`. It counts nothing that might come in. */
+export function promised(s: GameState, weeks = 26): number {
+  const h = outlook(s, weeks);
+  return h.production + h.marketing + h.retainers + h.payroll + h.loans;
 }
 /** What the player has promised to spend on films that are not greenlit yet. Nothing is owed until they are. */
 export const plannedSpend = (s: GameState) => sum(activeFilms(s).filter((f) => f.studioId === s.playerId && ['concept', 'writing', 'packaging'].includes(f.stage)).map((f) => Math.max(0, (f.authorized ?? 0) - f.costs.development) + Math.max(0, talentCommitments(f) - f.people.director - f.people.cast)));
