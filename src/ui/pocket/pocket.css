@@ -1,0 +1,20 @@
+.pocket { max-width: 430px; min-height: 100dvh; margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) 18px max(14px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
+.pk-gauges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.pk-gauges > div > span { display: flex; align-items: center; gap: 6px; margin-top: 5px; font-weight: 650; }
+.pk-bar { height: 10px; background: var(--sunken); border: 1px solid var(--line-strong); overflow: hidden; }
+.pk-bar i { display: block; height: 100%; background: var(--ink); transition: width 500ms ease-out; }
+.pk-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.pk-card { flex: 1; display: flex; flex-direction: column; background: var(--surface); border-block: 2px solid var(--rule); }
+.pk-art { flex: 1; min-height: 120px; display: grid; place-items: center; padding: 18px 0 6px; }
+.pk-art:empty { display: none; }
+.pk-say { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 8px; }
+.pk-say h1 { font-size: 24px; line-height: 1.15; outline: none; }
+.pk-end .pk-say h1 { font-size: 46px; }
+.pk-line { font-size: 19px; line-height: 1.35; }
+.pk-fact { font-size: 15px; color: var(--ink-2); }
+.pk-do { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pk-do.one { grid-template-columns: 1fr; }
+.pk-do .btn { min-height: 62px; white-space: normal; text-align: center; font-size: 17px; line-height: 1.2; }
+.pk-foot { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { .pk-bar i { transition: none; } }
+.pk-two { display: flex; gap: 14px; }

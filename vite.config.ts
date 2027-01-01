@@ -17,6 +17,6 @@ const offline = (): Plugin => ({
 export default defineConfig({
   base: './',
   plugins: [react(), offline()],
-  build: { target: 'es2022', chunkSizeWarningLimit: 900 },
+  build: { target: 'es2022', chunkSizeWarningLimit: 900, rolldownOptions: { input: ['index.html', 'pocket.html'] } },
   test: { include: ['tests/**/*.test.ts'], testTimeout: 300_000, hookTimeout: 180_000 },
 });
