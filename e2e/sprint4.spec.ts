@@ -128,9 +128,9 @@ test('a film can go straight to a digital service, once, for one price', async (
   const g = new Game(page);
   await g.import(s);
   await g.open(`film/${f.id}/release`);
-  await expect(g.main).toContainText('Sell it straight to a digital service');
-  const offer = g.main.getByRole('button', { name: /^(Sell|Take|Accept)/ }).filter({ hasText: /./ }).last();
-  await offer.click();
+  const way = g.main.locator('.way').filter({ hasText: 'Streaming only' });
+  await expect(way).toContainText('No theatres, so no opening weekend.');
+  await way.getByRole('button', { name: 'See the deal' }).click();
   await expect(g.dialog).toContainText('Skip theatres?');
   await g.dialog.getByRole('button', { name: /^Take \$/ }).click();
   await g.settled();

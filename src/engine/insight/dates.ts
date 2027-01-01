@@ -95,6 +95,11 @@ export function adviseDates(s: GameState, f: Film, from: number, span: number): 
     if (l.week < ready) reasons.unshift({ text: 'The film may not be ready.', good: false });
     else if (rush > 0.3) reasons.push({ text: 'Little time to advertise.', good: false });
     const verdict: Verdict = l.week < ready ? 'difficult' : l.v >= top && l.v > mid * 1.08 && !blocked && rush < 0.5 ? 'recommended' : l.v > mid * 1.05 && !(event && same.length) ? 'favorable' : l.v < mid * 0.82 ? 'difficult' : 'mixed';
+    // The line shown first has to agree with the word beside it.
+    const kind = verdict === 'recommended' || verdict === 'favorable';
+    if (verdict === 'difficult' && !reasons.some((r) => !r.good)) reasons.unshift({ text: 'Your team rates it below most other weeks.', good: false });
+    if (kind && !reasons.some((r) => r.good)) reasons.unshift({ text: 'Your team rates it above most other weeks.', good: true });
+    if (verdict !== 'mixed') reasons.sort((a, b) => Number(b.good === kind) - Number(a.good === kind));
     return { week: l.week, verdict, reasons, rivals: x.rivals, season: x.season, fit: x.fit, event };
   });
 }

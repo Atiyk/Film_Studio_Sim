@@ -55,7 +55,7 @@ export function nextStep(s: GameState, f: Film): Step {
       const live = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final'));
       if (f.deals.length && uncovered(f).length === 0) return go('Set the release date', 'Every territory is sold. Pick a date and confirm.', 'release', 'Plan the release');
       if (live.length) return go(`${live.length} distribution offer${live.length === 1 ? '' : 's'}`, `Good until ${dateShort(s, Math.min(...live.map((o) => o.expires)))}. You can also release it yourself.`, 'release', 'Compare offers');
-      return go('Plan the release', f.deals.length ? 'Some territories are still unsold.' : 'No distributor is bidding. Release it yourself or sell it to digital.', 'release', 'Plan the release');
+      return go('Plan the release', f.deals.length ? 'Some territories are still unsold.' : 'No distributor is bidding. Release it yourself or sell it to a streaming service.', 'release', 'Plan the release');
     }
     case 'scheduled':
       return wait(`Opens ${dateShort(s, f.release!.week)}`, f.campaign && f.release!.selfReleased.length ? `Campaign running, ${usd(f.campaign.spent)} of ${usd(f.campaign.budget)} spent.` : 'Your distributor is running the campaign.', 'release', 'Advance to opening weekend');
@@ -74,6 +74,16 @@ export function nextStep(s: GameState, f: Film): Step {
 export interface Act extends Step {
   /** `decide` opens the question itself, `new` starts the follow-up, `resume` takes a project off hold. */
   does: 'tab' | 'run' | 'decide' | 'new' | 'resume' | null;
+}
+/** The same step once the player is already looking at the right part of the page: what to press, and what the button says. */
+export function onPage(step: Act, f: Film): { mark: string; label: string; press: boolean } | null {
+  if (step.does !== 'tab' || !step.mine) return null;
+  if (step.tab === 'script') return { mark: 'writer', label: 'See who can write it', press: true };
+  if (step.tab === 'cast') return f.directorId === null ? { mark: 'director', label: 'See who can direct it', press: true } : { mark: 'role', label: 'See who can play it', press: true };
+  if (step.tab === 'budget') return { mark: 'greenlight', label: step.title.startsWith('Ready') ? 'Check and greenlight' : 'Show me', press: step.title.startsWith('Ready') };
+  if (step.tab === 'release') return f.release ? { mark: 'own-release', label: 'Go to the plan', press: false } : { mark: 'ways', label: 'Show me the choices', press: false };
+  if (step.tab === 'results') return { mark: 'late', label: 'Show me the offers', press: false };
+  return null;
 }
 export function primaryStep(s: GameState, f: Film): Act {
   const step = nextStep(s, f);

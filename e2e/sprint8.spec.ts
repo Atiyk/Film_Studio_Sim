@@ -143,7 +143,7 @@ test('a very large commitment is spelled out before it is made', async ({ page }
   const move = g.button(/^Move it to/);
   if (await move.count()) await move.click();
   await g.button('Greenlight').click();
-  await expect(g.dialog).toContainText('of what you can reach');
+  await expect(g.dialog).toContainText('of everything you can reach');
   expect(await g.dialog.innerText()).not.toMatch(/likely|expected gross|forecast/i);
   await shot(g, 'stakes');
   expect(g.errors).toEqual([]);

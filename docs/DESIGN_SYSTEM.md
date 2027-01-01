@@ -20,7 +20,7 @@ The game looks like the trade paper its own industry would read: warm newsprint,
 | Figures | Sofia Sans Extra Condensed | Large amounts, scores, chart places, tags |
 | Everything else | Sofia Sans | Text, tables, forms, buttons |
 
-Text is 15px, secondary text 13px, and nothing that has to be read is smaller than 11.5px. All three faces ship with the game under open licenses.
+Text is 15px, a fact that decides something 18 to 20px (`.big-fact`), secondary text 13px, and nothing that has to be read is smaller than 11.5px. All three faces ship with the game under open licenses.
 
 ## Color
 
@@ -49,12 +49,16 @@ Dark is chosen, not inverted. The three rating services keep looks of their own 
 | `.contract` | `film/Offers.tsx` | A contract on the desk: two rules, terms, the answer at the foot |
 | `.front` | `industry/FrontPage.tsx`, `Studio.tsx` | A front page. For the trades: one lead story, a ruled side column, three more stories, then the wire. For the studio: what is next, and what hangs on the cash |
 | `Sheet`, `Confirm` | `components/ui.tsx` | Anything that has to be answered. Escape closes it, focus stays in it and goes back where it was |
+| `Tour` | `components/Tour.tsx` | The guide. A strip with room of its own under the desk bar, never over the page. Inside a sheet it takes a row above the buttons |
+| `.ways` | `film/Ways.tsx` | One row for each way out, on one scale. Solid is certain, striped is possible. The words beside each bar say the same |
+| `.wall` | `projects/Wall.tsx` | A year on one axis. Solid is committed, outlined is a plan. Under 900px it is a list by month |
+| `Moment`, `Sheet full` | `components/Moment.tsx`, `ui.tsx` | The whole screen, for a greenlight, trouble on set, a script, reviews and an opening. Nothing else |
 | `Halftone` | `components/Halftone.tsx` | Dots behind an opening. The only texture in the game |
 | `.records`, `.feat` | `styles.css` | A first or a record, said once |
 
 ## Motion
 
-Things that move are settling into place: a sheet rises in 240ms, a message in less. The one sequence is the opening weekend, which arrives in five beats over 4.5 seconds, holds its shape so that nothing shifts under a finger, and can be finished at once by a button, by Escape or for good in Settings. The figures are settled before the first beat. With `prefers-reduced-motion` everything is there from the start.
+Things that move are settling into place: a sheet rises in 240ms, a message in less. A script, a set of reviews and an opening tell themselves a line at a time. The longest is the opening weekend, which arrives in five beats over 4.5 seconds, holds its shape so that nothing shifts under a finger, and can be finished at once by a button, by Escape or for good in Settings, under Big moments. Sound is off until it is turned on. The figures are settled before the first beat. With `prefers-reduced-motion` everything is there from the start.
 
 ## Checks
 

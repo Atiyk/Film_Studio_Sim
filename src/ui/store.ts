@@ -294,11 +294,13 @@ const keep = (key: string, value: string): void => { try { localStorage.setItem(
 export type StartMode = 'guided' | 'free';
 export const getStart = (): StartMode => (read('start') === 'free' ? 'free' : 'guided');
 export const keepStart = (m: StartMode) => keep('start', m);
-/** Openings are shown whole at once, without the reveal. */
-let instant = read('openings') === 'now';
-export const showsAtOnce = () => instant;
-export function setShowsAtOnce(v: boolean): void {
-  instant = v;
-  keep('openings', v ? 'now' : 'staged');
+/** How a big moment is shown: a line at a time on the whole screen, all at once on the whole screen, or in an ordinary window. */
+export type Moments = 'full' | 'short' | 'off';
+// Whoever had already asked for openings all at once gets the short version of everything.
+let show: Moments = ((x) => (x === 'full' || x === 'short' || x === 'off' ? x : read('openings') === 'now' ? 'short' : 'full'))(read('moments'));
+export const moments = () => show;
+export function setMoments(v: Moments): void {
+  show = v;
+  keep('moments', v);
   set({});
 }

@@ -39,3 +39,5 @@ export function earliestNew(s: GameState, shape: FilmShape, budget: Budget): num
 }
 /** For a kind of film rather than a film: the quickest small one, from idea to opening. */
 export const SMALL_FILM_WEEKS = 38;
+/** The same film, from idea to the first day of shooting. */
+export const SMALL_SHOOT_WEEKS = 16;

@@ -11,6 +11,7 @@ import { go, href, swap } from '../router';
 import { act, ask, useGame } from '../store';
 import { handOf, JOB } from './Handoff';
 import { Icon } from './Icon';
+import { onPage } from '../steps';
 import { SkipButton } from './Skip';
 import { Button, Check, Confirm, Note, Select, Sheet } from './ui';
 
@@ -29,6 +30,8 @@ export function StepButton({ f, step, at, small, tour }: { f: Film; step: Act; a
     </>
   );
   if (step.does === 'tab' && at !== step.tab) return <Button {...size} kind={step.mine ? 'primary' : ''} onClick={() => (at === undefined ? go('film', f.id, step.tab ?? '') : swap('film', f.id, step.tab ?? ''))}>{step.cta}</Button>;
+  const here = onPage(step, f);
+  if (here) return <Button {...size} kind={here.press ? 'primary' : ''} onClick={() => { const el = document.querySelector<HTMLElement>(`main [data-tour="${here.mark}"]`); el?.scrollIntoView({ block: here.press ? 'nearest' : 'start' }); if (here.press) el?.click(); else el?.querySelector<HTMLElement>('button, a[href], input')?.focus({ preventScroll: true }); }}>{here.label}</Button>;
   // Already looking at it, so the only thing left is to let it run.
   if (step.does === 'tab' && step.run && !s.decisions.length) return <SkipButton {...size} {...(tour ? { tour } : {})} {...step.run} />;
   return null;

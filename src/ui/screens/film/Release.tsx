@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { adviseAngle, askCircuits, bookingFee, boostCampaign, confirmRelease, recut, recutCost, refuseExhibition, refuseWindow, releaseProblems, rescheduleCost, sellDigital, setCampaign, setReleaseDate, setSelfRelease, setTerritoryWait, shelve, suggestedMix, takeExhibition, takeWindow, uncovered, unshelve } from '../../../engine/commands';
+import { adviseAngle, askCircuits, bookingFee, boostCampaign, confirmRelease, recut, recutCost, refuseExhibition, refuseWindow, releaseProblems, rescheduleCost, setCampaign, setReleaseDate, setSelfRelease, setTerritoryWait, shelve, suggestedMix, takeExhibition, takeWindow, uncovered, unshelve } from '../../../engine/commands';
 import { pending } from '../../../engine/systems/festivals';
 import { HOLIDAYS, weekOfYear } from '../../../engine/config/calendar';
 import { ANGLE_IDS, ANGLES, CHANNEL_IDS, CHANNELS } from '../../../engine/config/marketing';
@@ -12,8 +12,6 @@ import { opensAt } from '../../../engine/systems/boxoffice';
 import { isTentpole, passedOver, planRelease, rebooking, scoreWeek } from '../../../engine/systems/distribution';
 import { angleFit, dealFor, leadWeeks, plannedAwareness } from '../../../engine/systems/marketing';
 import { DIGITAL_BUYERS } from '../../../engine/config/digital';
-import { standingOf, standingWord } from '../../../engine/systems/standing';
-import { premiereOffers, serviceMood, used } from '../../../engine/systems/digital';
 import type { Angle, Channel, Film } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { Button, Confirm, cx, Empty, KV, MoneyInput, neat, Note, Section, Select, Sheet, Slider, Table } from '../../components/ui';
@@ -23,7 +21,8 @@ import { act, useGame } from '../../store';
 import { Counter } from '../Report';
 import { Brief, Format, FORMATS, Moments } from './Campaign';
 import { Festivals } from './Festivals';
-import { Offers } from './Offers';
+import { Offers, Record } from './Offers';
+import { DigitalList, DigitalSale, Ways } from './Ways';
 import { CampaignLog, Forecasts, TrackingCharts } from './Forecasts';
 
 const live = (o: { status: string }) => o.status === 'open' || o.status === 'final';
@@ -35,18 +34,16 @@ export function ReleaseTab({ f }: { f: Film }) {
   return <div className="panel"><Empty title="Not yet">The film has to be finished before anyone can sell it.</Empty></div>;
 }
 function Shelf({ f }: { f: Film }) {
+  const [buyer, setBuyer] = useState<number | null>(null);
   return (
-    <div className="panel pad stack">
+    <div className="stack s28"><div className="panel pad stack">
       <p className="prose">{f.title} is finished and unreleased. You can bring it back and plan a release, or sell it to a digital service.</p>
-      <div className="actions"><Button kind="primary" onClick={() => act((g) => unshelve(g, f.id), 'Back on the slate.')}>Bring it back</Button><Digital f={f} /></div>
+      <div className="actions"><Button kind="primary" onClick={() => act((g) => unshelve(g, f.id), 'Back on the slate.')}>Bring it back</Button></div>
+    </div>
+    <DigitalList f={f} onPick={setBuyer} />
+    {buyer !== null && <DigitalSale f={f} buyer={buyer} onClose={() => setBuyer(null)} />}
     </div>
   );
-}
-/** What the companies bidding already know about the studio. Its films and nothing else: not its prizes, and never a guess about this one. */
-function Record({ f }: { f: Film }) {
-  const { s } = useGame();
-  const x = standingOf(s, s.playerId, f.genre);
-  return <p className="small dim" style={{ marginBottom: 12 }}>How the trade sees your films: <b>{standingWord(x).toLowerCase()}</b>. {x.films ? `${x.paid} of the last ${plural(x.films, 'film')} paid for itself. A studio whose films pay is offered better terms.` : 'Films that pay for themselves bring better terms next time.'}</p>;
 }
 function Planning({ f }: { f: Film }) {
   const { s } = useGame();
@@ -56,44 +53,26 @@ function Planning({ f }: { f: Film }) {
   const fresh = !f.deals.length;
   return (
     <div className="stack s28">
+      {fresh && <Ways f={f} own={() => <SelfRelease f={f} />} />}
       {f.deals.length > 0 && <Deals f={f} />}
-      {own.length > 0 && (
+      {!fresh && own.length > 0 && (
         <Section title="Distribution offers">
           <Record f={f} />
-          {offers.length ? <div data-tour="offers"><Offers f={f} offers={offers} /></div> : (
-            <div className="panel"><Empty title={fresh ? 'No distributor is bidding' : 'No other bids'}>{fresh ? 'None of them saw a fit for this film. You can release it yourself in a few theatres, sell it to a digital service, or try a recut.' : 'You can release the unsold territories yourself.'}</Empty></div>
-          )}
+          {offers.length ? <div data-tour="offers"><Offers f={f} offers={offers} /></div> : <div className="panel"><Empty title="No other bids">You can release the unsold territories yourself.</Empty></div>}
         </Section>
       )}
+      {!fresh && <SelfRelease f={f} />}
       <Festivals f={f} />
-      <SelfRelease f={f} />
       {fresh && (
-        <Section title="Other ways out">
+        <Section title="Or wait">
           <div className="panel pad stack">
-            <p className="dim">These close the door on theatres, or send the film back to the edit.</p>
-            <div className="actions"><Digital f={f} /><Button disabled={f.recut || !!pending(f)} why={f.recut ? 'It has already been recut' : 'A festival has this cut'} onClick={() => setGone('recut')}>Recut for {usd(recutCost(f))}</Button><Button onClick={() => setGone('shelve')}>Shelve it</Button></div>
+            <p className="dim">{offers.length ? 'Either of these ends the offers above.' : 'Neither of these brings any money in today.'}</p>
+            <div className="actions"><Button disabled={f.recut || !!pending(f)} why={f.recut ? 'It has already been recut' : 'A festival has this cut'} onClick={() => setGone('recut')}>Recut for {usd(recutCost(f))}</Button><Button onClick={() => setGone('shelve')}>Shelve it</Button></div>
           </div>
         </Section>
       )}
       {gone === 'recut' && <Confirm title="Send it back to the edit?" yes={`Pay ${usd(recutCost(f))}`} onClose={() => setGone(null)} onYes={() => act((g) => recut(g, f.id), 'Back in the edit. Critics see the new cut next week.')}><p>You get one. A recut helps more often than it hurts, most of all when the script is better than the film. Critics see it again and the present offers lapse.</p></Confirm>}
       {gone === 'shelve' && <Confirm title="Shelve the film?" yes="Shelve" onClose={() => setGone(null)} onYes={() => act((g) => shelve(g, f.id), 'On the shelf.')}><p>Offers lapse. You can bring it back later.</p></Confirm>}
-    </div>
-  );
-}
-/** The services that would take this film instead of theatres. Each wants a different kind of film, so the prices differ for a reason. */
-function Digital({ f }: { f: Film }) {
-  const { s } = useGame();
-  const [ask, setAsk] = useState<number | null>(null);
-  const list = premiereOffers(s, f);
-  if (!list.length) return <p className="small dim">No digital service wants it. {DIGITAL_BUYERS.every((_, i) => used(s, i) >= 0.999) ? 'They have all bought what they can this year.' : ''}</p>;
-  const x = list.find((o) => o.buyer === ask);
-  return (
-    <div className="stack s8" style={{ width: '100%' }}>
-      <h3>Sell it straight to a digital service</h3>
-      <div className="panel rows">
-        {list.map((o) => <div key={o.buyer} className="item"><span className="grow"><span className="strong" style={{ display: 'block' }}>{DIGITAL_BUYERS[o.buyer]!.name}</span><span className="small dim">{DIGITAL_BUYERS[o.buyer]!.note} {o.years} years. {serviceMood(s, o.buyer)}.</span></span><span className="strong num">{usd(o.price)}</span><Button small onClick={() => setAsk(o.buyer)}>Sell</Button></div>)}
-      </div>
-      {x && <Confirm tour="sign-digital" title="Skip theatres?" yes={`Take ${usd(x.price)}`} onClose={() => setAsk(null)} onYes={() => act((g) => sellDigital(g, f.id, x.buyer), (v) => `Sold for ${usd(v)}.`)}><p>{DIGITAL_BUYERS[x.buyer]!.name} pays once and has the film to itself for {x.years} years. There is no box office, and very little home income afterwards. It does little for your name with theatres.</p></Confirm>}
     </div>
   );
 }
@@ -121,7 +100,7 @@ export function LateOffers({ f }: { f: Film }) {
   const { s } = useGame();
   const list = s.distributionOffers.filter((o) => o.filmId === f.id && live(o));
   if (f.stage !== 'released' || !list.length) return null;
-  return <Section title="Distributors want it elsewhere"><div className="stack"><p className="dim">They have seen it work. These cover only territories you have not sold.</p><Offers f={f} offers={list} /></div></Section>;
+  return <Section title="Distributors want it elsewhere"><div className="stack" data-tour="late"><p className="dim">They have seen it work. These cover only territories you have not sold.</p><Offers f={f} offers={list} /></div></Section>;
 }
 function Deals({ f }: { f: Film }) {
   const { s } = useGame();
@@ -199,9 +178,9 @@ function Later({ f, own }: { f: Film; own: number[] }) {
     </div>
   );
 }
-const TONE_OF = { recommended: 'good', favorable: 'good', mixed: 'warn', difficult: 'bad' } as const;
+export const TONE_OF = { recommended: 'good', favorable: 'good', mixed: 'warn', difficult: 'bad' } as const;
 /** The word, the mark and the color say the same thing, so none of them has to be seen to read the calendar. */
-const MARK_OF = { recommended: 'star', favorable: 'check', mixed: 'minus', difficult: 'alert' } as const;
+export const MARK_OF = { recommended: 'star', favorable: 'check', mixed: 'minus', difficult: 'alert' } as const;
 /** Weeks ahead for this film: who else is there, how busy theatres are, and what the marketing team makes of it. */
 function DatePicker({ f, onClose }: { f: Film; onClose: () => void }) {
   const { s, v } = useGame();
@@ -238,7 +217,8 @@ function DatePicker({ f, onClose }: { f: Film; onClose: () => void }) {
     </Sheet>
   );
 }
-function WeekDetail({ f, advice, onPick }: { f: Film; advice: DateAdvice; onPick: () => void }) {
+/** `brief` leaves out what the page around it has already said. */
+export function WeekDetail({ f, advice, onPick, brief }: { f: Film; advice: DateAdvice; onPick: () => void; brief?: boolean }) {
   const { s } = useGame();
   const week = advice.week;
   const x = lookAt(s, f, week);
@@ -248,17 +228,17 @@ function WeekDetail({ f, advice, onPick }: { f: Film; advice: DateAdvice; onPick
   const lost = moved.filter((b) => b.open < b.had);
   return (
     <div className="pad stack s12" style={{ paddingTop: 2 }}>
-      <ul className="stack s4">{advice.reasons.map((r) => <li key={r.text} className="row s6"><span className={r.good ? 'good' : 'warn'}><Icon name={r.good ? 'check' : 'alert'} size={16} /></span>{r.text}</li>)}</ul>
+      {!brief && <ul className="stack s4">{advice.reasons.map((r) => <li key={r.text} className="row s6"><span className={r.good ? 'good' : 'warn'}><Icon name={r.good ? 'check' : 'alert'} size={16} /></span>{r.text}</li>)}</ul>}
       <KV items={[
         ['Theatre attendance', x.season > 1.12 ? 'Busy' : x.season < 0.92 ? 'Quiet' : 'Average'],
         ['Season', x.suits ? `${x.suits} suits this film` : 'No special season for this film'],
         ['North American screens still free', num(x.screens)],
       ]} />
-      {x.rivals.length > 0 && <div className="stack s4"><h3>Opening around then</h3>{[...x.rivals].filter((r) => r.film.stage !== 'released').sort((a, b) => b.overlap - a.overlap).slice(0, 5).map((r) => <div key={r.film.id} className="row between base"><span className="grow">{r.film.title} {r.film.studioId === s.playerId && <span className="small warn">your own film, </span>}<span className="small dim">{genreName(r.film).toLowerCase()}{isTentpole(s, r.film) && ', tentpole'}, {hype(s.films[r.film.id]!)}</span></span><span className="small dim">{dateShort(s, r.film.release!.week)}, {crowdWord(r.overlap)}</span></div>)}</div>}
+      {x.rivals.length > 0 && <div className="stack s4"><h3>Opening around then</h3>{[...x.rivals].filter((r) => r.film.stage !== 'released').sort((a, b) => b.overlap - a.overlap).slice(0, 5).map((r) => <div key={r.film.id} className="row between base wrap"><span className="grow">{r.film.title} {r.film.studioId === s.playerId && <span className="small warn">your own film, </span>}<span className="small dim">{genreName(r.film).toLowerCase()}{isTentpole(s, r.film) && ', tentpole'}, {hype(s.films[r.film.id]!)}</span></span><span className="small dim">{dateShort(s, r.film.release!.week)}, {crowdWord(r.overlap)}</span></div>)}</div>}
       {x.holdovers.length > 0 && <div className="stack s4"><h3>Still playing strongly</h3>{x.holdovers.slice(0, 3).map((h) => <div key={h.film.id} className="row between base"><span>{h.film.title}</span><span className="small dim">{crowdWord(h.overlap)}</span></div>)}</div>}
       {cost > 0 && <Note tone="warn">Moving costs {usd(cost)} and annoys your partners.</Note>}
       {moved.length > 0 && <Note tone={lost.length ? 'warn' : 'good'}>{lost.length ? `Theatres cannot move every booking. ${lost.map((b) => `${REGIONS[b.region]!.name} drops from ${num(b.had)} to ${num(b.open)} screens`).join(', ')}.` : 'Every theatre booking moves with you in full.'}</Note>}
-      <div><Button kind="primary" tour="pick-week" onClick={onPick}>{now ? 'Keep this date' : `Open ${dateShort(s, week)}`}</Button></div>
+      {!(brief && now) && <div><Button kind={brief ? '' : 'primary'} {...(brief ? {} : { tour: 'pick-week' })} onClick={onPick}>{now ? 'Keep this date' : `Open ${dateShort(s, week)}`}</Button></div>}
     </div>
   );
 }
@@ -308,7 +288,7 @@ function CampaignEditor({ f, own, advised }: { f: Film; own: number[]; advised: 
           <Table label="Campaign outlook by region" rows={own} id={(r) => r} columns={[
             { id: 'r', label: 'Territory', left: true, show: (r) => REGIONS[r]!.name },
             { id: 'a', label: 'Will know it', show: (r) => pct(Math.max(f.awareness[r]!, plannedAwareness(s, f, c, r))) },
-            { id: 'i', label: 'Will want it', show: (r) => pct(f.interest[r]!) },
+            { id: 'i', label: 'Of those, will want it', show: (r) => pct(f.interest[r]!) },
           ]} />
         </div>
       </div>
@@ -373,7 +353,7 @@ function Dated({ f }: { f: Film }) {
             { id: 'o', label: 'Opens', hide: true, show: (r) => dateShort(s, opensAt(rel, r)) },
             { id: 'w', label: 'Handled by', left: true, hide: true, show: (r) => (own.includes(r) ? 'You' : s.distributors[dealFor(f, r)!.distributorId]!.name) },
             { id: 'a', label: 'Know it', show: (r) => pct(f.awareness[r]!) },
-            { id: 'i', label: 'Want it', show: (r) => pct(f.interest[r]!) },
+            { id: 'i', label: 'Of those, want it', show: (r) => pct(f.interest[r]!) },
             { id: 's', label: 'Screens', show: (r) => { const b = rel.bookings.find((x) => x.region === r); return b ? num(b.openingScreens) : <span className="dimmer">{own.includes(r) ? 'None' : 'Pending'}</span>; } },
           ]} />
         </div>

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import * as cmd from '../src/engine/commands';
 import { REVISIONS } from '../src/engine/config/revisions';
 import { calendarYear, player, rngFor } from '../src/engine/core';
@@ -24,7 +24,7 @@ async function look(page: Page): Promise<Step | null> {
     return { title: coach.querySelector('h2')?.textContent ?? '', say: coach.querySelector('p')?.textContent ?? '', mark: lit?.dataset.tour ?? (lit ? 'close' : '') };
   });
 }
-async function follow(g: Game, o: { team?: boolean; until: (x: Step) => boolean; max?: number; pick?: Record<string, RegExp>; each?: (x: Step, n: number) => Promise<void>; acks?: string[] }): Promise<Step[]> {
+async function follow(g: Game, o: { team?: boolean; until: (x: Step) => boolean; max?: number; pick?: Record<string, RegExp | ((lit: Locator) => Locator)>; each?: (x: Step, n: number) => Promise<void>; acks?: string[] }): Promise<Step[]> {
   const { page } = g;
   const log: Step[] = [];
   for (let n = 0; n < (o.max ?? 170); n++) {
@@ -49,7 +49,7 @@ async function follow(g: Game, o: { team?: boolean; until: (x: Step) => boolean;
     // What it points at has to be on screen and must not be under the tutorial itself.
     const self = await lit.evaluate((e) => e.matches('button,a'));
     const want = o.pick?.[x.mark];
-    const target = self ? lit : want ? lit.getByRole('button', { name: want }).first() : lit.locator('button:enabled, a[href]').first();
+    const target = self ? lit : typeof want === 'function' ? want(lit) : want ? lit.getByRole('button', { name: want }).first() : lit.locator('button:enabled, a[href]').first();
     await target.click();
     await g.settled();
   }
@@ -58,7 +58,7 @@ async function follow(g: Game, o: { team?: boolean; until: (x: Step) => boolean;
 /** A refusal is part of the lesson. After one, this player matches the ask. */
 const matching = (g: Game) => async (x: Step) => { if (x.mark === 'offer' && x.say.startsWith('They said no')) { const m = g.dialog.getByRole('button', { name: 'Match the ask' }); if (await m.isEnabled()) await m.click(); } };
 
-const PICK = { offers: /^Accept/, campaign: /^Plan it for me/ };
+const PICK = { ways: (lit: Locator) => lit.locator('.way').filter({ hasText: 'Sign with' }).getByRole('button'), deal: /^Accept/, offers: /^Accept/, campaign: /^Plan it for me/ };
 
 const pointing = (page: Page, at: string) => expect(async () => expect((await look(page))?.mark).toBe(at)).toPass({ timeout: 8_000 });
 
@@ -93,7 +93,7 @@ test('it covers handing the hiring to a team, releasing the film yourself, and a
   expect(await page.evaluate(() => document.querySelector('.masthead .num, .when .num')!.textContent)).toBe(cash);
   // Turn every distributor down and go it alone.
   const no: Step[] = await follow(g, {
-    until: (x) => x.title === 'That is the whole business', pick: { ...PICK, offers: /^Decline/, 'own-release': /^Pick a date/ },
+    until: (x) => x.title === 'That is the whole business', pick: { ...PICK, ways: /^Plan it/, offers: /^Decline/, 'own-release': /^Pick a date/ },
   });
   const said = no.map((x) => x.mark);
   for (const m of ['week', 'pick-week', 'places', 'campaign', 'circuits', 'booking', 'confirm', 'opening-more']) expect(said, m).toContain(m);
@@ -105,8 +105,7 @@ test('a sale to a digital service gets its own ending, and the next film gets no
   const g = new Game(page);
   await g.found('straight', { tour: true });
   await follow(g, { team: true, until: (x) => x.title === 'Find its way to audiences' && x.mark !== 'carry-on', pick: PICK });
-  await page.getByRole('heading', { name: 'Sell it straight to a digital service' }).scrollIntoViewIfNeeded();
-  await g.main.getByRole('button', { name: 'Sell', exact: true }).first().click();
+  await g.main.locator('.way').filter({ hasText: 'Streaming only' }).getByRole('button', { name: 'See the deal' }).click();
   await pointing(page, 'sign-digital');
   const log = await follow(g, { until: (x) => x.title === 'That is the whole business', pick: PICK });
   expect(log.map((x) => x.say).join(' ')).toContain('what the service paid');
@@ -213,6 +212,7 @@ test('research shows two readings of its own for genre and theme, and never one 
   await g.fits();
   await pic(page, 'research');
   await g.open('new');
+  await g.button(/^A small/).click();
   await page.locator('.starters .pick').first().click();
   await expect(g.main).toContainText('Competition');
   expect(await g.text()).not.toMatch(/natural pair|score|\bROI\b|expected gross/i);

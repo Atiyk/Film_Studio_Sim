@@ -1,3 +1,4 @@
+import { usd } from '../usd';
 import { trustIn } from './trust';
 import { attachedPull } from './attached';
 import { line } from '../config/lines';
@@ -158,7 +159,7 @@ export function interest(s: GameState, t: Talent, f: Film, studio: Studio, c: Ch
   const mate = [f.directorId, f.script.writerId, ...f.characters.map((x) => x.actorId)].find((id) => id !== null && id !== t.id && isPartnership(s, id, t.id));
   if (mate != null) score += add(5, `Works well with ${s.talent[mate]!.name}`, '');
   const came = attachedPull(s, f, t);
-  if (came.x) score += add(came.x, 'Came with the script', `Wants to see $${Math.max(0.1, came.short / 1e6).toFixed(1).replace(/\.0$/, '')}M more behind the film`);
+  if (came.x) score += add(came.x, 'Came with the script', `Wants to see ${usd(Math.max(1e5, came.short))} more behind the film`);
   const rel = relValue(s, t.id, studio.id);
   score += add(rel * (t.traits.includes('loyal') ? 0.5 : 0.36), 'Good history with your studio', 'Bad blood with your studio');
   if (f.franchiseId) score += add(((s.franchises[f.franchiseId]?.popularity ?? 0) - 40) * 0.12, 'The franchise is a draw', 'Wary of the franchise');
@@ -182,7 +183,7 @@ export const PRIMARY: Record<TalentKind, string> = { actor: 'acting', director: 
 export function marketRate(t: Talent): number {
   const S = BAL.salary;
   const star = t.kind === 'writer' ? t.reputation * 0.72 : t.fame;
-  const model = S.base[t.kind] * Math.exp(star * S.fameSlope[t.kind] + (t.reputation - 45) * S.reputationSlope + (t.skills[0] - 50) * S.skillSlope);
+  const model = S.base[t.kind] * Math.exp(star * S.fameSlope[t.kind] + (t.reputation - 45) * S.reputationSlope + (t.skills[0] - S.skillPivot[t.kind]) * S.skillSlope[t.kind]);
   return t.lastSalary > 0 ? model * 0.72 + clamp(t.lastSalary, model * 0.35, model * 2.4) * 0.28 : model;
 }
 export const lastInSeries = (s: GameState, franchiseId: number | null, not = -1): Film | null => (franchiseId === null ? null : (s.franchises[franchiseId]?.films.map((id) => s.films[id]).findLast((x) => x && x.id !== not && x.release && sum(x.gross) > 0) ?? null));

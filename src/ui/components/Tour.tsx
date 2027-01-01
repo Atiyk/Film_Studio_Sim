@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { setSettings } from '../../engine/commands';
 import type { GameState } from '../../engine/types';
@@ -33,42 +33,35 @@ function find(s: GameState, l: Lesson | undefined): Spot | null {
   return tab ? { el: tab, mark: `tab-${l.tab}`, say: `Open ${tab.textContent}.`, host } : null;
 }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const GAP = 14;
-type Place = [side: string, x: number, y: number, fits: boolean];
-/** Beside the control where there is room, on the clear side of the screen where there is not. It never lies over what it points at. */
-function place(box: HTMLElement, el: HTMLElement | null): void {
-  box.style.cssText = '';
-  delete box.dataset.side;
-  if (!el || box.closest('.sheet')) return;
-  const r = el.getBoundingClientRect();
-  const b = box.getBoundingClientRect();
-  if (r.bottom < 0 || r.top > innerHeight) return;
-  if (innerWidth < 900) {
-    if (r.bottom > b.top - 8 && r.top < b.bottom) box.dataset.side = 'top';
+/** The part of the page a control can be read in: below the guide, above the bar at the foot of a phone. */
+function clear(box: HTMLElement | null): [top: number, bottom: number] {
+  const dock = document.querySelector<HTMLElement>('.dock');
+  const head = box && !box.closest('.sheet') ? box : document.querySelector<HTMLElement>('.deskbar');
+  return [Math.max(0, head?.getBoundingClientRect().bottom ?? 0) + 14, (dock?.offsetParent !== null && dock ? dock.getBoundingClientRect().top : innerHeight) - 14];
+}
+/** Brings a control into that part of the page. Inside a dialog the dialog scrolls, and nothing lies over it. */
+function bring(el: HTMLElement, box: HTMLElement | null, always = false): void {
+  if (el.closest('.sheet')) {
+    el.scrollIntoView({ block: el.offsetHeight > innerHeight * 0.5 ? 'start' : 'nearest', behavior: calm() ? 'auto' : 'smooth' });
     return;
   }
-  const y = Math.min(Math.max(12, r.top + Math.min(r.height, 60) / 2 - b.height / 2), innerHeight - b.height - 12);
-  const x = Math.min(Math.max(12, r.left), innerWidth - b.width - 12);
-  const right: Place = ['right', r.right + GAP, y, r.right + GAP + b.width < innerWidth - 8];
-  const left: Place = ['left', r.left - GAP - b.width, y, r.left - GAP - b.width > 250];
-  const below: Place = ['below', x, r.bottom + GAP, r.bottom + GAP + b.height < innerHeight - 8];
-  const above: Place = ['above', x, r.top - GAP - b.height, r.top - GAP - b.height > 8];
-  // What stands beside a button is often its alternative, so a button is explained from below.
-  const spots = r.height < 70 ? [below, above, right, left] : [right, left, below, above];
-  const at = spots.find((z) => z[3]);
-  if (!at) return;
-  box.dataset.side = at[0];
-  Object.assign(box.style, { left: `${at[1]}px`, top: `${at[2]}px`, right: 'auto', bottom: 'auto' });
+  // The week and its button never leave the screen.
+  if (el.closest('.dock,.deskbar')) return;
+  const [top, bottom] = clear(box);
+  const r = el.getBoundingClientRect();
+  if (!always && r.top >= top && r.bottom <= bottom) return;
+  const room = bottom - top;
+  const to = r.height > room * 0.8 ? top : top + (room - r.height) / 2;
+  scrollBy({ top: r.top - to, behavior: calm() ? 'auto' : 'smooth' });
 }
 const same = (a: Spot | null, b: Spot | null) => a?.el === b?.el && a?.mark === b?.mark && a?.say === b?.say && a?.host === b?.host;
-/** One step at a time, beside the work. It points at the real control and moves on when the game says the thing is done. */
+/** One step at a time, in a strip of its own above the work. It points at the real control and moves on when the game says the thing is done. */
 export function Tour() {
   const { s, v } = useGame();
   useRoute();
   const on = s.settings.tour.state === 'on' && !s.gameOver;
   const all = on ? lessons(s) : [];
-  const i = all.findIndex((l) => !l.done);
-  const l = all[i];
+  const l = all.find((x) => !x.done);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [small, setSmall] = useState(false);
   const [away, setAway] = useState(false);
@@ -79,23 +72,23 @@ export function Tour() {
     if (!on) return;
     let frame = 0;
     let now: Spot | null = null;
+    // What was pointed at before this ran may be gone, so the first look always counts.
+    let first = true;
     const look = () => {
       frame = 0;
       const x = find(s, l);
-      if (!same(now, x)) {
+      if (first || !same(now, x)) {
+        first = false;
         now?.el.classList.remove('coached');
         x?.el.classList.add('coached');
         // A new thing to press is brought into view once. After that the page is the reader's to scroll.
-        if (x && x.el !== now?.el) {
-          const r = x.el.getBoundingClientRect();
-          if (r.top < (innerWidth < 900 && r.height > 300 ? 180 : 70) || r.bottom > innerHeight - (innerWidth < 900 ? 150 : 20)) x.el.scrollIntoView({ block: r.height > innerHeight * 0.6 ? 'start' : 'center', behavior: calm() ? 'auto' : 'smooth' });
-        }
+        if (x && x.el !== now?.el) bring(x.el, box.current);
         now = x;
         setSpot(x);
       } else x?.el.classList.add('coached');
-      if (box.current) place(box.current, x?.el ?? null);
       const at = x?.el.getBoundingClientRect();
-      setAway(!!at && (at.bottom < 40 || at.top > innerHeight - 40));
+      const [top, bottom] = clear(box.current);
+      setAway(!!at && !x!.host && !x!.el.closest('.dock,.deskbar') && (at.bottom < top + 20 || at.top > bottom - 20));
     };
     // Changing something is an answer. A text field counts when it is left, and the page waits a moment so that nothing moves under the pointer.
     const answered = (e: Event) => {
@@ -122,7 +115,6 @@ export function Tour() {
       now?.el.classList.remove('coached');
     };
   }, [on, l?.id, l?.say, seen, v]); // eslint-disable-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => { if (box.current) place(box.current, spot?.el ?? null); }, [spot, small]);
   if (!on) return null;
   const f = tourFilm(s) ?? (s.settings.tour.filmId !== null ? s.films[s.settings.tour.filmId] : undefined);
   const open = !!spot?.host && spot.host.isConnected;
@@ -131,36 +123,32 @@ export function Tour() {
     const playing = f?.stage === 'released';
     return (
       <section ref={box} className="coach" aria-label="Tutorial">
-        <h2>That is the whole business</h2>
-        <p aria-live="polite">{l ? `${l.say} ` : ''}{playing ? 'The run goes on for weeks. Start the next film while it plays.' : 'Start the next film when you are ready.'}</p>
-        <div className="actions"><Button small kind="primary" onClick={() => { setTour({ state: 'done' }); go('new'); }}>Start another film</Button><Button small onClick={() => setTour({ state: 'done' })}>Finish the tutorial</Button></div>
+        <div className="coach-say"><h2>That is the whole business</h2><p aria-live="polite">{l ? `${l.say} ` : ''}{playing ? 'The run goes on for weeks. Start the next film while it plays.' : 'Start the next film when you are ready.'}</p></div>
+        <div className="coach-do"><Button small kind="primary" onClick={() => { setTour({ state: 'done' }); go('new'); }}>Start another film</Button><Button small onClick={() => setTour({ state: 'done' })}>Finish the tutorial</Button></div>
       </section>
     );
   }
   const show = () => {
     const x = find(s, l);
     if (!x) { if (l) location.hash = l.to.replace(/^#/, ''); return; }
-    x.el.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+    bring(x.el, box.current, true);
     (x.el.matches('button,a,input,select') ? x.el : x.el.querySelector<HTMLElement>('button:not(:disabled),a,input,select'))?.focus({ preventScroll: true });
   };
   const title = l?.title ?? 'See how it went';
-  const where = l ? `${i + 1} of ${all.length}` : '';
   // A choice that can stay as it is, or a page to read, has one button that says so and goes on. Anything else is over when it has been done.
   // It waits until the page it is about is the one showing.
   const onward = spot?.id ? { id: spot.id, label: spot.keep ?? 'Go on', to: undefined } : l?.move && !open && !spot?.mark.startsWith('tab-') ? { id: l.id, ...l.move } : null;
   const next = () => { note(onward!.id); if (onward!.to) location.hash = onward!.to.replace(/^#/, ''); };
   const body = small && !open ? (
-    <button type="button" className="coach small" onClick={() => setSmall(false)}><Icon name="help" size={18} /><span className="strong clip">{title}</span><span className="small dim nowrap">{where}</span></button>
+    <section ref={box} className="coach small" aria-label="Tutorial"><h2 className="clip">{title}</h2><button type="button" className="link small" onClick={() => setSmall(false)}>Show the guide</button></section>
   ) : (
     <section ref={box} className={cx('coach', open && 'inside')} aria-label="Tutorial">
-      <div className="row between base"><h2>{title}</h2><span className="small dim nowrap">Tutorial{where && `, ${where}`}</span></div>
-      <p aria-live="polite">{spot?.say ?? l?.say}</p>
-      <div className="row s6 wrap">
+      <div className="coach-say"><h2>{title}</h2><p aria-live="polite">{spot?.say ?? l?.say}</p></div>
+      <div className="coach-do">
         {onward && spot && <Button small kind="primary" onClick={next}>{onward.label}</Button>}
         {!spot && <Button small kind="primary" onClick={show}>Take me there</Button>}
         {spot && away && <Button small onClick={show}>Show me</Button>}
-        <span className="grow" />
-        {!open && <button type="button" className="iconbtn" aria-label="Make the tutorial smaller" title="Make smaller" onClick={() => setSmall(true)}><Icon name="down" size={18} /></button>}
+        {!open && <button type="button" className="iconbtn" aria-label="Make the tutorial smaller" title="Make smaller" onClick={() => setSmall(true)}><Icon name="up" size={18} /></button>}
         <button type="button" className="iconbtn" aria-label="Stop the tutorial" title="Stop the tutorial" onClick={() => setTour({ state: 'off' }, 'Tutorial stopped. Resume it in Settings.')}><Icon name="close" size={18} /></button>
       </div>
     </section>

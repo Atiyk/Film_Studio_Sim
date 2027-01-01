@@ -1,6 +1,6 @@
 # Progress
 
-Version 0.10.0. The full loop is playable, from concept to library, with no placeholder screens. [SPRINT_9.md](SPRINT_9.md) maps the last production brief to the code.
+Version 0.11.0. The full loop is playable, from concept to library, with no placeholder screens. [SPRINT_10.md](SPRINT_10.md) lists what the last sprint found and changed, and [SPRINT_9.md](SPRINT_9.md) maps the last production brief to the code.
 
 ## Done
 

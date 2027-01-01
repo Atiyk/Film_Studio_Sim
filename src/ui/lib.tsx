@@ -78,6 +78,7 @@ export const STAGES: { id: Stage; label: string }[] = [
   { id: 'concept', label: 'Idea' }, { id: 'writing', label: 'Script' }, { id: 'packaging', label: 'Cast' }, { id: 'preproduction', label: 'Prep' }, { id: 'shooting', label: 'Shoot' }, { id: 'post', label: 'Edit' }, { id: 'finished', label: 'Sell' }, { id: 'scheduled', label: 'Dated' }, { id: 'released', label: 'Run' }, { id: 'library', label: 'Library' },
 ];
 export const Track = ({ f }: { f: Film }) => { const at = STAGES.findIndex((x) => x.id === f.stage); return <div className="stagebar" aria-hidden="true">{STAGES.map((x, i) => <span key={x.id}>{i <= at && <i />}</span>)}</div>; };
+const NEXT: Partial<Record<Stage, string>> = { concept: 'writing', writing: 'casting', packaging: 'preparing the shoot', preproduction: 'shooting', shooting: 'the edit', post: 'the first reviews', finished: 'a release date', scheduled: 'opening weekend', released: 'home release' };
 export function StageBar({ f }: { f: Film }) {
   const { s } = useGame();
   const at = STAGES.findIndex((x) => x.id === f.stage);
@@ -85,7 +86,7 @@ export function StageBar({ f }: { f: Film }) {
   return (
     <div className="stack s4">
       <Track f={f} />
-      <div className="small dim">{STAGE_LABEL[f.stage]}{progressOf(s, f) && `. ${progressOf(s, f)}`}</div>
+      <div><span className="strong">{STAGE_LABEL[f.stage]}</span><span className="dim">{progressOf(s, f) && `. ${progressOf(s, f)}`}{NEXT[f.stage] && `. Next: ${NEXT[f.stage]}`}</span></div>
     </div>
   );
 }

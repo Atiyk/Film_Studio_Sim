@@ -85,13 +85,17 @@ test('A: a first romantic comedy, from a blank page to the last week of its run,
   });
   await test.step('compare what distributors offer, then choose', async () => {
     await g.tab('Release');
-    if (await g.button('Accept').count()) {
+    await expect(g.main).toContainText('How should Second Hand Hearts reach people?');
+    const bids = g.button(/^(Compare all \d+ distributor offers|The distributor’s full terms)$/);
+    if (await bids.count()) {
+      await bids.click();
       await expect(g.main).toContainText('Guarantee, paid to you today');
       await expect(g.main).toContainText('Their fee');
       await g.button('Accept').first().click();
       await g.dialog.getByRole('button', { name: 'Sign' }).click();
       await expect(g.main).toContainText('Signed deals');
-    } else await expect(g.main).toContainText('No distributor is bidding');
+    } else await expect(g.main).toContainText('None of them is bidding');
+    if (await g.button('Plan it').count()) await g.button('Plan it').click();
     if (await g.button('Pick a date').count()) await pickDate(g, 'Pick a date', 9);
     // Anything unsold can still be opened at home by hand.
     if (!(await g.main.getByText('Signed deals').count())) {
@@ -165,6 +169,7 @@ test('B: a self-released film: exact campaign, compared dates, bargained theatre
   const g = new Game(page);
   await g.import(s);
   await g.open(`film/${f.id}/release`);
+  await g.button('Plan it').click();
   await pickDate(g, 'Pick a date', 11);
   await g.button('North America').click();
   await g.button('Europe').click();
@@ -322,7 +327,7 @@ test('E: the industry moves on: fast-forward, awards, records, rivals and changi
   await g.open('library/awards');
   await expect(g.main).toContainText('Meridian Awards');
   // Routine news does not interrupt: many weeks pass in a few presses.
-  const when = page.locator('.when:visible').first();
+  const when = page.locator('.when:visible').filter({ hasText: 'Year' });
   const before = await when.innerText();
   for (let i = 0; i < 12 && !/Mar|Apr|May|Jun/.test(await when.innerText()); i++) {
     await g.button('More ways to advance').first().click();
@@ -370,6 +375,7 @@ test('second route: delegated casting, a negotiated distribution deal, and a ful
 
   await test.step('compare offers, counter one, sign one', async () => {
     await g.tab('Release');
+    await g.button(/^Compare all \d+ distributor offers$/).click();
     await expect(g.button('Accept').first()).toBeVisible();
     await g.button('Negotiate').first().click();
     await g.dialog.getByLabel('Their fee').focus();

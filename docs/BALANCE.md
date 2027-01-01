@@ -1,6 +1,65 @@
 # Balance
 
-What the 0.10 economy does beside 0.9, how it was measured, and what still falls short. Rules and sources are explained in [SIMULATION.md](SIMULATION.md). Test counts and speed are in [TESTING.md](TESTING.md). What the sprint asked for is in [SPRINT_9.md](SPRINT_9.md).
+What 0.11 changed comes first. It touched two things: what ability adds to a fee, and how often a shoot asks its producer something. The 0.10 and 0.9 tables below still describe everything else.
+
+# 0.11 beside 0.10
+
+## What changed
+
+- **Ability costs money.** A point of skill added 0.6% to a fee. It now adds 3.5% for actors and directors. Writers are as before, because a dearer script line starved small films of a decent draft.
+- **The bill for everybody is the same.** Skill counts from 68 for actors and 72 for directors, from 50. Steeper fees counted from 50 raised what the whole trade paid its cast by nearly half, and over twenty years rivals made fewer films, weaker ones, and held half the cash.
+- **Every shoot asks something** when the player runs the set. The weekly event rate is unchanged.
+- **Ideas suit their film.** A light idea no longer lands on a horror film. Words only.
+
+## Casting, 150 small films
+
+People budget is the plan's own line for cast, director and writer.
+
+| | 0.10 | 0.11 |
+| --- | --- | --- |
+| First suggestion for every job, share of the people budget | 30% | 31% |
+| The strongest people at any price | 38% | 52%, and 98% for one film in ten |
+| Finished film, first suggestion | 72.95 | 72.64 |
+| Finished film, strongest people | 73.39 | 73.39 |
+
+The first suggestion is still the cheap and sound choice. The best cast is now something a small film has to give up other things for.
+
+## Shoots, 1,000 small ones
+
+| | 0.10 | 0.11 |
+| --- | --- | --- |
+| Never asked the player anything | 78% | None |
+| Finished film | | 0.13 lower, give or take 0.06 |
+
+## Industry with no player
+
+Four worlds of 20 years, seeds 3001 to 3004.
+
+| | 0.10 | 0.11 |
+| --- | --- | --- |
+| Domestic a year, mean | $11.7B | $11.8B |
+| Worldwide a year, mean | $30.6B | $30.8B |
+| Films a year, lowest and highest | 116 to 166 | 112 to 169 |
+| Hits and losses | 33% and 34% | 33% and 36% |
+| Craft in the first, middle and last year | 67.5, 70.2, 70.3 | 67.5, 70.1, 69.8 |
+| Rival cash, median | $210M | $163M |
+| Mean acting skill | 57.9 | 58.2 |
+
+Median rival cash is lower. It differs a great deal between worlds and four of them cannot settle how much of that is the change. No studio closed in either version.
+
+## Automated players
+
+Eight fixed plans, six seeds each, five years, seeds 2101 to 2106. Every studio stayed open in both versions and none needed a rescue.
+
+| Films that cost | Films, 0.10 | Lost money | Middle result | Films, 0.11 | Lost money | Middle result |
+| --- | --- | --- | --- | --- | --- | --- |
+| Under $5M | 488 | 31% | $1.5M | 540 | 31% | $1.6M |
+| $5M to $15M | 46 | 37% | $5.7M | 30 | 37% | $8.3M |
+| $15M to $40M | 13 | 62% | -$1.6M | 16 | 44% | $13.7M |
+
+The middle studio's value moved both ways by plan: small horror $70M to $179M, prestige dramas $51M to $208M, series $295M to $65M, mixed slates $233M to $225M. Six careers of a plan can swing that far with nothing changed, so read the table of films and not the single plans.
+
+This part was written for 0.10. What the 0.10 economy does beside 0.9, how it was measured, and what still falls short. Rules and sources are explained in [SIMULATION.md](SIMULATION.md). Test counts and speed are in [TESTING.md](TESTING.md). What the sprint asked for is in [SPRINT_9.md](SPRINT_9.md).
 
 The first part is new. The second part is the full set of 0.9 tables, kept because this sprint left the economy underneath alone and they still describe it. Where a figure moved, the first part has the new one.
 

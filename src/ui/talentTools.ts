@@ -1,7 +1,7 @@
-import { genreIndex, type Genre } from '../engine/config/genres';
+import { GENRE_DEFS, genreIndex, type Genre } from '../engine/config/genres';
 import { ageOf, player, relValue } from '../engine/core';
 import { spendable } from '../engine/core';
-import { RELATION_TYPES } from '../engine/config/story';
+import { ARCHETYPES, RELATION_TYPES } from '../engine/config/story';
 import { careerPhase } from '../engine/insight/careers';
 import { career } from '../engine/insight/people';
 import { isPartnership } from '../engine/systems/partners';
@@ -67,8 +67,29 @@ export const rowsFor = (s: GameState, kind: TalentKind, job: Job | null): Row[] 
   Object.values(s.talent).filter((t) => t.kind === kind && t.retired === null && !(job && kind === 'actor' && job.film.characters.some((c) => c.actorId === t.id))).map((t) => describeRow(s, t, job));
 
 /** Able, by the same skill figures anyone can read, and not yet a name. It says what is so today and nothing about what comes next. */
-export const unsung = (t: Talent) => t.kind !== 'writer' && t.skills[0] >= 70 && t.fame < 20;
+export const unsung = (t: Talent) => t.kind !== 'writer' && t.skills[0] >= 76 && t.fame < 18;
 
+/** The two or three parts of the fit figure that moved it most, up or down, against somebody who would do the job adequately. */
+export function fitParts(s: GameState, t: Talent, { film: f, role }: Job): { good: boolean; text: string }[] {
+  const genre = GENRE_DEFS[f.genre];
+  const known = genreProf(t, f);
+  const [a, b, c] = SKILLS[t.kind];
+  const w = role ? ARCHETYPES[role.archetype].w : null;
+  const parts: [weight: number, value: number, name: string][] = w
+    ? [[0.52 * w.acting, t.skills[0], a], [(0.1 + genre.charisma * 0.34) * w.charisma, t.skills[1], b], [0.13 * w.versatility, t.skills[2], c], [0.27, known, `${genre.label} ability`]]
+    : t.kind === 'director' ? [[0.55, t.skills[0], a], [0.1, t.skills[1], b], [0.1, t.skills[2], c], [0.25, known, `${genre.label} ability`]] : [[0.55, t.skills[0], a], [0.17, t.skills[1], b], [0.08, t.skills[2], c], [0.2, known, `${genre.label} ability`]];
+  const all = parts.reduce((x, p) => x + p[0], 0);
+  const out = parts.map(([k, v, name]) => ({ by: (k / all) * (v - 60), text: `${name} ${Math.round(v)}` }));
+  if (role) {
+    const age = ageOf(s, t);
+    const off = age < role.ageMin ? role.ageMin - age : age > role.ageMax ? age - role.ageMax : 0;
+    if (off && f.format !== 'animation') out.push({ by: -off * 3, text: `${off} ${off === 1 ? 'year' : 'years'} too ${age < role.ageMin ? 'young' : 'old'} for ${role.name}` });
+    const taste = t.pref[genreIndex[f.genre]]!;
+    out.push({ by: taste * 2.5, text: taste > 0 ? `Likes making ${genre.label.toLowerCase()}` : `Does not care for ${genre.label.toLowerCase()}` });
+    if (isOriginalActor(s, t, role, f)) out.push({ by: 4, text: 'Played this part before' });
+  }
+  return out.filter((x) => Math.abs(x.by) >= 1.2).sort((x, y) => Math.abs(y.by) - Math.abs(x.by)).slice(0, 3).sort((x, y) => y.by - x.by).map((x) => ({ good: x.by > 0, text: x.text }));
+}
 /** One person per reason, so the shortlist offers a real choice and not three versions of the same one. */
 export function shortlist(s: GameState, job: Job): { row: Row; why: string }[] {
   const rows = rowsFor(s, job.kind, job).filter((r) => r.suggested > -500).sort((a, b) => b.suggested - a.suggested);

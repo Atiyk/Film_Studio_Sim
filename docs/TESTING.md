@@ -2,6 +2,25 @@
 
 ## Suites
 
+### 0.11
+
+| Command | Covers | Result for 0.11 |
+| --- | --- | --- |
+| `npm run typecheck`, `npm run lint`, `npm run build` | Strict TypeScript, ESLint, the production build | Clean |
+| `npm test` | All 25 engine files | 436 of 438 passed in the full run. The other two relied on what one world happened to hold, were given more draws, and passed alone |
+| `npm run e2e` | 77 scenarios at each of two sizes | All pass. They ran in parts, and a scenario that needed a new step was run again alone |
+| `npx tsx scripts/package.ts` | What a cast costs, and shoots that ask nothing | In [BALANCE.md](BALANCE.md) |
+
+`tests/sprint10.test.ts` is new. It covers the breaking-even sums against real contracts, committed cash, a film paying for itself once, a shoot that asks exactly when it should, two sides who each have a line, ideas and tone, the front page's choice of story, deadlines, the year on the wall, what skill adds to a fee, and a real 0.10 career with a film on the floor.
+
+`e2e/sprint10.spec.ts` is new. It checks that the guide never lies over the page, over the control it points at or off the screen at 1024 by 768, 1440 by 900 and 375 by 812, through nine steps. It also covers the three ways out, a greenlight at full size and in a window, the studio's front page, and an opening moved on the wall from the keyboard.
+
+Older scenarios changed where a screen did: offers are behind Compare, a new film starts from three choices, and hiring stays in one window. None was skipped or removed.
+
+An accessibility check (axe, WCAG 2.2 A and AA) of 20 pages in light and dark, at 1024 and 375 wide, found nothing.
+
+### 0.10
+
 For 0.10 the owner asked for a short set of checks before the merge in place of the whole suite. This is what ran.
 
 | Command | Covers | Result for 0.10 |

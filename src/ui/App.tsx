@@ -6,6 +6,7 @@ import { Openings } from './components/Opening';
 import { SearchSheet } from './components/Search';
 import { Inbox, unread } from './components/Inbox';
 import { Tour } from './components/Tour';
+import { balance, freeText } from './components/Purse';
 import { Button, cx, Section, Select, Sheet } from './components/ui';
 import { date, dateShort, STAGE_LABEL, usd, weekNo } from './format';
 import { Mark, myFilms, nextStep, waitingFilms } from './lib';
@@ -80,7 +81,7 @@ function Game() {
         <div className="folio"><b>{date(s, s.week)}</b>Week {weekNo(s.week)} of 52</div>
         <a className="word" href={href('industry')} aria-label={`${TITLE}, trade news`}>{TITLE}</a>
         <a href={href('studio')} className="house">
-          <span style={{ minWidth: 0 }}><span className="strong clip" style={{ display: 'block' }}>{st.name}</span><span className={cx('num', st.cash < 0 ? 'bad' : 'dim')}>{usd(st.cash)}</span></span>
+          <span style={{ minWidth: 0 }}><span className="strong clip" style={{ display: 'block' }}>{st.name}</span><span className={cx('num', st.cash < 0 ? 'bad' : 'dim')}>{balance(s)}</span><span className="small dimmer" style={{ display: 'block' }}>{freeText(s)}</span></span>
           <Mark st={st} size={42} />
         </a>
       </header>
@@ -93,6 +94,7 @@ function Game() {
           <Advance onAsk={() => ask()} />
         </div>
       </div>
+      <Tour />
       <main className="main" key={page + arg}>
         <Screen page={page} arg={arg} sub={sub} />
       </main>
@@ -112,7 +114,6 @@ function Game() {
       {asking && !showReport && !opening && <DecisionsSheet onClose={() => ask(false)} />}
       {find && !showReport && <SearchSheet onClose={() => setFind(false)} />}
       {inbox && !showReport && <Inbox onClose={() => setInbox(false)} />}
-      <Tour />
     </div>
   );
 }
@@ -156,15 +157,15 @@ const Lost = () => (
 function When() {
   const { s } = useGame();
   const c = player(s).cash;
-  return <div className="when"><div className={cx('strong num', c < 0 && 'bad')}>{usd(c)}</div><div className="small dim clip">{date(s, s.week)}</div></div>;
+  return <div className="when"><div className={cx('strong num', c < 0 && 'bad')}>{usd(c)} <span className="small dim">{freeText(s, true)}</span></div><div className="small dim clip">{date(s, s.week)}</div></div>;
 }
 function Needs({ onOpen }: { onOpen: () => void }) {
   const { s } = useGame();
   const d = s.decisions.length;
   const w = waitingFilms(s).length;
-  if (d) return <button type="button" className="needs" data-tour="needs" onClick={onOpen}><Icon name="alert" size={16} />{d} decision{d === 1 ? '' : 's'} waiting</button>;
+  if (d) return <button type="button" className="needs" data-tour="needs" onClick={onOpen}><Icon name="alert" size={16} />{d} decision{d === 1 ? '' : 's'}<span className="tail"> waiting</span></button>;
   if (w) return <a className="needs" style={{ color: 'var(--accent)' }} href={href('projects')}>{w} film{w === 1 ? '' : 's'} need{w === 1 ? 's' : ''} you</a>;
-  return <span className="small dimmer">Nothing is waiting</span>;
+  return <span className="small dimmer">Nothing waiting</span>;
 }
 function Advance({ onAsk }: { onAsk: () => void }) {
   const { s } = useGame();

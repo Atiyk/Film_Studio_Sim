@@ -52,7 +52,10 @@ export const BAL = {
     base: { actor: 26_000, director: 60_000, writer: 38_000 },
     fameSlope: { actor: 0.0675, director: 0.058, writer: 0.05 },
     reputationSlope: 0.009,
-    skillSlope: 0.006,
+    /** What a point of ability adds to a fee. Steep for casts and directors, so that the best cast is a real choice against the rest of the budget. Writers stay as they were: a dearer script line starved small films of a decent draft. */
+    skillSlope: { actor: 0.035, director: 0.035, writer: 0.006 },
+    /** Ability at which a fee is what fame alone would make it. Set where the whole trade's bill for the people it hires stays what it was, so that only who gets the money changes. */
+    skillPivot: { actor: 68, director: 72, writer: 50 },
     /** How far the hidden floor sits under the opening ask. */
     floorMin: 0.72,
     floorMax: 0.93,

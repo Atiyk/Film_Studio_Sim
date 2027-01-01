@@ -269,3 +269,17 @@ export const STORIES: Record<string, StoryKit> = Object.fromEntries(Object.entri
   places: places.split('/').map((p) => { const [prep, ...rest] = p.split(' '); return { prep: prep!, name: rest.join(' ') }; }),
   ideas: ideas.trim().split('\n').map((line) => { const [who, event, want, nouns, titles] = line.split('|'); return { who: who!, event: event!, want: want!, nouns: nouns!.split('/'), titles: titles!.split('/') }; }),
 }]));
+
+/**
+ * Which ideas only work one way, one mark for each idea in order: L is too light for a horror film or a thriller, and
+ * G is too grave for a comedy or a musical. Themes that are not listed suit anything.
+ */
+export const IDEA_MOOD: Record<string, string> = {
+  romance: '..L.L', friendship: '..L.L', family: '..LL.', comingofage: '....L', marriage: '.LL..',
+  workplace: 'L.GL.', school: '.L.L.', sports: '.L...', music: '.L.L.', dance: '..L.L',
+  medical: 'G.GG.', legal: '..GL.', crime: '...LG', mob: '..G.L', heist: '.L...',
+  mystery: '..G..', detective: '...L.', espionage: '....L', revenge: 'GG...', superhero: 'G....',
+  supernatural: '.G.G.', fantasy: 'L..LL', medieval: 'L.L..', historical: '....G', mythology: 'L...L',
+  war: '...GG', rebellion: '..L.G', survival: 'GG...', adventure: '...LL', animals: 'L..L.',
+  disaster: '..GG.', holiday: 'LL.L.', christmas: '..LL.', summer: 'L.LL.', redemption: 'GG...',
+};

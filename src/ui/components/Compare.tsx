@@ -35,7 +35,7 @@ export function CompareSheet({ rows, job, onPick, onClose }: { rows: Row[]; job:
   const teams = new Map(rows.map((r) => [r.t.id, partnersOf(s, r.t.id).filter((p) => s.talent[p.id] && (!crew || crew.includes(p.id))).slice(0, 2).map((p) => s.talent[p.id]!.name)]));
   const lines: Line[] = [
     { label: 'Career', show: (r) => careerPhase(s, r.t).label },
-    ...(job ? [{ label: job.role ? 'Role fit' : 'Suits this film', ...n((r) => r.fit ?? 0) }] : []),
+    ...(job ? [{ label: 'Fit', ...n((r) => r.fit ?? 0) }] : []),
     { label: 'Commercial appeal', ...n((r) => r.t.fame) },
     { label: job ? 'Asking' : 'Usual fee', show: (r) => usd(r.ask), best: (r) => -r.ask },
     { label: 'Available', show: (r) => (r.free ? (job ? 'For the shoot' : 'Now') : dateShort(s, r.freeFrom)), best: (r) => -r.freeFrom },

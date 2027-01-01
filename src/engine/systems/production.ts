@@ -1,3 +1,4 @@
+import { usd } from '../usd';
 import { delayReasons, line } from '../config/lines';
 import { BAL } from '../config/balance';
 import { GENRE_DEFS } from '../config/genres';
@@ -14,7 +15,7 @@ import { developFromFilm } from './talent';
 import { isPartnership, partnerSpirit } from './partners';
 import { effect, strain } from './departments';
 import { marketHeat } from './boxoffice';
-import { stepClash } from './clash';
+import { dayOnSet, stepClash } from './clash';
 import { directionLean } from './direction';
 import { stepScreening } from './screening';
 
@@ -23,6 +24,7 @@ import { stepScreening } from './screening';
 export function ask(s: GameState, d: { kind: DecisionKind; film: Film | null; title: string; body: string; options: DecisionOption[]; fallback: string; weeks?: number; data?: Record<string, number> }): Decision {
   const dec: Decision = { id: newId(s), kind: d.kind, week: s.week, expires: s.week + (d.weeks ?? 1), filmId: d.film?.id ?? null, title: d.title, body: d.body, options: d.options, fallback: d.fallback, data: d.data ?? {} };
   s.decisions.push(dec);
+  if (d.film?.stage === 'shooting') d.film.asked = true;
   return dec;
 }
 
@@ -299,20 +301,7 @@ const EVENTS: EventDef[] = [
       const b = others.length && rng.chance(0.55) ? rng.pick(others).t : f.directorId !== null ? s.talent[f.directorId]! : null;
       if (!b) return;
       if (s.studios[f.studioId]!.isPlayer && !f.delegate.production && s.settings.autoEvents !== true) {
-        ask(s, {
-          kind: 'onset',
-          film: f,
-          title: `${a.t.name} and ${b.name} are not speaking`,
-          body: `A disagreement over a scene has split the set of ${f.title}. The crew is taking sides.`,
-          options: [
-            { id: 'mediate', label: 'Halt a week and mediate', detail: 'Adds a week to the shoot. Usually repairs the relationship.' },
-            { id: 'backA', label: `Back ${a.t.name}`, detail: `Keeps the schedule. ${b.name} will remember it.` },
-            { id: 'backB', label: `Back ${b.name}`, detail: `Keeps the schedule. ${a.t.name} will remember it.` },
-            { id: 'ignore', label: 'Let them work it out', detail: 'No cost now. The mood on set may sour.' },
-          ],
-          fallback: 'ignore',
-          data: { a: a.t.id, b: b.id },
-        });
+        askDispute(s, f, a.t, b);
       } else applyDispute(s, f, a.t.id, b.id, rng.pick(['mediate', 'ignore', 'backA']));
     },
   },
@@ -396,6 +385,23 @@ const EVENTS: EventDef[] = [
     },
   },
 ];
+/** Two people have fallen out and the producer is asked what to do. */
+export function askDispute(s: GameState, f: Film, a: Talent, b: Talent): void {
+  ask(s, {
+    kind: 'onset',
+    film: f,
+    title: `${a.name} and ${b.name} are not speaking`,
+    body: `A disagreement over a scene has split the set of ${f.title}. The crew is taking sides.`,
+    options: [
+      { id: 'mediate', label: 'Halt a week and mediate', detail: 'Adds a week to the shoot. Usually repairs the relationship.' },
+      { id: 'backA', label: `Back ${a.name}`, detail: `Keeps the schedule. ${b.name} will remember it.` },
+      { id: 'backB', label: `Back ${b.name}`, detail: `Keeps the schedule. ${a.name} will remember it.` },
+      { id: 'ignore', label: 'Let them work it out', detail: 'No cost now. The mood on set may sour.' },
+    ],
+    fallback: 'ignore',
+    data: { a: a.id, b: b.id },
+  });
+}
 /** Says how much of an extra cost the approved budget already covers. */
 export function coverNote(f: Film, cost: number): string {
   const { room, authorized } = exposure(f);
@@ -408,7 +414,7 @@ export function payAgreed(s: GameState, f: Film, cost: number): void {
   approveMore(f, cost - exposure(f).room);
   spend(s, f, 'overrun', cost);
 }
-export const money = (x: number) => (Math.abs(x) >= 9.995e8 ? `$${(x / 1e9).toFixed(2).replace(/\.?0+$/, '')}B` : Math.abs(x) >= 1e6 ? `$${(x / 1e6).toFixed(Math.abs(x) >= 1e8 ? 0 : 1).replace(/\.0$/, '')}M` : `$${Math.round(x / 1000)}K`);
+export const money = usd;
 
 export function applyDispute(s: GameState, f: Film, a: number, b: number, how: string): void {
   const rng = rngFor(s, 'production');
@@ -500,6 +506,7 @@ export function stepProduction(s: GameState, f: Film): string | null {
       if (!avoid || !rng.chance(avoid)) e.run(s, f, rng);
     }
     stepClash(s, f);
+    dayOnSet(s, f);
     if (--f.weeksLeft > 0) return started;
     f.stage = 'post';
     f.weeksLeft = f.plan.postWeeks;

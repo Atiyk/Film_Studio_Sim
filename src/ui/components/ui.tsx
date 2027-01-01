@@ -4,9 +4,9 @@ import { Icon } from './Icon';
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
-export function Button({ children, onClick, kind = '', disabled, why, full, small, icon, tour, once, type = 'button' }: { children: ReactNode; /** The second press of a double click does nothing, for buttons whose job cannot be taken back. */ once?: boolean; tour?: string | undefined; onClick?: () => void; kind?: '' | 'primary' | 'quiet' | 'danger'; disabled?: boolean | undefined; why?: string | undefined; full?: boolean; small?: boolean; icon?: string; type?: 'button' | 'submit' }) {
+export function Button({ children, onClick, kind = '', disabled, why, full, small, icon, tour, once, ariaExpanded, type = 'button' }: { children: ReactNode; ariaExpanded?: boolean; /** The second press of a double click does nothing, for buttons whose job cannot be taken back. */ once?: boolean; tour?: string | undefined; onClick?: () => void; kind?: '' | 'primary' | 'quiet' | 'danger'; disabled?: boolean | undefined; why?: string | undefined; full?: boolean; small?: boolean; icon?: string; type?: 'button' | 'submit' }) {
   return (
-    <button type={type} className={cx('btn', kind, full && 'full', small && 'sm')} onClick={once && onClick ? (e) => { if (e.detail < 2) onClick(); } : onClick} disabled={disabled} title={disabled ? why : undefined} data-tour={tour}>
+    <button type={type} className={cx('btn', kind, full && 'full', small && 'sm')} onClick={once && onClick ? (e) => { if (e.detail < 2) onClick(); } : onClick} disabled={disabled} aria-expanded={ariaExpanded} title={disabled ? why : undefined} data-tour={tour}>
       {icon && <Icon name={icon} size={18} />}
       {children}
     </button>
@@ -208,7 +208,8 @@ export const KV = ({ items }: { items: ([ReactNode, ReactNode] | [ReactNode, Rea
 );
 
 /** Bottom sheet on a phone, centred dialog on a desk. Traps focus and closes on Escape. */
-export function Sheet({ title, children, footer, onClose, wide }: { title: ReactNode; children: ReactNode; footer?: ReactNode; onClose: () => void; wide?: boolean }) {
+/** `full` takes the whole screen, for the few moments that deserve it. `hidden` keeps a window's place while another stands in for it. */
+export function Sheet({ title, children, footer, onClose, wide, full, hidden }: { title: ReactNode; children: ReactNode; footer?: ReactNode; onClose: () => void; wide?: boolean; full?: boolean; hidden?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const id = useId();
   const close = useRef(onClose);
@@ -248,8 +249,8 @@ export function Sheet({ title, children, footer, onClose, wide }: { title: React
     };
   }, []);
   return createPortal(
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={cx('sheet', wide && 'wide')} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} ref={ref}>
+    <div className={cx('scrim', full && 'full')} hidden={hidden} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={cx('sheet', wide && 'wide', full && 'full')} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} ref={ref}>
         <header>
           <h2 id={id}>{title}</h2>
           <IconButton name="close" label="Close" onClick={onClose} />

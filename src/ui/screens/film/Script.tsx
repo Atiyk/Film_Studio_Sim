@@ -206,7 +206,7 @@ export function ScriptTab({ f }: { f: Film }) {
       <div className="stack s28">
         <Section title="Screenplay">
           <div className="panel pad stack">
-            {f.stage === 'concept' && <><p>{f.script.drafts > 0 ? 'There is a draft, and nobody working on it. The next writer builds on what is there.' : 'No writer yet. They set the ceiling for everything that follows.'}</p>{mine && !f.delegate.writing && <div className="actions"><Button kind="primary" tour="writer" onClick={() => setHire(true)}>Find a writer</Button></div>}</>}
+            {f.stage === 'concept' && <><p>{f.script.drafts > 0 ? 'There is a draft, and nobody working on it. The next writer builds on what is there.' : 'No writer yet. They set the ceiling for everything that follows.'}</p>{mine && !f.delegate.writing && <div className="actions"><Button tour="writer" onClick={() => setHire(true)}>Find a writer</Button></div>}</>}
             {f.stage === 'writing' && <p>{writer && <TalentLink t={writer} />} delivers {inWeeks(f.weeksLeft)}.</p>}
             {f.script.drafts > 0 && <KV items={[['Writer', writer ? <TalentLink key="w" t={writer} /> : 'None'], ['Drafts', f.script.drafts]]} />}
             {f.stage === 'packaging' && (

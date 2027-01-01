@@ -1,10 +1,22 @@
 # Saves and upgrades
 
-A save is the whole game as JSON, compressed, with a checksum. The current format is 11. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
+A save is the whole game as JSON, compressed, with a checksum. The current format is 12. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
 
 The game saves at least every four weeks and whenever a week brings something that needs you. It also saves when you pause for two and a half seconds. A long career is tens of megabytes, so ordinary autosaves are put together between frames (`encodeGently()`) and never hold up the page. If the game moves on before one is whole it is dropped and started again, and after twelve weeks without one the plain autosave runs. Leaving the tab, closing the game and saving by hand always write at once.
 
 The first time an older game is opened, the original file is copied to its own slot before anything is written, so it can always be reached again.
+
+## What format 12 changed
+
+This is the step for games begun in version 0.10 (format 11). No cash moves, and no contract, offer, score or date changes.
+
+| Part of the game | After the upgrade |
+| --- | --- |
+| Films on the floor | A shoot that has already had a creative quarrel counts as having asked its question. Any other may still ask one |
+| Films that have paid for themselves | Marked as such with the last week of their run, so that none of them is announced as news |
+| Fees already agreed | Exactly as they were. New talks follow the new fees, where ability counts for more |
+| Posters | Drawn again from the record. One whose title names a thing may now show it |
+| How big moments are shown, and sound | Kept on the device and not in the save |
 
 ## What format 11 changed
 

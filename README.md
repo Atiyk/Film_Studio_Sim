@@ -51,7 +51,8 @@ npm run sim -- --bots --stage emerging --runs 4 # the same from a richer start: 
 | [docs/SAVES.md](docs/SAVES.md) | The save format, and what changes for older games |
 | [docs/TESTING.md](docs/TESTING.md) | What is tested, and measured results |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | What is done, and known limitations |
-| [docs/SPRINT_9.md](docs/SPRINT_9.md) | The latest sprint, 0.9 to 0.10: brief to code, decisions, exploits tried, problems found |
+| [docs/SPRINT_10.md](docs/SPRINT_10.md) | The latest sprint, 0.10 to 0.11: findings, what changed, decisions |
+| [docs/SPRINT_9.md](docs/SPRINT_9.md) | The sprint before, 0.9 to 0.10: brief to code, decisions, exploits tried, problems found |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | How the interface looks and why |
 | [docs/SPRINT_8.md](docs/SPRINT_8.md) | 0.8 to 0.9 |
 | [docs/SPRINT_7.md](docs/SPRINT_7.md), [docs/SPRINT_6.md](docs/SPRINT_6.md), [docs/SPRINT_5.md](docs/SPRINT_5.md), [docs/SPRINT_4.md](docs/SPRINT_4.md), [docs/SPRINT_3.md](docs/SPRINT_3.md), [docs/SPRINT_2.md](docs/SPRINT_2.md), [docs/SPRINT.md](docs/SPRINT.md) | The sprints before it |

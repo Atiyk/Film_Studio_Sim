@@ -2,6 +2,7 @@
  * Every action a player can take. Commands validate, change state and return a Result; they never throw
  * for an ordinary refusal, so the interface can show the reason. Nothing here advances time.
  */
+import { usd } from './usd';
 import { BAL } from './config/balance';
 import { CHANNEL_IDS } from './config/marketing';
 import { CHAINS_BY_REGION, REGIONS, type RegionVec } from './config/regions';
@@ -57,7 +58,6 @@ function mine(s: GameState, id: number): Film {
 const affordable = (s: GameState, cost: number) => spendable(s, player(s)) >= cost;
 const broke = (s: GameState, cost: number) => no(`You need ${usd(cost)} and can reach ${usd(Math.max(0, spendable(s, player(s))))}, credit included.`);
 export const MAX_BUDGET = 400e6;
-const usd = (x: number) => (x >= 1e6 ? `$${(x / 1e6).toFixed(1).replace(/\.0$/, '')}M` : `$${Math.round(x / 1000).toLocaleString('en-US')}K`);
 
 // ---------------------------------------------------------------- projects
 

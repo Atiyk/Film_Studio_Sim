@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { DIGITAL_BUYERS } from '../../../engine/config/digital';
 import { BAL } from '../../../engine/config/balance';
-import { homeRightsValue, sellHomeRights } from '../../../engine/commands';
 import { filmPnl, type PnlGroup } from '../../../engine/insight/pnl';
 import type { Film } from '../../../engine/types';
+import { BottomLine } from '../../components/BottomLine';
 import { Icon } from '../../components/Icon';
-import { Button, Confirm, cx, Note, Section } from '../../components/ui';
+import { Button, cx, Note, Section } from '../../components/ui';
 import { pct, usd } from '../../format';
 import { profitTone } from '../../lib';
-import { act, useGame } from '../../store';
+import { useGame } from '../../store';
 import { Windows } from './Release';
 
 const n = (x: number) => (x < 0 ? `-${usd(-x)}` : usd(x));
@@ -20,6 +20,7 @@ export function MoneyTab({ f }: { f: Film }) {
   const all = open.length === p.groups.length;
   return (
     <div className="stack s28">
+      {(f.release?.weeks.length || f.digitalOnly) && <BottomLine f={f} level="h2" />}
       <Section title="Profit and loss" action={<Button small kind="quiet" onClick={() => setOpen(all ? [] : p.groups.map((g) => g.id))}>{all ? 'Hide detail' : 'Show detail'}</Button>}>
         <div className="panel pnl" data-tour="pnl">
           <div className="pnl-net">
@@ -48,23 +49,6 @@ export function MoneyTab({ f }: { f: Film }) {
       {f.stage === 'released' && <Note>The run is not over. Theatres pay as they go. Distributors pay once their fee and marketing are covered.</Note>}
       <Windows f={f} />
       {f.window && !f.digitalOnly && <Note tone="good">{DIGITAL_BUYERS[f.window.buyer]!.name} paid {usd(f.window.price)} for the first {Math.round((f.window.until - f.window.from) / 52)} years at home.</Note>}
-      <HomeRights f={f} />
     </div>
-  );
-}
-/** Trades the income still to come for one payment now. */
-function HomeRights({ f }: { f: Film }) {
-  const { s } = useGame();
-  const [ask, setAsk] = useState(false);
-  const v = homeRightsValue(s, f);
-  if (!v || f.studioId !== s.playerId) return null;
-  return (
-    <Section title="Sell the home rights">
-      <div className="panel pad stack">
-        <p>A buyer will pay {usd(v)} today for all home, streaming and television income still to come.{f.equity.share > 0 && ` Investors take ${pct(f.equity.share, 1)} of either.`}</p>
-        <div><Button onClick={() => setAsk(true)}>Sell for {usd(v)}</Button></div>
-      </div>
-      {ask && <Confirm title="Sell the home rights?" yes={`Take ${usd(v)}`} onClose={() => setAsk(false)} onYes={() => act((g) => sellHomeRights(g, f.id), (x) => `Sold for ${usd(x)}.`)}><p>You take less than the film would bring in over time, for money now. This cannot be undone.</p></Confirm>}
-    </Section>
   );
 }

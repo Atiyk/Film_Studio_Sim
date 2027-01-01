@@ -17,6 +17,7 @@ test('1a. a first film: priorities before anybody is hired, and the opening show
   const g = new Game(page);
   await g.found('gala', { tour: true });
   await g.open('new');
+  await g.button(/^A small/).click();
   await page.locator('.starters .pick').first().click();
   await page.getByRole('radio', { name: 'My team' }).or(g.button('My team')).first().click();
   const looks = page.getByRole('radiogroup', { name: 'What the team should look for' });
@@ -95,14 +96,16 @@ test('3. offers are compared term by term, one is countered, one signed, and onl
   await g.import(s);
   await g.open(`film/${id}`);
   // The page opens on the offers, because that is what is waiting. From anywhere else in it, one button goes back to them.
-  await expect(g.main).toContainText('Distribution offers');
+  await expect(g.main).toContainText('reach people?');
   await g.tab('Overview');
   await g.main.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Compare offers' }).click();
   await g.settled();
+  await g.button(/^Compare all \d+ distributor offers$/).click();
+  await expect(g.main).toContainText('Distribution offers');
   await g.fits();
   const wide = viewport!.width >= 900;
   if (wide) {
-    const table = page.getByRole('region', { name: /^Offers side by side/ }).first();
+    const table = page.getByRole('table', { name: /^Offers side by side/ }).first();
     for (const x of ['Territories', 'Guarantee, paid to you today', 'Their fee', 'They recover first', 'Screens they aim for', 'Still yours afterwards', 'Films like this']) await expect(table.getByRole('rowheader', { name: new RegExp(`^${x}`) })).toBeVisible();
   }
   // Offers for the same places stand together, and every one of them is on the page or behind a button that says how many are left.

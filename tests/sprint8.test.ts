@@ -547,13 +547,16 @@ describe('people nobody has heard of', () => {
       expect(found.row.ask).toBeLessThan(1e6);
     }
     // A team looking for talent finds somebody able at the same prices, without being told where to look.
-    const hired = SEEDS.map((seed) => {
+    // Three hires say little about that, so each world fills four parts.
+    const hired = SEEDS.flatMap((seed) => {
       const w = world(seed);
       player(w).cash = 60e6;
-      const { f: g, c: d } = cast(w);
-      return autoHire(w, g, 'actor', d, { cap: 4e5, strategy: 'discovery', skill: 0.7, window: shootWindow(g) });
+      return Array.from({ length: 4 }, () => {
+        const { f: g, c: d } = cast(w);
+        return autoHire(w, g, 'actor', d, { cap: 4e5, strategy: 'discovery', skill: 0.7, window: shootWindow(g) });
+      });
     });
-    expect(hired.filter(Boolean).length).toBeGreaterThan(1);
+    expect(hired.filter(Boolean).length).toBeGreaterThan(8);
     expect(mean(hired.filter((x) => x !== null).map((x) => x.t.skills[0]))).toBeGreaterThan(60);
     const t = Object.values(s.talent).find((x) => unsung(x) && x.retired === null)!;
     const before = marketRate(t);

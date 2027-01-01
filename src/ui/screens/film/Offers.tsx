@@ -2,6 +2,7 @@ import { type ReactNode, useState, useSyncExternalStore } from 'react';
 import { haggleDistribution, refuseDistribution, takeDistribution } from '../../../engine/commands';
 import { GENRE_DEFS } from '../../../engine/config/genres';
 import { sum } from '../../../engine/core';
+import { standingOf, standingWord } from '../../../engine/systems/standing';
 import { byGround, comparables, GROUND, leftAfter, raiseText, recouped, regionNames, tagsFor, waterfall } from '../../../engine/insight/offers';
 import { dealings, pitchOf } from '../../../engine/systems/distribution';
 import type { DistributionOffer, Film, GameState } from '../../../engine/types';
@@ -11,6 +12,13 @@ import { FilmLink, Mark } from '../../lib';
 import { act, useGame } from '../../store';
 import { FORMATS } from './Campaign';
 
+/** What the companies bidding already know about the studio. Its films and nothing else: not its prizes, and never a guess about this one. */
+export function Record({ f }: { f: Film }) {
+  const { s } = useGame();
+  const x = standingOf(s, s.playerId, f.genre);
+  const record = x.films === 1 ? (x.paid ? 'Your last film paid for itself.' : 'Your last film did not pay for itself.') : x.paid === 0 ? `None of your last ${x.films} films paid for itself.` : `${x.paid} of your last ${x.films} films paid for ${x.paid === 1 ? 'itself' : 'themselves'}.`;
+  return <p className="small dim" style={{ marginBottom: 12 }}>How the trade sees your films: <b>{standingWord(x).toLowerCase()}</b>. {x.films ? `${record} A studio whose films pay is offered better terms.` : 'Films that pay for themselves bring better terms next time.'}</p>;
+}
 const wide = '(min-width: 900px)';
 /** One layout at a time, so nothing is read out twice. */
 const useWide = () => useSyncExternalStore((f) => { const m = matchMedia(wide); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, () => matchMedia(wide).matches);
@@ -40,47 +48,48 @@ export function Offers({ f, offers }: { f: Film; offers: DistributionOffer[] }) 
     </div>
   );
 }
-/** Every live offer for a film, line against line on a wide screen and one card each on a phone. It never says which to take. */
+/** Every live offer for a film, line against line on a wide screen and one card each on a phone. A row holds three, so nothing is ever off to the side. It never says which to take. */
 function Ground({ f, offers }: { f: Film; offers: DistributionOffer[] }) {
   const { s } = useGame();
   const big = useWide();
   const [all, setAll] = useState(false);
-  const most = big ? 5 : 4;
+  const most = big ? 3 : 2;
   const list = offers.slice(0, all ? undefined : most);
   const more = offers.length > most && !all && <div><Button onClick={() => setAll(true)}>Show {plural(offers.length - most, 'more offer')}</Button></div>;
-  const lines = linesFor(s, f, list);
-  if (big && list.length > 1) return (
+  const lines = linesFor(s, f, offers);
+  if (big && offers.length > 1) return (
     <div className="stack">
-      <div className="panel tablewrap" tabIndex={0} role="region" aria-label={`Offers side by side: ${regionNames(list[0]!.terms.regions)}`}>
-        <table className="bids">
-          <thead><tr><td />{list.map((o) => <th key={o.id} scope="col"><Who o={o} f={f} all={offers} /></th>)}</tr></thead>
-          <tbody>
-            {lines.map(([label, show, note]) => <tr key={label}><th scope="row">{label}{note && <span className="dimmer">{note}</span>}</th>{list.map((o) => <td key={o.id}>{show(o)}</td>)}</tr>)}
-            <tr><th scope="row">Films like this<span className="dimmer">{GENRE_DEFS[f.genre].label} they have released</span></th>{list.map((o) => <td key={o.id}><Past o={o} f={f} /></td>)}</tr>
-            <tr><th scope="row"><span className="sr">Your answer</span></th>{list.map((o) => <td key={o.id}><Answer f={f} o={o} />{o.note && <p className="small good">{o.note}</p>}</td>)}</tr>
-          </tbody>
-        </table>
-      </div>
+      {Array.from({ length: Math.ceil(list.length / most) }, (_, i) => list.slice(i * most, i * most + most)).map((row, i) => (
+        <div key={row[0]!.id} className="panel">
+          <table className="bids" aria-label={`Offers side by side${i ? ', continued' : ''}: ${regionNames(row[0]!.terms.regions)}`}>
+            <thead><tr><td />{row.map((o) => <th key={o.id} scope="col"><Who o={o} f={f} all={offers} /></th>)}{row.length < most && <td colSpan={most - row.length} />}</tr></thead>
+            <tbody>
+              {lines.map(([label, show, note]) => <tr key={label}><th scope="row">{label}{note && <span className="dimmer">{note}</span>}</th>{row.map((o) => <td key={o.id}>{show(o)}</td>)}</tr>)}
+              <tr><th scope="row">Films like this<span className="dimmer">{GENRE_DEFS[f.genre].label} they have released</span></th>{row.map((o) => <td key={o.id}><Past o={o} f={f} /></td>)}</tr>
+              <tr><th scope="row"><span className="sr">Your answer</span></th>{row.map((o) => <td key={o.id}><Answer f={f} o={o} />{o.note && <p className="small good">{o.note}</p>}</td>)}</tr>
+            </tbody>
+          </table>
+        </div>
+      ))}
       {more}
     </div>
   );
+  return <div className="stack"><div className="offers">{list.map((o) => <Contract key={o.id} f={f} o={o} all={offers} />)}</div>{more}</div>;
+}
+/** One offer, whole. */
+export function Contract({ f, o, all }: { f: Film; o: DistributionOffer; all: DistributionOffer[] }) {
+  const { s } = useGame();
+  const d = s.distributors[o.distributorId]!;
   return (
-    <div className="stack">
-      <div className="offers">
-        {list.map((o) => (
-          <article key={o.id} className="contract stack offer">
-            <Who o={o} f={f} all={offers} />
-            <p>{pitchOf(s.distributors[o.distributorId]!, f, dealings(s, s.distributors[o.distributorId]!, f.studioId, f))}</p>
-            <KV items={lines.map(([label, show]) => [label, show(o)])} />
-            <Fold title="How the money moves"><ol className="stack s4 small">{waterfall(o).map((x, i) => <li key={x}>{i + 1}. {x}</li>)}</ol></Fold>
-            <div><div className="small dim">{GENRE_DEFS[f.genre].label} they have released</div><Past o={o} f={f} /></div>
-            {o.note && <Note tone="good">{o.note}</Note>}
-            <Answer f={f} o={o} />
-          </article>
-        ))}
-      </div>
-      {more}
-    </div>
+    <article className="contract stack offer">
+      <Who o={o} f={f} all={all} />
+      <p>{pitchOf(d, f, dealings(s, d, f.studioId, f))}</p>
+      <KV items={linesFor(s, f, all).map(([label, show]) => [label, show(o)])} />
+      <Fold title="How the money moves"><ol className="stack s4 small">{waterfall(o).map((x, i) => <li key={x}>{i + 1}. {x}</li>)}</ol></Fold>
+      <div><div className="small dim">{GENRE_DEFS[f.genre].label} they have released</div><Past o={o} f={f} /></div>
+      {o.note && <Note tone="good">{o.note}</Note>}
+      <Answer f={f} o={o} />
+    </article>
   );
 }
 function Who({ o, f, all }: { o: DistributionOffer; f: Film; all: DistributionOffer[] }) {
@@ -112,7 +121,7 @@ function Answer({ f, o }: { f: Film; o: DistributionOffer }) {
   return (
     <>
       <div className="actions">
-        <Button small kind="primary" onClick={() => setSure(true)}>Accept</Button>
+        <Button small onClick={() => setSure(true)}>Accept</Button>
         {o.status === 'open' && <Button small onClick={() => setTalk(true)}>Negotiate</Button>}
         <Button small kind="quiet" onClick={() => act((g) => refuseDistribution(g, o.id))}>Decline</Button>
       </div>

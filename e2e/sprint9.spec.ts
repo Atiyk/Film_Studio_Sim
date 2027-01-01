@@ -81,7 +81,7 @@ test('an opening can be left half way, and can always come all at once', async (
   const { s } = eve();
   await g.import(s);
   await g.open('settings');
-  await page.getByLabel('Show openings all at once').check();
+  await page.getByRole('group', { name: 'Big moments' }).or(page.getByRole('radiogroup', { name: 'Big moments' })).getByText('All at once').click();
   await g.button('Next week').first().click();
   await expect(g.dialog).toContainText('Opening weekend');
   await expect(g.dialog.getByRole('button', { name: 'Show everything' })).toHaveCount(0);
@@ -137,6 +137,7 @@ test('offers are read side by side for the places they cover', async ({ page }) 
   await g.open(`film/${f.id}/release`);
   await expect(g.main.getByText('Everywhere', { exact: false }).first()).toBeVisible();
   await clean(g, 'offers');
+  await g.button(/^Compare all \d+ distributor offers$/).click();
   await shot(g, 'offers');
   const sign = g.main.getByRole('button', { name: /^(Accept|Sign)/ }).first();
   await sign.click();

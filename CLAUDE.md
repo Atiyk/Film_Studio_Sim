@@ -14,6 +14,7 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - `npm run sim -- --years 10 --seeds a,b` and `npm run sim -- --bots --years 6 --seeds a` (`--difficulty hard`, `--stage emerging|established|major`, `--learners` for plans that change with what they learn, `--stress` for plans that make one kind of film)
 - `npx tsx scripts/outcomes.ts films.csv` turns a `--csv` run into tables by budget, package and kind. `npx tsx scripts/effects.ts ratings 6` measures what a tenth of a point is worth. `npx tsx scripts/spend.ts 4` measures what more money does for a film of each size
 - `npx tsx scripts/exploits.ts hammer 4 40 60` presses every command at random, twice, and reports what gave way. Add new commands to `src/sim/hammer.ts`
+- `npx tsx scripts/package.ts casting 30` casts small films with the first suggestions and with the strongest people, and compares price and quality. `npx tsx scripts/package.ts shoots 1000` counts shoots that never ask the player anything
 - `npx tsx scripts/series.ts` puts one film into healthy, tired and burned series. `npx tsx scripts/routes.ts` sells or opens the same film every way out
 
 ## Layout
@@ -40,6 +41,7 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - A result is told, never explained. No screen says why a film did what it did or what to do next time.
 - Read `docs/DESIGN_SYSTEM.md` before changing a screen.
 - Market screens speak in words. No cost, gross, return, chance or hidden score may appear on one, and the words come from `classify()` in `insight/intel.ts`.
+- Anything that says what a film made or still needs uses `insight/money.ts` and `insight/routes.ts`, and every amount is written by `usd()` in `engine/usd.ts`.
 - Physical facilities are out of scope: no stages, buildings, construction or rent.
 - Unknown is not zero. Screens show a new studio's reputation as unknown until there is a record, and formulas use neutral values.
 - Luck is never one roll on the final gross. What the public makes of a film lives in `systems/response.ts`, week by week, and anything known in advance belongs in `knownPull()`.
