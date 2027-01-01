@@ -365,6 +365,8 @@ main > .hero { border-block: 1px solid var(--line-strong); box-shadow: 0 -4px 0 
   .subtabs { margin-inline: 0; padding-inline: 0; }
   .welcome { padding-top: 70px; }
 }
+/* On a phone the dock already leads to these three, and the desk should be the first thing seen. */
+@media (max-width: 639px) { .errands a[href='#/talent'], .errands a[href='#/library'], .errands a[href='#/industry'] { display: none; } }
 @media (max-width: 639px) { .hide-s { display: none; } td .read .marks { display: none; } .reads td .read .marks { display: inline-flex; } }
 @media (min-width: 640px) { .only-s { display: none; } }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

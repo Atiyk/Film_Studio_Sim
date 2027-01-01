@@ -27,9 +27,9 @@ const at = (a: number[], p: number) => [...a].sort((x, y) => x - y)[Math.min(a.l
 type Choice = 'top' | 'plan' | 'any';
 
 /** A written, fully cast film. `top` takes the first suggestion each time, `plan` the strongest person the plan can pay for, `any` the strongest whatever they ask. */
-function packaged(s: GameState, i: number, how: Choice): Film | null {
+function packaged(s: GameState, i: number, how: Choice, big: { scope: Film['scope']; total: number } | null = null): Film | null {
   const x = FIRST_FILMS[i % FIRST_FILMS.length]!;
-  const f = must(createProject(s, draftConcept(s, { ...x.pick, source: 'generated' }), x.total));
+  const f = must(createProject(s, draftConcept(s, { ...x.pick, ...(big ? { scope: big.scope } : {}), source: 'generated' }), big?.total ?? x.total));
   const pick = (kind: 'writer' | 'director' | 'actor', role: Film['characters'][number] | null, room: number): Row | undefined => {
     const job = { film: f, kind, role };
     if (how === 'top') return shortlist(s, job)[0]?.row;
@@ -55,11 +55,12 @@ function packaged(s: GameState, i: number, how: Choice): Film | null {
   }
   return f;
 }
-const wrap = (s: GameState, f: Film, answer: boolean): { asked: number; total: number } => {
+const wrap = (s: GameState, f: Film, answer: boolean): { asked: number; total: number; weeks: number; cost: number } => {
   beginPreproduction(s, f);
   f.stage = 'shooting';
   f.weeksLeft = f.plan.shootWeeks;
   let asked = 0;
+  const start = s.week;
   for (let w = 0; w < 80 && ['shooting', 'post'].includes(f.stage); w++) {
     stepProduction(s, f);
     s.week++;
@@ -71,7 +72,7 @@ const wrap = (s: GameState, f: Film, answer: boolean): { asked: number; total: n
     }
   }
   if (!f.craft) assembleCraft(s, f);
-  return { asked, total: f.craft!.total };
+  return { asked, total: f.craft!.total, weeks: s.week - start, cost: f.costs.overrun };
 };
 const starts = ['pk0', 'pk1', 'pk2', 'pk3', 'pk4'].map((x) => { const s = newGame({ seed: x, studioName: 'Test Pictures', color: '#2f43c4', mark: 0, difficulty: 'normal' }); player(s).cash = 12e6; s.decisions = []; return s; });
 
@@ -89,16 +90,18 @@ if (mode === 'casting') {
     console.log(`${{ top: 'First suggestion', plan: 'Strongest inside the plan', any: 'Strongest at any price' }[how]}: ${used.length} films. People budget used: median ${(at(used, 0.5) * 100).toFixed(0)}%, p10 ${(at(used, 0.1) * 100).toFixed(0)}%, p90 ${(at(used, 0.9) * 100).toFixed(0)}%. Quality ${mean(quality).toFixed(2)}, spread ${sd(quality).toFixed(2)}`);
   }
 } else {
-  const b: number[] = [];
-  let still = 0;
-  for (let i = 0; i < n; i++) {
-    const s = copy(starts[i % starts.length]!);
-    for (let k = 0; k < i; k++) { rngFor(s, 'names').next(); rngFor(s, 'production').next(); }
-    const f = packaged(s, Math.floor(i / starts.length), 'top');
-    if (!f) continue;
-    const y = wrap(s, f, true);
-    if (!y.asked) still++;
-    b.push(y.total);
+  for (const [name, big] of [['Small', null], ['Middle, $25M', { scope: 'moderate', total: 25e6 }], ['Large, $90M', { scope: 'epic', total: 90e6 }]] as const) for (const team of [false, true]) {
+    const x: ReturnType<typeof wrap>[] = [];
+    for (let i = 0; i < n; i++) {
+      const s = copy(starts[i % starts.length]!);
+      if (big) Object.assign(player(s), { cash: 500e6, prestige: 60, commercial: 60 });
+      for (let k = 0; k < i; k++) { rngFor(s, 'names').next(); rngFor(s, 'production').next(); }
+      const f = packaged(s, Math.floor(i / starts.length), 'top', big);
+      if (!f) continue;
+      f.delegate.production = team;
+      x.push(wrap(s, f, true));
+    }
+    const still = x.filter((y) => !y.asked).length;
+    console.log(`${name}, ${team ? 'run by the team' : 'run by the player'}: ${x.length} shoots. ${((still / x.length) * 100).toFixed(0)}% never asked anything. Quality ${mean(x.map((y) => y.total)).toFixed(2)}, spread ${sd(x.map((y) => y.total)).toFixed(2)}. ${mean(x.map((y) => y.weeks)).toFixed(1)} weeks to a cut, $${(mean(x.map((y) => y.cost)) / 1e6).toFixed(2)}M over on average.`);
   }
-  console.log(`${b.length} shoots. ${still} (${((still / b.length) * 100).toFixed(0)}%) never asked anything. Quality ${mean(b).toFixed(2)}, spread ${sd(b).toFixed(2)}.`);
 }

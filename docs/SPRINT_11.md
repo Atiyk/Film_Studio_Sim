@@ -41,7 +41,7 @@ What was decided where the brief left room, and what it costs if the call was wr
 | A question blocks unless it is an optional offer: an extension, an awards campaign, an agreement, a campaign moment, going wider, late rights | Each of these says what happens without an answer | Somebody who jumps eight weeks can miss one. It is marked Important |
 | The other two jumps, to a decision and to a point in a film, still stop for offers and openings | They exist to find the next thing to do | None |
 | A team's knowledge is a smaller search and a rougher reading, and no change to the film | The brief rules out a penalty on results | The size of the search is one line, `lookout()` |
-| First ideas look at the same share of people as a team with no department. Other views and every sort are exact | A sort that lies would be worse than a dull suggestion | One number in `talentTools.ts` |
+| First ideas come from the same short look as the team's own hiring, so they widen with the Casting department. Other views and every sort are exact | A sort that lies would be worse than a dull suggestion | One line in `shortlist()` |
 | A director's yes to an idea books nothing and lasts a year | A contract needs a script and a date | It is worth a little in the talks that follow |
 | Pairs on films finished before this version have no record, and the page says so | Nothing is made up for an old career | None |
 | The greenlight starts as the player's in every older save | Nobody asked for it to be handed over | One press |

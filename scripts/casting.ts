@@ -112,9 +112,12 @@ function one(i: number, rule: Rule): Line | null {
   if (!f.reception) criticsScreening(s, f);
   f.screened = s.week;
   player(s).cash = Math.max(player(s).cash, z.cash);
-  for (let k = 0; k < 4 && !f.release && !f.digitalOnly; k++) autoRelease(s, player(s), f, rngFor(s, 'ai'));
-  const over = () => (f.stage as string) === 'library';
-  for (let k = 0; k < 90 && !over(); k++) { advanceWeek(s); for (const q of [...s.decisions]) applyDecision(s, q.id, q.fallback); }
+  // The team releases it, and every plan and every sale it proposes is approved, so no film is left unsold for want of an answer.
+  const out = () => f.release !== null || f.digitalOnly;
+  const answer = () => { for (const q of [...s.decisions]) applyDecision(s, q.id, q.filmId !== f.id ? q.fallback : q.kind === 'plan' ? 'go' : q.kind === 'digital' ? 'sell' : q.fallback); };
+  autoRelease(s, player(s), f, rngFor(s, 'ai'));
+  answer();
+  for (let k = 0; k < 110 && (f.stage as string) !== 'library'; k++) { if (!out()) f.delegate.release = k < 40; advanceWeek(s); answer(); }
   return { size, used: people / (f.people.director + f.people.cast), people, cost: sum(Object.values(f.costs)), craft: f.craft!.total, cast: f.craft!.cast, gross: sum(f.gross), profit: filmProfit(f) + libraryLeft(f), home: f.digitalOnly, awards: f.awards.length, fame };
 }
 const at = (a: number[], p: number) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(p * a.length))] ?? 0;

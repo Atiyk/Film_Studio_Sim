@@ -54,7 +54,9 @@ test('an opening is a line on the page, and everything about it is one press awa
   const twin = JSON.parse(JSON.stringify(s)) as GameState;
   await g.import(s);
   await g.button('Next week').first().click();
-  await expect(g.news).toContainText(f.title);
+  // The desk has a place for it. Every other page gets the strip, and the desk does not say it twice.
+  await expect(page.getByRole('region', { name: 'Last week' })).toContainText(f.title);
+  await expect(g.news).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await g.open(`film/${f.id}/results`);
   await g.button(/opening weekend|opening week/i).first().click();
