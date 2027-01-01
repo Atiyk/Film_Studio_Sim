@@ -152,16 +152,15 @@ test('the studio opens on a desk: what needs an answer, the films in work and wh
   await g.open('studio');
   for (const x of ['On your desk', 'Films in work', 'Coming up', 'Reputation']) await expect(g.main.getByRole('heading', { name: x })).toBeVisible();
   for (const x of ['Create a film', 'Schedule']) await expect(g.main.getByRole('link', { name: x, exact: true }).first()).toBeVisible();
-  // A phone has the other three in the dock under the thumb, and does not say them twice.
-  const phone = page.viewportSize()!.width < 640;
-  for (const x of ['Work with talent', 'Library', 'Industry news']) await expect(g.main.getByRole('link', { name: x, exact: true }).first()).toBeVisible({ visible: !phone });
+  // The menu leads to the other three, and the desk does not say them twice.
+  for (const x of ['Work with talent', 'Library', 'Industry news']) await expect(g.main.getByRole('link', { name: x, exact: true })).toHaveCount(0);
   await expect(g.main.getByRole('link', { name: /Browse scripts/ })).toBeVisible();
   // A label as well as a mark and a color.
   await expect(g.main.getByText('Important', { exact: true }).first()).toBeVisible();
   await expect(page.locator('.front')).toHaveCount(0);
   expect(await g.text()).not.toMatch(/undefined|NaN|\[object/);
   await g.fits();
-  await (phone ? page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Industry' }).filter({ visible: true }) : g.main.getByRole('link', { name: 'Industry news' })).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Industry' }).filter({ visible: true }).click();
   await expect(page.locator('.front')).toBeVisible();
   expect(g.errors).toEqual([]);
 });

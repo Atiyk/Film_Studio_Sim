@@ -8,6 +8,7 @@ import { useAttention } from './components/Attention';
 import { Inbox, unread } from './components/Inbox';
 import { Since } from './components/Recap';
 import { Tour } from './components/Tour';
+import { Wordmark } from './components/Wordmark';
 import { balance, freeText } from './components/Purse';
 import { cx } from './components/ui';
 import { date, usd, weekNo } from './format';
@@ -90,7 +91,7 @@ function Game() {
     <div className="shell">
       <header className="masthead">
         <div className="folio"><b>{date(s, s.week)}</b>Week {weekNo(s.week)} of 52</div>
-        <a className="word" href={href('industry')} aria-label={`${TITLE}, trade news`}>{TITLE}</a>
+        <a className="word" href={href('industry')} aria-label={`${TITLE}, trade news`}><Wordmark /></a>
         <a href={href('studio')} className="house">
           <span style={{ minWidth: 0 }}><span className="strong clip" style={{ display: 'block' }}>{st.name}</span><span className={cx('num', st.cash < 0 ? 'bad' : 'dim')}>{balance(s)}</span><span className="small dimmer" style={{ display: 'block' }}>{freeText(s)}</span></span>
           <Mark st={st} size={42} />

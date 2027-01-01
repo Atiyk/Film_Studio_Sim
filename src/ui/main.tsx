@@ -1,4 +1,6 @@
-import '@fontsource-variable/sofia-sans';
+import '@fontsource-variable/instrument-sans';
+import '@fontsource-variable/jost';
+// These two are only for posters and studio marks, which keep the lettering they were drawn with.
 import '@fontsource-variable/sofia-sans-extra-condensed';
 import '@fontsource/gloock';
 import './styles.css';

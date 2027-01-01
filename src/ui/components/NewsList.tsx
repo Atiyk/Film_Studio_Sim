@@ -20,7 +20,7 @@ export function NewsList({ items, by }: { items: NewsItem[]; by?: boolean }) {
         const to = newsTo(s, n);
         const again = by && i > 0 && items[i - 1]!.week === n.week;
         const names = followedIn(s, n);
-        const inner = <><span className="num dimmer small" style={{ width: 50, flex: 'none' }}>{again ? <span className="sr">{dateShort(s, n.week)}</span> : dateShort(s, n.week).replace(/, .+$/, '')}</span><span className="grow">{n.text}{names.length > 0 && <span className="followed"><Icon name="flag" size={14} />{names.slice(0, 2).join(', ')}</span>}</span>{to && <Icon name="right" size={16} />}</>;
+        const inner = <><span className="num dimmer small" style={{ width: 58, flex: 'none' }}>{again ? <span className="sr">{dateShort(s, n.week)}</span> : dateShort(s, n.week).replace(/, .+$/, '')}</span><span className="grow">{n.text}{names.length > 0 && <span className="followed"><Icon name="flag" size={14} />{names.slice(0, 2).join(', ')}</span>}</span>{to && <Icon name="right" size={16} />}</>;
         return <li key={n.id}>{to ? <a className="item" href={to}>{inner}</a> : <div className="item">{inner}</div>}</li>;
       })}
     </ul>

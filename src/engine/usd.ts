@@ -8,3 +8,11 @@ export function usd(x: number): string {
   if (a >= 1000) return `${s}$${Math.round(a / 1000)}K`;
   return `${s}$${Math.round(a)}`;
 }
+
+const share = (x: number) => `${Math.round(Math.abs(x) * 100)}%`;
+/** Past this many times what it was, a share says nothing and the earlier amount says everything. */
+const TIMES = 10;
+/** One amount after another in a table: +12%, -40%, or from $120 when it grew out of all proportion. */
+export const shift = (now: number, before: number): string => (now >= before * TIMES ? `from ${usd(before)}` : `${now >= before ? '+' : now > before * 0.995 ? '' : '-'}${share(now / before - 1)}`);
+/** The same in a sentence: up 12% on the week before. */
+export const versus = (now: number, before: number): string => (now >= before * TIMES ? `against ${usd(before)} the week before` : `${now >= before ? 'up' : 'down'} ${share(now / before - 1)} on the week before`);

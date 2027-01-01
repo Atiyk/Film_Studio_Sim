@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { blockers } from '../../engine/insight/inbox';
 import { received, results, studioWeek } from '../../engine/insight/weekly';
-import { dateShort, pct, plural, usd, weekNo, yearAt } from '../format';
+import { dateShort, plural, usd, versus, weekNo, yearAt } from '../format';
 import { href } from '../router';
 import { ask, type Digest, useApp, useGame } from '../store';
 import { Icon } from './Icon';
@@ -29,7 +29,7 @@ export function Recap() {
       {r.gross !== null && (
         <div className="recap-gross">
           <b className="num">{usd(r.gross)}</b>
-          <span className="small dim">in tickets worldwide{many ? ', all weeks together' : ''}{change !== null && Math.abs(change) >= 0.02 && <>, {change > 0 ? 'up' : 'down'} {pct(Math.abs(change))} on the week before</>}{r.best && r.best.rank <= 20 && <>. <a className="link" href={href('film', r.best.film.id, 'results')}>{r.best.film.title}</a> was No. {r.best.rank}{many ? ' in the last of them' : ''}</>}.</span>
+          <span className="small dim">in tickets worldwide{many ? ', all weeks together' : ''}{change !== null && Math.abs(change) >= 0.02 && <>, {versus(r.gross, r.before!)}</>}{r.best && r.best.rank <= 20 && <>. <a className="link" href={href('film', r.best.film.id, 'results')}>{r.best.film.title}</a> was No. {r.best.rank}{many ? ' in the last of them' : ''}</>}.</span>
         </div>
       )}
       {cash >= 1000 && <p className="small"><b className="num">{usd(cash)}</b> <span className="dim">paid to the studio by its films.</span></p>}

@@ -5,7 +5,7 @@ import type { Film } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { Poster } from '../../components/Poster';
 import { Empty, Section, Segmented, Table } from '../../components/ui';
-import { dateShort, num, pct, usd, yearText } from '../../format';
+import { dateShort, num, shift, usd, versus, yearText } from '../../format';
 import { FilmLink, genreName, isMine, StudioLink, TalentLink } from '../../lib';
 import { href } from '../../router';
 import { useGame } from '../../store';
@@ -32,14 +32,14 @@ export function Recap() {
   return (
     <Section title={`Week of ${dateShort(s, r.week)}`}>
       <div className="stack">
-        <p className="prose">Theatres took {usd(r.total)} worldwide{change === null ? '' : Math.abs(change) < 0.02 ? ', level with the week before' : `, ${change > 0 ? 'up' : 'down'} ${pct(Math.abs(change))} on the week before`}.</p>
+        <p className="prose">Theatres took {usd(r.total)} worldwide{change === null ? '' : Math.abs(change) < 0.02 ? ', level with the week before' : `, ${versus(r.total, r.before!)}`}.</p>
         {own.length > 0 && (
           <div className="stack s8">
             <h3>Your films</h3>
             <div className="panel"><Table label="Your films last week" rows={own} id={(x) => x.film.id} columns={[
               { id: 't', label: 'Film', left: true, main: true, show: (x) => <><FilmLink f={x.film} /><div className="small dim">Week {x.no}{x.rank > 0 && `, No. ${x.rank} worldwide`}</div></> },
               { id: 'e', label: 'Domestic weekend', hide: true, show: (x) => (x.weekend === null ? '' : usd(x.weekend)) },
-              { id: 'w', label: 'Worldwide week', show: (x) => <>{usd(x.worldwide)}<div className="small dim">{x.change === null ? 'New' : `${x.change > 0 ? '+' : ''}${pct(x.change)}`}</div></> },
+              { id: 'w', label: 'Worldwide week', show: (x) => <>{usd(x.worldwide)}<div className="small dim">{x.before === null ? 'New' : shift(x.worldwide, x.before)}</div></> },
               { id: 's', label: 'Screens', hide: true, show: (x) => <>{num(x.screens)}{x.added ? <span className="small dim"> {x.added > 0 ? '+' : ''}{num(x.added)}</span> : null}</> },
               { id: 'a', label: 'Total', hide: true, show: (x) => usd(x.total) },
             ]} /></div>

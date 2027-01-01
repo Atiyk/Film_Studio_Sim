@@ -1,4 +1,4 @@
-import { usd } from '../usd';
+import { usd, versus } from '../usd';
 import { GENRE_DEFS } from '../config/genres';
 import { weekOfYear, yearIndex } from '../config/calendar';
 import { activeFilms, calendarYear, sum } from '../core';
@@ -36,7 +36,7 @@ export function trending(s: GameState, n = 8): Trend[] {
     if (was) {
       const change = g / Math.max(1, sum(was.gross)) - 1;
       const heat = (change + 0.38) * 2.2 + (a - 6.6) * 0.12;
-      if (change > 0.02) out.push({ film: f, way: 'up', label: 'Rising', heat: heat * size, why: `Took ${pct(change)} more than the week before.` });
+      if (change > 0.02) out.push({ film: f, way: 'up', label: 'Rising', heat: heat * size, why: change >= 9 ? `Took ${usd(g)}, ${versus(g, sum(was.gross))}.` : `Took ${pct(change)} more than the week before.` });
       else if (change > -0.24 && f.release!.weeks.length > 1) out.push({ film: f, way: 'up', label: 'Holding', heat: heat * size, why: `Down only ${pct(change)} in week ${f.release!.weeks.length}.` });
       else if (change < -0.62) out.push({ film: f, way: 'down', label: 'Falling', heat: -heat * size, why: `Fell ${pct(change)} in a week.` });
     } else {
@@ -121,7 +121,7 @@ export function standings(s: GameState, by: 'made' | 'released', week = s.week -
   const before = new Map(tally(week - 1).map(([k], i) => [k, i + 1]));
   return tally(week).map(([k, x], i) => ({ ...companyOf(s, k), domestic: x.domestic, worldwide: x.worldwide, films: x.films.size, rank: i + 1, moved: before.has(k) ? before.get(k)! - i - 1 : null }));
 }
-export interface OwnWeek { film: Film; no: number; weekend: number | null; worldwide: number; total: number; change: number | null; screens: number; added: number | null; rank: number; moved: number | null }
+export interface OwnWeek { film: Film; no: number; weekend: number | null; worldwide: number; total: number; change: number | null; /** Worldwide the week before, when it took anything. */ before: number | null; screens: number; added: number | null; rank: number; moved: number | null }
 /** The player's films in theatres last week, from the weekly record alone. `weekend` is Friday to Sunday in North America. */
 export function ownWeek(s: GameState): OwnWeek[] {
   return playing(s).filter((f) => f.studioId === s.playerId).map((f) => {
@@ -131,6 +131,7 @@ export function ownWeek(s: GameState): OwnWeek[] {
       film: f, no: f.release!.weeks.length, worldwide: sum(now.gross), total: all(f), rank: now.rank, screens: sum(now.screens),
       weekend: now.gross[0] > 0 && days.length >= 7 ? sum(days.slice(-7, -4)) : null,
       change: was && sum(was.gross) > 0 ? sum(now.gross) / sum(was.gross) - 1 : null,
+      before: was && sum(was.gross) > 0 ? sum(was.gross) : null,
       added: was ? sum(now.screens) - sum(was.screens) : null,
       moved: was && was.rank > 0 && now.rank > 0 ? was.rank - now.rank : null,
     };

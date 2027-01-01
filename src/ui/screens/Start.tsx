@@ -4,11 +4,11 @@ import { STUDIO_COLORS } from '../../engine/config/studios';
 import { ACCENT } from '../../engine/gen/world';
 import type { Difficulty } from '../../engine/types';
 import type { SlotMeta } from '../../persistence/store';
-import { Halftone } from '../components/Halftone';
 import { Icon } from '../components/Icon';
 import { StudioMark } from '../components/Logo';
 import { type Look, LogoPicker, SECOND } from '../components/LogoPicker';
 import { Button, Confirm, Note, Sheet, Text } from '../components/ui';
+import { Scene, Wordmark } from '../components/Wordmark';
 import { plural, usd, yearText } from '../format';
 import { cancelBuild, getStart, getTheme, keepStart, importFile, setTheme, load, removeSave, startGame, toast, useApp, listSaves, type StartMode } from '../store';
 import { TITLE } from '../title';
@@ -31,8 +31,9 @@ export function Start() {
 }
 function Building() {
   return (
-    <main className="title-page"><Halftone />
-      <div className="title-in"><h1 className="title-word small">Opening the doors</h1><hr /><p>Setting up the industry, its people and the films already in production.</p><div><Button kind="quiet" onClick={cancelBuild}>Cancel</Button></div></div>
+    <main className="title-page">
+      <div className="title-sky"><div className="title-in"><h1 className="title-small">Opening the doors</h1></div></div>
+      <div className="title-floor"><div className="title-in"><p>Setting up the industry, its people and the films already in production.</p><div><Button kind="quiet" onClick={cancelBuild}>Cancel</Button></div></div></div>
     </main>
   );
 }
@@ -44,10 +45,10 @@ function Welcome({ onNew }: { onNew: () => void }) {
   useEffect(() => void refresh(), []);
   const last = saves?.[0];
   return (
-    <main className="title-page"><Halftone />
-      <div className="title-in">
-        <h1 className="title-word">{TITLE}</h1>
-        <hr />
+    <main className="title-page">
+      <div className="title-sky"><div className="title-in"><h1><Scene /><span className="sr">{TITLE}</span></h1></div></div>
+      <div className="title-floor"><div className="title-in">
+        <Wordmark />
         {/* The place for the buttons is held while saves are read, so nothing jumps. */}
         <div className="title-go" style={saves ? undefined : { visibility: 'hidden' }}>
           {last && <button type="button" className="title-btn first" onClick={() => void open(last)}><StudioMark mark={last.mark} color={last.color} {...(last.accent ? { accent: last.accent } : {})} {...(last.initials ? { initials: last.initials } : {})} name={last.studio} size={44} /><span><b>Continue</b><span>{last.studio}. {yearText(last.year)}, week {(last.week % 52) + 1}, {usd(last.cash)}</span></span></button>}
@@ -59,7 +60,7 @@ function Welcome({ onNew }: { onNew: () => void }) {
           <Colors />
         </div>
         {error && <Note tone="bad">Saves cannot be reached in this browser: {error}</Note>}
-      </div>
+      </div></div>
       {all && saves && <Sheet title="Saved games" wide onClose={() => setAll(false)}>{saves.length ? <SaveList saves={saves} onChange={refresh} /> : <p className="dim">No saved games.</p>}</Sheet>}
     </main>
   );

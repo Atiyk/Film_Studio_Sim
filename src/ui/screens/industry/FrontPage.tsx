@@ -8,7 +8,7 @@ import { NewsList, newsTo } from '../../components/NewsList';
 import { Portrait } from '../../components/Portrait';
 import { Poster } from '../../components/Poster';
 import { cx, Empty, More, Section } from '../../components/ui';
-import { dateShort, pct, usd } from '../../format';
+import { dateShort, shift, usd } from '../../format';
 import { FilmLink, genreName, isMine, isOut, StudioLink, worldwide } from '../../lib';
 import { href } from '../../router';
 import { act, useGame } from '../../store';
@@ -82,7 +82,7 @@ function TopFive() {
         {rows.map(({ film, gross, before }, i) => (
           <li key={film.id} className={cx(isMine(s, film) && 'me')}>
             <span className="place num">{i + 1}</span>
-            <a className="grow" href={href('film', film.id)}><span className="link">{film.title}</span><span className="small dim">{before === null ? 'New' : `${gross >= before ? '+' : ''}${pct(gross / before - 1)} on last week`}</span></a>
+            <a className="grow" href={href('film', film.id)}><span className="link">{film.title}</span><span className="small dim">{before === null ? 'New' : gross >= before * 10 ? `${shift(gross, before)} last week` : `${shift(gross, before)} on last week`}</span></a>
             <b className="num">{usd(gross)}</b>
             <span className="hbar"><i style={{ width: `${(gross / top) * 100}%` }} /></span>
           </li>

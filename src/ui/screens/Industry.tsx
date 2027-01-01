@@ -9,7 +9,7 @@ import { expectedShare, releasedBy, shareTable } from '../../engine/systems/shar
 import type { Film, GameState, Studio } from '../../engine/types';
 import { Columns, LineChart } from '../components/charts';
 import { cx, Empty, More, Section, Segmented, Select, SubTabs, Table, type Column } from '../components/ui';
-import { dateShort, num, pct, usd, yearAt, yearOf, yearShort, yearText } from '../format';
+import { dateShort, num, pct, shift, usd, yearAt, yearOf, yearShort, yearText } from '../format';
 import { FilmLink, genreName, isOut, Mark, StudioLink, worldwide } from '../lib';
 import { href, swap } from '../router';
 import { useGame } from '../store';
@@ -76,7 +76,7 @@ function ThisWeek() {
         <div className="panel">
           {films.length ? <Table key={where} label="Weekly chart" rank rows={films} sort="g" id={(f) => f.id} me={(f) => f.studioId === s.playerId} columns={[
             { ...titleCol(s), show: (f) => <><FilmLink f={f} /><div className="small dim">{s.studios[f.studioId]!.name}</div><span className={cx('hbar chartbar', f.studioId === s.playerId && 'mine')} aria-hidden="true"><i style={{ width: `${(val(f) / most) * 100}%` }} /></span></> }, { id: 'g', label: 'Week', key: (f) => val(f), show: (f) => usd(val(f)) },
-            { id: 'c', label: 'Change', key: (f) => (f.release!.weeks.length > 1 && val(f, 2) ? val(f) / val(f, 2) - 1 : 9), show: (f) => (f.release!.weeks.length > 1 && val(f, 2) ? <span className={val(f) > val(f, 2) ? 'good' : undefined}>{val(f) > val(f, 2) ? '+' : ''}{pct(val(f) / val(f, 2) - 1)}</span> : <span className="tag accent">New</span>) },
+            { id: 'c', label: 'Change', key: (f) => (f.release!.weeks.length > 1 && val(f, 2) ? val(f) / val(f, 2) - 1 : 9), show: (f) => (f.release!.weeks.length > 1 && val(f, 2) ? <span className={val(f) > val(f, 2) ? 'good' : undefined}>{shift(val(f), val(f, 2))}</span> : <span className="tag accent">New</span>) },
             { id: 's', label: 'Screens', key: scr, show: (f) => num(scr(f)) }, { id: 'n', label: 'Week no.', hide: true, key: (f) => f.release!.weeks.length, show: (f) => f.release!.weeks.length }, { id: 'a', label: 'Total', key: (f) => pick(f.gross), show: (f) => usd(pick(f.gross)) },
           ]} /> : <Empty title="No films in this market" />}
         </div>

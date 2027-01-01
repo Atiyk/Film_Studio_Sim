@@ -8,6 +8,7 @@ import { slateWatch, stretched, type Watch } from '../../engine/insight/slate';
 import type { Film, FilmDelegation, GameState } from '../../engine/types';
 import { dateShort, STAGE_LABEL, usd } from '../format';
 import { type Act, MiniPoster, myFilms, primaryStep, progressOf, STAGES, Track } from '../lib';
+import { keep } from '../keep';
 import { go, href, swap } from '../router';
 import { act, ask, useGame } from '../store';
 import { handOf, JOB } from './Handoff';
@@ -45,6 +46,17 @@ export function slateRows(s: GameState, films: Film[]): SlateRow[] {
   const heat = (r: SlateRow) => (r.step.does === 'decide' ? 1000 : 0) + (r.watch.some((w) => w.tone === 'bad') ? 500 : 0) + (r.step.mine ? 300 : 0) + (r.watch.length ? 120 : 0) + Math.max(0, 40 - ((r.watch[0]?.week ?? s.week + 40) - s.week)) + STAGES.findIndex((x) => x.id === r.f.stage);
   return rows.sort((a, b) => heat(b) - heat(a) || a.f.id - b.f.id);
 }
+/**
+ * Rows stay where they were first put, however the weeks change what is pressing, so a second press lands on the same film. New films go at the end.
+ * The order is taken afresh when the page is opened again or `pick` changes.
+ */
+export function useKept(rows: SlateRow[], pick = ''): SlateRow[] {
+  const now = rows.map((r) => r.f.id);
+  const [held, setHeld] = useState({ pick, ids: now });
+  const ids = keep(held.pick === pick ? held.ids : [], now);
+  if (held.pick !== pick || ids.length > held.ids.length) setHeld({ pick, ids });
+  return rows.slice().sort((a, b) => ids.indexOf(a.f.id) - ids.indexOf(b.f.id));
+}
 const SHOW = { all: 'Everything', mine: 'Needs you', watch: 'Watch' } as const;
 type Order = 'urgent' | 'release' | 'stage' | 'title';
 /** Where a film's release stands, in a few words. */
@@ -68,8 +80,9 @@ export function SlateList({ rows, tools = rows.length > 3 }: { rows: SlateRow[];
   const counts = { all: rows.length, mine: rows.filter((r) => r.step.mine).length, watch: rows.filter((r) => r.watch.length).length };
   const pick = tools ? show : 'all';
   const stage = (f: Film) => STAGES.findIndex((x) => x.id === f.stage);
-  const list = rows.filter((r) => pick === 'all' || (pick === 'mine' ? r.step.mine : r.watch.length > 0));
-  if (tools && order !== 'urgent') list.sort((a, b) => (order === 'title' ? a.f.title.localeCompare(b.f.title) : order === 'stage' ? stage(b.f) - stage(a.f) : (a.f.release?.week ?? 1e9) - (b.f.release?.week ?? 1e9)) || a.f.id - b.f.id);
+  const sorted = rows.slice();
+  if (tools && order !== 'urgent') sorted.sort((a, b) => (order === 'title' ? a.f.title.localeCompare(b.f.title) : order === 'stage' ? stage(b.f) - stage(a.f) : (a.f.release?.week ?? 1e9) - (b.f.release?.week ?? 1e9)) || a.f.id - b.f.id);
+  const list = useKept(sorted, order).filter((r) => pick === 'all' || (pick === 'mine' ? r.step.mine : r.watch.length > 0));
   const groups: [string | null, SlateRow[]][] = order === 'stage' && tools ? [...new Set(list.map((r) => r.f.stage))].map((k) => [STAGE_LABEL[k], list.filter((r) => r.f.stage === k)]) : [[null, list]];
   return (
     <div className="stack">
@@ -82,7 +95,7 @@ export function SlateList({ rows, tools = rows.length > 3 }: { rows: SlateRow[];
       {groups.map(([name, of]) => (
         <div key={name ?? 'all'} className="stack s8">
           {name && <h3>{name}</h3>}
-          <div className="panel rows">
+          <div className="panel rows slates">
             {of.map(({ f, step, watch }) => (
               <div key={f.id} className="slate">
                 <a className="slate-film" href={href('film', f.id, step.does === 'tab' ? (step.tab ?? '') : '')}>

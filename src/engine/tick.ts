@@ -213,7 +213,8 @@ function runWeek(s: GameState): TickReport {
     news(s, { kind: 'record', text, filmId: f.id, studioId: f.studioId, weight: 1 });
   }
   for (const f of running) if (f.studioId === s.playerId && f.release!.weeks.length === 1) f.release!.opening = noteOpening(s, f, running);
-  for (const o of s.distributionOffers) if ((o.status === 'open' || o.status === 'final') && o.expires < s.week) o.status = 'withdrawn';
+  // The week an offer runs to is the last one it can be signed in, and that week ends here.
+  for (const o of s.distributionOffers) if ((o.status === 'open' || o.status === 'final') && o.expires <= s.week) o.status = 'withdrawn';
   for (const o of s.exhibitionOffers) refreshOffer(s, o);
   if (w % 13 === 0) {
     fadeBrands(s);
