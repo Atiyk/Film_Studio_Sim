@@ -9,7 +9,8 @@ import { href } from '../router';
 import { Everything, HANDS, MODE_LABEL, modeNote, ModePick } from '../screens/studio/Delegation';
 import { act, useGame } from '../store';
 import { Priority, PRIORITIES } from './Priority';
-import { Button, MoneyInput, Select, Sheet } from './ui';
+import { AdMoney } from '../screens/film/Ads';
+import { Button, Select, Sheet } from './ui';
 
 /** The part of the work a film is at, when it is something a team could take over. */
 export function handOf(f: Film): Job | null {
@@ -56,7 +57,7 @@ export function Handoff({ f }: { f: Film }) {
       {on && k === 'release' && (
         <div className="fields">
           <Select label="What they aim for" value={f.releaseStyle} onChange={(style: ReleaseStyle) => act((g) => setDelegation(g, f.id, {}, { style }))} options={(Object.keys(STYLES) as ReleaseStyle[]).map((x) => ({ id: x, label: STYLES[x].label }))} hint={STYLES[f.releaseStyle].note} />
-          <MoneyInput label="Most to spend on advertising" value={f.brief.budget ?? 0} min={0} max={Math.max(0, Math.min(200e6, s.studios[s.playerId]!.cash))} onChange={(x) => act((g) => setDelegation(g, f.id, {}, { brief: { ...f.brief, budget: x > 0 ? x : null } }))} hint={f.brief.budget === null ? 'At $0 they decide.' : 'They never spend more than this.'} />
+          <AdMoney f={f} />
         </div>
       )}
     </div>

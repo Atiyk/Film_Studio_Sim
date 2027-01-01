@@ -12,7 +12,7 @@ import { makeProperty } from '../systems/properties';
 import { makeTalent } from '../systems/talent';
 import { studioName } from './names';
 
-export const SCHEMA = 14;
+export const SCHEMA = 15;
 /** Raise this whenever the shared starting world changes, then run `npm run world`. */
 export const WORLD_VERSION = 6;
 

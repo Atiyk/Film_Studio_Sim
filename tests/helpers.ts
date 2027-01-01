@@ -5,7 +5,7 @@ import type { ConceptPrefs } from '../src/engine/gen/concept';
 import { announce, autoBook } from '../src/engine/systems/distribution';
 import { makeCampaign, refreshInterest } from '../src/engine/systems/marketing';
 import { criticsScreening } from '../src/engine/systems/reception';
-import type { Angle, Craft, Film, GameState, Talent, ReleaseType } from '../src/engine/types';
+import type { Angle, Craft, Decision, Film, GameState, Talent, ReleaseType } from '../src/engine/types';
 
 const worlds = new Map<string, string>();
 /** A fresh copy of a generated world. Worlds are built once per seed and file. */
@@ -22,6 +22,8 @@ export const must = <T>(r: cmd.Result<T>): T => {
   if (!r.ok) throw new Error(r.error);
   return r.value;
 };
+/** What a player in a hurry picks when a film is stuck: the first real way out. Null for any other question. */
+export const wayOut = (d: Decision): string | null => (d.kind === 'impasse' ? d.options[0]!.id : null);
 export const actors = (s: GameState) => Object.values(s.talent).filter((t) => t.kind === 'actor' && t.retired === null);
 export const byFame = (s: GameState, dir: 1 | -1) => actors(s).sort((a, b) => dir * (a.fame - b.fame));
 
@@ -63,6 +65,7 @@ export function lab(s: GameState, o: Lab): Film {
   const regions = o.regions ?? [0, 1, 2, 3, 4, 5];
   announce(s, f, o.week).selfReleased = regions;
   f.campaign = makeCampaign(s, f, o.marketing, regions, o.week - s.week);
+  f.brief.budget = o.marketing;
   if (o.angle) must(cmd.setCampaign(s, f.id, { budget: o.marketing, angle: o.angle, mix: f.campaign.mix, holdback: 0.12 }));
   autoBook(s, f, rngFor(s, 'ai'));
   f.stage = 'scheduled';

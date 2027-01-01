@@ -11,7 +11,8 @@ import { businessTies, knownFor, regard } from '../src/engine/insight/studio';
 import { endPact, PACT_DEFS, pactFee, pactInterest, pactPenalty, stepAgreements } from '../src/engine/systems/agreements';
 import { goDigital } from '../src/engine/systems/ai';
 import { autoBeats, beatState } from '../src/engine/systems/beats';
-import { planBrief } from '../src/engine/systems/brief';
+import { SPLITS } from '../src/engine/config/marketing';
+import { planBrief, suggestBudget } from '../src/engine/systems/brief';
 import { campaignEvents } from '../src/engine/systems/buzz';
 import { MAX_BACKEND, shareDue, sign } from '../src/engine/systems/casting';
 import { fatigueFrom, foundFranchise } from '../src/engine/systems/franchise';
@@ -230,11 +231,11 @@ describe('a campaign brief', () => {
     const s = world('brief', 0);
     const f = lab(s, { marketing: 8e6, week: 20 });
     f.stage = 'finished';
-    for (const o of ['reach', 'efficient', 'international', 'prestige'] as const) expect(planBrief(s, f, 3e6, o).budget).toBe(3e6);
-    expect(planBrief(s, f, 3e6, 'international').regions[0]).toBeLessThan(planBrief(s, f, 3e6, 'reach').regions[0]);
-    expect(planBrief(s, f, 3e6, 'prestige').holdback).toBeGreaterThan(planBrief(s, f, 3e6, 'reach').holdback);
-    expect(planBrief(s, f, null, 'efficient').budget).toBeLessThan(planBrief(s, f, null, 'reach').budget);
-    must(cmd.briefCampaign(s, f.id, 3e6, 'efficient'));
+    for (const o of Object.values(SPLITS)) expect(planBrief(s, f, 3e6, o.split).budget).toBe(3e6);
+    expect(planBrief(s, f, 3e6, SPLITS.abroad.split).regions[0]).toBeLessThan(planBrief(s, f, 3e6, SPLITS.reach.split).regions[0]);
+    expect(planBrief(s, f, 3e6, SPLITS.prestige.split).holdback).toBeGreaterThan(planBrief(s, f, 3e6, SPLITS.reach.split).holdback);
+    expect(suggestBudget(s, f, SPLITS.core.split)).toBeLessThan(suggestBudget(s, f, SPLITS.reach.split));
+    must(cmd.briefCampaign(s, f.id, 3e6, SPLITS.core.split));
     expect(f.campaign!.budget).toBe(3e6);
   });
 });
@@ -470,11 +471,13 @@ describe('holes that stay closed', () => {
     const s = world('brief', 0);
     const f = lab(s, { marketing: 8e6, week: s.week + 12 });
     f.modes.release = 'manual';
-    must(cmd.setDelegation(s, f.id, { marketing: 'delegate' }, { brief: { budget: 6e6, objective: 'reach' } }));
-    expect(f.campaign!.budget).toBeCloseTo(6e6, -1);
-    f.campaign!.spent = 1e6;
-    must(cmd.setDelegation(s, f.id, {}, { brief: { budget: 3e6, objective: 'efficient' } }));
-    expect(f.campaign!.budget).toBeCloseTo(3e6, -1);
+    must(cmd.setDelegation(s, f.id, { marketing: 'delegate' }, { brief: { budget: 6e6, split: SPLITS.reach.split } }));
+    // The first trailer comes out of the same approval.
+    expect(f.campaign!.budget).toBeGreaterThan(6e6 * 0.85);
+    expect(f.campaign!.budget).toBeLessThanOrEqual(6e6);
+    f.campaign!.spent = f.adsPaid = 1e6;
+    must(cmd.setDelegation(s, f.id, {}, { brief: { budget: 3e6, split: SPLITS.core.split } }));
+    expect(f.campaign!.budget).toBeLessThanOrEqual(3e6);
     expect(f.campaign!.spent).toBe(1e6);
   });
   it('let a department go even when there is no money left', () => {

@@ -21,6 +21,7 @@ import { dateShort, exact, num, pct, plural, usd, weeks } from '../../format';
 import { FilmLink, genreName } from '../../lib';
 import { act, useGame } from '../../store';
 import { Counter } from '../Report';
+import { CampaignSoFar } from './Ads';
 import { BriefForm, Format, FORMATS, Moments } from './Campaign';
 import { Festivals } from './Festivals';
 import { Offers, Record } from './Offers';
@@ -278,7 +279,7 @@ function CampaignEditor({ f, own }: { f: Film; own: number[] }) {
   if (!c) {
     return (
       <Section title="Campaign">
-        <div className="panel pad stack" data-tour="campaign"><p className="dim">Few people will hear about the film unless you tell them. Theatres also want to see a plan before they give it screens.</p><BriefForm f={f} own={own} most={cash} /></div>
+        <div className="panel pad stack" data-tour="campaign"><p className="dim">Few people will hear about the film unless you tell them. Theatres also want to see a plan before they give it screens.</p><BriefForm f={f} own={own} /></div>
       </Section>
     );
   }
@@ -291,9 +292,9 @@ function CampaignEditor({ f, own }: { f: Film; own: number[] }) {
   return (
     <Section title="Campaign">
       <div className="stack">
-        {(hands(s, f, 'marketing') || team) && <div className="panel pad"><BriefForm f={f} own={own} most={cash} /></div>}
+        {(hands(s, f, 'marketing') || team) && <div className="panel pad"><BriefForm f={f} own={own} /></div>}
         {hands(s, f, 'marketing') ? <div className="panel pad"><KV items={[['Planned spend', usd(mine)], ['Spent so far', usd(c.spent)], ['Selling it on', ANGLES[c.angle].label], ['Held back for after opening', pct(c.holdback)]]} /></div> : <div className="panel pad stack">
-          <MoneyInput label="Your campaign budget" value={Math.round(mine)} min={20_000} max={Math.max(mine, 20_000, Math.floor(cash))} onChange={(budget) => set({ budget })} hint={`${c.spent > 0 ? `${usd(c.spent)} already spent. ` : ''}Runs about ${weeks(lead)} before opening.${f.release!.week - s.week < lead - 2 ? ' There is less time than that, so money will go out fast.' : ''}`} />
+          <MoneyInput label="Your campaign budget" value={Math.round(mine)} min={0} max={Math.max(mine, Math.floor(cash))} onChange={(budget) => set({ budget })} hint={`${c.spent > 0 ? `${usd(c.spent)} already spent. ` : ''}Runs about ${weeks(lead)} before opening.${f.release!.week - s.week < lead - 2 ? ' There is less time than that, so money will go out fast.' : ''}`} />
           <Select label="Sell it on" value={c.angle} onChange={(angle: Angle) => set({ angle })} options={fits.map(({ a, fit }) => ({ id: a, label: `${ANGLES[a].label}${fit >= 0.7 ? ' (true to the film)' : fit < 0.4 ? ' (a stretch)' : ''}` }))} hint={ANGLES[c.angle].note} />
           {c.mismatch > 0.35 && <Note tone="warn">The film is not really this. More people may come, and more of them will feel misled.</Note>}
           <Slider label="Held back for after opening" value={c.holdback} min={0} max={0.5} step={0.01} onChange={(holdback) => set({ holdback })} show={pct} />
@@ -385,6 +386,7 @@ function Dated({ f }: { f: Film }) {
       <Moments f={f} />
       <TrackingCharts f={f} />
       <Forecasts f={f} />
+      <CampaignSoFar f={f} />
       <CampaignLog f={f} />
       {own.length > 0 && <CampaignEditor f={f} own={own} />}
       {own.length > 0 && <Circuits f={f} own={own} />}

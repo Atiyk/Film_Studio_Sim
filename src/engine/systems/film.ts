@@ -1,5 +1,6 @@
 import type { Concept } from '../gen/concept';
 import { newId, vec } from '../core';
+import { USUAL } from '../config/marketing';
 import { noiseN } from '../rng';
 import type { Film, GameState } from '../types';
 import { BAL } from '../config/balance';
@@ -88,7 +89,8 @@ export function createFilm(s: GameState, studioId: number, c: Concept): Film {
     modes: {},
     castStrategy: studioId === s.playerId ? s.settings.strategy : 'balanced',
     releaseStyle: 'return',
-    brief: { budget: null, objective: 'reach' },
+    brief: { budget: null, split: { ...USUAL } },
+    adsPaid: 0,
     origin: c.origin ?? s.studios[studioId]?.home ?? 0,
     people: { development: 0, director: 0, cast: 0 },
     authorized: null,

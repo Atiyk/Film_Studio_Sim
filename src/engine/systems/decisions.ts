@@ -1,5 +1,6 @@
 import { setModes } from './authority';
 import { REGIONS } from '../config/regions';
+import { approveAds, payAds, unplanned } from './approval';
 import { book, bumpRel, chainId, creditLimit, news, newId, player, spend, rngFor } from '../core';
 import { CHAINS_BY_REGION } from '../config/regions';
 import type { ExhibitionOffer, Film, GameState } from '../types';
@@ -8,6 +9,7 @@ import { bookingLeverage, extendRun, screensOpen } from './distribution';
 import { endPact, pactTerms, signPact } from './agreements';
 import { answerPlan, autoRelease, goDigital } from './ai';
 import { absorb } from './budget';
+import { answerImpasse } from './impasse';
 import { answerAdvice } from './advice';
 import { answerCampaign } from './buzz';
 import { answerTalent } from './events';
@@ -44,11 +46,14 @@ export function applyDecision(s: GameState, id: number, choice: string, end: 'an
       else if (choice === 'theatres') autoRelease(s, s.studios[f!.studioId]!, f!, rngFor(s, 'ai'), true);
       else setModes(s, f!, { release: 'manual' });
       return;
+    case 'impasse':
+      return answerImpasse(s, f!, d, choice);
     case 'plan':
       if (d.data.soft) return answerAdvice(s, f!, d, choice, give);
       if (d.data.campaign) {
         // The figure on the page is the figure that is approved. The team never raises it by itself.
-        if (choice === 'go') f!.brief = { ...f!.brief, budget: d.data.campaign };
+        if (choice === 'go') f!.brief = { ...f!.brief, budget: f!.adsPaid + d.data.campaign };
+        else if (choice === 'none') f!.brief = { ...f!.brief, budget: f!.adsPaid };
         else setModes(s, f!, { marketing: 'manual' });
         return;
       }
@@ -90,7 +95,8 @@ export function applyDecision(s: GameState, id: number, choice: string, end: 'an
       const cost = choice === 'big' ? (d.data.big ?? 2_500_000) : choice === 'small' ? (d.data.small ?? 400_000) : 0;
       f!.awardPush = choice === 'big' ? 1.7 : choice === 'small' ? 0.8 : 0;
       if (cost) {
-        spend(s, f!, 'marketing', cost);
+        approveAds(s, f!, Math.max(0, cost - unplanned(s, f!)));
+        payAds(s, f!, cost);
         f!.beats.awards = s.week;
       }
       return;

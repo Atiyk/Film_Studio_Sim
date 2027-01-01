@@ -1,4 +1,5 @@
 import { hands } from './authority';
+import { agreePlan, leftToSpend } from './approval';
 import { BAL } from '../config/balance';
 import { NR, REGIONS } from '../config/regions';
 import { creditLimit, news, relValue, chainId, rngFor, spendable, sum, vec } from '../core';
@@ -124,7 +125,7 @@ export function stepBuild(s: GameState, f: Film): void {
   rel.build = { ...b, asked: b.asked + 1, week: s.week, blocked: false };
   if (!mine) return void decide(s, f, w);
   const list = w.screens.map((x, r) => (x ? `${x.toLocaleString('en-US')} in ${REGIONS[r]!.name}` : '')).filter(Boolean).join(', ');
-  const spent = f.costs.marketing;
+  const spent = f.adsPaid;
   const more = askFor(s, f, w);
   ask(s, {
     kind: 'platform',
@@ -149,9 +150,8 @@ function askFor(s: GameState, f: Film, w: Widening): Widening | null {
 /** What a distributor, a rival or the player's own team does with the offer. A cap set by the player is a cap here too. */
 function decide(s: GameState, f: Film, w: Widening): void {
   const st = s.studios[f.studioId]!;
-  // What the studio has paid itself so far. A distributor spends what its contract says and no more. A studio stops where it would hurt.
-  const spent = f.costs.marketing;
-  const cap = st.isPlayer && f.brief.budget !== null ? Math.max(0, f.brief.budget - spent) : Infinity;
+  // A distributor spends what its contract says and no more. A studio stops where it would hurt, and the player's team at what was approved.
+  const cap = st.isPlayer ? leftToSpend(f) : Infinity;
   const purse = Math.max(0, (st.isPlayer ? spendable(s, st) : st.cash + creditLimit(s, st) * 0.4) * 0.3);
   const got = widen(s, f, { ...w, campaign: roundMoney(Math.min(cap, purse, w.campaign)) }, s.week + 1);
   if (got && st.isPlayer) news(s, { kind: 'release', text: `${f.title} fills its first theatres and goes wider, to ${got.toLocaleString('en-US')} screens.`, filmId: f.id, studioId: st.id, weight: 2 });
@@ -174,5 +174,8 @@ export function answerBuild(s: GameState, f: Film, d: Record<string, number>, ch
     if (more && yes) w = more;
     news(s, { kind: 'deal', text: more && yes ? `Circuits give ${f.title} more theatres than they first offered.` : `Circuits hold to their first offer for ${f.title}.`, filmId: f.id, studioId: f.studioId, weight: 2 });
   }
-  if (!widen(s, f, w, s.week)) news(s, { kind: 'release', text: `Other films took the screens first. ${f.title} stays where it is, and nothing more was spent.`, filmId: f.id, studioId: f.studioId, weight: 2 });
+  const got = widen(s, f, w, s.week);
+  // The price was on the button. Only what is new comes on top of what was approved before.
+  if (got) agreePlan(s, f);
+  if (!got) news(s, { kind: 'release', text: `Other films took the screens first. ${f.title} stays where it is, and nothing more was spent.`, filmId: f.id, studioId: f.studioId, weight: 2 });
 }

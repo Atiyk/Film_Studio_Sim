@@ -2,12 +2,13 @@ import { festivalWord } from './festivals';
 import { trustIn } from './trust';
 import { BAL } from '../config/balance';
 import { GENRE_DEFS, NS } from '../config/genres';
-import { ANGLE_IDS, ANGLE_SEG, CHANNELS, CHANNEL_IDS } from '../config/marketing';
+import { ANGLE_IDS, ANGLE_SEG, CHANNELS, CHANNEL_IDS, PRIORITY_IDS, split } from '../config/marketing';
 import { NR, REGIONS, type RegionVec } from '../config/regions';
 import { SCOPE_DEFS, TONE_DEFS } from '../config/story';
-import { relValue, spend, sum, vec } from '../core';
+import { relValue, sum, vec } from '../core';
+import { leftToSpend, payAds } from './approval';
 import { clamp, logistic, noiseN } from '../rng';
-import type { Angle, Campaign, Channel, Deal, Distributor, Film, GameState } from '../types';
+import type { Angle, Campaign, Channel, Deal, Distributor, Film, GameState, Split } from '../types';
 import { audienceCeiling, SEG_SHARE } from './boxoffice';
 import { effect } from './departments';
 import { provenAt } from './houses';
@@ -242,19 +243,21 @@ export function knownPull(s: GameState, f: Film, r: number, campaign: Campaign |
   if (fr) x += seriesPull(s, f, fr, r) + crossPull(s, f, r);
   if (f.reception) x += (f.reception.critics - 52) * 0.0062 * (['drama', 'documentary', 'thriller'].includes(f.genre) ? 1.5 : 0.9);
   if (f.source === 'book' || f.source === 'graphic' || f.source === 'remake') x += 0.12;
-  if (campaign) x += anglePull(s, f, campaign.angle) + clamp(sum(CHANNEL_IDS.map((c) => (campaign.mix[c] ?? 0) * CHANNELS[c].persuasion * Math.min(1.3, channelEffect(s, f, c)))) / 100, 0, 1) * 0.35 + campaign.buzz[r]! + (heatOf(s, f, campaign, r) - BAL.marketing.momentum.usual) * BAL.marketing.momentum.pull;
+  // Nothing is sold, aimed or repeated with no money behind it. What people hear then is what they would have heard anyway.
+  if (campaign && campaign.budget > 0) x += anglePull(s, f, campaign.angle) + clamp(sum(CHANNEL_IDS.map((c) => (campaign.mix[c] ?? 0) * CHANNELS[c].persuasion * Math.min(1.3, channelEffect(s, f, c)))) / 100, 0, 1) * 0.35 + campaign.buzz[r]! + (heatOf(s, f, campaign, r) - BAL.marketing.momentum.usual) * BAL.marketing.momentum.pull;
   if (f.beats.trailer !== undefined) x += trailerPull(f) * 0.45;
   return x;
 }
 
 // ---------------------------------------------------------------- campaigns
 
+export const noSplit = (): Split => split(0, 0, 0, 0, 0);
 export function makeCampaign(s: GameState, f: Film, budget: number, regions: number[], weeksOut: number): Campaign {
   const angle = bestAngle(s, f);
   const g = genreIdx(f.genre);
   const w = REGIONS.map((x, r) => (regions.includes(r) ? x.population * x.ticketPrice * x.distributorShare * s.market.taste[r]![g]! * (x.domestic ? 1 : GENRE_DEFS[f.genre].travel) * 0.5 : 0));
   const t = sum(w) || 1;
-  return { angle, budget, spent: 0, mix: autoMix(s, f, budget), regions: w.map((x) => x / t) as RegionVec, startWeek: s.week + Math.max(0, weeksOut - leadWeeks(budget)), holdback: f.releaseType === 'platform' ? BAL.formats.build.hold : 0.12, mismatch: angleMismatch(s, f, angle), reach: vec(), buzz: vec(), momentum: vec(), log: [] };
+  return { angle, budget, spent: 0, mix: autoMix(s, f, budget), regions: w.map((x) => x / t) as RegionVec, startWeek: s.week + Math.max(0, weeksOut - leadWeeks(budget)), holdback: f.releaseType === 'platform' ? BAL.formats.build.hold : 0.12, mismatch: angleMismatch(s, f, angle), reach: vec(), buzz: vec(), momentum: vec(), funded: noSplit(), log: [] };
 }
 /**
  * One campaign for a film whose territories belong to different companies. Each partner brings what it promised
@@ -333,18 +336,26 @@ export function stepCampaign(s: GameState, f: Film): void {
     for (let r = 0; r < NR; r++) stepMomentum(s, f, r, 0);
     return refreshInterest(s, f);
   }
-  c.spent += due;
+  // Money the studio has not approved is never spent, whoever planned it.
+  const mine = f.studioId === s.playerId ? leftToSpend(f) : Infinity;
+  const own = sum(c.regions.map((x, r) => (dealFor(f, r) ? 0 : due * x)));
+  const fit = own > mine ? mine / own : 1;
+  if (fit < 1) c.budget -= own * (1 - fit);
+  c.spent += due - own * (1 - fit);
   for (let r = 0; r < NR; r++) {
-    const d = due * c.regions[r]!;
+    const deal = dealFor(f, r);
+    const d = due * c.regions[r]! * (deal ? 1 : fit);
     if (d <= 0) {
       stepMomentum(s, f, r, 0);
       continue;
     }
-    const deal = dealFor(f, r);
     if (deal) {
       deal.marketingSpent += d;
       s.distributors[deal.distributorId]!.cash -= d;
-    } else spend(s, f, 'marketing', d);
+    } else {
+      payAds(s, f, d);
+      for (const k of PRIORITY_IDS) c.funded[k] += (d * f.brief.split[k]) / 100;
+    }
     const before = awarenessFrom(c.reach[r]!, r, f);
     c.reach[r]! += effectiveSpend(s, f, c.mix, d / REGIONS[r]!.mediaCost) * REGIONS[r]!.mediaCost * (deal ? 1 + partnerEdge(s, s.distributors[deal.distributorId]!, f, r) : 1 + teamBonus(s, f.studioId, r));
     const after = awarenessFrom(c.reach[r]!, r, f);

@@ -191,7 +191,9 @@ export type Channel = 'social' | 'digital' | 'tv' | 'trailers' | 'outdoor' | 'pr
 export type Angle = 'humor' | 'action' | 'romance' | 'emotion' | 'suspense' | 'star' | 'spectacle' | 'acclaim' | 'franchise';
 
 /** What a delegated or suggested campaign is trying to do. */
-export type Objective = 'reach' | 'efficient' | 'international' | 'franchise' | 'prestige';
+/** What advertising money is meant to do. Shares of one budget, in whole percent. */
+export type Priority = 'broad' | 'core' | 'prestige' | 'abroad' | 'momentum';
+export type Split = Record<Priority, number>;
 /** Public moments in the selling of a film. Each happens at most once. */
 export type Beat = 'announcement' | 'trailer' | 'launch' | 'final' | 'extension' | 'awards';
 export interface Campaign {
@@ -213,6 +215,8 @@ export interface Campaign {
   buzz: RegionVec;
   /** How much the film is being talked about, per region, 0..1. Built by an active, honest campaign and lost quickly without one. */
   momentum: RegionVec;
+  /** What the studio's own money has gone to so far, in dollars. */
+  funded: Split;
   log: CampaignEvent[];
 }
 export interface CampaignEvent {
@@ -458,8 +462,10 @@ export type ReleaseStyle = 'return' | 'awareness' | 'conservative' | 'internatio
 
 /** What a campaign is told to do. Everything but the first two can be left to whoever plans it. */
 export interface Brief {
+  /** The most the studio may spend on advertising this film, start to finish. Null: nobody has approved a figure yet, and nothing is spent until somebody does. Zero means zero. */
   budget: number | null;
-  objective: Objective;
+  /** What the money is for, in percent. Always adds up to 100. */
+  split: Split;
   /** Audience segments it is aimed at. */
   audience?: number[];
   /** Territories its money goes to. Places left out still open, with nothing spent on them. */
@@ -598,14 +604,12 @@ export interface Film {
   noted?: true;
   /** When the player last told the team not to start it yet. */
   startPassed?: number;
-  /** Carried over from before Delegate could sell a film straight to a service. The team asks first on this one. */
-/** The week the player would like it to open. It books nothing, costs nothing and goes when a real date is set. */
+  /** The week the player would like it to open. It books nothing, costs nothing and goes when a real date is set. */
   pencil?: number;
   /** What the film rests on, when its writer and the studio agreed on something other than what its parts say. */
   heart?: Heart;
   /** What its writer and its director saw in it, and what the studio said. */
   readings?: Reading[];
-  askHome?: true;
   /** What it became, long after its run. Absent for the many films that became nothing in particular. */
   legacy?: Legacy[];
   /** Commercial standing, prestige and recognition its studio has already been given while it is still playing. Taken off what the end of the run brings. */
@@ -614,8 +618,14 @@ export interface Film {
   archival?: boolean;
   castStrategy: CastStrategy;
   releaseStyle: ReleaseStyle;
-  /** What the marketing team has been told to do. A null budget means whatever they judge best. */
+  /** What the studio has approved for advertising, and what it is for. Read and changed through `systems/approval.ts`. */
   brief: Brief;
+  /** Advertising the studio has paid for so far. Booking, festival and rescheduling costs are not in it, and neither is anything a distributor paid. */
+  adsPaid: number;
+  /** The week a film sold straight to a service was released there. */
+  homeWeek?: number;
+  /** Nobody would show or buy it as things stood. The team leaves it alone until something it has not seen before turns up, or the player asks it to look again. */
+  stuck?: Stuck;
   /** Region whose industry and language the film comes from. 0 is North America. */
   origin: number;
   /** The rest of the production budget: what is set aside for the script and the people. */
@@ -1061,6 +1071,7 @@ export type DecisionKind =
   | 'vision'
   | 'conflict'
   | 'digital'
+  | 'impasse'
   | 'onset'
   | 'overrun'
   | 'testscreening'
@@ -1414,3 +1425,6 @@ export interface GameState {
   usedTitles: Record<string, 1>;
   usedNames: Record<string, 1>;
 }
+
+/** Everything that was on offer for a film when it came to a dead end. */
+export interface Stuck { week: number; seen: string[] }

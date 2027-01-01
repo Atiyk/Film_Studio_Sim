@@ -150,7 +150,7 @@ export function receive(s: GameState, film: Film, amount: number, kind: 'theatri
 }
 /** Profit to the studio: its part of the receipts less its part of every cost. Investors carry the rest of both. */
 /** The week the public could first see a film, in theatres or at home. Before that, the week work on it began. */
-export const outWeek = (f: Film): number => f.release?.week ?? (f.digitalOnly ? (f.reception?.history[0]?.week ?? f.library?.start) : undefined) ?? f.created;
+export const outWeek = (f: Film): number => f.release?.week ?? (f.digitalOnly ? (f.homeWeek ?? f.window?.from ?? f.library?.start) : undefined) ?? f.created;
 /** Profit promised to people who signed. An offer someone never took costs nothing. */
 export const backendShare = (f: Film) => sum(f.backend.filter((b) => f.directorId === b.talentId || f.characters.some((c) => c.actorId === b.talentId)).map((b) => b.pct));
 export const filmProfit = (f: Film) => f.receipts + f.equity.amount - f.investorPaid - f.backendPaid - filmCost(f);

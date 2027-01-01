@@ -13,14 +13,16 @@ import { type Concept, type ConceptPrefs, followLead, followShape, generateConce
 import { linkNames, relink } from './gen/synopsis';
 import { clamp, noise01 } from './rng';
 import { openLate, unsold } from './systems/late';
-import { cancelFilm, goDigital } from './systems/ai';
+import { autoRelease, cancelFilm, goDigital } from './systems/ai';
+import { raise } from './systems/impasse';
 import { fridayLabel } from './config/calendar';
 import { earliestOpening } from './insight/ready';
 import { tell } from './systems/inbox';
 import { briefChanged } from './systems/vision';
 import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistribution, counterExhibition, passedOver, pickReleaseWeek, rebooking, refreshOffer, settleWeek } from './systems/distribution';
 import { beatState, runBeat } from './systems/beats';
-import { type Aimed, planBrief } from './systems/brief';
+import { agreePlan, approveAds, planned, unplanned } from './systems/approval';
+import { type Aimed, campaignRoom, planBrief, redirect, splitProblem } from './systems/brief';
 import { loanTerms, repay, takeLoan } from './systems/loans';
 import { lowerLevel, nextLevel, payFee, setLevel } from './systems/departments';
 import { ARM_LEVEL, DEPARTMENTS, LEVEL_NAMES } from './config/departments';
@@ -48,7 +50,7 @@ import { priceToWin } from './systems/bidding';
 import { developProperty, OPTION_WEEKS, optionPrice, scriptWorth } from './systems/properties';
 import { premiereOffers, sellWindow } from './systems/digital';
 import { book as bookScreening, screeningCost } from './systems/screening';
-import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Direction, Film, Job, Mode, Focus, Franchise, FranchiseMode, GameState, Loan, Negotiation, Objective, ReleaseStyle, ReleaseType, RoadmapItem, Settings, DepartmentId, Talent, FestivalRun, Follow } from './types';
+import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Direction, Film, Job, Mode, Focus, Franchise, FranchiseMode, GameState, Loan, Negotiation, Split, ReleaseStyle, ReleaseType, RoadmapItem, Settings, DepartmentId, Talent, FestivalRun, Follow } from './types';
 
 export type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
@@ -512,16 +514,24 @@ export function setShootDate(s: GameState, filmId: number, start: number): Resul
 }
 export function setDelegation(s: GameState, filmId: number, patch: Partial<Record<Job, Mode | null>>, opts: { strategy?: CastStrategy; style?: ReleaseStyle; brief?: Film['brief'] } = {}): Result {
   const f = mine(s, filmId);
-  if (opts.brief?.budget != null && !(opts.brief.budget >= 0)) return no('Enter a budget, or leave it to the team.');
+  const next = opts.brief;
+  if (next) {
+    if (next.budget !== null && !(Number.isFinite(next.budget) && next.budget >= 0)) return no('Enter a budget.');
+    if ((next.budget ?? 0) < f.adsPaid) return no(`${usd(f.adsPaid)} has already been spent on advertising.`);
+    const bad = splitProblem(next.split);
+    if (bad) return no(bad);
+  }
   setModes(s, f, patch);
   const changed = opts.brief && JSON.stringify(opts.brief) !== JSON.stringify(f.brief);
   if (opts.brief) f.brief = { ...opts.brief };
   if (opts.strategy) f.castStrategy = opts.strategy;
   if (opts.style) f.releaseStyle = opts.style;
   // A campaign already planned follows the new brief. What has been spent stays spent.
-  if (hands(s, f, 'marketing') && !hands(s, f, 'release') && f.campaign && (changed || patch.marketing === 'delegate') && f.release?.selfReleased.length && (f.stage === 'finished' || f.stage === 'scheduled')) {
-    const r = briefCampaign(s, filmId, f.brief.budget, f.brief.objective, f.brief);
+  if (f.campaign && (changed || (patch.marketing === 'delegate' && !hands(s, f, 'release'))) && f.brief.budget !== null && f.release?.selfReleased.length && (f.stage === 'finished' || f.stage === 'scheduled')) {
+    const { budget } = f.brief;
+    const r = briefCampaign(s, filmId, campaignRoom(f), f.brief.split, f.brief);
     if (!r.ok) return r;
+    f.brief.budget = budget;
   }
   return fine;
 }
@@ -715,19 +725,22 @@ export function useBeat(s: GameState, filmId: number, beat: Beat): Result {
   if (b.why) return no(b.why);
   if (beat === 'extension' || beat === 'awards') return no('Choose how much to spend first.');
   if (!affordable(s, b.cost)) return broke(s, b.cost);
+  approveAds(s, f, Math.max(0, b.cost - unplanned(s, f)));
   runBeat(s, f, beat);
   if (f.campaign && f.release) refreshInterest(s, f);
   return fine;
 }
-/** Has the marketing team plan and set the campaign now, inside a budget and an objective. */
-export function briefCampaign(s: GameState, filmId: number, budget: number | null, objective: Objective, aimed: Aimed = {}): Result<Campaign> {
+/** Approves a budget for the campaign and plans it. Zero is an answer: the film opens with no paid advertising. */
+export function briefCampaign(s: GameState, filmId: number, budget: number, shares: Split, aimed: Aimed = {}): Result<Campaign> {
   const f = mine(s, filmId);
-  if (budget !== null && !(budget >= 0)) return no('Enter a budget, or leave it to the team.');
+  if (!(Number.isFinite(budget) && budget >= 0)) return no('Enter a budget.');
+  const bad = splitProblem(shares);
+  if (bad) return no(bad);
   if (!f.release) return no('Pick a release date first.');
   if (!f.release.selfReleased.length) return no('Your distributor is running this campaign.');
-  const plan = planBrief(s, f, budget, objective, aimed);
+  const plan = planBrief(s, f, budget, shares, aimed);
   const r = setCampaign(s, filmId, plan);
-  if (r.ok) f.brief = { budget, objective, ...(aimed.audience?.length ? { audience: aimed.audience } : {}), ...(aimed.regions?.length ? { regions: aimed.regions } : {}), ...(aimed.angle ? { angle: aimed.angle } : {}) };
+  if (r.ok) f.brief = { budget: f.brief.budget, split: { ...shares }, ...(aimed.audience?.length ? { audience: aimed.audience } : {}), ...(aimed.regions?.length ? { regions: aimed.regions } : {}), ...(aimed.angle ? { angle: aimed.angle } : {}) };
   return r;
 }
 export function rescheduleCost(s: GameState, f: Film): number {
@@ -872,11 +885,30 @@ export function setCampaign(s: GameState, filmId: number, p: CampaignPlan): Resu
     reach: f.campaign?.reach ?? vec(),
     buzz: f.campaign?.buzz ?? vec(),
     log: f.campaign?.log ?? [],
+    funded: f.campaign?.funded ?? base.funded,
     startWeek: f.stage === 'scheduled' ? (f.campaign?.startWeek ?? base.startWeek) : Math.max(s.week, f.release.week - leadWeeks(base.budget)),
   };
+  // The figure the player set is the figure approved, with whatever a trailer or a premiere has already cost.
+  f.brief = { ...f.brief, budget: Math.ceil(f.adsPaid + planned(f)) };
   refreshInterest(s, f);
   noteForecast(s, f, f.release.bookings.length ? 'booked' : 'plan');
   return ok(f.campaign);
+}
+/**
+ * Points what has not been spent yet at something else. The total stays what it was, and so does everything already paid for.
+ * A team that runs the campaign does the same through this.
+ */
+export function redirectCampaign(s: GameState, filmId: number, shares: Split): Result {
+  const f = mine(s, filmId);
+  const c = f.campaign;
+  if (!c || !f.release || (f.stage !== 'scheduled' && f.stage !== 'released')) return no('There is no campaign to change.');
+  if (!f.release.selfReleased.length) return no('Your distributor is running this campaign.');
+  if (f.stage === 'released' && s.week - f.release.week > 3 && !f.release.build) return no('Paid marketing stops helping after the first month.');
+  const bad = splitProblem(shares);
+  if (bad) return no(bad);
+  if (planned(f) < 1) return no('Everything approved has been spent.');
+  redirect(s, f, shares);
+  return fine;
 }
 export const suggestedMix = (s: GameState, f: Film, budget: number) => autoMix(s, f, budget);
 /** Extra spending while the film is in theatres. */
@@ -890,6 +922,7 @@ export function boostCampaign(s: GameState, filmId: number, amount: number): Res
   const c = f.campaign;
   const left = c.budget - c.spent;
   addMoney(f, Math.round(amount));
+  agreePlan(s, f);
   c.holdback = Math.max(c.holdback, Math.min(1, (left + amount) / c.budget));
   f.beats.extension ??= s.week;
   c.log.push({ week: s.week, kind: 'spend', text: `Added ${usd(amount)} after opening.`, good: true });
@@ -917,7 +950,8 @@ export function confirmRelease(s: GameState, filmId: number): Result {
   f.stage = 'scheduled';
   noteForecast(s, f, rel.bookings.length ? 'booked' : 'plan');
   for (const o of s.distributionOffers) if (o.filmId === f.id && (o.status === 'open' || o.status === 'final')) o.status = 'declined';
-  s.decisions = s.decisions.filter((d) => !(d.kind === 'digital' && d.filmId === f.id));
+  s.decisions = s.decisions.filter((d) => !((d.kind === 'digital' || d.kind === 'impasse') && d.filmId === f.id));
+  delete f.stuck;
   news(s, { kind: 'release', text: `${player(s).name} dates ${f.title}.`, filmId: f.id, studioId: s.playerId, weight: 1 });
   return fine;
 }
@@ -932,6 +966,16 @@ export function sellDigital(s: GameState, filmId: number, buyer?: number): Resul
   if (f.stage === 'shelved') s.active.push(f.id);
   goDigital(s, f, 'chosen', buyer);
   return ok(v);
+}
+/** Sends the team out again with a film that was put on hold. The player asked for it, so it happens whether or not anything has changed. */
+export function lookAgain(s: GameState, filmId: number): Result {
+  const f = mine(s, filmId);
+  if (!f.stuck || f.stage !== 'finished') return no('This film is not on hold.');
+  if (s.decisions.some((d) => d.kind === 'impasse' && d.filmId === f.id)) return no('Answer the question about it first.');
+  delete f.stuck;
+  if (hands(s, f, 'release')) autoRelease(s, player(s), f, rngFor(s, 'ai'));
+  else raise(s, f, 'unwanted');
+  return fine;
 }
 /** Sells the one exclusive window a film gets after a good run. */
 export function takeWindow(s: GameState, offerId: number): Result<number> {

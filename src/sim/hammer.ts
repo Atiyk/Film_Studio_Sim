@@ -7,7 +7,8 @@ import { BUDGET_KEYS, type FullBudget } from '../engine/systems/budget';
 import { DIGITAL_BUYERS } from '../engine/config/digital';
 import { FESTIVALS } from '../engine/config/festivals';
 import { GENRES } from '../engine/config/genres';
-import { ANGLE_IDS, CHANNEL_IDS } from '../engine/config/marketing';
+import { ANGLE_IDS, CHANNEL_IDS, split, SPLITS } from '../engine/config/marketing';
+import { suggestBudget } from '../engine/systems/brief';
 import { STRUCTURE_IDS } from '../engine/config/story';
 import { JOBS } from '../engine/systems/authority';
 import { player, sum } from '../engine/core';
@@ -49,7 +50,7 @@ const BUTTONS: Record<string, (s: GameState, d: Dice, f: Film | undefined) => Pr
   setShootDate: (s, d, f) => f ? ((x) => () => cmd.setShootDate(s, f.id, x))(s.week + d.int(60) - 10) : null,
   setInvestors: (s, d, f) => f ? ((x) => () => cmd.setInvestors(s, f.id, x))(d.pick([0, 0.2, 0.5, 0.9, -1, 3])!) : null,
   setAim: (s, d, f) => f ? ((x) => () => cmd.setAim(s, f.id, x))(d.pick([null, s.week + d.int(70) - 8, Number.NaN])!) : null,
-  setDelegation: (s, d, f) => f ? ((p, b) => () => cmd.setDelegation(s, f.id, p, { brief: { budget: b, objective: 'reach' } }))(Object.fromEntries(JOBS.map((j) => [j, d.pick(['manual', 'recommend', 'delegate', 'delegate', 'delegate', null] as const)!])), d.chance(0.5) ? null : 2e6) : null,
+  setDelegation: (s, d, f) => f ? ((p, b) => () => cmd.setDelegation(s, f.id, p, { brief: { ...f.brief, budget: b } }))(Object.fromEntries(JOBS.map((j) => [j, d.pick(['manual', 'recommend', 'delegate', 'delegate', 'delegate', null] as const)!])), d.pick([null, 0, 2e6, f.adsPaid + 1e6])!) : null,
   greenlight: (s, _, f) => f ? () => cmd.greenlight(s, f.id) : null,
   abandon: (s, d, f) => f && d.chance(0.1) ? () => cmd.abandon(s, f.id) : null,
   sellProject: (s, d, f) => f && d.chance(0.2) ? () => cmd.sellProject(s, f.id) : null,
@@ -65,7 +66,9 @@ const BUTTONS: Record<string, (s: GameState, d: Dice, f: Film | undefined) => Pr
   setTerritoryWait: (s, d, f) => f ? ((r, w) => () => cmd.setTerritoryWait(s, f.id, r, w))(d.int(6), d.int(20) - 4) : null,
   setReleaseDate: (s, d, f) => f ? ((x) => () => cmd.setReleaseDate(s, f.id, x))(s.week + d.int(40) - 6) : null,
   setCampaign: (s, d, f) => f ? ((x, a) => () => cmd.setCampaign(s, f.id, { budget: x, angle: a, mix: Object.fromEntries(CHANNEL_IDS.map((k) => [k, d.next()])), holdback: 0.1 }))(money(d, 4e6), d.pick(ANGLE_IDS)!) : null,
-  briefCampaign: (s, d, f) => f ? ((x) => () => cmd.briefCampaign(s, f.id, x, 'efficient'))(money(d, 4e6)) : null,
+  briefCampaign: (s, d, f) => f ? ((x, y) => () => cmd.briefCampaign(s, f.id, x, y))(money(d, 4e6), d.pick(SHARES)!) : null,
+  redirectCampaign: (s, d, f) => f ? ((x) => () => cmd.redirectCampaign(s, f.id, x))(d.pick(SHARES)!) : null,
+  lookAgain: (s, _, f) => f ? () => cmd.lookAgain(s, f.id) : null,
   boostCampaign: (s, d, f) => f ? ((x) => () => cmd.boostCampaign(s, f.id, x))(money(d, 1e6)) : null,
   useBeat: (s, d, f) => f ? ((x) => () => cmd.useBeat(s, f.id, x))(d.pick(['announcement', 'trailer', 'launch', 'final', 'extension', 'awards'] as const)!) : null,
   askCircuits: (s, _, f) => f ? () => cmd.askCircuits(s, f.id) : null,
@@ -98,6 +101,8 @@ const BUTTONS: Record<string, (s: GameState, d: Dice, f: Film | undefined) => Pr
   toggleFollow: (s, d) => { const t = d.pick(Object.values(s.talent)); return t ? () => cmd.toggleFollow(s, 'talent', t.id) : null; },
 };
 /** Ways to be paid that are sales or loans. Everything else may only cost money, and none of these may pay twice for one thing. */
+/** Good splits and ones that have to be refused. */
+const SHARES = [...Object.values(SPLITS).map((x) => x.split), split(50, 50, 50, 0, 0), split(0, 0, 0, 0, 0), split(120, -20, 0, 0, 0), split(33.3, 66.7, 0, 0, 0)];
 const PAYS = new Set(['sellProject', 'takeDistribution', 'sellDigital', 'takeWindow', 'sellHomeRights', 'cancelExpansion', 'borrow', 'decide', 'greenlight', 'abandon']);
 const worth = (s: GameState) => player(s).cash - sum(s.loans.map((l) => l.balance));
 
@@ -128,12 +133,12 @@ export function hammer(s: GameState, seed: number, weeks: number, presses: numbe
     }
     for (const x of checkInvariants(s)) say(x);
     // Most films are left to their teams, so that some of them get as far as a cinema.
-    for (const f of Object.values(s.films)) if (f.studioId === s.playerId && f.id % 3 && s.active.includes(f.id)) { cmd.setDelegation(s, f.id, { writing: 'delegate', casting: 'delegate', production: 'delegate', marketing: f.id % 2 === 0 ? 'delegate' : 'manual', release: f.id % 2 === 0 ? 'delegate' : 'manual' }, { brief: { budget: null, objective: 'efficient' } }); if (f.stage === 'packaging') cmd.greenlight(s, f.id); }
+    for (const f of Object.values(s.films)) if (f.studioId === s.playerId && f.id % 3 && s.active.includes(f.id)) { cmd.setDelegation(s, f.id, { writing: 'delegate', casting: 'delegate', production: 'delegate', marketing: f.id % 2 === 0 ? 'delegate' : 'manual', release: f.id % 2 === 0 ? 'delegate' : 'manual' }, { brief: { ...f.brief, budget: f.brief.budget ?? (f.id % 4 ? 1.5e6 : 0) } }); if (f.stage === 'packaging') cmd.greenlight(s, f.id); }
     // And some are taken out by the studio itself, theatre by theatre.
     for (const f of Object.values(s.films)) if (f.studioId === s.playerId && f.stage === 'finished' && f.id % 2 === 1 && s.active.includes(f.id)) {
       if (!f.release) cmd.setReleaseDate(s, f.id, s.week + 10);
       if (f.release && !f.release.selfReleased.length) cmd.setSelfRelease(s, f.id, cmd.uncovered(f).filter((r) => r === 0 || d.chance(0.5)));
-      if (f.release && !f.campaign) cmd.briefCampaign(s, f.id, null, 'efficient');
+      if (f.release && !f.campaign) cmd.briefCampaign(s, f.id, suggestBudget(s, f), f.brief.split);
       if (f.release && f.campaign) cmd.askCircuits(s, f.id);
       if (d.chance(0.4)) { for (const o of s.exhibitionOffers) if (o.filmId === f.id && o.status === 'open') cmd.takeExhibition(s, o.id); cmd.confirmRelease(s, f.id); }
     }

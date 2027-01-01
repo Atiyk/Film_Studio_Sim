@@ -35,7 +35,8 @@ export function planRelease(s: GameState, f: Film, regions: number[], maxMarketi
   const interest = REGIONS.map((_, r) => interestFor(s, f, r, { ...draft, mix }));
   const base = REGIONS.map((_, r) => baseAwareness(s, f, r));
   const w = makeCampaign(s, f, 1e6, regions, 0).regions;
-  for (let m = 60_000; m <= maxMarketing * 1.001; m *= 1.55) {
+  // Below the smallest real campaign there is one plan to look at: whatever there is, which may be nothing.
+  for (let m = Math.min(60_000, Math.max(0, maxMarketing)); m <= maxMarketing * 1.001; m = m < 60_000 ? Infinity : m * 1.55) {
     const weeks = leadWeeks(m);
     const aware = REGIONS.map((reg, r) => {
       if (!regions.includes(r)) return 0;
@@ -348,7 +349,8 @@ export function acceptDistribution(s: GameState, o: DistributionOffer): Deal {
   narrow(o, ALL.filter((r) => dealFor(f, r)));
   const deal: Deal = { ...o.terms, distributorId: o.distributorId, signedWeek: s.week, receipts: 0, marketingSpent: 0, paidToProducer: 0, ancillary: 0 };
   o.status = 'accepted';
-  s.decisions = s.decisions.filter((d) => !((d.kind === 'digital' || d.kind === 'plan') && d.filmId === f.id));
+  s.decisions = s.decisions.filter((d) => !((d.kind === 'digital' || d.kind === 'plan' || d.kind === 'impasse') && d.filmId === f.id));
+  delete f.stuck;
   if (!f.deals.length) f.releaseType = deal.format;
   f.deals.push(deal);
   s.distributors[o.distributorId]!.pickups.push(s.week);
@@ -526,44 +528,45 @@ export function autoBook(s: GameState, f: Film, rng: Rng): number {
   return filled;
 }
 
-/** Opening offers from the circuits of each self-released region. */
 /** Turned down before any talks: too few people are expected. The player may ask again with a stronger plan. */
 export const passedOver = (o: ExhibitionOffer) => o.kind === 'opening' && o.status === 'withdrawn' && !o.countered && o.screens === 0;
+/** What the circuits of one region think of a film on its date, and the offer they would open with. Null screens: nobody would book it. Reads and changes nothing. */
+export function opening(s: GameState, f: Film, r: number, expected = forecast(s, f, f.release!.week).opening[r]!): Omit<ExhibitionOffer, 'id' | 'filmId' | 'region' | 'kind' | 'countered' | 'expires' | 'note' | 'status'> | null {
+  const rel = f.release!;
+  const armId = s.studios[f.studioId]!.distributorId;
+  const lev = bookingLeverage(s, f, r, armId !== null ? s.distributors[armId]! : null);
+  const u = noise01(s.seedNum, f.id, r, 61);
+  const read = Math.exp((u - 0.5) * 0.7) * (1 - Math.min(5, rel.moves) * 0.08);
+  const ideal = idealScreens(expected * read, r, lev, f);
+  const weeks = guaranteeWeeks(f, ideal, r);
+  // Only screens that are free for the whole run are put on the table.
+  const room = Math.min(Math.round(ideal * 1.35), screensOpen(s, f, r, opensAt(rel, r), weeks + 2));
+  if (expected * read < BAL.exhibition.minScreens * BAL.exhibition.dropTickets * 7 || room < BAL.exhibition.minScreens) return null;
+  const [lo, hi] = REGIONS[r]!.domestic ? BAL.exhibition.shareBounds.domestic : BAL.exhibition.shareBounds.international;
+  const limitShare = clamp(REGIONS[r]!.distributorShare + (lev - 0.3) * 0.11, lo, hi);
+  const screens = Math.min(room, Math.max(BAL.exhibition.minScreens, Math.round(ideal * 0.82)));
+  return {
+    screens,
+    floor: Math.floor(screens * BAL.exhibition.guaranteeFloor),
+    limitFloor: Math.round((BAL.exhibition.guaranteeFloor + 0.06 + lev * 0.28) * 1000) / 1000,
+    share: Math.round(clamp(limitShare - 0.02 - u * 0.02, lo, hi) * 200) / 200,
+    weeks,
+    limitScreens: Math.min(room, Math.round(ideal * (1.02 + lev * 0.3))),
+    limitShare,
+    limitWeeks: weeks + (lev > 0.35 ? 2 : 1),
+  };
+}
+/** Opening offers from the circuits of each self-released region. */
 export function circuitOffers(s: GameState, f: Film): ExhibitionOffer[] {
   const rel = f.release!;
   const fc = forecast(s, f, rel.week);
   const out: ExhibitionOffer[] = [];
-  const armId = s.studios[f.studioId]!.distributorId;
-  const arm = armId !== null ? s.distributors[armId]! : null;
   for (const r of rel.selfReleased) {
     if (dealFor(f, r) || s.exhibitionOffers.some((o) => o.filmId === f.id && o.region === r && o.kind === 'opening')) continue;
-    const lev = bookingLeverage(s, f, r, arm);
-    const u = noise01(s.seedNum, f.id, r, 61);
-    const read = Math.exp((u - 0.5) * 0.7) * (1 - Math.min(5, rel.moves) * 0.08);
-    const ideal = idealScreens(fc.opening[r]! * read, r, lev, f);
-    const weeks = guaranteeWeeks(f, ideal, r);
-    // Only screens that are free for the whole run are put on the table.
-    const room = Math.min(Math.round(ideal * 1.35), screensOpen(s, f, r, opensAt(rel, r), weeks + 2));
-    const [lo, hi] = REGIONS[r]!.domestic ? BAL.exhibition.shareBounds.domestic : BAL.exhibition.shareBounds.international;
-    const limitShare = clamp(REGIONS[r]!.distributorShare + (lev - 0.3) * 0.11, lo, hi);
+    const o = opening(s, f, r, fc.opening[r]!);
     const base = { id: newId(s), filmId: f.id, region: r, kind: 'opening' as const, countered: false, expires: rel.week, note: '' };
-    if (fc.opening[r]! * read < BAL.exhibition.minScreens * BAL.exhibition.dropTickets * 7 || room < BAL.exhibition.minScreens) {
-      out.push({ ...base, screens: 0, share: 0, weeks: 0, floor: 0, limitScreens: 0, limitShare: 0, limitWeeks: 0, limitFloor: 0, status: 'withdrawn', note: 'No circuit here will book it. Too few people are expected to turn up. A bigger campaign, or a better fit for how you sell it, could change that.' });
-      continue;
-    }
-    const screens = Math.min(room, Math.max(BAL.exhibition.minScreens, Math.round(ideal * 0.82)));
-    out.push({
-      ...base,
-      screens,
-      floor: Math.floor(screens * BAL.exhibition.guaranteeFloor),
-      limitFloor: Math.round((BAL.exhibition.guaranteeFloor + 0.06 + lev * 0.28) * 1000) / 1000,
-      share: Math.round(clamp(limitShare - 0.02 - u * 0.02, lo, hi) * 200) / 200,
-      weeks,
-      limitScreens: Math.min(room, Math.round(ideal * (1.02 + lev * 0.3))),
-      limitShare,
-      limitWeeks: weeks + (lev > 0.35 ? 2 : 1),
-      status: 'open',
-    });
+    if (o) out.push({ ...base, ...o, status: 'open' });
+    else out.push({ ...base, screens: 0, share: 0, weeks: 0, floor: 0, limitScreens: 0, limitShare: 0, limitWeeks: 0, limitFloor: 0, status: 'withdrawn', note: 'No circuit here will book it. Too few people are expected to turn up. A bigger campaign, or a better fit for how you sell it, could change that.' });
   }
   return out;
 }

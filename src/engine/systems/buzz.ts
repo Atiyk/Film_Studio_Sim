@@ -2,7 +2,8 @@ import { hands } from './authority';
 import { line } from '../config/lines';
 import { CHANNELS, CHANNEL_IDS } from '../config/marketing';
 import { REGIONS } from '../config/regions';
-import { news, rngFor, spend, spendable, sum } from '../core';
+import { news, rngFor, spendable, sum } from '../core';
+import { agreePlan, approveAds, payAds, unplanned } from './approval';
 import { clamp } from '../rng';
 import type { CampaignEvent, Film, GameState } from '../types';
 import { angleFit, angleMismatch, autoMix, bestAngle, dealFor } from './marketing';
@@ -68,7 +69,9 @@ export function campaignEvents(s: GameState, f: Film): void {
       { id: 'stay', label: 'Keep it', detail: 'Save the money and trust the rest of the campaign.' },
     ], 'stay', { cost, hit: Math.round(hit * 1000), k: 2 });
     else if (rng.chance(0.6)) {
-      if (rel.selfReleased.length) spend(s, f, 'marketing', cost);
+      // A new cut is paid for like everything else. A team with nothing left to spend lives with the old one.
+      if (rel.selfReleased.length && cost > unplanned(s, f)) return;
+      if (rel.selfReleased.length) payAds(s, f, cost);
       addBuzz(f, -hit * 0.6);
     }
   } else if (kind === 'interview' && star) {
@@ -118,10 +121,12 @@ export function answerCampaign(s: GameState, f: Film, data: Record<string, numbe
   if (!c || !f.release) return;
   if (choice === 'push') {
     addMoney(f, data.push!);
+    agreePlan(s, f);
     addBuzz(f, 0.05);
     note(s, f, 'spend', `Added ${money(data.push!)} while people were talking.`, true);
   } else if (choice === 'recut') {
-    spend(s, f, 'marketing', data.cost!);
+    approveAds(s, f, Math.max(0, data.cost! - unplanned(s, f)));
+    payAds(s, f, data.cost!);
     addBuzz(f, (-data.hit! / 1000) * rngFor(s, 'reception').range(0.5, 1.25));
     note(s, f, 'trailer', 'A new trailer went out.', true);
   } else if (choice === 'shift') {

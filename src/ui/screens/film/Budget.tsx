@@ -13,6 +13,7 @@ import { Icon } from '../../components/Icon';
 import { Button, cx, Fold, KV, Meter, MoneyInput, Note, Section, Slider } from '../../components/ui';
 import { dateShort, pct, usd, weeks } from '../../format';
 import { act, useGame } from '../../store';
+import { AdMoney } from './Ads';
 import { Moments } from './Campaign';
 import { Notes } from './Notes';
 
@@ -71,6 +72,9 @@ function Plan({ f }: { f: Film }) {
             </Fold>
             <Notes list={[budgetNote(f, total)]} after={<p className="small dim">Changing a part changes the approved total. Whatever is left in the contingency stays with you. Once cameras are ready, only you can approve more.</p>} />
           </div>
+        </Section>
+        <Section title="Advertising">
+          <div className="panel pad stack"><AdMoney f={f} label="Approved for advertising" /><p className="small dim">This is separate from the cost of the film, and only for places you release it yourself. You can settle it now, or once it is finished.</p></div>
         </Section>
         <Section title="Shoot dates">
           <div className="panel pad stack" data-tour="dates">
