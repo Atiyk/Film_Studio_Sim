@@ -162,7 +162,7 @@ function Ensemble({ f }: { f: Film }) {
     <Section title="The ensemble">
       <div className="panel pad stack">
         {notes.map((x) => <p key={x}>{x}</p>)}
-        {pairs.length > 0 && <ul className="stack s8">{pairs.map((p) => <li key={`${p.a.id}-${p.b.id}`} className="row between top"><span><span style={{ display: 'block' }}>{who(p.a.actorId, p.a.name)} and {who(p.b.actorId, p.b.name)}</span><span className="small dim">{p.label}</span></span><span className={`small nowrap ${p.tone}`}>{p.word}</span></li>)}</ul>}
+        {pairs.length > 0 && <ul className="stack s8">{pairs.map((p) => <li key={`${p.a.id}-${p.b.id}`} className="row between top"><span><span style={{ display: 'block' }}>{who(p.a.actorId, p.a.name)} and {who(p.b.actorId, p.b.name)}</span><span className="small dim">{p.label}</span></span><span className={`small ${p.tone}`} style={{ textAlign: 'right', maxWidth: '55%' }}>{p.word}</span></li>)}</ul>}
       </div>
     </Section>
   );

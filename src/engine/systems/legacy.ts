@@ -12,7 +12,7 @@ import { reportedBudget } from '../insight/market';
  */
 /** How long after the last theatre a film waits before anybody calls it a favorite, in weeks. */
 export const SETTLED = 26;
-const TOP = { share: 0.03, sample: 30, tickets: 3e6, weeks: 10 };
+const TOP = { share: 0.02, sample: 30, tickets: 3e6, weeks: 10 };
 const BREAK = { times: 3, least: 25e6, budget: 5, fresh: 10, freshLeast: 50e6 };
 const CULT = { years: BAL.ancillary.years + 1, tickets: 4e6, fans: 3.8, audience: 7.5 };
 const gross = (f: Film) => sum(f.gross);

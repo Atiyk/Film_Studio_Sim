@@ -48,6 +48,7 @@ const BUTTONS: Record<string, (s: GameState, d: Dice, f: Film | undefined) => Pr
   addCharacter: (s, _, f) => f ? () => cmd.addCharacter(s, f.id) : null,
   setShootDate: (s, d, f) => f ? ((x) => () => cmd.setShootDate(s, f.id, x))(s.week + d.int(60) - 10) : null,
   setInvestors: (s, d, f) => f ? ((x) => () => cmd.setInvestors(s, f.id, x))(d.pick([0, 0.2, 0.5, 0.9, -1, 3])!) : null,
+  setAim: (s, d, f) => f ? ((x) => () => cmd.setAim(s, f.id, x))(d.pick([null, s.week + d.int(70) - 8, Number.NaN])!) : null,
   setDelegation: (s, d, f) => f ? ((p, b) => () => cmd.setDelegation(s, f.id, p, { brief: { budget: b, objective: 'reach' } }))(Object.fromEntries(JOBS.map((j) => [j, d.pick(['manual', 'recommend', 'delegate', 'delegate', 'delegate', null] as const)!])), d.chance(0.5) ? null : 2e6) : null,
   greenlight: (s, _, f) => f ? () => cmd.greenlight(s, f.id) : null,
   abandon: (s, d, f) => f && d.chance(0.1) ? () => cmd.abandon(s, f.id) : null,

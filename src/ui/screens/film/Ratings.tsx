@@ -93,7 +93,7 @@ function FilmIndex({ f, r }: { f: Film; r: Reception }) {
           <table className="votes"><caption className="sr">Votes by mark</caption><tbody>
             {rows.map((x) => <tr key={x.mark}><th scope="row">{x.mark}</th><td className="fillcell"><span className="fill" style={{ width: `${(x.share / top) * 100}%` }} /></td><td className="num">{pct(x.share)}</td></tr>)}
           </tbody></table>
-          <dl className="record">
+          <dl className="filed">
             {at && <div><dt>Films of {yearText(yearOf(s, f.release!.week))}</dt><dd>{num(at.place)} of {num(at.of)}</dd></div>}
             {director && <div><dt>Director</dt><dd><a className="link" href={href('person', director.id)}>{director.name}</a></dd></div>}
             {leads.length > 0 && <div><dt>{leads.length > 1 ? 'Leads' : 'Lead'}</dt><dd>{leads.map((t, i) => <span key={t.id}>{i > 0 && ', '}<a className="link" href={href('person', t.id)}>{t.name}</a></span>)}</dd></div>}

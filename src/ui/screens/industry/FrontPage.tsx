@@ -29,11 +29,8 @@ export function News() {
         <div className="stack s20">
           {page.lead ? <Lead n={page.lead} /> : <div className="lead"><h2>A quiet week in the business</h2><p className="dim">Nothing has made the front page lately. The wire below has everything that was printed.</p></div>}
           {page.seconds.length > 0 && <div className="seconds">{page.seconds.map((n) => <Second key={n.id} n={n} />)}</div>}
-        </div>
-        <aside className="front-side stack s28"><TopFive /><Led /><Next /></aside>
-      </div>
       {(near.length > 0 || due.length > 0) && (
-        <div className={cx(near.length > 0 && due.length > 0 && 'two even')}>
+        <div className="stack s28" style={{ marginTop: 8 }}>
           {near.length > 0 && (
             <Section title="Close to home">
               <ul className="lines near">{near.map(({ item, why }) => { const to = newsTo(s, item); return <li key={item.id}><span className="num dim">{dateShort(s, item.week).replace(/, .+$/, '')}</span><span className="grow">{to ? <a href={to}>{item.text}</a> : item.text}<span className="small dim">{why}</span></span></li>; })}</ul>
@@ -50,6 +47,9 @@ export function News() {
           )}
         </div>
       )}
+        </div>
+        <aside className="front-side stack s28"><TopFive /><Led /><Next /></aside>
+      </div>
       <Wire />
     </div>
   );

@@ -45,8 +45,8 @@ function whyNear(s: GameState, n: NewsItem, b: Business): string | null {
   }
   if (f) {
     const same = b.live.find((m) => m.genre === f.genre && m.theme === f.theme);
-    if (same && ['hit', 'flop', 'record', 'award'].includes(n.kind)) return `The same kind of film as ${same.title}`;
-    if (f.directorId !== null && b.people.has(f.directorId)) return b.people.get(f.directorId)!;
+    if (same && ['hit', 'flop', 'record'].includes(n.kind)) return `The same kind of film as ${same.title}`;
+    if (f.directorId !== null && b.people.has(f.directorId)) return `By ${s.talent[f.directorId]?.name}. ${b.people.get(f.directorId)!}`;
   }
   if (!f && n.studioId !== undefined && n.studioId !== s.playerId && b.partners.has(n.studioId)) return b.partners.get(n.studioId)!;
   return null;
