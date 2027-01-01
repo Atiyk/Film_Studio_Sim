@@ -52,7 +52,7 @@ export function Schedule({ plans }: { plans: RoadmapItem[] }) {
         {!w.films.length && !aims.length && <div className="panel"><Empty title={whole.films.length ? 'None of those in this year' : 'None of your films are in this year'}>{at === 0 && !whole.films.length ? <>Films appear here from the first idea to the last week in theatres. <a className="link" href={href('new')}>Create a film</a></> : 'Move the dates above to see another part of the calendar.'}</Empty></div>}
         <Board w={w} plans={aims} f={f} pick={pick} />
         <Months w={w} plans={aims} />
-        <p className="small dim">Solid strips are committed. Outlined ones are plans that can still change, and a plan is not a promise of money or people. {over > 0 && <span className="warn">{plural(over, 'film')} more in production than the studio can look after.</span>}</p>
+        <p className="small dim"><span className="wall-key">Solid strips are committed and outlined ones are plans. </span>A plan can still change, and is not a promise of money or people. {over > 0 && <span className="warn">{plural(over, 'film')} more in production than the studio can look after.</span>}</p>
       </div>
       {f && <Opening key={f.id} f={f} films={dated} onFilm={setId} pick={pick} />}
     </div>

@@ -4,14 +4,14 @@ import * as cmd from '../src/engine/commands';
 import { player, sum } from '../src/engine/core';
 import { byCountry } from '../src/engine/insight/countries';
 import { lookAt } from '../src/engine/insight/dates';
-import { filmBooks, outlook, trouble, worth } from '../src/engine/insight/finance';
+import { filmBooks, outlook, promised, worth } from '../src/engine/insight/finance';
 import { marketList, past, readMarket, regionProfile } from '../src/engine/insight/intel';
 import { careerPhase, highlights } from '../src/engine/insight/careers';
 import { anticipated, predictions, recap, trending } from '../src/engine/insight/trades';
 import { filmPnl } from '../src/engine/insight/pnl';
 import { adviseDates } from '../src/engine/insight/dates';
 import { ensemble, lensesFor, through } from '../src/ui/talentTools';
-import { campaignWord, channelValues } from '../src/engine/insight/marketing';
+import { campaignWord } from '../src/engine/insight/marketing';
 import { studioWeek, openingFacts, openingReport, sinceOpening } from '../src/engine/insight/weekly';
 import { awardRecords, honoursOf } from '../src/engine/insight/records';
 import { seriesStatus } from '../src/engine/systems/series';
@@ -58,7 +58,6 @@ describe('everything the research and planning screens work out', () => {
     const role = { film: next, kind: 'actor' as const, role: next.characters[0]! };
     for (const l of lensesFor(role)) through(s, role, l.id);
     for (let w = 5; w < 50; w += 5) lookAt(s, next, s.week + w);
-    channelValues(s, next, next.campaign!.mix, 5e6);
     readerReport(s, next);
     openingFacts(s, done, openingReport(s, done)!);
     for (const t of Object.values(s.talent)) {
@@ -101,13 +100,15 @@ describe('the cash projection', () => {
     const swing = Math.max(10e6, sum(f.gross) * 0.5);
     expect(Math.abs(st.cash - start - (h.points[h.points.length - 1]!.cash - start))).toBeLessThan(swing);
   });
-  it('warns before the credit limit, not after', () => {
+  it('counts what the studio has already promised, and nothing it hopes for', () => {
     const s = world('quiet');
+    const before = promised(s);
     takeLoan(s, 'bank', 8e6, 0.002);
-    player(s).cash = 200_000;
-    expect(trouble(s, outlook(s, 52))).toBe('limit');
+    expect(promised(s)).toBeGreaterThan(before);
     player(s).cash = 1e9;
-    expect(trouble(s, outlook(s, 52))).toBeNull();
+    const rich = promised(s);
+    player(s).cash = 1;
+    expect(promised(s)).toBe(rich);
   });
 });
 

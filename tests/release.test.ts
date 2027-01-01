@@ -1,9 +1,10 @@
+import { inbox } from '../src/engine/insight/inbox';
 import { describe, expect, it } from 'vitest';
 import { advanceTo, waitingFor } from '../src/engine/advance';
 import * as cmd from '../src/engine/commands';
 import { FIRST_FILMS } from '../src/engine/config/presets';
 import { newGame } from '../src/engine/game';
-import { openingReport } from '../src/engine/insight/weekly';
+import { openingReport, results } from '../src/engine/insight/weekly';
 import type { Film, GameState } from '../src/engine/types';
 import { copy, lab, must } from './helpers';
 
@@ -64,12 +65,13 @@ describe('what stops time around an opening', () => {
   it('shows two openings in one week together, each once', () => {
     const s = start();
     const [a, b] = [player(s, dated(s, 4)), player(s, dated(s, 4))];
+    const from = s.week;
     advanceTo(s, { kind: 'decision' });
-    expect([...s.openings].sort()).toEqual([a.id, b.id].sort());
-    must(cmd.closeOpenings(s, [a.id, b.id]));
+    const told = results(s, from, s.week - 1).filter((x) => x.kind === 'opening').map((x) => x.filmId);
+    expect(told.sort()).toEqual([a.id, b.id].sort());
     const at = s.week;
     advanceTo(s, { kind: 'weeks', n: 1 });
-    expect([s.openings, s.week]).toEqual([[], at + 1]);
+    expect([results(s, at, s.week - 1).filter((x) => x.kind === 'opening'), s.week]).toEqual([[], at + 1]);
   });
   it('stops for offers about to lapse before an opening that is further off', () => {
     const s = start();
@@ -93,7 +95,7 @@ describe('what stops time around an opening', () => {
     f.delegate.release = true;
     s.decisions = [];
     let jumps = 0;
-    for (; jumps < 9 && f.screened === null; jumps++) { advanceTo(s, { kind: 'moment', filmId: f.id }); if (f.screened === null) expect(s.decisions.length + s.distributionOffers.length + s.openings.length).toBeGreaterThan(0); answer(s); }
+    for (; jumps < 9 && f.screened === null; jumps++) { advanceTo(s, { kind: 'moment', filmId: f.id }); if (f.screened === null) expect(s.decisions.length + s.distributionOffers.length + inbox(s).filter((m) => m.week === s.week - 1).length).toBeGreaterThan(0); answer(s); }
     expect(f.stage).toBe('finished');
     expect(f.screened).toBeLessThanOrEqual(s.week);
     expect(jumps).toBeLessThan(4);
@@ -113,7 +115,7 @@ describe('what stops time around an opening', () => {
     s.settings.autoEvents = true;
     advanceTo(s, { kind: 'date', week: s.week + 6 });
     expect(f.release!.weeks.length).toBeGreaterThan(1);
-    expect(s.openings).toEqual([f.id]);
+    expect(results(s, s.week - 6, s.week - 1).filter((x) => x.kind === 'opening').map((x) => x.filmId)).toEqual([f.id]);
   });
   it('says so when no theatre has booked a film, instead of running on', () => {
     const s = start();
@@ -145,13 +147,11 @@ describe('the opening report', () => {
     const then = plain(openingReport(s, f));
     const again = copy(s);
     expect(plain(openingReport(again, again.films[f.id]!))).toEqual(then);
-    const cash = s.ledger.length;
-    must(cmd.closeOpenings(s, [f.id]));
-    expect(s.ledger.length).toBe(cash);
     for (let i = 0; i < 30; i++) advanceTo(s, { kind: 'weeks', n: 1 });
     expect(f.stage).toBe('library');
     expect(plain(openingReport(s, f))).toEqual(then);
-    expect(s.openings).toEqual([]);
+    // It happened once, however often the weeks since are looked back over.
+    expect(results(s, 0, s.week).filter((x) => x.kind === 'opening' && x.filmId === f.id)).toHaveLength(1);
   });
   it('claims nothing an older save did not write down', () => {
     const s = fresh('old');

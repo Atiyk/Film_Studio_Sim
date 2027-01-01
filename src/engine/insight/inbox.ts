@@ -31,6 +31,7 @@ export interface Message {
   end: string | null;
   news: NewsItem | null;
 }
+const OPENING: readonly NewsItem['kind'][] = ['release', 'hit', 'flop', 'breakout', 'record', 'franchise'];
 const END = { answered: 'Answered', team: 'Settled by your team', lapsed: 'Settled itself' } as const;
 const mine = (s: GameState, id: number | undefined): Film | null => { const f = id === undefined ? undefined : s.films[id]; return f && f.studioId === s.playerId ? f : null; };
 /** News about the player's own studio, films and series, and about whoever is being watched or followed. */
@@ -51,6 +52,9 @@ export function inbox(s: GameState): Message[] {
   const out: (Message & { at: number })[] = [];
   const seen = new Set<string>();
   const spoken = new Set<string>();
+  const print = ownNews(s);
+  // An opening that made the papers is told by them, with the figure. The plain message is for one that did not.
+  const reported = new Set(print.filter((n) => n.filmId !== undefined && OPENING.includes(n.kind) && s.films[n.filmId]?.release?.week === n.week).map((n) => `${n.week}/${n.filmId}`));
   // The latest message about a thing speaks for it. Earlier ones are only a record.
   for (let i = s.inbox.length - 1; i >= 0; i--) {
     const n = s.inbox[i]!;
@@ -59,6 +63,7 @@ export function inbox(s: GameState): Message[] {
     const live = first ? open.get(n.ref!) : undefined;
     const q = live ? asked.get(n.ref!) : undefined;
     const waiting = first && n.ref!.startsWith('h') && held(s, n);
+    if (n.kind === 'release' && reported.has(`${n.week}/${n.filmId}`)) continue;
     spoken.add(`${n.week}/${n.text}`);
     out.push({
       key: n.id, week: n.week, at: i, text: n.text, filmId: n.filmId ?? null, talentId: n.talentId ?? null, news: null,
@@ -73,7 +78,7 @@ export function inbox(s: GameState): Message[] {
     const q = asked.get(d.key);
     out.push({ key: d.key, week: q?.week ?? s.week, at: Infinity, level: q && blocks(q) ? 'action' : 'important', text: d.text, filmId: q?.filmId ?? (d.to?.[0] === 'film' ? Number(d.to[1]) : null), talentId: d.to?.[0] === 'person' ? Number(d.to[1]) : null, to: d.to, decisionId: q?.id ?? null, by: d.week, end: null, news: null });
   }
-  for (const n of ownNews(s)) {
+  for (const n of print) {
     // The same words in the same week are one piece of news.
     if (spoken.has(`${n.week}/${n.text}`)) continue;
     out.push({ key: `n${n.id}`, week: n.week, at: -1, level: 'info', text: n.text, filmId: n.filmId ?? null, talentId: n.talentId ?? null, to: null, decisionId: null, by: null, end: null, news: n });

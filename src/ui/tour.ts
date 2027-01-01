@@ -134,6 +134,7 @@ export function lessons(s: GameState): Lesson[] {
       at: f?.delegate.release ? next : [
         { mark: 'sign', say: 'Read what they take and what is left for you. Signing ends the other offers for the same places.' },
         { mark: 'sign-digital', say: 'One payment, and no box office. It is certain and usually small.' },
+        { mark: 'services', say: 'Each service wants a different kind of film, and its price is final. Sell to one, or look at the other two ways above.' },
         { mark: 'deal', say: 'This is the whole contract. Accept it, counter it once, or close it and look at the others.' },
         ...plan.slice(0, 2),
         ...(f?.release ? [{ mark: 'places', say: 'Now choose where you open it. North America alone is plenty for a small film. Every place needs its own share of the campaign.' }] : []),

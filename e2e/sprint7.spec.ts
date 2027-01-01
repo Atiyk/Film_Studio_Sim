@@ -58,7 +58,7 @@ async function follow(g: Game, o: { team?: boolean; until: (x: Step) => boolean;
 /** A refusal is part of the lesson. After one, this player matches the ask. */
 const matching = (g: Game) => async (x: Step) => { if (x.mark === 'offer' && x.say.startsWith('They said no')) { const m = g.dialog.getByRole('button', { name: 'Match the ask' }); if (await m.isEnabled()) await m.click(); } };
 
-const PICK = { ways: (lit: Locator) => lit.locator('.way').filter({ hasText: 'Sign with' }).getByRole('button'), deal: /^Accept/, offers: /^Accept/, campaign: /^Plan it for me/ };
+const PICK = { ways: (lit: Locator) => lit.locator('.way').filter({ hasText: 'Sign with' }).getByRole('button'), deal: /^Accept/, offers: /^Accept/, campaign: /^Plan the campaign/, 'campaign-go': /^Plan the campaign/ };
 
 const pointing = (page: Page, at: string) => expect(async () => expect((await look(page))?.mark).toBe(at)).toPass({ timeout: 8_000 });
 
@@ -96,7 +96,7 @@ test('it covers handing the hiring to a team, releasing the film yourself, and a
     until: (x) => x.title === 'That is the whole business', pick: { ...PICK, ways: /^Plan it/, offers: /^Decline/, 'own-release': /^Pick a date/ },
   });
   const said = no.map((x) => x.mark);
-  for (const m of ['week', 'pick-week', 'places', 'campaign', 'circuits', 'booking', 'confirm', 'opening-more']) expect(said, m).toContain(m);
+  for (const m of ['week', 'pick-week', 'places', 'circuits', 'booking', 'confirm']) expect(said, m).toContain(m);
   expect(g.errors).toEqual([]);
 });
 
@@ -105,7 +105,9 @@ test('a sale to a digital service gets its own ending, and the next film gets no
   const g = new Game(page);
   await g.found('straight', { tour: true });
   await follow(g, { team: true, until: (x) => x.title === 'Find its way to audiences' && x.mark !== 'carry-on', pick: PICK });
-  await g.main.locator('.way').filter({ hasText: 'Streaming only' }).getByRole('button', { name: 'See the deal' }).click();
+  await g.main.locator('.way').filter({ hasText: 'Sell to a streaming service' }).getByRole('button').click();
+  await g.settled();
+  if (!(await page.getByRole('dialog').count())) { await pointing(page, 'services'); await page.locator('.coached').getByRole('button', { name: 'Sell' }).first().click(); }
   await pointing(page, 'sign-digital');
   const log = await follow(g, { until: (x) => x.title === 'That is the whole business', pick: PICK });
   expect(log.map((x) => x.say).join(' ')).toContain('what the service paid');
@@ -226,7 +228,6 @@ test('the week in the trades, a run told in screens and money, and a year that s
   const s = world('e2e7d', 0);
   const f = lab(s, { prefs: { title: 'Paper Lanterns' }, marketing: 14e6, week: s.week + 9, quality: 78, crowd: 82, critics: 88, type: 'platform' });
   while ((f.release?.weeks.length ?? 0) < 5) run(s, 1);
-  s.openings = [];
   await g.import(s);
   await g.open('industry/boxoffice/recap');
   await expect(g.main).toContainText('Studios this week');
@@ -242,7 +243,6 @@ test('the week in the trades, a run told in screens and money, and a year that s
   const year = calendarYear(s);
   const t = copy(s);
   while (calendarYear(t) === year) run(t, 1);
-  t.openings = [];
   await g.import(t);
   await g.open('industry/yearbook');
   await expect(g.main).toContainText('by the end of the year');

@@ -82,7 +82,7 @@ export function makeTalent(s: GameState, rng: Rng, kind: TalentKind, opts: { age
     followers: 0,
     prof: prof.map(r1),
     assoc: assoc.map(r1),
-    pref: pref.map((x) => Math.round(x * 100) / 100),
+    pref: pref.map((x) => hundredth(x)),
     regional: regional.map(Math.round) as RegionVec,
     traits,
     form: Math.round(rng.bounded(0, 0.4, -1, 1) * 100) / 100,
@@ -100,6 +100,8 @@ export function makeTalent(s: GameState, rng: Rng, kind: TalentKind, opts: { age
   return t;
 }
 
+/** Never minus zero, which a save file cannot keep. */
+const hundredth = (x: number) => Math.round(x * 100) / 100 + 0;
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const snapshot = (t: Talent) => (t.prev = [...t.skills, t.fame].map(r1) as Talent['prev']);
 
@@ -257,7 +259,7 @@ export function yearlyTalent(s: GameState): void {
     const age = ageOf(s, t);
     const recent = t.films.filter((id) => (s.films[id]?.release?.week ?? -999) > s.week - 104).length;
     const idle = recent === 0;
-    t.form = Math.round(clamp(t.form * 0.55 + rng.normal(0, 0.38), -1, 1) * 100) / 100;
+    t.form = hundredth(clamp(t.form * 0.55 + rng.normal(0, 0.38), -1, 1));
     for (let i = 0; i < 4; i++) {
       let d = rng.normal(t.form * 0.5, T.drift) - (t.skills[i]! - 54) * T.fade;
       if (age > T.declineAge) d -= (age - T.declineAge) * 0.05 + T.declinePerYear * rng.range(0, 1.6);
@@ -271,7 +273,7 @@ export function yearlyTalent(s: GameState): void {
     if (t.lastSalary) t.lastSalary = Math.round(t.lastSalary * (idle ? 0.82 : 1));
     // Tastes wander.
     const g = rng.int(0, NG - 1);
-    t.pref[g] = Math.round(clamp(t.pref[g]! + rng.normal(0, 0.35), -1, 1) * 100) / 100;
+    t.pref[g] = hundredth(clamp(t.pref[g]! + rng.normal(0, 0.35), -1, 1));
     const busy = t.bookings.some((b) => b.end > s.week);
     const chance = age < 34 ? (idle && t.fame < 8 ? 0.05 : 0.002) : age < T.retireFrom ? (idle && t.fame < 12 ? 0.055 : 0.004) : 0.03 + (age - T.retireFrom) * 0.013 + (idle ? 0.06 : 0);
     if (!busy && rng.chance(chance)) {

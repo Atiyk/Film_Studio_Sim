@@ -13,7 +13,7 @@ import { franchiseTitle } from '../src/engine/gen/titles';
 import { SCHEMA } from '../src/engine/gen/world';
 import { awardRecords, honoursOf } from '../src/engine/insight/records';
 import { predictions } from '../src/engine/insight/trades';
-import { openingReport, studioWeek } from '../src/engine/insight/weekly';
+import { openingReport, results, studioWeek } from '../src/engine/insight/weekly';
 import { dealFor } from '../src/engine/systems/marketing';
 import { directionLean } from '../src/engine/systems/direction';
 import { offerWindow, premiereOffers } from '../src/engine/systems/digital';
@@ -197,21 +197,19 @@ describe('opening weekend', () => {
     const s = world('open');
     const f = lab(s, { quality: 72, marketing: 14e6, week: s.week + 2 });
     run(s, 2);
-    expect(s.openings).toEqual([]);
+    const told = (x: typeof s) => results(x, 0, x.week - 1).filter((y) => y.kind === 'opening').map((y) => y.filmId);
+    expect(told(s)).toEqual([]);
     run(s, 1);
-    expect(s.openings).toEqual([f.id]);
+    expect(told(s)).toEqual([f.id]);
     const r = openingReport(s, f)!;
     expect(sum(r.days!)).toBeCloseTo(r.weekend, 0);
     expect(r.worldwide).toBeCloseTo(gross(f), 0);
     expect(sum(r.places.map((p) => p.gross))).toBeCloseTo(r.worldwide, 0);
     expect(r.marks).toContain('Your first film in theatres.');
-    // Still waiting after a reload, and gone for good once read.
     const back = await decode(await encode(s));
-    expect(back.openings).toEqual([f.id]);
-    must(cmd.closeOpenings(back));
-    expect((await decode(await encode(back))).openings).toEqual([]);
+    expect(told(back)).toEqual([f.id]);
     run(back, 5);
-    expect(back.openings).toEqual([]);
+    expect(told(back)).toEqual([f.id]);
     expect(openingReport(back, back.films[f.id]!)!.worldwide).toBeCloseTo(r.worldwide, 0);
   });
   it('adds the studio\'s week up from its films', () => {
@@ -398,7 +396,8 @@ describe('saves from the last version', () => {
     // Nobody who has already made films is given lessons, and nothing old is announced as new.
     expect(s.settings.tour.state).toBe('off');
     expect(s.settings).not.toHaveProperty('guide');
-    expect(s.openings).toEqual([]);
+    expect(s.inbox).toEqual([]);
+    expect(s).not.toHaveProperty('openings');
     clean(s);
   });
   it('open the same way twice and play on', async () => {

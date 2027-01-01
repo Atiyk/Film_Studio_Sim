@@ -47,7 +47,7 @@ export function Ways({ f, own }: { f: Film; own: (open: boolean) => ReactNode })
               ['Campaign', 'Theirs'],
               ['You give up', `Every screen, everywhere, for ${years(d.years)}`],
             ]} from={d.offers.length === 1 ? `From ${DIGITAL_BUYERS[d.offers[0]!.buyer]!.name}` : `${d.offers.length} services have offered`}>
-              <Button ariaExpanded={d.offers.length > 1 ? show.includes('digital') : undefined} onClick={() => (d.offers.length === 1 ? setBuyer(d.offers[0]!.buyer) : flip('digital'))}>{d.offers.length === 1 ? 'See the offer' : `Compare ${d.offers.length} offers`}</Button>
+              <Button ariaExpanded={d.offers.length > 1 ? show.includes('digital') : undefined} onClick={() => (d.offers.length === 1 ? setBuyer(d.offers[0]!.buyer) : flip('digital'))}>{d.offers.length === 1 ? 'See the offer' : `Compare ${d.offers.length} services`}</Button>
             </Way>
           ) : <None title="Sell to a streaming service">No service has made an offer.</None>}
           {c ? (
@@ -57,7 +57,7 @@ export function Ways({ f, own }: { f: Film; own: (open: boolean) => ReactNode })
               ['Campaign', `Theirs, ${span(c.marketing, usd)}${c.recoup[1] > 0 ? '. They recover it before you are paid' : ''}`],
               ['You give up', `${span(c.fee, (n) => pct(n))} of what theatres pay in, and ${c.offers.length === 1 ? regionNames(c.offers[0]!.terms.regions) : 'the places each offer covers'} for ${years(c.years)}`],
             ]} from={c.offers.length === 1 ? `From ${s.distributors[c.offers[0]!.distributorId]!.name}` : `${c.offers.length} companies have offered`}>
-              <Button ariaExpanded={c.offers.length > 1 ? show.includes('offers') : undefined} onClick={() => (c.offers.length === 1 ? setDeal(c.offers[0]!.id) : flip('offers'))}>{c.offers.length === 1 ? 'See the contract' : `Compare ${c.offers.length} offers`}</Button>
+              <Button ariaExpanded={c.offers.length > 1 ? show.includes('offers') : undefined} onClick={() => (c.offers.length === 1 ? setDeal(c.offers[0]!.id) : flip('offers'))}>{c.offers.length === 1 ? 'See the contract' : `Compare ${c.offers.length} contracts`}</Button>
             </Way>
           ) : <None title="Sign with a distributor">No distributor has made an offer.</None>}
           {o ? (
@@ -74,7 +74,7 @@ export function Ways({ f, own }: { f: Film; own: (open: boolean) => ReactNode })
         {c && c.offers.length > 1 && !c.offers.every((a) => a.terms.regions.length === 6) && <p className="small dim">Some offers cover only part of the world. What they leave out stays yours to sell or to open yourself.</p>}
       </section>
       <div ref={below} className="stack s28 ways-below">
-        {show.includes('digital') && <div data-part="digital"><DigitalList f={f} onPick={setBuyer} /></div>}
+        {show.includes('digital') && <div data-part="digital" data-tour="services"><DigitalList f={f} onPick={setBuyer} /></div>}
         {show.includes('offers') && offers.length > 0 && <div data-part="offers"><Section title="Distribution offers"><Record f={f} /><div data-tour="offers"><Offers f={f} offers={offers} /></div></Section></div>}
         {open && <div data-part="own" className="stack s28">{own(open)}</div>}
       </div>

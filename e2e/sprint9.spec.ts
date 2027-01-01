@@ -23,7 +23,6 @@ function eve(seed = 'lab1'): { s: GameState; f: Film } {
   const s = world(seed);
   const f = lab(s, { marketing: 30e6, week: s.week + 3, quality: 76, crowd: 76, critics: 80, prefs: { genre: 'comedy', theme: 'family', scope: 'moderate' } });
   while (s.week < f.release!.week) advanceWeek(s);
-  s.openings = [];
   s.decisions = [];
   return { s, f };
 }
@@ -49,15 +48,16 @@ test('nobody is guided who did not ask to be, and nothing offers it again', asyn
   expect(g.errors).toEqual([]);
 });
 
-test('an opening weekend arrives a line at a time, and the end is one press away', async ({ page }) => {
+test('an opening is a line on the page, and everything about it is one press away', async ({ page }) => {
   const g = new Game(page);
   const { s, f } = eve();
   const twin = JSON.parse(JSON.stringify(s)) as GameState;
   await g.import(s);
   await g.button('Next week').first().click();
-  await expect(g.dialog).toContainText('Opening weekend');
-  await g.dialog.getByRole('button', { name: 'Show everything' }).click();
-  await expect(g.dialog.getByRole('button', { name: 'Full results' }).or(g.dialog.getByRole('link', { name: 'Full results' }))).toBeVisible();
+  await expect(g.news).toContainText(f.title);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await g.open(`film/${f.id}/results`);
+  await g.button(/opening weekend|opening week/i).first().click();
   // What it says is what the engine worked out from the same week, and the chart is of films that really played.
   advanceWeek(twin);
   const r = openingReport(twin, twin.films[f.id]!)!;
@@ -67,37 +67,14 @@ test('an opening weekend arrives a line at a time, and the end is one press away
   expect(said).toContain(f.title);
   // Nothing on it explains, advises or puts words in anybody's mouth.
   expect(said).not.toMatch(/because|should have|next time|undefined|NaN|[“”"]/i);
+  // It is a window over the page, never the whole screen on a desktop.
+  const box = (await g.dialog.boundingBox())!;
+  if (page.viewportSize()!.width > 900) expect(box.width).toBeLessThan(page.viewportSize()!.width);
   await shot(g, 'opening');
-  await g.dialog.getByRole('button', { name: 'Continue' }).click();
+  await g.dialog.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  // Seen once is seen. Coming back does not play it again.
   await g.reopen();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect(g.errors).toEqual([]);
-});
-
-test('an opening can be left half way, and can always come all at once', async ({ page }) => {
-  const g = new Game(page);
-  const { s } = eve();
-  await g.import(s);
-  await g.open('settings');
-  await page.getByRole('group', { name: 'Big moments' }).or(page.getByRole('radiogroup', { name: 'Big moments' })).getByText('All at once').click();
-  await g.button('Next week').first().click();
-  await expect(g.dialog).toContainText('Opening weekend');
-  await expect(g.dialog.getByRole('button', { name: 'Show everything' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect(g.errors).toEqual([]);
-});
-
-test('with less motion an opening is there in full from the start', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  const g = new Game(page);
-  await g.import(eve().s);
-  await g.button('Next week').first().click();
-  await expect(g.dialog).toContainText('Opening weekend');
-  await expect(g.dialog.getByRole('button', { name: 'Show everything' })).toHaveCount(0);
-  await expect(g.dialog.getByRole('heading', { name: 'North American weekend, all films' })).toBeVisible();
   expect(g.errors).toEqual([]);
 });
 
@@ -137,7 +114,7 @@ test('offers are read side by side for the places they cover', async ({ page }) 
   await g.open(`film/${f.id}/release`);
   await expect(g.main.getByText('Everywhere', { exact: false }).first()).toBeVisible();
   await clean(g, 'offers');
-  await g.button(/^Compare all \d+ distributor offers$/).click();
+  await g.button(/^Compare \d+ contracts$/).click();
   await shot(g, 'offers');
   const sign = g.main.getByRole('button', { name: /^(Accept|Sign)/ }).first();
   await sign.click();
@@ -149,7 +126,7 @@ test('offers are read side by side for the places they cover', async ({ page }) 
 test('following a person marks their news and changes nothing else', async ({ page }) => {
   const g = new Game(page);
   const s = await decode(new Uint8Array(readFileSync('tests/fixtures/save-v10.atl')));
-  s.openings = []; s.decisions = [];
+  s.decisions = [];
   const star = Object.values(s.talent).filter((t) => t.kind === 'actor' && t.retired === null).sort((a, b) => b.fame - a.fame)[0]!;
   await g.import(s);
   await g.open(`person/${star.id}`);

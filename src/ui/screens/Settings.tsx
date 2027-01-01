@@ -8,7 +8,6 @@ import { setSound, soundOn } from '../sound';
 import { act, closeGame, exportGame, getTheme, listSaves, manualSave, setTheme, toast, useApp, useGame } from '../store';
 import { DIFFICULTY, ImportButton, SaveList } from './Start';
 import { yearAt } from '../format';
-import { Delegation } from './studio/Delegation';
 import { TITLE } from '../title';
 
 export function SettingsScreen() {
@@ -47,7 +46,6 @@ export function SettingsScreen() {
               <TourSetting />
             </div>
           </Section>
-          <Section title="Delegation"><Delegation /></Section>
           <Section title="This world"><div className="panel pad"><KV items={[['Difficulty', DIFFICULTY[s.difficulty].label], ['Your studio opened', yearAt(s, s.playerStart)], ['Game', TITLE]]} /></div></Section>
           <div><Button onClick={() => setLeave(true)}>Leave this game</Button></div>
         </div>

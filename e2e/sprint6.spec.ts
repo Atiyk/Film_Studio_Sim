@@ -46,8 +46,10 @@ test('1a. a first film: priorities before anybody is hired, and the opening show
   const due = /Opens (\w+ \d+)/.exec(await next.innerText())![1]!;
   // The default button goes to the opening and no further.
   await next.getByRole('button', { name: 'Advance to opening weekend' }).click();
+  await g.settled();
   for (let i = 0; i < 6 && !(await page.locator('.hero').innerText().catch(() => '')).includes('opened'); i++) {
     await g.clear();
+    await g.settled();
     if (!(await page.locator('.hero').innerText()).includes('opened')) await next.getByRole('button').first().click();
     await g.settled();
   }
@@ -67,9 +69,8 @@ test('1b. a save from the last version stops at each opening on the day it happe
   for (let i = 0; i < 8 && !(await page.locator('.hero').innerText()).includes('opened'); i++) {
     await g.main.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Advance to opening weekend' }).click();
     await g.settled();
-    // A decision on the way is answered, and the button is pressed again.
-    const seen = await g.clear();
-    if (seen.some((t) => t.includes('Saltwater') && /opening weekend/i.test(t))) break;
+    // A question on the way is answered, and the button is pressed again.
+    await g.clear();
   }
   await expect(page.locator('.hero')).toContainText(`opened ${due}`);
   await g.tab('Box office');
@@ -100,7 +101,7 @@ test('3. offers are compared term by term, one is countered, one signed, and onl
   await g.tab('Overview');
   await g.main.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Compare offers' }).click();
   await g.settled();
-  await g.button(/^Compare all \d+ distributor offers$/).click();
+  await g.button(/^Compare \d+ contracts$/).click();
   await expect(g.main).toContainText('Distribution offers');
   await g.fits();
   const wide = viewport!.width >= 900;
@@ -143,7 +144,6 @@ function twoSeries(): { s: GameState; a: number; b: number } {
   };
   const [a, b] = [make('Nightwatch Harbor'), make('The Lantern Guard')];
   player(s).cash = 200e6;
-  s.openings = [];
   return { s, a, b };
 }
 test('4. a sequel remembers who played whom, a new generation starts over, and two series meet in one film', async ({ page }) => {
@@ -211,7 +211,7 @@ test('5. a full slate stays readable, sorts and filters, and routine work goes t
   // Three writers' desks handed over together. Nothing binding is on offer here.
   await g.button('Hand work to my team').click();
   for (const i of [0, 1, 2]) await g.dialog.getByRole('checkbox').nth(i).check();
-  await expect(g.dialog).toContainText('You still greenlight every film and sign every release.');
+  await expect(g.dialog).toContainText('Anything else on a film stays with whoever has it now.');
   await g.dialog.getByRole('button', { name: 'Hand over 3' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(g.button(/^Needs you \(6\)/)).toBeVisible();
@@ -250,7 +250,6 @@ test('6. the year in review, partnerships, records and old research, and what a 
   await test.step('a studio from version 0.6 claims nothing about years it did not write down', async () => {
     const s = await v6();
     run(s, 60);
-    s.openings = [];
     s.decisions = [];
     await g.import(s);
     await g.open('studio/history');
@@ -273,7 +272,6 @@ test('6. the year in review, partnerships, records and old research, and what a 
       const f = play(s, lab(s, { prefs: { title }, stars: cast, marketing: 3e6, week: s.week + 9 }));
       for (const t of cast) if (!t.films.includes(f.id) && f.characters.some((c) => c.actorId === t.id)) t.films.push(f.id);
     }
-    s.openings = [];
     await g.import(s);
     await g.open(`person/${cast[0]!.id}`);
     await expect(g.main).toContainText('Paper Moons');

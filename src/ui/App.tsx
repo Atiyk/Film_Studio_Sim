@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { inbox as messages } from '../engine/insight/inbox';
+import { blockers, inbox as messages } from '../engine/insight/inbox';
 import { player } from '../engine/core';
 import { Icon } from './components/Icon';
 import { SearchSheet } from './components/Search';
@@ -66,6 +66,9 @@ function Game() {
   useEffect(() => forgetHiring(page), [page]);
   // What the last jump brought. It belongs to that week, and is gone once it has been closed or time has moved again.
   const [seen, setSeen] = useState(digest);
+  // Somebody who has gone to another page has read it. A question stays until it is answered.
+  const [where, setWhere] = useState(page + arg);
+  if (where !== page + arg) { setWhere(page + arg); if (!blockers(s).length) setSeen(digest); }
   const fresh = !busy && digest !== null && digest !== seen && digest.to === s.week ? digest : null;
   useEffect(() => {
     if (!digest) return;

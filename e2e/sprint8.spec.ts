@@ -86,8 +86,8 @@ test('a slow release asks before it goes wider, with everything it costs on the 
   await g.import(s);
   const before = f.release!.build!.stage;
   expect(before).not.toBe('wider');
-  if (!(await page.getByRole('dialog').count())) await g.main.getByRole('button', { name: /decision/i }).or(g.button(/decision/i)).first().click();
-  if (await g.dialog.getByRole('button', { name: /^See/ }).count()) await g.dialog.getByRole('button', { name: /^See/ }).first().click();
+  await g.button(/^\d+ important/).first().click();
+  await g.dialog.getByRole('button', { name: new RegExp(f.title) }).first().click();
   await expect(g.dialog).toContainText(f.title);
   await expect(g.dialog).toContainText('$');
   await expect(g.dialog.locator('.pick')).not.toHaveCount(0);
