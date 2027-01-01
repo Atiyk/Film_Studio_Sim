@@ -2,6 +2,36 @@
 
 ## Suites
 
+### 0.13
+
+Everything below ran on the final code. Only these notes changed afterwards.
+
+| Command | What ran | Result |
+| --- | --- | --- |
+| `npm run typecheck`, `npm run lint`, `npm run build` | Strict TypeScript, ESLint, the production build | Clean |
+| `npm test` | All 28 engine files | 500 of 500 passed in one full run |
+| `npm run e2e -- --trace off` | 90 scenarios at each of two sizes | 178 passed in one full run. Two are skipped on the phone project because they set their own sizes |
+| `npm run sim -- --bots --years 5` | 96 automated careers in each version | In [BALANCE.md](BALANCE.md) |
+| `npm run sim -- --years 20 --seeds 3001,3002` | Two worlds with no player, in each version | In [BALANCE.md](BALANCE.md). Every invariant held |
+| `npx tsx scripts/exploits.ts hammer 4 40 60` | Every command at random, the hoped-for week included | Nothing gave way |
+
+The first full engine run had ten failures. None was a fault in the game. Four held the old sign-off or needed a second job handed over, and six needed something one world's luck used to give them. They set up what they need now. Writing the new tests did find faults in the game, which [SPRINT_12.md](SPRINT_12.md) lists.
+
+`tests/sprint12.test.ts` is new: fit words and order, who decides with plans, refusals, older settings and money paid once, what a signed offer makes true, the same world under every kind of guidance, the shares of the acting, readings, what is said of a reception, what films become, standing counted once, the library with hundreds of films, hoped-for weeks, and the paper.
+
+`e2e/sprint12.spec.ts` is new: nine stories through the real screens, and every main screen of a busy studio at 390, 820 and 1280 wide in both themes, checked for sideways scrolling, text contrast and controls without a name.
+
+These older tests held rules the owner has changed:
+
+| What the test held | What it holds now |
+| --- | --- |
+| The list is in exact order of fit | It is in order of the five words |
+| A plan is always signed off, whatever was handed over | Recommend asks and Delegate goes ahead |
+| "My team" and "I decide everything" | Manual, Recommend, Delegate |
+| The new studio's page shows an unknown reputation | It says nobody knows the name yet, and has no reputation panel before there is a record |
+
+**Not run:** the rule-by-rule casting, series and release scripts, because none of the numbers they measure changed.
+
 ### Long Shadow and five fixes, after 0.12
 
 | Command | What ran | Result |
