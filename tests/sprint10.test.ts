@@ -4,7 +4,7 @@ import * as cmd from '../src/engine/commands';
 import { MANNER, QUARREL } from '../src/engine/config/voices';
 import { WINDOWS, weekOfYear } from '../src/engine/config/calendar';
 import { IDEA_MOOD, STORIES } from '../src/engine/config/stories';
-import { filmProfit, player, rngFor } from '../src/engine/core';
+import { filmProfit, filmsOf, player, rngFor } from '../src/engine/core';
 import { advanceWeek } from '../src/engine/game';
 import { rollSeed } from '../src/engine/gen/synopsis';
 import { adviseDates } from '../src/engine/insight/dates';
@@ -230,8 +230,9 @@ describe('the year on one wall', () => {
 });
 
 describe('older saves', () => {
-  it('opens a career from 0.9 and carries on, without announcing old profits as news', async () => {
-    const s = await decode(new Uint8Array(readFileSync(new URL('./fixtures/save-v10.atl', import.meta.url))));
+  it('opens a career from 0.10 with a film on the floor and carries on, without announcing old profits as news', async () => {
+    const s = await decode(new Uint8Array(readFileSync(new URL('./fixtures/save-v11.atl', import.meta.url))));
+    expect(filmsOf(s, s.playerId).some((f) => f.stage === 'shooting')).toBe(true);
     const settled = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.paidOff !== undefined).map((f) => f.id);
     const said = () => Object.values(s.films).filter((f) => f.studioId === s.playerId && f.paidOff === s.week).map((f) => f.id);
     expect(copy(s)).toEqual(s);

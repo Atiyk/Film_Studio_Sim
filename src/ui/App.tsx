@@ -8,7 +8,7 @@ import { Inbox, unread } from './components/Inbox';
 import { Tour } from './components/Tour';
 import { balance, freeText } from './components/Purse';
 import { Button, cx, Section, Select, Sheet } from './components/ui';
-import { date, dateShort, STAGE_LABEL, weekNo } from './format';
+import { date, dateShort, STAGE_LABEL, usd, weekNo } from './format';
 import { Mark, myFilms, nextStep, waitingFilms } from './lib';
 import { href, useRoute } from './router';
 import { DecisionsSheet, ReportSheet, worthReporting } from './screens/Report';
@@ -157,7 +157,7 @@ const Lost = () => (
 function When() {
   const { s } = useGame();
   const c = player(s).cash;
-  return <div className="when"><div className={cx('strong num', c < 0 && 'bad')}>{balance(s)}</div><div className="small dim clip">{freeText(s, true)}</div></div>;
+  return <div className="when"><div className={cx('strong num', c < 0 && 'bad')}>{usd(c)} <span className="small dim">{freeText(s, true)}</span></div><div className="small dim clip">{date(s, s.week)}</div></div>;
 }
 function Needs({ onOpen }: { onOpen: () => void }) {
   const { s } = useGame();

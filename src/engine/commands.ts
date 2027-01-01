@@ -1,8 +1,8 @@
-import { usd } from './usd';
 /**
  * Every action a player can take. Commands validate, change state and return a Result; they never throw
  * for an ordinary refusal, so the interface can show the reason. Nothing here advances time.
  */
+import { usd } from './usd';
 import { BAL } from './config/balance';
 import { CHANNEL_IDS } from './config/marketing';
 import { CHAINS_BY_REGION, REGIONS, type RegionVec } from './config/regions';

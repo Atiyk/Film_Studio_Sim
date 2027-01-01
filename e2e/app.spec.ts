@@ -106,7 +106,7 @@ test('export, delete and import bring back the same studio', async ({ page }) =>
   await expect(g.button('Next week').first()).toBeVisible();
   await g.open('studio');
   await expect(page.getByRole('heading', { name: 'Paper Moon Street', level: 1 })).toBeVisible();
-  await expect(page.locator('.when:visible').first()).toContainText('Jan 10, Year 1');
+  await expect(page.locator('.when:visible').filter({ hasText: 'Year' })).toContainText('Jan 10, Year 1');
   expect(g.errors).toEqual([]);
 });
 

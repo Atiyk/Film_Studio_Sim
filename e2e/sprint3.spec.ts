@@ -15,8 +15,8 @@ test('market research speaks in words, never in money', async ({ page }) => {
   await g.button('Horror').click();
   await page.getByLabel('Theme', { exact: true }).selectOption({ label: 'Supernatural' });
   await expect(g.main).toContainText('What audiences want');
-  // The starter films above say what they cost to make, which the player decides. Nothing about the market has a price.
-  expect((await g.text()).split('Or start from something familiar')[1]).not.toMatch(/\$\d/);
+  // Nothing about the market has a price.
+  expect(await g.main.locator('section').filter({ has: page.getByRole('heading', { name: 'What audiences want' }) }).innerText()).not.toMatch(/\$\d/);
   expect(g.errors).toEqual([]);
 });
 
@@ -49,6 +49,7 @@ test('the date picker marks good weeks in words and leaves the choice open', asy
   const g = new Game(page);
   await g.import(s);
   await g.open(`film/${f.id}/release`);
+  await g.button('Plan it').click();
   await g.button('Pick a date').first().click();
   await expect(g.dialog).toContainText(/Recommended|Favorable/);
   await g.fits();

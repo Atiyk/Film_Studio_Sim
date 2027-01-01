@@ -56,7 +56,6 @@ export function lessons(s: GameState): Lesson[] {
   const at = f ? ORDER.indexOf(f.stage) : -1;
   const seen = (id: string) => s.settings.tour.seen.includes(id);
   const go = (tab: string) => (f ? href('film', f.id, tab) : href('new'));
-  const offers = !!f && s.distributionOffers.some((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final'));
   const placed = !!f && (f.digitalOnly || (f.deals.length > 0 && uncovered(f).length === 0) || (f.release?.selfReleased.length ?? 0) > 0);
   const out = !!f && (f.digitalOnly || (f.release?.weeks.length ?? 0) > 0);
   const next = [{ mark: 'skip' }, { mark: 'advance', say: 'Open the arrow beside Next week and choose Until I have to decide. Time runs until something needs you.' }];
@@ -139,8 +138,8 @@ export function lessons(s: GameState): Lesson[] {
         { mark: 'sign-digital', say: 'One payment, and no box office. It is certain and usually small.' },
         { mark: 'deal', say: 'This is the whole contract. Accept it, counter it once, or close it and look at the others.' },
         ...plan.slice(0, 2),
-        ...(f?.release && !offers ? [{ mark: 'places', say: 'Now choose where you open it. North America alone is plenty for a small film. Every place needs its own share of the campaign.' }] : []),
-        { mark: 'own-release', say: 'Pick a date to start. You pay for the campaign and keep the distributor\'s share.' }, { mark: 'offers' }, { mark: 'ways' },
+        ...(f?.release ? [{ mark: 'places', say: 'Now choose where you open it. North America alone is plenty for a small film. Every place needs its own share of the campaign.' }] : []),
+        ...(f?.release ? [] : [{ mark: 'own-release', say: 'Pick a date to start. You pay for the campaign and keep the distributor\'s share.' }]), { mark: 'offers' }, { mark: 'ways' },
       ],
       say: f?.delegate.release ? `Your team is arranging the release. ${move}` : 'Compare what is certain today with what could come later. Anything past the line is profit. No answer here is a trick.',
     },

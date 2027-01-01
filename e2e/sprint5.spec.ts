@@ -24,6 +24,7 @@ test('a first film from a starter idea, made with a team, reaches the end in a f
   };
   const coach = page.getByRole('region', { name: 'Tutorial' });
   await g.open('new');
+  await press(g.button(/^A small/));
   await press(page.locator('.starters .pick').first());
   await expect(page.getByLabel('Title', { exact: true })).not.toHaveValue('');
   await g.fits();
