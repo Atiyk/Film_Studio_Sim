@@ -24,10 +24,14 @@ const overlap = (page: Page) => page.evaluate(() => {
   const a = box.getBoundingClientRect();
   const over = (e: Element) => { const b = e.getBoundingClientRect(); return b.width > 0 && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; };
   const h = lit?.getBoundingClientRect();
+  // A list longer than its window is scrolled, and what is out of sight is not covered by anything.
+  let pane = lit?.parentElement ?? null;
+  while (pane && !(/auto|scroll/.test(getComputedStyle(pane).overflowY) && pane.scrollHeight > pane.clientHeight)) pane = pane.parentElement;
+  const end = Math.min(h?.bottom ?? 0, pane && pane !== document.documentElement ? pane.getBoundingClientRect().bottom : Infinity);
   const hit = h && h.height < innerHeight * 0.5 ? document.elementFromPoint(h.left + h.width / 2, h.top + h.height / 2) : null;
   return {
     tall: a.height / innerHeight,
-    target: !!lit && over(lit),
+    target: !!h && h.width > 0 && a.left < h.right - 1 && h.left < a.right - 1 && a.top < end - 1 && h.top < a.bottom - 1,
     // With the page at the top, nothing in it may start under the guide.
     under: scrollY === 0 && !box.closest('.sheet') ? [...document.querySelectorAll('main :is(h1,h2,button,a,input)')].filter((e) => !box.contains(e) && over(e)).length : 0,
     reach: !hit || lit!.contains(hit) || hit.contains(lit),
@@ -147,14 +151,17 @@ test('the studio opens on a desk: what needs an answer, the films in work and wh
   await g.import(s);
   await g.open('studio');
   for (const x of ['On your desk', 'Films in work', 'Coming up', 'Reputation']) await expect(g.main.getByRole('heading', { name: x })).toBeVisible();
-  for (const x of ['Create a film', 'Work with talent', 'Schedule', 'Library', 'Industry news']) await expect(g.main.getByRole('link', { name: x, exact: true }).first()).toBeVisible();
+  for (const x of ['Create a film', 'Schedule']) await expect(g.main.getByRole('link', { name: x, exact: true }).first()).toBeVisible();
+  // A phone has the other three in the dock under the thumb, and does not say them twice.
+  const phone = page.viewportSize()!.width < 640;
+  for (const x of ['Work with talent', 'Library', 'Industry news']) await expect(g.main.getByRole('link', { name: x, exact: true }).first()).toBeVisible({ visible: !phone });
   await expect(g.main.getByRole('link', { name: /Browse scripts/ })).toBeVisible();
   // A label as well as a mark and a color.
   await expect(g.main.getByText('Important', { exact: true }).first()).toBeVisible();
   await expect(page.locator('.front')).toHaveCount(0);
   expect(await g.text()).not.toMatch(/undefined|NaN|\[object/);
   await g.fits();
-  await g.main.getByRole('link', { name: 'Industry news' }).click();
+  await (phone ? page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Industry' }).filter({ visible: true }) : g.main.getByRole('link', { name: 'Industry news' })).click();
   await expect(page.locator('.front')).toBeVisible();
   expect(g.errors).toEqual([]);
 });

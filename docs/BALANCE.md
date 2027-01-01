@@ -1,6 +1,89 @@
 # Balance
 
-What 0.11 changed comes first. It touched two things: what ability adds to a fee, and how often a shoot asks its producer something. The 0.10 and 0.9 tables below still describe everything else.
+What 0.12 changed comes first, then 0.11. Neither touched what audiences do, what films cost or what they earn. The 0.10 and 0.9 tables below still describe those.
+
+# 0.12 beside 0.11
+
+## What changed
+
+- **No price, fee, audience or box office number changed.** A world with no player is the same as in 0.11. In one 20-year world, all 3,448 films have the same budget, scores, gross and profit in both versions. The long-run tables below therefore still hold.
+- **The player's team and the first ideas look at fewer people.** Without a Casting department that is everybody well known, everybody who has worked with the studio, and about a third of the rest. At the top level it is 92%.
+- **The team reads offers from distributors more or less surely,** depending on the Distribution department, and judges a finished film by its reviews and not by what the engine knows.
+- **No shoot is made to go wrong.**
+
+## Casting, 210 films
+
+`npx tsx scripts/casting.ts 210`. The same film in the same world, with its director and its named roles chosen by nine rules. 70 films for each size of studio, seven genres, three budgets for each size, a quarter of the larger studios' films in a series. These are modeled rules and not records of people playing. Each looks only at what the hiring screen shows. Everything after the casting is the same for all of them.
+
+"Best fit, then cheapest" stands for a careful player: whoever fits within four points of the best they can afford, at the lowest fee. Loss counts films that cost more than they will bring in.
+
+| | Small studio, $1.5M to $5M | | | Middle, $12M to $40M | | | Large, $60M to $130M | | |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| | Quality | Mean profit | Loss | Quality | Mean profit | Loss | Quality | Mean profit | Loss |
+| Lowest fee | 40.0 | -$1.2M | 97% | 36.5 | -$13M | 97% | 36.6 | -$47M | 94% |
+| Best fit, then cheapest | 70.9 | $9.3M | 19% | 70.9 | $36M | 27% | 72.8 | $117M | 34% |
+| Most famous in reach | 62.3 | $1.9M | 51% | 60.4 | $31M | 30% | 63.6 | $73M | 40% |
+| First idea | 69.6 | $8.3M | 24% | 68.9 | $36M | 26% | 70.3 | $111M | 37% |
+| People the director knows | 69.3 | $6.2M | 27% | 68.1 | $35M | 26% | 69.4 | $106M | 33% |
+| A name in the lead, a careful search for the rest | 69.5 | $11.1M | 20% | 69.3 | $48M | 24% | 71.2 | $137M | 31% |
+| Team, no department | 66.0 | $1.4M | 31% | 65.1 | $31M | 31% | 67.1 | $88M | 41% |
+| Team, level 2 | 67.7 | $4.4M | 31% | 67.1 | $38M | 33% | 67.7 | $102M | 34% |
+| Team, level 5 | 70.2 | $8.3M | 17% | 69.6 | $49M | 23% | 71.5 | $146M | 31% |
+
+Share of the people budget used, in the middle case, and what the people cost on average:
+
+| | Small | Middle | Large |
+| --- | --- | --- | --- |
+| Best fit, then cheapest | 23%, $0.17M | 9%, $0.8M | 3%, $2.2M |
+| Most famous in reach | 61%, $0.43M | 72%, $4.8M | 62%, $15.6M |
+| First idea | 24%, $0.19M | 15%, $1.4M | 11%, $4.3M |
+| A name in the lead | 42%, $0.32M | 34%, $2.3M | 22%, $6.4M |
+| Team, level 5 | 25%, $0.19M | 25%, $1.7M | 31%, $8.4M |
+
+What it shows:
+
+- **A careful search saves money and makes a better film.** Against paying for fame it was cheaper and at least as good in 206 of 210 films. Against the first idea it was 1.3 to 2.5 points better for less, though which of the two made more money on one film was close to even.
+- **A star is worth it in the right place.** One name in the lead gave up 1.5 points of quality and added $12M on average at a middle studio (standard error $3.5M) and $20M at a large one ($11M). At a small studio the difference is inside the noise. Fame in every part loses to everything except the lowest fee.
+- **A better team casts better, and is not magic.** From no department to the top level is 4 to 5 points and a clearly better mean. A careful player still finds a slightly better cast for less, and a top team earned more at larger studios because it will pay for a name.
+- **Unused money is a saving.** Low use of the people budget is real at every size, as the owner had noticed. It is a planning figure and nothing is taken off a film for leaving it unspent.
+- **Tails.** Leaving out the lowest fee, the worst tenth of small films lost $0.2M to $1.5M, and the best tenth made between $3M and $37M, by rule.
+- Awards followed quality: at a large studio 0.9 a film for the careful search, 0.5 for the first idea and next to none for fame.
+
+The same rules in 0.11, which is why suggestions were changed:
+
+| | Small | | Middle | | Large | |
+| --- | --- | --- | --- | --- | --- | --- |
+| | Quality | Mean profit | Quality | Mean profit | Quality | Mean profit |
+| Best fit, then cheapest | 70.1 | $5.3M | 70.7 | $40M | 72.6 | $131M |
+| First idea | 71.0 | $9.8M | 70.9 | $48M | 72.5 | $162M |
+| Team, no department | 66.7 | $2.5M | 68.2 | $30M | 69.0 | $115M |
+| Team, level 5 | 69.2 | $5.6M | 70.0 | $61M | 71.4 | $156M |
+
+In 0.11 the first idea was as good as searching, or better. It solved the hiring. The gap between no department and the best was 2 to 3 points and is now 4 to 5. Mean profits rest on a few hits and carry standard errors of about $3M, $6M and $13M, so read quality first.
+
+## Shoots, 300 of each
+
+`npx tsx scripts/package.ts shoots 300`.
+
+| | Nothing asked, 0.11 | 0.12 | Weeks to a finished film, 0.11 and 0.12 | Over budget on average, 0.11 and 0.12 |
+| --- | --- | --- | --- | --- |
+| Small | 0% | 76% | 10.2 and 10.0 | $0.02M and $0.02M |
+| Middle, $25M | 0% | 65% | 17.4 and 17.3 | $0.25M and $0.28M |
+| Large, $90M | 0% | 55% | 27.9 and 27.8 | $1.38M and $1.35M |
+
+A team that runs the set answers by itself, so the player is asked nothing. Quality in this sample is about four points lower than in 0.11 at every size, and as much so for shoots run by a team. That is the sample taking the first idea for every job, the writer included, from a studio with no departments. It is not the shoots.
+
+## Automated players
+
+Eight fixed plans, six seeds each, five years, seeds 2101 to 2106. Every studio stayed open in both versions and none needed a rescue.
+
+| Films that cost | Films, 0.11 | Lost money | Middle result | Films, 0.12 | Lost money | Middle result |
+| --- | --- | --- | --- | --- | --- | --- |
+| Under $5M | 540 | 31% | $1.6M | 557 | 29% | $1.8M |
+| $5M to $15M | 30 | 37% | $8.3M | 23 | 30% | $4.9M |
+| $15M to $40M | 16 | 44% | $13.7M | 9 | 78% | -$3.6M |
+
+The last two rows are too few films to say anything. They are printed so that nobody has to wonder.
 
 # 0.11 beside 0.10
 

@@ -48,6 +48,13 @@ What was decided where the brief left room, and what it costs if the call was wr
 | Rivals are unchanged | They already look at everyone with a judgement of their own | None |
 | The shared starting world was given the new fields and nothing else | Nobody in it changes | None |
 
+## What was measured
+
+- Taking the first suggestion for every job was as good as a careful search in 0.11. It is now 1.3 to 2.5 points of quality behind one, and ahead of a team with no department.
+- A careful search was cheaper than hiring for fame and made a film at least as good in 206 of 210 cases. One name in the lead still earned more at middle and large studios.
+- No fee, audience or quality number was changed, because nothing measured called for it.
+- With no player in it, the world is the same as in 0.11.
+
 ## Also fixed
 
 - Taste and form could be stored as minus zero, which a save file turns into zero, so a reloaded game could differ by that much.
