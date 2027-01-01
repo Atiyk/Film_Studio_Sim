@@ -17,6 +17,7 @@ import { cancelFilm, goDigital } from './systems/ai';
 import { fridayLabel } from './config/calendar';
 import { earliestOpening } from './insight/ready';
 import { tell } from './systems/inbox';
+import { briefChanged } from './systems/vision';
 import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistribution, counterExhibition, passedOver, pickReleaseWeek, rebooking, refreshOffer, settleWeek } from './systems/distribution';
 import { beatState, runBeat } from './systems/beats';
 import { type Aimed, planBrief } from './systems/brief';
@@ -964,6 +965,7 @@ export function setDirection(s: GameState, filmId: number, direction: Direction)
   const f = mine(s, filmId);
   if (!['concept', 'writing', 'packaging', 'preproduction'].includes(f.stage)) return no('The film is already shooting.');
   f.direction = direction;
+  briefChanged(s, f);
   return fine;
 }
 export const recutCost = (f: Film) => Math.max(40_000, Math.round((f.budget.post * 0.3) / 1000) * 1000);
@@ -1397,6 +1399,8 @@ export function decide(s: GameState, decisionId: number, option: string): Result
   if (!d) return no('That decision has passed.');
   const o = d.kind === 'extension' && option === 'accept' ? s.exhibitionOffers.find((x) => x.id === d.data.offerId) : undefined;
   if (o && refreshOffer(s, o)) return no(o.note);
+  // Parting with a director is the same act, at the same price, as on the cast page.
+  if (d.kind === 'vision' && option === 'part') return s.films[d.filmId!]?.directorId === d.data.talentId ? dismiss(s, d.filmId!, null) : no('They are no longer on the film.');
   applyDecision(s, decisionId, option, 'answered', (f) => { const r = greenlight(s, f.id); return r.ok ? null : r.error; });
   return fine;
 }

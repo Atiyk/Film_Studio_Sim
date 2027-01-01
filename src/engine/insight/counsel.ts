@@ -8,6 +8,11 @@ import type { Decision, GameState } from '../types';
  */
 export function counsel(s: GameState, d: Decision): { pick: string; why: string } | null {
   const f = d.filmId !== null ? s.films[d.filmId] : undefined;
+  if (f && d.kind === 'vision') {
+    const t = s.talent[d.data.talentId!];
+    if (!t || !advises(s, f, t.kind === 'director' ? 'casting' : 'writing')) return null;
+    return t.skills[1] >= 62 ? { pick: 'trust', why: `Ideas are what ${t.name} is known for.` } : { pick: 'brief', why: `${t.name} is stronger at carrying out a brief than at changing one.` };
+  }
   if (!f || !advises(s, f, 'production')) return null;
   const has = (id: string) => d.options.some((o) => o.id === id);
   const say = (pick: string, why: string) => (has(pick) ? { pick, why } : null);

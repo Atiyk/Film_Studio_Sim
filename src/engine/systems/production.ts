@@ -1,9 +1,11 @@
 import { hands } from './authority';
+import { belief, hearReading } from './vision';
+import { partWeights } from './weights';
 import { usd } from '../usd';
 import { delayReasons, line } from '../config/lines';
 import { BAL } from '../config/balance';
 import { GENRE_DEFS } from '../config/genres';
-import { ARCHETYPES, IMPORTANCE, type Tone, TONE_DEFS } from '../config/story';
+import { ARCHETYPES, type Tone, TONE_DEFS } from '../config/story';
 import { REVISIONS } from '../config/revisions';
 import { bumpRel, news, newId, relOf, relValue, rngFor, spend, sum } from '../core';
 import { clamp, type Rng } from '../rng';
@@ -49,6 +51,7 @@ export function startWriting(s: GameState, f: Film, writer: Talent, fee: number)
   f.stage = 'writing';
   f.revision = false;
   spend(s, f, 'development', fee);
+  hearReading(s, f, writer);
 }
 export const revisionCost = (f: Film, focus: Focus = 'polish') => Math.max(15_000, Math.round((f.script.writerFee * 0.3 * REVISIONS[focus].cost) / 1000) * 1000);
 export function startRevision(s: GameState, f: Film, focus: Focus = 'polish', tone: Tone | null = null): number {
@@ -557,8 +560,9 @@ export function applyTest(s: GameState, f: Film, cost: number, how: string): voi
 export function expectedCast(s: GameState, f: Film): number {
   let t = 0;
   let w = 0;
+  const parts = partWeights(f);
   for (const c of f.characters) {
-    const k = IMPORTANCE[c.importance].weight;
+    const k = parts.get(c.id)!;
     if (c.actorId === null) {
       if (c.importance !== 'minor') continue;
       t += 48 * k;
@@ -581,11 +585,12 @@ export function assembleCraft(s: GameState, f: Film): void {
   const w = f.script.writerId !== null ? relValue(s, d.id, f.script.writerId) : 0;
   // People who have made good films together know what the other one means. It makes a bad day less likely, not a good film better.
   const shorthand = (id: number | null) => (id !== null && isPartnership(s, d.id, id) ? 0.82 : 1);
-  const direction = clamp(5 + dAbility * 0.87 + complexityEffect(cx, dAbility) + env * 4 + spark + w / 25 + d.pref[genreIdx(f.genre)]! * 2.5 + (d.traits.includes('perfectionist') ? 1.5 : 0) + rng.normal(0, Q.directorNoise * wild * aim.swing * shorthand(f.script.writerId)) + f.adjust.direction + aim.direction, 5, 99);
+  const direction = clamp(5 + dAbility * 0.87 + complexityEffect(cx, dAbility) + env * 4 + spark + w / 25 + d.pref[genreIdx(f.genre)]! * 2.5 + (d.traits.includes('perfectionist') ? 1.5 : 0) + rng.normal(0, Q.directorNoise * wild * aim.swing * shorthand(f.script.writerId)) + f.adjust.direction + aim.direction + belief(s, f).direction, 5, 99);
   let cast = 0;
   let weight = 0;
+  const share = partWeights(f);
   for (const c of f.characters) {
-    const k = IMPORTANCE[c.importance].weight;
+    const k = share.get(c.id)!;
     let p: number;
     if (c.actorId === null) p = 46 + rng.normal(0, 6);
     else {
@@ -606,7 +611,7 @@ export function assembleCraft(s: GameState, f: Film): void {
   const need = productionNeeds(f);
   const production = clamp(adequacy(f.costs.physical * 0.86 + f.costs.overrun * 0.25, need.physical) + env * 3 + rng.normal(0, Q.productionNoise) + f.adjust.production + aim.production, 4, 97);
   const post = clamp(adequacy(f.costs.post, need.post) * 0.8 + direction * 0.2 + rng.normal(0, Q.productionNoise) + f.adjust.post, 4, 97);
-  const script = clamp(f.script.quality + f.adjust.script + aim.script - crowding(f) * 1.2, 4, 99);
+  const script = clamp(f.script.quality + f.adjust.script + aim.script + belief(s, f).script - crowding(f) * 1.2, 4, 99);
   const lean = GENRE_DEFS[f.genre].craft;
   const parts = [script, direction, cast, production, post];
   let total = 0;
@@ -615,7 +620,7 @@ export function assembleCraft(s: GameState, f: Film): void {
   const weakest = Math.min(script, direction, cast);
   total -= Math.max(0, 38 - weakest) * 0.25;
   const stars = castOf(s, f);
-  const charm = stars.length ? sum(stars.map(({ c, t }) => t.skills[1] * IMPORTANCE[c.importance].weight)) / sum(stars.map(({ c }) => IMPORTANCE[c.importance].weight)) : 45;
+  const charm = stars.length ? sum(stars.map(({ c, t }) => t.skills[1] * share.get(c.id)!)) / sum(stars.map(({ c }) => share.get(c.id)!)) : 45;
   const scale = f.scope === 'epic' ? 1.35 : f.scope === 'moderate' ? 1 : 0.7;
   const crowd =
     script * 0.24 + direction * 0.17 + cast * 0.2 + charm * 0.13 + production * 0.13 * scale + post * 0.05 + 5.5 * (1.35 - scale) * 1.4 +

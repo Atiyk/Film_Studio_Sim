@@ -1,4 +1,6 @@
 import { usd } from '../usd';
+import { hearReading } from './vision';
+import { partWeights } from './weights';
 import { trustIn } from './trust';
 import { attachedPull } from './attached';
 import { line } from '../config/lines';
@@ -99,12 +101,13 @@ export function castChemistry(s: GameState, f: Film): { value: number; best: [nu
   let best: [number, number] | null = null;
   let worst: [number, number] | null = null;
   const pairs: PairResult[] = [];
+  const parts = partWeights(f);
   for (const r of f.relations) {
     const a = f.characters.find((c) => c.id === r.a);
     const b = f.characters.find((c) => c.id === r.b);
     if (!a || !b || a.actorId === null || b.actorId === null) continue;
     const def = RELATION_TYPES[r.type];
-    const w = (def.spark + def.tension * 0.6) * Math.min(IMPORTANCE[a.importance].weight, IMPORTANCE[b.importance].weight);
+    const w = (def.spark + def.tension * 0.6) * Math.min(parts.get(a.id)!, parts.get(b.id)!);
     const ta = s.talent[a.actorId]!;
     const tb = s.talent[b.actorId]!;
     // Rivalries run on skill and presence more than on affection.
@@ -327,6 +330,7 @@ export function sign(s: GameState, f: Film, t: Talent, c: Character | null, fee:
   if (share > 0) f.backend.push({ talentId: t.id, pct: share });
   t.lastSalary = Math.round(fee / (c ? IMPORTANCE[c.importance].pay : 1));
   bumpRel(s, t.id, f.studioId, 1.5);
+  if (t.kind === 'director') hearReading(s, f, t);
   if (t.fame > 62 && fee > 6e6 && (!c || c.importance === 'lead')) {
     news(s, { kind: 'deal', text: line(s, 'signs', t.id, { name: t.name, job: t.kind === 'director' ? 'direct' : 'star in', film: f.title, studio: s.studios[f.studioId]!.name }), filmId: f.id, talentId: t.id, studioId: f.studioId, weight: 1 });
   }
@@ -339,6 +343,7 @@ export function release(s: GameState, f: Film, characterId: number | null): Tale
   if (f.stage === 'preproduction') f.castPromise = Math.max(f.costs.talent, f.castPromise - fee);
   if (characterId === null) {
     if (f.directorId !== null) t = s.talent[f.directorId]!;
+    s.decisions = s.decisions.filter((d) => !(d.kind === 'vision' && d.filmId === f.id && d.data.talentId === f.directorId));
     f.directorId = null;
     f.directorFee = 0;
   } else {

@@ -14,6 +14,7 @@ import { answerTalent } from './events';
 import { takeLoan } from './loans';
 import { answerBuild } from './platform';
 import { libraryValue } from './results';
+import { answerReading } from './vision';
 import { answerRights } from './rights';
 import { applyClash } from './clash';
 import { closeQuestion } from './inbox';
@@ -52,6 +53,8 @@ export function applyDecision(s: GameState, id: number, choice: string, end: 'an
         return;
       }
       return answerPlan(s, f!, d.data as Record<string, number>, choice);
+    case 'vision':
+      return answerReading(s, f!, d.data.talentId!, choice);
     case 'onset':
       if (f!.stage === 'shooting') applyDispute(s, f!, d.data.a!, d.data.b!, choice);
       return;

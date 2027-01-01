@@ -601,6 +601,10 @@ export interface Film {
   /** Carried over from before Delegate could sell a film straight to a service. The team asks first on this one. */
 /** The week the player would like it to open. It books nothing, costs nothing and goes when a real date is set. */
   pencil?: number;
+  /** What the film rests on, when its writer and the studio agreed on something other than what its parts say. */
+  heart?: Heart;
+  /** What its writer and its director saw in it, and what the studio said. */
+  readings?: Reading[];
   askHome?: true;
   /** Film predates the simulated record; its box office is a summary. */
   archival?: boolean;
@@ -1029,7 +1033,19 @@ export interface NewsItem {
   weight: number;
 }
 
+/** What a film rests on. See `systems/weights.ts`. */
+export type Heart = 'even' | 'one' | 'pair' | 'group' | 'against';
+/** Another way to make a film, put forward by somebody hired to make it. A director speaks about direction, a writer about whose story it is. */
+export interface Reading {
+  kind: 'writer' | 'director';
+  talentId: number;
+  week: number;
+  take: Direction | Heart;
+  was: Direction | Heart;
+  answer: 'open' | 'taken' | 'brief';
+}
 export type DecisionKind =
+  | 'vision'
   | 'conflict'
   | 'digital'
   | 'onset'

@@ -11,7 +11,7 @@ import { missingRoles } from '../systems/production';
  */
 
 /** Offers that can be left alone. Time may pass over them, and each says what happens without an answer. */
-const OPTIONAL: readonly DecisionKind[] = ['extension', 'awardpush', 'agreement', 'campaign', 'platform', 'rights'];
+const OPTIONAL: readonly DecisionKind[] = ['extension', 'awardpush', 'agreement', 'campaign', 'platform', 'rights', 'vision'];
 /** A question that time waits for. Work the team does is never one, because the team has answered it. */
 export const blocks = (d: Decision): boolean => !OPTIONAL.includes(d.kind) && !d.data.soft;
 export const blockers = (s: GameState): Decision[] => s.decisions.filter(blocks);
