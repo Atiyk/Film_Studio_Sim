@@ -5,9 +5,9 @@ import { line } from '../config/lines';
 import { BAL } from '../config/balance';
 import { GENRE_DEFS } from '../config/genres';
 import { ARCHETYPES, IMPORTANCE, RELATION_TYPES, TRAITS } from '../config/story';
-import { ageOf, backendShare, bumpRel, filmProfit, libraryLeft, news, relOf, relValue, rngFor, sum } from '../core';
+import { ageOf, backendShare, bumpRel, filmProfit, libraryLeft, news, relValue, rngFor, sum } from '../core';
 import { clamp, noise01, noiseN } from '../rng';
-import type { Character, Film, GameState, Negotiation, Studio, Talent, TalentKind } from '../types';
+import type { Character, Film, GameState, Negotiation, PairResult, Studio, Talent, TalentKind } from '../types';
 import { dropPactUse, heldElsewhere, pactFee, pactOf, pactPull, pactRate, usePact } from './agreements';
 import { genreIdx, genreProf, productionNeeds, weekMemo } from './filmmath';
 import { directionPull } from './direction';
@@ -80,8 +80,6 @@ export function chemistry(s: GameState, a: Talent, b: Talent): number {
   }
   return clamp(base + trait + relValue(s, a.id, b.id) / 170, -1, 1);
 }
-/** Chemistry the player is allowed to know: pairs who have worked together, or who have read together for this film. */
-export const knownChemistry = (s: GameState, a: Talent, b: Talent, f: Film | null = null): number | null => (relOf(s, a.id, b.id)?.n || (f && (auditioned(s, f, a.id) || auditioned(s, f, b.id))) ? chemistry(s, a, b) : null);
 export const auditioned = (s: GameState, f: Film, talentId: number, characterId: number | null = null): boolean => f.auditions.some((x) => x.talentId === talentId && (characterId === null || x.characterId === characterId) && x.ready <= s.week);
 /** A reading with the director and whoever is already cast: a room, a camera, and their day rate. */
 export const auditionCost = (t: Talent): number => nice(clamp(marketRate(t) * 0.012, 5_000, 90_000));
@@ -93,13 +91,14 @@ export function compatibility(s: GameState, director: Talent, actor: Talent): nu
 }
 
 /** Film-wide chemistry, weighted by how much each relationship matters on screen. */
-export function castChemistry(s: GameState, f: Film): { value: number; best: [number, number] | null; worst: [number, number] | null } {
+export function castChemistry(s: GameState, f: Film): { value: number; best: [number, number] | null; worst: [number, number] | null; pairs: PairResult[] } {
   let total = 0;
   let weight = 0;
   let hi = -2;
   let lo = 2;
   let best: [number, number] | null = null;
   let worst: [number, number] | null = null;
+  const pairs: PairResult[] = [];
   for (const r of f.relations) {
     const a = f.characters.find((c) => c.id === r.a);
     const b = f.characters.find((c) => c.id === r.b);
@@ -112,10 +111,11 @@ export function castChemistry(s: GameState, f: Film): { value: number; best: [nu
     const c = def.tension > 0.7 ? chemistry(s, ta, tb) * 0.35 + ((ta.skills[0] + tb.skills[0]) / 2 - 55) / 45 : chemistry(s, ta, tb);
     total += c * w;
     weight += w;
+    if (w > 0.15) pairs.push({ a: a.id, b: b.id, v: Math.round(c * 100) / 100 + 0 });
     if (w > 0.15 && c > hi) [hi, best] = [c, [ta.id, tb.id]];
     if (w > 0.15 && c < lo) [lo, worst] = [c, [ta.id, tb.id]];
   }
-  return { value: weight ? clamp(total / weight, -1, 1) : 0, best, worst };
+  return { value: weight ? clamp(total / weight, -1, 1) : 0, best, worst, pairs };
 }
 
 // ---------------------------------------------------------------- would they even talk to us
@@ -365,6 +365,12 @@ export const traitNote = (t: Talent) => t.traits.map((x) => TRAITS[x].label).joi
  * The delegated and AI caster. Same people, same calendars, same three attempts, same prices.
  * Returns the person signed, or null if nobody suitable could be agreed.
  */
+/**
+ * The player's team knows the names everybody knows, the people the studio has worked with, and as many of the rest as it has the hands to look at.
+ * Who that is differs by film, and a strong casting department misses few of them.
+ */
+export const lookout = (skill: number): number => clamp(0.34 + (skill - 0.8) * 2.4, 0.34, 0.92);
+export const heardOf = (s: GameState, f: Film, t: Talent, reach: number): boolean => t.fame >= 45 || relValue(s, t.id, f.studioId) > 0 || s.shortlist.includes(t.id) || noise01(s.seedNum, f.id, t.id, 1311) < reach;
 /** Everyone still in the business. A long game has thousands who are not, so a week's hiring looks them over once. */
 function working(s: GameState, kind: TalentKind): Talent[] {
   const kept = weekMemo.on ? weekMemo.working.get(kind) : undefined;
@@ -393,11 +399,15 @@ export function autoHire(
   };
   const pay = c ? IMPORTANCE[c.importance].pay : 1;
   const scored: { t: Talent; v: number }[] = [];
+  // Rivals have their own judgement in `skill` and always look at everyone.
+  const reach = studio.isPlayer && !opts.pool ? lookout(opts.skill) : 1;
+  const known = (t: Talent) => heardOf(s, f, t, reach);
   for (const t of opts.pool ?? working(s, kind)) {
     if (t.kind !== kind || t.retired !== null || opts.avoid?.has(t.id)) continue;
     // What anyone can see at a glance comes first: who is out of reach on price is never looked at twice.
     const rate = marketRate(t) * pay;
     if (rate * 0.4 > opts.cap) continue;
+    if (reach < 1 && !known(t)) continue;
     if (!isFree(t, a, b) || heldElsewhere(s, t, studio.id)) continue;
     if (s.negotiations[negKey(f.id, t.id)]?.status === 'dead') continue;
     const fit = kind === 'actor' ? roleFit(s, t, c!, f) : t.skills[0] * 0.55 + t.skills[1] * 0.15 + (kind === 'director' ? t.skills[2] * 0.1 : 0) + t.prof[g]! * 0.2;

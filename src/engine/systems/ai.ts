@@ -27,6 +27,7 @@ import { noteRatings } from './reception';
 import { effect } from './departments';
 import { acceptDistribution, announce, autoBook, bestFormat, bidsFor, expectedProducerNet, pickReleaseWeek, planRelease, scoreWeek } from './distribution';
 import { dealFor, jointCampaign, leadWeeks, refreshInterest } from './marketing';
+import { campaignFrom, planBrief } from './brief';
 import { availableProperties, developProperty } from './properties';
 import { ask, beginPreproduction, missingRoles, money, moveShoot, recalcPlan, resolveConflict, revisionCost, startRevision, startWriting } from './production';
 import { digitalValue, noteBuy, premiereOffers } from './digital';
@@ -143,7 +144,7 @@ function outfit(s: GameState, st: Studio, f: Film, total: number, rng: Rng): Fil
   f.direction = pickDirection(st, f, rng);
   f.budget = { physical: roundMoney(need.physical * k), post: roundMoney(need.post * k), contingency: roundMoney((need.physical + need.post) * k * 0.08) };
   f.castStrategy = rng.weighted(['balanced', 'craft', 'stars', 'discovery'] as const, (x) => ({ balanced: 4, craft: 1 + ai.taste * 4, stars: 3 * (1 - ai.taste) + (total > 60e6 ? 1.5 : 0), discovery: total < 12e6 ? 2 : 0.4 })[x]);
-  f.delegate = { writing: true, casting: true, production: true, marketing: true, release: true };
+  f.delegate = { writing: true, casting: true, production: true, marketing: true, release: true, greenlight: true };
   f.purse = total * starShare;
   recalcPlan(s, f);
   const from = Object.values(s.properties).find((p) => p.ownerId === st.id && p.id === f.art && p.attached.length > 0);
@@ -175,7 +176,10 @@ export function castStep(s: GameState, f: Film, purse: number, skill: number, op
   // Once production has begun, a replacement has to fit what is left of the approved budget.
   const room = () => (f.stage === 'preproduction' ? exposure(f).room : Infinity);
   if (f.directorId === null && opts.includeDirector) {
-    const hit = autoHire(s, f, 'director', null, { cap: Math.min(room(), Math.max(20_000, (left * 0.9) / units) * 1.15), strategy: f.castStrategy === 'stars' ? 'balanced' : f.castStrategy, skill, window });
+    // A director the player brought to the film is asked first. The team looks elsewhere only if that comes to nothing.
+    const asked = s.studios[f.studioId]!.isPlayer ? f.attached.filter((a) => a.role === 'director').map((a) => s.talent[a.talentId]!) : [];
+    const first = asked.length ? autoHire(s, f, 'director', null, { cap: Math.min(room(), Math.max(20_000, left)), strategy: f.castStrategy, skill, window, pool: asked }) : null;
+    const hit = first ?? autoHire(s, f, 'director', null, { cap: Math.min(room(), Math.max(20_000, (left * 0.9) / units) * 1.15), strategy: f.castStrategy === 'stars' ? 'balanced' : f.castStrategy, skill, window });
     if (!hit) return false;
     sign(s, f, hit.t, null, hit.fee);
     left -= hit.fee;
@@ -284,9 +288,11 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng, theatre
     const bids = standing.length ? standing : bidsFor(s, f, rng);
     const mine = st.ai ? bidAsOffer(s, f) : null;
     if (mine) bids.push(mine);
+    // Rivals misread an offer by about a quarter. The player's team does better or worse than that with its Distribution department.
+    const misread = st.ai ? 0.25 : clamp(0.5 - (skill - 0.84) * 2.2, 0.15, 0.5);
     const read = bids.map((b) => {
       const x = expectedProducerNet(s, f, b.terms);
-      return { b, e: (x.net + expectedHome(f, x.gross, x.receipts, b.terms)) * Math.exp(rng.normal(0, 0.25)) + b.terms.minimumGuarantee * 0.6 };
+      return { b, e: (x.net + expectedHome(f, x.gross, x.receipts, b.terms)) * Math.exp(rng.normal(0, misread)) + b.terms.minimumGuarantee * 0.6 };
     });
     // One company for everything, or one for home and another abroad, whichever leaves more. Two contracts never cover the same place.
     let best: DistributionOffer[] = [];
@@ -301,7 +307,9 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng, theatre
     if (st.ai && f.homeFirst && !theatres && flat > productionCost(f) * 0.6 && v < flat * 1.35) return skipTheatres(s, f, 'meant', bids);
     // Theatres are the only place a small film can become a big one. Makers who know they have something hold out for them.
     // A film critics love is worth more to its makers on a screen than in a catalogue, and serious producers accept less money for that.
-    const faith = 0.9 - clamp((f.craft!.crowd - 62) / 12, 0, 1) * 0.45 - (['drama', 'documentary'].includes(f.genre) ? clamp((f.reception!.critics - 66) / 20, 0, 1) * 0.3 * (st.ai?.taste ?? 0.5) : 0);
+    // A rival's makers know what they have. The player's team knows what the player does: the reviews, and a test audience if there was one.
+    const sense = st.ai ? f.craft!.crowd : 62 + (f.reception!.critics - 58) * 0.2 + sum((f.test?.notes ?? []).map((n) => (n.good ? 1 : -1.5)));
+    const faith = 0.9 - clamp((sense - 62) / 12, 0, 1) * 0.45 - (['drama', 'documentary'].includes(f.genre) ? clamp((f.reception!.critics - 66) / 20, 0, 1) * 0.3 * (st.ai?.taste ?? 0.5) : 0);
     if (best.length && (theatres || v > flat * faith)) {
       for (const b of best) if (st.isPlayer && !s.distributionOffers.includes(b)) s.distributionOffers.push(b);
       route = { deals: best, spend: 0, regions: [], format: best[0]!.terms.format };
@@ -340,7 +348,8 @@ function commitRoute(s: GameState, st: Studio, f: Film, rng: Rng, x: Route): voi
   if (st.ai) closeListing(s, f);
   if (f.digitalWhy === 'unwanted') f.digitalWhy = null;
   const own = f.release!.selfReleased.filter((r) => !dealFor(f, r));
-  f.campaign = jointCampaign(s, f, own.length ? x.spend : 0, own, f.release!.week - s.week);
+  // The player's team follows the brief it was given, on every route that leaves the campaign to the studio.
+  f.campaign = st.isPlayer && own.length ? campaignFrom(s, f, planBrief(s, f, x.spend, f.brief.objective, f.brief)) : jointCampaign(s, f, own.length ? x.spend : 0, own, f.release!.week - s.week);
   if (style.abroad !== 1) tilt(f, style.abroad);
   f.stage = 'scheduled';
 }
@@ -451,7 +460,6 @@ export function goDigital(s: GameState, f: Film, why: NonNullable<Film['digitalW
   const v = taken.price;
   noteBuy(s, taken.buyer, v, 'premiere', f.genre);
   f.window = { buyer: taken.buyer, price: v, from: s.week, until: s.week + taken.years * 52 };
-  if (f.studioId === s.playerId) s.openings.push(f.id);
   noteFirsts(s, f);
   f.release = null;
   f.digitalOnly = true;

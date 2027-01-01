@@ -85,7 +85,7 @@ export function createFilm(s: GameState, studioId: number, c: Concept): Film {
     purse: 0,
     expected: 0,
     // A new film starts with the studio's own defaults, and can be set differently from there.
-    delegate: studioId === s.playerId ? { ...s.settings.delegate } : { writing: false, casting: false, production: false, marketing: false, release: false },
+    delegate: studioId === s.playerId ? { ...s.settings.delegate } : { writing: false, casting: false, production: false, marketing: false, release: false, greenlight: false },
     castStrategy: studioId === s.playerId ? s.settings.strategy : 'balanced',
     releaseStyle: 'return',
     brief: { budget: null, objective: 'reach' },

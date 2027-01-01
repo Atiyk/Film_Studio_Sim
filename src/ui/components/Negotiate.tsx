@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { approach, holdAudition, offer, setBackend, setShootDate } from '../../engine/commands';
-import { backendShare, player, relValue, spendable } from '../../engine/core';
+import { backendShare, player, relOf, relValue, spendable } from '../../engine/core';
 import { pactFee } from '../../engine/systems/agreements';
 import { returning } from '../../engine/insight/lineage';
 import { refusal } from '../../engine/insight/desk';
 import { careerPhase } from '../../engine/insight/careers';
-import { AUDITION_FAME, auditionCost, backendPct, MAX_BACKEND, knownChemistry, compatibility, shootWindow } from '../../engine/systems/casting';
+import { lastTogether } from '../../engine/insight/performances';
+import { AUDITION_FAME, auditionCost, backendPct, MAX_BACKEND, shootWindow } from '../../engine/systems/casting';
 import { genreIndex, GENRE_DEFS } from '../../engine/config/genres';
 import { TRAITS } from '../../engine/config/story';
 import { partnersOf } from '../../engine/systems/partners';
@@ -21,23 +22,23 @@ import { Icon } from './Icon';
 import { Portrait } from './Portrait';
 import { Button, Facts, Meter, MoneyInput, neat, Note, Sheet, Slider } from './ui';
 
-const costarless = (f: Job['film']) => !f.characters.some((c) => c.actorId !== null);
 /** Three offers, each refusal dearer than the last. The same table for writers, directors and actors. */
-export function Negotiate({ t, job, onClose, onSigned, back }: { t: Talent; job: Job; onClose: () => void; onSigned: () => void; back?: boolean }) {
+export function Negotiate({ t, job, onClose, onSigned, onProfile, back }: { t: Talent; job: Job; onClose: () => void; onSigned: () => void; onProfile?: () => void; back?: boolean }) {
   const { s } = useGame();
   const { film: f, role } = job;
   const r = approach(s, f.id, t.id, role?.id ?? null);
   const row = describeRow(s, t, job);
   const n = r.ok ? r.value.negotiation : null;
   const [bid, setBid] = useState<number | null>(null);
-  // The first talks of a guided film start from an offer that will be taken, so that the lesson is how it works and not a refusal.
-  const lesson = s.settings.tour.state === 'on' && s.settings.tour.filmId === f.id && f.directorId === null && costarless(f) && !Object.values(s.negotiations).some((x) => x.filmId === f.id && x.attempts > 0);
-  const amount = bid ?? (n ? (lesson ? Math.min(n.ask, Math.max(neat(n.ask * 0.9), Math.ceil(n.floor * 1.02 / 1000) * 1000)) : neat(n.ask * 0.88)) : 0);
+  // While somebody is learning how talks work, the first offer suggested is the price asked. It is an ordinary offer under the ordinary rules.
+  const learning = s.settings.tour.state === 'on' && s.settings.tour.filmId === f.id && !Object.values(s.negotiations).some((x) => x.filmId === f.id && x.attempts > 0);
+  const amount = bid ?? (n ? (learning ? n.ask : neat(n.ask * 0.88)) : 0);
   const open = r.ok && r.value.willing && n?.status === 'open';
   const [a, b] = shootWindow(f);
   const director = f.directorId !== null ? s.talent[f.directorId]! : null;
   const costars = f.characters.filter((c) => c.actorId !== null && c.actorId !== t.id && c.importance !== 'minor').map((c) => s.talent[c.actorId!]!);
-  const known = costars.map((x) => ({ x, c: knownChemistry(s, t, x, f) })).filter((x) => x.c !== null);
+  const known = costars.flatMap((x) => { const last = lastTogether(s, t.id, x.id); return last ? [{ x, last }] : []; });
+  const directed = director && t.kind === 'actor' ? (relOf(s, director.id, t.id)?.n ?? 0) : 0;
   const here = [f.directorId, f.script.writerId, ...f.characters.map((c) => c.actorId)];
   const team = partnersOf(s, t.id).filter((p) => here.includes(p.id)).map((p) => s.talent[p.id]).filter(Boolean);
   const send = () => {
@@ -66,7 +67,7 @@ export function Negotiate({ t, job, onClose, onSigned, back }: { t: Talent; job:
             <Facts items={[['Fit', row.fit ? Math.round(row.fit) : 'None'], ['Fame', Math.round(t.fame)], ['Age', row.age]]} />
             <p className="small dim">{phase.label}. {phase.why}</p>
             {role && returning(s, f, role, t) && <p className="small strong">{returning(s, f, role, t)}.</p>}
-            <a className="link small" href={href('person', t.id)}>Full profile</a>
+            <a className="link small" href={href('person', t.id)} onClick={onProfile}>Full profile</a>
           </div>
           <StarButton id={t.id} name={t.name} />
         </div>
@@ -79,13 +80,13 @@ export function Negotiate({ t, job, onClose, onSigned, back }: { t: Talent; job:
         <div className="stack s4">
           <div>{t.traits.map((x) => TRAITS[x].label).join(', ')}. <span className="dim">{t.traits.map((x) => TRAITS[x].note).join(' ')}</span></div>
           <div className="dim">With your studio: {relationWord(relValue(s, t.id, s.playerId)).toLowerCase()}.</div>
-          {director && t.kind === 'actor' && <div className="dim">With {director.name}: {compatibility(s, director, t) > 0.25 ? 'a good match' : compatibility(s, director, t) < -0.25 ? 'likely to clash' : 'no strong signs either way'}.</div>}
-          {team.map((x) => <div key={x!.id} className="good">A regular team with {x!.name}. Easier to sign, and a calmer set.</div>)}
-          {known.map(({ x, c }) => <div key={x.id} className="dim">Has worked with {x.name}: {c! > 0.25 ? 'real chemistry' : c! < -0.2 ? 'it did not go well' : 'professional, no more'}.</div>)}
+          {director && t.kind === 'actor' && <div className="dim">{directed ? `Has made ${plural(directed, 'film')} with ${director.name}.` : `Has never worked with ${director.name}.`}</div>}
+          {team.map((x) => <div key={x!.id} className="good">A regular team with {x!.name}.</div>)}
+          {known.map(({ x, last }) => <div key={x.id} className="dim">Was in {last.film.title} with {x.name}{last.word ? `. ${last.word}` : ''}.</div>)}
         </div>
         {role && open && role.importance !== 'minor' && t.fame < AUDITION_FAME && !test && (
           <div className="row between top" style={{ gap: 14 }}>
-            <p className="small dim grow">A reading shows how they play {role.name}{costars.length ? ` opposite ${costars.length === 1 ? costars[0]!.name : 'the cast you have'}` : ''}. The result comes next week.</p>
+            <p className="small dim grow">Optional. A reading gives a first impression of them as {role.name}{costars.length ? ` opposite ${costars.length === 1 ? costars[0]!.name : 'the cast you have'}` : ''}. It can mislead, and comes next week.</p>
             <Button small onClick={() => act((g) => holdAudition(g, f.id, t.id, role.id), `${t.name} will read for ${role.name}.`)}>Audition, {usd(auditionCost(t))}</Button>
           </div>
         )}

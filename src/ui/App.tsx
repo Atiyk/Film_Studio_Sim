@@ -1,18 +1,22 @@
-import { useEffect, useState } from 'react';
-import type { Goal } from '../engine/advance';
+import { useEffect, useMemo, useState } from 'react';
+import { inbox as messages } from '../engine/insight/inbox';
 import { player } from '../engine/core';
 import { Icon } from './components/Icon';
-import { Openings } from './components/Opening';
 import { SearchSheet } from './components/Search';
+import { Advance } from './components/Advance';
+import { useAttention } from './components/Attention';
 import { Inbox, unread } from './components/Inbox';
+import { Since } from './components/Recap';
 import { Tour } from './components/Tour';
 import { balance, freeText } from './components/Purse';
-import { Button, cx, Section, Select, Sheet } from './components/ui';
-import { date, dateShort, STAGE_LABEL, usd, weekNo } from './format';
-import { Mark, myFilms, nextStep, waitingFilms } from './lib';
+import { cx } from './components/ui';
+import { date, usd, weekNo } from './format';
+import { Mark, waitingFilms } from './lib';
 import { href, useRoute } from './router';
-import { DecisionsSheet, ReportSheet, worthReporting } from './screens/Report';
-import { advance, ask, dismissToast, useApp, useGame } from './store';
+import { Closed, DecisionsSheet } from './screens/Report';
+import { forgetHiring } from './hiring';
+import { cue } from './sound';
+import { ask, dismissToast, openInbox, useApp, useGame } from './store';
 import { Start } from './screens/Start';
 import { TITLE } from './title';
 import { StudioScreen } from './screens/Studio';
@@ -53,21 +57,25 @@ export function App() {
 }
 
 function Game() {
-  const { s } = useGame();
-  const { digest, career, asking } = useApp();
+  const { s, v } = useGame();
+  const { digest, career, asking, busy, inbox } = useApp();
   const route = useRoute();
   const [page = 'studio', arg = '', sub = ''] = route;
   const [find, setFind] = useState(false);
   useShortcut(() => setFind(true));
+  useEffect(() => forgetHiring(page), [page]);
+  // What the last jump brought. It belongs to that week, and is gone once it has been closed or time has moved again.
   const [seen, setSeen] = useState(digest);
-  // An opening is an event of its own and comes first. The rest of the news waits behind it.
-  const opening = !s.gameOver && s.openings.some((id) => s.films[id]?.digitalOnly || s.films[id]?.release?.weeks.length);
-  const showReport = !opening && digest !== null && digest !== seen && worthReporting(s, digest);
+  const fresh = !busy && digest !== null && digest !== seen && digest.to === s.week ? digest : null;
+  useEffect(() => {
+    if (!digest) return;
+    if (digest.stops.some((x) => x.kind === 'release')) cue('opening');
+    else if (digest.stops.some((x) => x.kind === 'reviews')) cue('reviews');
+  }, [digest]);
   const st = player(s);
   const f = page === 'film' ? s.films[Number(arg)] : undefined;
   const tab = page === 'film' ? (f?.studioId === s.playerId && f.stage !== 'library' ? 'projects' : 'library') : (TABS.find((t) => t.id === page || t.also.includes(page))?.id ?? 'studio');
-  const [inbox, setInbox] = useState(false);
-  const fresh = unread(s, career);
+  const count = useMemo(() => unread(s, career, messages(s)), [s, v, career, inbox]); // eslint-disable-line react-hooks/exhaustive-deps
   const nav = (tabs: typeof TABS, size?: number) =>
     tabs.map((t) => (
       <a key={t.id} href={href(t.id)} aria-current={t.id === tab ? 'page' : undefined}>
@@ -89,31 +97,31 @@ function Game() {
         <div>
           <nav aria-label="Main">{nav(TABS)}</nav>
           <button type="button" className="searchbox" onClick={() => setFind(true)}><Icon name="search" size={18} /><span>Search</span><kbd>/</kbd></button>
-          <button type="button" className="iconbtn" aria-label={fresh ? `Notices, ${fresh} new` : 'Notices'} title="Notices" onClick={() => setInbox(true)}><Icon name="bell" />{fresh > 0 && <span className="dot" />}</button>
-          <div className="when"><div className="strong">{date(s, s.week)}</div><Needs onOpen={() => ask()} /></div>
-          <Advance onAsk={() => ask()} />
+          <button type="button" className="iconbtn" aria-label={count ? `Inbox, ${count} new` : 'Inbox'} title="Inbox" onClick={() => openInbox('all')}><Icon name="bell" />{count > 0 && <span className="dot" />}</button>
+          <div className="when"><div className="strong">{date(s, s.week)}</div><Needs onInbox={() => openInbox('marked')} /></div>
+          <Advance />
         </div>
       </div>
       <Tour />
-      <main className="main" key={page + arg}>
+      {fresh && !s.gameOver && <Since digest={fresh} full={!(page === 'studio' && !['cash', 'team', 'identity', 'relationships', 'history'].includes(arg))} onClose={() => setSeen(digest)} />}
+      <main className="main" key={page + arg} inert={busy !== null}>
         <Screen page={page} arg={arg} sub={sub} />
       </main>
       <div className="dock">
         <div className="timebar" role="region" aria-label="This week">
-          <div className="grow"><When /><Needs onOpen={() => ask()} /></div>
+          <div className="grow"><When /><Needs onInbox={() => openInbox('marked')} /></div>
           <button type="button" className="iconbtn" aria-label="Search" onClick={() => setFind(true)}><Icon name="search" /></button>
-          <button type="button" className="iconbtn" aria-label={fresh ? `Notices, ${fresh} new` : 'Notices'} onClick={() => setInbox(true)}><Icon name="bell" />{fresh > 0 && <span className="dot" />}</button>
-          <Advance onAsk={() => ask()} />
+          <button type="button" className="iconbtn" aria-label={count ? `Inbox, ${count} new` : 'Inbox'} onClick={() => openInbox('all')}><Icon name="bell" />{count > 0 && <span className="dot" />}</button>
+          <Advance />
         </div>
         <nav className="tabs5" aria-label="Main">
           {nav(TABS, 22)}
         </nav>
       </div>
-      {showReport && <ReportSheet digest={digest} onClose={() => setSeen(digest)} onDecide={() => { setSeen(digest); ask(); }} />}
-      {opening && <Openings />}
-      {asking && !showReport && !opening && <DecisionsSheet onClose={() => ask(false)} />}
-      {find && !showReport && <SearchSheet onClose={() => setFind(false)} />}
-      {inbox && !showReport && <Inbox onClose={() => setInbox(false)} />}
+      {s.gameOver && fresh && <Closed onClose={() => setSeen(digest)} />}
+      {asking !== false && !s.gameOver && <DecisionsSheet first={asking} onClose={() => ask(false)} />}
+      {find && <SearchSheet onClose={() => setFind(false)} />}
+      {inbox && <Inbox only={inbox === 'marked'} onClose={() => openInbox(null)} />}
     </div>
   );
 }
@@ -159,70 +167,14 @@ function When() {
   const c = player(s).cash;
   return <div className="when"><div className={cx('strong num', c < 0 && 'bad')}>{usd(c)} <span className="small dim">{freeText(s, true)}</span></div><div className="small dim clip">{date(s, s.week)}</div></div>;
 }
-function Needs({ onOpen }: { onOpen: () => void }) {
+function Needs({ onInbox }: { onInbox: () => void }) {
   const { s } = useGame();
-  const d = s.decisions.length;
+  const list = useAttention();
+  const now = list.filter((m) => m.level === 'action').length;
+  const soon = list.length - now;
   const w = waitingFilms(s).length;
-  if (d) return <button type="button" className="needs" data-tour="needs" onClick={onOpen}><Icon name="alert" size={16} />{d} decision{d === 1 ? '' : 's'}<span className="tail"> waiting</span></button>;
-  if (w) return <a className="needs" style={{ color: 'var(--accent)' }} href={href('projects')}>{w} film{w === 1 ? '' : 's'} need{w === 1 ? 's' : ''} you</a>;
+  if (now) return <button type="button" className="needs" data-tour="needs" onClick={() => ask()}><Icon name="alert" size={16} />Action required{now > 1 && ` (${now})`}</button>;
+  if (soon) return <button type="button" className="needs soon" onClick={onInbox}><Icon name="alert" size={16} />{soon} important</button>;
+  if (w) return <a className="needs quiet" href={href('projects')}>{w} film{w === 1 ? '' : 's'} need{w === 1 ? 's' : ''} you</a>;
   return <span className="small dimmer">Nothing waiting</span>;
 }
-function Advance({ onAsk }: { onAsk: () => void }) {
-  const { s } = useGame();
-  const [menu, setMenu] = useState(false);
-  if (s.gameOver) return null;
-  // An open question is answered before time moves, unless the player insists.
-  const run = (go: () => void) => () => {
-    setMenu(false);
-    if (s.decisions.some((d) => d.expires <= s.week)) onAsk();
-    else go();
-  };
-  const mine = myFilms(s);
-  const moving = mine.filter((f) => !nextStep(s, f).mine);
-  const stuck = waitingFilms(s);
-  const jump = (goal: Goal) => run(() => advance(goal));
-  return (
-    <>
-      <div className="advance" data-tour="advance">
-        <button type="button" onClick={jump({ kind: 'weeks', n: 1 })}><Icon name="next" size={18} />Next week</button>
-        <button type="button" aria-label="More ways to advance" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="up" size={18} /></button>
-      </div>
-      {menu && (
-        <Sheet title="Advance time" onClose={() => setMenu(false)}>
-          <div className="stack s20">
-            <div className="panel rows">
-              <Choice title="Four weeks" note={`To ${dateShort(s, s.week + 4)}`} onClick={jump({ kind: 'weeks', n: 4 })} />
-              <Choice title="Thirteen weeks" note={`To ${dateShort(s, s.week + 13)}`} onClick={jump({ kind: 'weeks', n: 13 })} />
-              <Choice title="Until something happens" note="Stops at news about your films, such as a finished script, reviews or an opening" onClick={jump({ kind: 'news' })} />
-              <Choice title="Until I have to decide" note="Skips routine news. Stops for decisions, offers and money trouble" onClick={jump({ kind: 'decision' })} />
-            </div>
-            {moving.length > 0 && (
-              <Section title="Until a film moves on">
-                <div className="panel rows">
-                  {moving.map((f) => <Choice key={f.id} title={f.stage === 'scheduled' ? `Until ${f.title} opens` : `${f.title}: next stage`} note={nextStep(s, f).title === STAGE_LABEL[f.stage] ? nextStep(s, f).detail : `${nextStep(s, f).title}. ${nextStep(s, f).detail}`} onClick={jump(f.stage === 'scheduled' ? { kind: 'opening', filmId: f.id } : { kind: 'milestone', filmId: f.id })} />)}
-                </div>
-              </Section>
-            )}
-            <ToDate onGo={(week) => jump({ kind: 'date', week })()} />
-            <p className="small dim">Every jump stops early for a decision, a distribution offer or money trouble.{stuck.length > 0 && ` Not moving without you: ${stuck.map((f) => `${f.title} (${nextStep(s, f).title.toLowerCase()})`).join(', ')}.`}</p>
-          </div>
-        </Sheet>
-      )}
-    </>
-  );
-}
-function ToDate({ onGo }: { onGo: (week: number) => void }) {
-  const { s } = useGame();
-  const [week, setWeek] = useState(s.week + 26);
-  return (
-    <Section title="Until a date">
-      <div className="row">
-        <div className="grow"><Select label="Date" hideLabel value={week} onChange={setWeek} options={Array.from({ length: 103 }, (_, i) => s.week + 2 + i).map((w) => ({ id: w, label: date(s, w) }))} /></div>
-        <Button onClick={() => onGo(week)}>Go</Button>
-      </div>
-    </Section>
-  );
-}
-const Choice = ({ title, note, onClick }: { title: string; note: string; onClick: () => void }) => (
-  <button type="button" className="item" onClick={onClick}><span className="grow"><span className="strong" style={{ display: 'block' }}>{title}</span><span className="small dim">{note}</span></span><Icon name="right" size={18} /></button>
-);

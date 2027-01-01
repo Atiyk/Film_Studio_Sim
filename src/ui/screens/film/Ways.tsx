@@ -1,20 +1,21 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { sellDigital } from '../../../engine/commands';
 import { DIGITAL_BUYERS } from '../../../engine/config/digital';
-import { sum } from '../../../engine/core';
-import { leftAfter, liveOffers, recouped, regionNames } from '../../../engine/insight/offers';
-import { type Route, routes } from '../../../engine/insight/routes';
+import { liveOffers, regionNames } from '../../../engine/insight/offers';
+import { type Range, routes } from '../../../engine/insight/routes';
 import { premiereOffers, serviceMood } from '../../../engine/systems/digital';
 import type { Film } from '../../../engine/types';
-import { Button, Confirm, cx, Section, Sheet } from '../../components/ui';
-import { num, plural, usd } from '../../format';
+import { Button, Confirm, Section, Sheet } from '../../components/ui';
+import { num, pct, usd } from '../../format';
 import { act, useGame } from '../../store';
 import { Contract, Offers, Record } from './Offers';
 
 type Shown = 'offers' | 'digital' | 'own';
+const span = ([a, b]: Range, show: (x: number) => string) => (show(a) === show(b) ? show(a) : `${show(a)} to ${show(b)}`);
+const years = (x: Range) => `${span(x, String)} years`;
 /**
- * The choice at the end of every film, on one scale. Money that is certain is solid, money that is only possible is hatched, and the line is where the film
- * has paid for itself. The contracts behind each row are one press away.
+ * The choice at the end of every film. Each way says what is paid now, what the studio has to find, who runs the campaign and what is given up. All of it comes
+ * from offers on the table. None of it is a guess at what the film will take, and no way is called the best one.
  */
 export function Ways({ f, own }: { f: Film; own: (open: boolean) => ReactNode }) {
   const { s, v } = useGame();
@@ -28,42 +29,49 @@ export function Ways({ f, own }: { f: Film; own: (open: boolean) => ReactNode })
   if (!x) return null;
   const flip = (id: Shown) => { const on = show.includes(id); setShow(on ? show.filter((y) => y !== id) : [...show, id]); setLast(on ? null : id); };
   const offers = liveOffers(s, f);
-  const list = [x.digital, x.signed, x.own].filter((r): r is NonNullable<typeof r> => !!r);
-  const lo = Math.min(0, ...list.map((r) => r.today)) * 1.08;
-  const hi = Math.max(-lo * 0.6, ...list.map((r) => r.today * 1.12), 1);
-  const at = (n: number) => ((n - lo) / (hi - lo)) * 100;
   const chosen = offers.find((o) => o.id === deal);
   const open = show.includes('own') || !!f.release;
-  const terms = x.signed?.offer.terms;
+  const { digital: d, signed: c, own: o } = x;
   return (
     <>
       <section aria-labelledby="ways" className="stack">
         <div>
           <h2 id="ways" className="ways-title">How should {f.title} reach people?</h2>
-          <p className="big-fact">It has cost you {usd(x.spent)}. {f.reception!.critics}% of {num(f.reception!.reviews)} critics recommend it. Anything past the line is profit.</p>
+          <p className="big-fact">It has cost you {usd(x.spent)}. {f.reception!.critics}% of {num(f.reception!.reviews)} critics recommend it.</p>
         </div>
-        <div className="panel ways" data-tour="ways">
-          {x.digital ? (
-            <Way title={`Sell to ${DIGITAL_BUYERS[x.digital.offer.buyer]!.name}`} line={`${usd(x.digital.offer.price)} today. Streaming only, ${x.digital.offer.years} years.`} note="No theatres, so no opening weekend." route={x.digital} at={at} word={null}>
-              <Button onClick={() => setBuyer(x.digital!.offer.buyer)}>See the deal</Button>
+        <div className="ways" data-tour="ways">
+          {d ? (
+            <Way title="Sell to a streaming service" line="Certain money today. No theatres, and nothing more if it is loved." facts={[
+              ['Paid to you today', span(d.price, usd)],
+              ['You pay', 'Nothing'],
+              ['Campaign', 'Theirs'],
+              ['You give up', `Every screen, everywhere, for ${years(d.years)}`],
+            ]} from={d.offers.length === 1 ? `From ${DIGITAL_BUYERS[d.offers[0]!.buyer]!.name}` : `${d.offers.length} services have offered`}>
+              <Button ariaExpanded={d.offers.length > 1 ? show.includes('digital') : undefined} onClick={() => (d.offers.length === 1 ? setBuyer(d.offers[0]!.buyer) : flip('digital'))}>{d.offers.length === 1 ? 'See the offer' : `Compare ${d.offers.length} offers`}</Button>
             </Way>
-          ) : <None title="Sell to a streaming service">No service wants it today.</None>}
-          {x.signed && terms ? (
-            <Way title={`Sign with ${s.distributors[x.signed.offer.distributorId]!.name}`} line={`${terms.minimumGuarantee ? `${usd(terms.minimumGuarantee)} today` : 'Nothing today'}. ${num(sum(terms.reach))} screens aimed for, ${terms.rightsYears} years.`} note={`${regionNames(terms.regions)}. ${recouped(x.signed.offer) > 0 ? `They recover ${usd(recouped(x.signed.offer))} of marketing first.` : 'They recover none of their marketing.'}${leftAfter(f, x.signed.offer).length ? ` ${regionNames(leftAfter(f, x.signed.offer))} stays yours.` : ''}`} route={x.signed} at={at} word={terms.regions.length === 6 ? 'worldwide' : `in ${regionNames(terms.regions) === 'International' ? 'other countries' : regionNames(terms.regions)}`}>
-              <Button onClick={() => setDeal(x.signed!.offer.id)}>See the deal</Button>
+          ) : <None title="Sell to a streaming service">No service has made an offer.</None>}
+          {c ? (
+            <Way title="Sign with a distributor" line="Their money and their reach. They take a fee, and you are paid more only if it sells." facts={[
+              ['Paid to you today', c.guarantee[1] ? (c.guarantee[0] ? span(c.guarantee, usd) : `Up to ${usd(c.guarantee[1])}`) : 'Nothing guaranteed'],
+              ['You pay', 'Nothing'],
+              ['Campaign', `Theirs, ${span(c.marketing, usd)}${c.recoup[1] > 0 ? '. They recover it before you are paid' : ''}`],
+              ['You give up', `${span(c.fee, (n) => pct(n))} of what theatres pay in, and ${c.offers.length === 1 ? regionNames(c.offers[0]!.terms.regions) : 'the places each offer covers'} for ${years(c.years)}`],
+            ]} from={c.offers.length === 1 ? `From ${s.distributors[c.offers[0]!.distributorId]!.name}` : `${c.offers.length} companies have offered`}>
+              <Button ariaExpanded={c.offers.length > 1 ? show.includes('offers') : undefined} onClick={() => (c.offers.length === 1 ? setDeal(c.offers[0]!.id) : flip('offers'))}>{c.offers.length === 1 ? 'See the contract' : `Compare ${c.offers.length} offers`}</Button>
             </Way>
-          ) : <None title="Sign with a distributor">None of them is bidding.</None>}
-          {x.own ? (
-            <Way title="Release it yourself" line={`You pay about ${usd(x.own.campaign)} for the campaign, and for booking theatres.`} note="You keep the distributor's share." route={x.own} at={at} word={f.release?.selfReleased.length ? `in ${regionNames(f.release.selfReleased)}` : 'worldwide'}>
+          ) : <None title="Sign with a distributor">No distributor has made an offer.</None>}
+          {o ? (
+            <Way title="Release it yourself" line="Nobody takes a fee. You find the money, and all of the risk is yours." facts={[
+              ['Paid to you today', 'Nothing'],
+              ['You pay', o.planned ? `${usd(o.planned)} campaign, and booking theatres` : `The campaign and booking theatres. You can reach ${usd(o.free)}`],
+              ['Campaign', f.delegate.marketing ? 'Your team runs it' : 'You run it, or your team does'],
+              ['You give up', 'Nothing. You pick the date and the places'],
+            ]} from={c ? `For scale, the distributors here would spend ${span(c.marketing, usd)}` : null}>
               <Button onClick={() => flip('own')} ariaExpanded={open}>{open && !f.release ? 'Close the plan' : 'Plan it'}</Button>
             </Way>
           ) : <None title="Release it yourself">There is no money for a campaign.</None>}
         </div>
-        <div className="row wrap ways-more">
-          {offers.length > 0 && <Button kind="quiet" ariaExpanded={show.includes('offers')} onClick={() => flip('offers')}>{offers.length > 1 ? `Compare all ${offers.length} distributor offers` : 'The distributor’s full terms'}</Button>}
-          {x.digital && x.digital.others > 0 && <Button kind="quiet" ariaExpanded={show.includes('digital')} onClick={() => flip('digital')}>See {plural(x.digital.others, 'more streaming offer')}</Button>}
-        </div>
-        <p className="small dim">Solid is certain. Striped is possible and not promised. Home and television income after theatres is extra and not counted here.</p>
+        {c && c.offers.length > 1 && !c.offers.every((a) => a.terms.regions.length === 6) && <p className="small dim">Some offers cover only part of the world. What they leave out stays yours to sell or to open yourself.</p>}
       </section>
       <div ref={below} className="stack s28 ways-below">
         {show.includes('digital') && <div data-part="digital"><DigitalList f={f} onPick={setBuyer} /></div>}
@@ -75,26 +83,14 @@ export function Ways({ f, own }: { f: Film; own: (open: boolean) => ReactNode })
     </>
   );
 }
-const None = ({ title, children }: { title: string; children: ReactNode }) => <div className="way"><div className="way-what"><h3>{title}</h3><p className="dim">{children}</p></div></div>;
-function Way({ title, line, note, route, at, word, children }: { title: string; line: string; note: string; route: Route; at: (n: number) => number; word: string | null; children: ReactNode }) {
-  const up = route.today >= 0;
-  const zero = at(0);
-  const end = at(route.today);
-  return (
-    <div className="way">
-      <div className="way-what"><h3>{title}</h3><p>{line}</p><p className="small dim">{note}</p></div>
-      <div className="way-sum">
-        <div className="way-bar" aria-hidden="true">
-          <i className={cx('sure', up ? 'up' : 'down')} style={{ left: `${Math.min(zero, end)}%`, width: `${Math.max(0.6, Math.abs(end - zero))}%` }} />
-          {route.even !== null && <i className="maybe" style={{ left: `${Math.max(zero, end)}%` }} />}
-          <b style={{ left: `${zero}%` }} />
-        </div>
-        <p><strong className={up ? 'good' : 'warn'}>{up ? `${usd(route.today)} profit, certain today.` : `${usd(-route.today)} short today.`}</strong>{route.even !== null && (up ? ' Theatres can only add to it.' : ` It pays for itself at about ${usd(route.even)} ${word}.`)}</p>
-      </div>
-      {children}
-    </div>
-  );
-}
+const None = ({ title, children }: { title: string; children: ReactNode }) => <div className="way none"><h3>{title}</h3><p className="dim">{children}</p></div>;
+const Way = ({ title, line, facts, from, children }: { title: string; line: string; facts: [string, ReactNode][]; from: string | null; children: ReactNode }) => (
+  <div className="way">
+    <div className="stack s4"><h3>{title}</h3><p className="dim">{line}</p></div>
+    <dl>{facts.map(([k, x]) => <div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}</dl>
+    <div className="way-go">{from && <p className="small dim">{from}.</p>}{children}</div>
+  </div>
+);
 /** The services that would take this film instead of theatres. Each wants a different kind of film, so the prices differ for a reason. */
 export function DigitalList({ f, onPick }: { f: Film; onPick: (buyer: number) => void }) {
   const { s } = useGame();

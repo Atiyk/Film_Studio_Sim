@@ -208,8 +208,8 @@ export const KV = ({ items }: { items: ([ReactNode, ReactNode] | [ReactNode, Rea
 );
 
 /** Bottom sheet on a phone, centred dialog on a desk. Traps focus and closes on Escape. */
-/** `full` takes the whole screen, for the few moments that deserve it. `hidden` keeps a window's place while another stands in for it. */
-export function Sheet({ title, children, footer, onClose, wide, full, hidden }: { title: ReactNode; children: ReactNode; footer?: ReactNode; onClose: () => void; wide?: boolean; full?: boolean; hidden?: boolean }) {
+/** `hidden` keeps a window's place while another stands in for it. */
+export function Sheet({ title, children, footer, onClose, wide, hidden }: { title: ReactNode; children: ReactNode; footer?: ReactNode; onClose: () => void; wide?: boolean; hidden?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const id = useId();
   const close = useRef(onClose);
@@ -249,8 +249,8 @@ export function Sheet({ title, children, footer, onClose, wide, full, hidden }: 
     };
   }, []);
   return createPortal(
-    <div className={cx('scrim', full && 'full')} hidden={hidden} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={cx('sheet', wide && 'wide', full && 'full')} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} ref={ref}>
+    <div className="scrim" hidden={hidden} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={cx('sheet', wide && 'wide')} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} ref={ref}>
         <header>
           <h2 id={id}>{title}</h2>
           <IconButton name="close" label="Close" onClick={onClose} />

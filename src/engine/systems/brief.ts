@@ -1,8 +1,8 @@
-import { CHANNEL_IDS } from '../config/marketing';
+import { ANGLE_IDS, ANGLE_SEG, CHANNEL_IDS, CHANNELS } from '../config/marketing';
 import { REGIONS, type RegionVec } from '../config/regions';
 import { creditLimit, sum, vec } from '../core';
 import { clamp } from '../rng';
-import type { Angle, Campaign, Channel, Film, GameState, Objective } from '../types';
+import type { Angle, Brief, Campaign, Channel, Film, GameState, Objective } from '../types';
 import { planRelease } from './distribution';
 import { roundMoney } from './filmmath';
 import { angleFit, angleMismatch, autoMix, bestAngle, jointCampaign, leadWeeks, makeCampaign } from './marketing';
@@ -31,21 +31,30 @@ export interface BriefPlan {
   regions: RegionVec;
   holdback: number;
 }
+/** The part of a brief that says who, where and with what. */
+export type Aimed = Pick<Brief, 'audience' | 'regions' | 'angle'>;
+const mean = (x: number[], of: number[]) => sum(of.map((i) => x[i] ?? 1)) / of.length;
 /** What a competent team would do with a budget and an objective. Used for delegated campaigns and for suggestions. */
-export function planBrief(s: GameState, f: Film, budget: number | null, objective: Objective): BriefPlan {
+export function planBrief(s: GameState, f: Film, budget: number | null, objective: Objective, aimed: Aimed = {}): BriefPlan {
   const o = OBJECTIVES[objective];
   const st = s.studios[f.studioId]!;
   const own = f.release?.selfReleased.length ? f.release.selfReleased : REGIONS.map((_, r) => r);
   const most = Math.max(60_000, Math.min(150e6, Math.max(0, st.cash) * 0.5 + creditLimit(s, st) * 0.25));
   const total = budget ?? roundMoney(clamp(planRelease(s, f, own, most, 0.9, f.release?.week).marketing * o.spend, 60_000, most));
   const mix = autoMix(s, f, total);
-  for (const c of CHANNEL_IDS) mix[c] = (mix[c] ?? 0) * (o.mix[c] ?? 1);
+  const who = aimed.audience?.length ? aimed.audience : null;
+  // Aiming at somebody moves money to the channels they use. It buys their attention and nobody else's.
+  for (const c of CHANNEL_IDS) mix[c] = (mix[c] ?? 0) * (o.mix[c] ?? 1) * (who ? mean(CHANNELS[c].seg, who) ** 2 : 1);
   const t = sum(CHANNEL_IDS.map((c) => mix[c] ?? 0)) || 1;
   for (const c of CHANNEL_IDS) mix[c] = Math.round((mix[c]! / t) * 100);
   if (!sum(CHANNEL_IDS.map((c) => mix[c]!))) mix.digital = 100;
   // An objective never overrides the truth: a pitch that does not fit the film is not used.
-  const angle = o.angle && angleFit(s, f, o.angle) >= 0.5 ? o.angle : bestAngle(s, f);
+  const fits = (a: Angle) => angleFit(s, f, a) >= 0.5 && (a !== 'franchise' || f.franchiseId !== null);
+  const spoken = who ? ANGLE_IDS.filter(fits).sort((a, b) => mean(ANGLE_SEG[b], who) * angleFit(s, f, b) - mean(ANGLE_SEG[a], who) * angleFit(s, f, a))[0] : undefined;
+  const angle = aimed.angle ?? (o.angle && fits(o.angle) ? o.angle : (spoken ?? bestAngle(s, f)));
   const w = makeCampaign(s, f, total, own, 0).regions.map((x, r) => x * (r === 0 ? 1 : o.abroad));
+  const where = aimed.regions?.filter((r) => own.includes(r)) ?? [];
+  if (where.length) for (let r = 0; r < w.length; r++) if (!where.includes(r)) w[r] = 0;
   const rt = sum(w) || 1;
   return { budget: total, angle, mix, regions: w.map((x) => x / rt) as RegionVec, holdback: o.holdback };
 }

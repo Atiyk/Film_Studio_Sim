@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { createFromChapter, createProject, setDelegation, setSettings, draftChapter, draftConcept, draftFranchiseFilm, editDraft, editDraftCast, MAX_BUDGET, recastDraft, redraftConcept, repremiseDraft, reshapeDraft } from '../../engine/commands';
+import { courtDirector, createFromChapter, createProject, setDelegation, setSettings, draftChapter, draftConcept, draftFranchiseFilm, editDraft, editDraftCast, MAX_BUDGET, recastDraft, redraftConcept, repremiseDraft, reshapeDraft } from '../../engine/commands';
 import { GENRES, GENRE_DEFS, type Genre } from '../../engine/config/genres';
 import { CONTENT_RATINGS, type ContentRating, type Format, isDocStructure, type Scope, SCOPE_DEFS, SCOPES, STRUCTURE_IDS, STRUCTURES, type Tone, TONE_DEFS, TONES } from '../../engine/config/story';
 import { GENRE_THEMES, THEME_DEFS, THEMES } from '../../engine/config/themes';
@@ -10,15 +10,17 @@ import { linkNames, synopsisText } from '../../engine/gen/synopsis';
 import { FILM_PRESETS, FIRST_FILMS } from '../../engine/config/presets';
 import { budgetNote, shapeNotes } from '../../engine/insight/script';
 import { allocate, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, MIN_BUDGET, PRESETS, usualBudget } from '../../engine/systems/budget';
-import type { FranchiseMode } from '../../engine/types';
+import type { FranchiseMode, Talent } from '../../engine/types';
 import { freeText } from '../components/Purse';
 import { Back } from '../components/Back';
 import { MarketBrief } from '../components/MarketBrief';
+import { Portrait } from '../components/Portrait';
 import { Poster } from '../components/Poster';
 import { Priority } from '../components/Priority';
 import { Button, Fold, KV, MoneyInput, Note, Section, Segmented, Select, Slider, Text } from '../components/ui';
 import { usd } from '../format';
-import { go } from '../router';
+import { holdHiring } from '../hiring';
+import { go, href } from '../router';
 import { act, useGame } from '../store';
 import { CastEditor, roleLine } from './film/Script';
 import { Notes } from './film/Notes';
@@ -33,6 +35,10 @@ export function Create({ mode }: { mode: string }) {
   // From a series page: #/new/chapter-<id>, or #/new/<series>-<kind of film>, with -<other series> for a crossover. From market research: #/new/<genre>-<theme>.
   const chapter = /^chapter-(\d+)$/.exec(mode);
   const next = /^(\d+)-([a-z]+)(?:-(\d+))?$/.exec(mode);
+  // From somebody's page: #/new/with-<id>.
+  const beside = /^with-(\d+)$/.exec(mode);
+  const found = beside ? s.talent[Number(beside[1])] : undefined;
+  const partner = found && found.kind !== 'actor' && found.retired === null ? found : null;
   const pair = /^([a-z]+)-(\w+)$/.exec(mode);
   const wanted = !chapter && pair && (GENRES as readonly string[]).includes(pair[1]!) && THEME_DEFS[pair[2]!] ? { genre: pair[1] as Genre, theme: pair[2]! } : null;
   const [c, setC] = useState<Concept | null>(() => {
@@ -40,10 +46,10 @@ export function Create({ mode }: { mode: string }) {
     return r?.ok ? r.value : null;
   });
   const [total, setTotal] = useState<number | null>(null);
-  if (!c) return <Brief start={wanted} onDraft={(x, budget) => { setTotal(budget ?? null); setC(x); }} />;
-  return <Editor c={c} budget={total} chapter={chapter ? Number(chapter[1]) : null} onChange={setC} onReset={() => (c.franchiseId ? go('series', c.franchiseId) : setC(null))} />;
+  if (!c) return <Brief start={wanted} partner={partner} onDraft={(x, budget) => { setTotal(budget ?? null); setC(x); }} />;
+  return <Editor c={c} partner={partner} budget={total} chapter={chapter ? Number(chapter[1]) : null} onChange={setC} onReset={() => (c.franchiseId ? go('series', c.franchiseId) : setC(null))} />;
 }
-function Brief({ start, onDraft }: { start: { genre: Genre; theme: string } | null; onDraft: (c: Concept, budget?: number) => void }) {
+function Brief({ start, partner, onDraft }: { partner: Talent | null; start: { genre: Genre; theme: string } | null; onDraft: (c: Concept, budget?: number) => void }) {
   const { s } = useGame();
   const [genre, setGenre] = useState<Genre | null>(start?.genre ?? null);
   const [theme, setTheme] = useState(start?.theme ?? '');
@@ -65,6 +71,7 @@ function Brief({ start, onDraft }: { start: { genre: Genre; theme: string } | nu
   const first = !start && !Object.values(s.films).some((f) => f.studioId === s.playerId && isOut(f));
   const own = (f: () => void) => { setPreset(null); setShape({}); f(); };
   const [way, setWay] = useState<'small' | 'kind' | 'own' | null>(start ? 'own' : null);
+  const offers = s.propertyOffers.filter((o) => o.status === 'open' || o.status === 'final').length;
   const KINDS = [
     { id: 'small', label: first ? 'A small first film' : 'A small film', note: `Five films ready to go, from ${usd(Math.min(...FIRST_FILMS.map((x) => x.total)))} to ${usd(Math.max(...FIRST_FILMS.map((x) => x.total)))}. None of them is a safe bet.` },
     { id: 'kind', label: 'A familiar kind', note: 'A mystery, an underdog, a space adventure. Pick one and get a story to go with it.' },
@@ -74,6 +81,7 @@ function Brief({ start, onDraft }: { start: { genre: Genre; theme: string } | nu
     <>
       <Back to="projects" title="New film" />
       <div className="stack s28" style={{ maxWidth: 760 }}>
+        {partner ? <div className="panel item"><Portrait s={s} t={partner} size={52} /><span className="grow"><span className="strong" style={{ display: 'block' }}>With {partner.name}</span><span className="small dim">{partner.kind === 'writer' ? 'Shape the film first. Then you open talks over writing it, on the usual terms.' : 'Shape the film first. Then you tell them about it, and they say whether they are interested. Nothing is signed until casting opens.'}</span></span></div> : !start && <div className="stack s8"><h2>Create a film</h2><p className="dim">Or begin from <a className="link" href={href('projects', 'incoming')}>a script somebody is selling{offers > 0 && ` (${offers} now)`}</a>, or <a className="link" href={href('talent')}>a writer or director you want to work with</a>. They all become the same kind of film.</p></div>}
         <div className="kinds" data-tour="kinds" role="group" aria-label="How to start">
           {KINDS.map((k) => <button key={k.id} type="button" className="pick" aria-pressed={way === k.id} onClick={() => setWay(k.id)}><span className="kind">{k.label}</span><span className="dim">{k.note}</span></button>)}
         </div>
@@ -115,7 +123,7 @@ function Brief({ start, onDraft }: { start: { genre: Genre; theme: string } | nu
     </>
   );
 }
-function Editor({ c, budget, chapter, onChange, onReset }: { c: Concept; budget: number | null; chapter: number | null; onChange: (c: Concept) => void; onReset: () => void }) {
+function Editor({ c, partner, budget, chapter, onChange, onReset }: { c: Concept; partner: Talent | null; budget: number | null; chapter: number | null; onChange: (c: Concept) => void; onReset: () => void }) {
   const { s } = useGame();
   const [typed, setTyped] = useState<number | null>(budget);
   const [preset, setPreset] = useState<BudgetPreset>('balanced');
@@ -135,6 +143,12 @@ function Editor({ c, budget, chapter, onChange, onReset }: { c: Concept; budget:
     // Only what was changed here. The studio's own settings already apply to a new film.
     const team = hire === 'team';
     if (r.value.delegate.writing !== team || r.value.delegate.casting !== team || (team && r.value.castStrategy !== strategy)) act((g) => { if (team) setSettings(g, { strategy }); return setDelegation(g, r.value.id, { writing: team, casting: team }, team ? { strategy } : {}); });
+    if (partner?.kind === 'writer' && !team) {
+      holdHiring({ filmId: r.value.id, kind: 'writer', roleId: null, lens: 'all', who: partner.id });
+      go('film', r.value.id, 'script');
+      return;
+    }
+    if (partner?.kind === 'director') act((g) => courtDirector(g, r.value.id, partner.id), (x) => (x.keen ? `${partner.name} is interested in directing it.` : `${partner.name} is not interested in this one${x.reasons.find((y) => !y.good) ? `. ${x.reasons.find((y) => !y.good)!.text}` : ''}.`));
     go('film', r.value.id);
   };
   return (
@@ -178,7 +192,7 @@ function Editor({ c, budget, chapter, onChange, onReset }: { c: Concept; budget:
           <Section title="Who does the hiring">
             <div className="panel pad stack s8" data-tour="hiring">
               <Segmented label="Who does the hiring" value={hire} onChange={setHire} options={[{ id: 'me', label: 'I do' }, { id: 'team', label: 'My team' }]} />
-              <p className="small dim">{hire === 'team' ? 'Your team finds the writer, director and cast inside this budget, at the same prices you would get. The story, the greenlight and the release stay with you, and you can take over at any point.' : 'You meet each person and make the offers. You can hand over any part of it later.'}</p>
+              <p className="small dim">{hire === 'team' ? 'Your team finds the writer, director and cast inside this budget, at the same prices you would get. You can take over at any point, and hand over more once it exists.' : 'You meet each person and make the offers. You can hand over any part of it later.'}</p>
               {hire === 'team' && <><h3>What should they look for?</h3><Priority value={strategy} onChange={setStrategy} /></>}
             </div>
           </Section>

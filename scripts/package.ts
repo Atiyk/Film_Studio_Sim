@@ -89,24 +89,16 @@ if (mode === 'casting') {
     console.log(`${{ top: 'First suggestion', plan: 'Strongest inside the plan', any: 'Strongest at any price' }[how]}: ${used.length} films. People budget used: median ${(at(used, 0.5) * 100).toFixed(0)}%, p10 ${(at(used, 0.1) * 100).toFixed(0)}%, p90 ${(at(used, 0.9) * 100).toFixed(0)}%. Quality ${mean(quality).toFixed(2)}, spread ${sd(quality).toFixed(2)}`);
   }
 } else {
-  const a: number[] = [], b: number[] = [];
-  let quiet = 0, still = 0;
+  const b: number[] = [];
+  let still = 0;
   for (let i = 0; i < n; i++) {
     const s = copy(starts[i % starts.length]!);
     for (let k = 0; k < i; k++) { rngFor(s, 'names').next(); rngFor(s, 'production').next(); }
     const f = packaged(s, Math.floor(i / starts.length), 'top');
     if (!f) continue;
-    const before = copy(s);
-    const g = before.films[f.id]!;
-    // Marked as having asked already, which is what every shoot was before.
-    g.asked = true;
-    const x = wrap(before, g, true);
-    if (!x.asked) quiet++;
-    a.push(x.total);
     const y = wrap(s, f, true);
     if (!y.asked) still++;
     b.push(y.total);
   }
-  console.log(`${a.length} shoots. Never asked anything: before ${quiet} (${((quiet / a.length) * 100).toFixed(0)}%), now ${still}.`);
-  console.log(`Quality: before ${mean(a).toFixed(2)} (spread ${sd(a).toFixed(2)}), now ${mean(b).toFixed(2)} (spread ${sd(b).toFixed(2)}). Difference ${(mean(b) - mean(a)).toFixed(2)}, standard error ${(sd(b.map((x, i) => x - a[i]!)) / Math.sqrt(a.length)).toFixed(2)}`);
+  console.log(`${b.length} shoots. ${still} (${((still / b.length) * 100).toFixed(0)}%) never asked anything. Quality ${mean(b).toFixed(2)}, spread ${sd(b).toFixed(2)}.`);
 }

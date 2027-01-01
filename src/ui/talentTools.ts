@@ -1,11 +1,14 @@
 import { GENRE_DEFS, genreIndex, type Genre } from '../engine/config/genres';
-import { ageOf, player, relValue } from '../engine/core';
+import { ageOf, player, relOf, relValue } from '../engine/core';
 import { spendable } from '../engine/core';
 import { ARCHETYPES, RELATION_TYPES } from '../engine/config/story';
 import { careerPhase } from '../engine/insight/careers';
 import { career } from '../engine/insight/people';
+import { lastTogether } from '../engine/insight/performances';
+import { teamSkill } from '../engine/systems/departments';
+import { noiseN } from '../engine/rng';
 import { isPartnership } from '../engine/systems/partners';
-import { auditioned, chemistry, compatibility, earliestFree, interest, isFree, isOriginalActor, knownChemistry, marketRate, negotiationOf, openingAsk, roleFit, shootWindow, talentCommitments } from '../engine/systems/casting';
+import { auditioned, chemistry, earliestFree, heardOf, interest, isFree, isOriginalActor, lookout, marketRate, negotiationOf, openingAsk, roleFit, shootWindow, talentCommitments } from '../engine/systems/casting';
 import { genreProf } from '../engine/systems/filmmath';
 import { writerAbility, writingWeeks } from '../engine/systems/production';
 import type { Character, Film, GameState, Talent, TalentKind } from '../engine/types';
@@ -66,9 +69,6 @@ export function describeRow(s: GameState, t: Talent, job: Job | null): Row {
 export const rowsFor = (s: GameState, kind: TalentKind, job: Job | null): Row[] =>
   Object.values(s.talent).filter((t) => t.kind === kind && t.retired === null && !(job && kind === 'actor' && job.film.characters.some((c) => c.actorId === t.id))).map((t) => describeRow(s, t, job));
 
-/** Able, by the same skill figures anyone can read, and not yet a name. It says what is so today and nothing about what comes next. */
-export const unsung = (t: Talent) => t.kind !== 'writer' && t.skills[0] >= 76 && t.fame < 18;
-
 /** The two or three parts of the fit figure that moved it most, up or down, against somebody who would do the job adequately. */
 export function fitParts(s: GameState, t: Talent, { film: f, role }: Job): { good: boolean; text: string }[] {
   const genre = GENRE_DEFS[f.genre];
@@ -90,43 +90,36 @@ export function fitParts(s: GameState, t: Talent, { film: f, role }: Job): { goo
   }
   return out.filter((x) => Math.abs(x.by) >= 1.2).sort((x, y) => Math.abs(y.by) - Math.abs(x.by)).slice(0, 3).sort((x, y) => y.by - x.by).map((x) => ({ good: x.by > 0, text: x.text }));
 }
-/** One person per reason, so the shortlist offers a real choice and not three versions of the same one. */
+/**
+ * A few people the studio's own staff would bring up, each for a plain reason. They have looked at part of the field and not at everybody, so somebody
+ * better or cheaper may well be in the full list. A stronger casting department looks at more people and brings more of them.
+ */
 export function shortlist(s: GameState, job: Job): { row: Row; why: string }[] {
-  const rows = rowsFor(s, job.kind, job).filter((r) => r.suggested > -500).sort((a, b) => b.suggested - a.suggested);
+  const reach = lookout(teamSkill(s, job.kind === 'writer' ? 'development' : 'casting'));
+  const rows = rowsFor(s, job.kind, job).filter((r) => r.suggested > -500 && (r.returning || heardOf(s, job.film, r.t, reach))).sort((a, b) => b.suggested - a.suggested);
   const out: { row: Row; why: string }[] = [];
   const add = (r: Row | undefined, why: string) => r && !out.some((o) => o.row === r) && out.push({ row: r, why });
+  const near = rows.slice(0, 40);
+  const fits = (by: number) => near.filter((r) => r.fit! > (rows[0]?.fit ?? 0) - by);
   add(rows.find((r) => r.returning), 'Played this part before');
-  add(rows[0], 'Best all round for this film');
-  const near = rows.slice(0, 60);
-  add([...near].sort((a, b) => b.fit! - a.fit!)[0], 'Strongest in the job');
-  if (job.kind !== 'writer') add([...near].filter((r) => r.fit! > (rows[0]?.fit ?? 0) - 14).sort((a, b) => b.t.fame - a.t.fame)[0], 'Biggest name who would do it');
-  // Skill and fame are separate things. Somebody very good whom nobody has heard of costs a fraction of somebody everybody has.
-  if (job.kind !== 'writer') add(near.filter((r) => unsung(r.t) && r.fit! > (rows[0]?.fit ?? 0) - 10).sort((a, b) => b.fit! - a.fit!)[0], 'Very good, and hardly known');
-  add([...near].filter((r) => r.fit! > (rows[0]?.fit ?? 0) - 8).sort((a, b) => a.ask - b.ask)[0], 'Cheapest good option');
-  // A casting department looks further: people on the rise, people who already work well with this team, then the next best.
+  add(rows[0], 'Suits the film and its budget');
+  add([...near].sort((a, b) => b.fit! - a.fit!)[0], 'Suits the job most, of those they know');
+  if (job.kind !== 'writer') add(fits(14).sort((a, b) => b.t.fame - a.t.fame)[0], 'The biggest name of these');
+  add(fits(10).sort((a, b) => a.ask - b.ask)[0], 'Asks the least of these');
   const max = 4 + s.departments.casting.level;
-  if (s.departments.casting.level > 0) {
-    const rising = near.find((r) => ['emerging', 'breakout'].includes(careerPhase(s, r.t).phase));
-    const team = [job.film.directorId, ...job.film.characters.map((c) => c.actorId)].filter((id): id is number => id !== null).map((id) => s.talent[id]!);
-    add(rising, 'On the way up');
-    add(near.find((r) => team.some((o) => (knownChemistry(s, r.t, o) ?? 0) > 0.25)), 'Works well with people you have signed');
-    for (const r of near) if (out.length < max) add(r, 'Also well suited');
-  }
+  const team = [job.film.directorId, ...job.film.characters.map((c) => c.actorId)].filter((id): id is number => id !== null).map((id) => s.talent[id]!);
+  for (const o of team) { const r = near.find((x) => relOf(s, x.t.id, o.id)?.n); if (r && out.length < max) add(r, `Has worked with ${o.name}`); }
+  for (const r of near) if (out.length < max) add(r, 'Free, and would talk');
   return out.slice(0, max);
 }
 
 /** Ways of looking for someone. Each answers a different question about the same people. */
 export type Lens = 'all' | 'affordable' | 'stars' | 'critics' | 'emerging' | 'free' | 'director';
-export const LENSES: { id: Lens; label: string }[] = [{ id: 'all', label: 'Best fit' }, { id: 'affordable', label: 'Affordable' }, { id: 'stars', label: 'Star power' }, { id: 'critics', label: 'Critical appeal' }, { id: 'emerging', label: 'New faces' }, { id: 'free', label: 'Available' }, { id: 'director', label: "Director's picks" }];
+export const LENSES: { id: Lens; label: string }[] = [{ id: 'all', label: 'First ideas' }, { id: 'affordable', label: 'Affordable' }, { id: 'stars', label: 'Star power' }, { id: 'critics', label: 'Critical appeal' }, { id: 'emerging', label: 'New faces' }, { id: 'free', label: 'Available' }, { id: 'director', label: 'Director knows' }];
 export const lensesFor = (job: Job) => LENSES.filter((l) => (l.id !== 'director' || (job.kind === 'actor' && job.film.directorId !== null)) && (l.id !== 'stars' || job.kind !== 'writer'));
 const acclaim = (s: GameState, t: Talent) => {
   const c = career(s, t);
   return { c, score: t.reputation * 0.6 + (c.critics ?? 50) * 0.4 + c.wins * 6 + c.nominations * 2 };
-};
-/** What a director looks for: people they trust, people who suit how they work, then ability. They ignore the price. */
-export const directorView = (s: GameState, f: Film, r: Row): number => {
-  const d = s.talent[f.directorId!]!;
-  return r.fit! + compatibility(s, d, r.t) * 16 + (isPartnership(s, d.id, r.t.id) ? 10 : 0);
 };
 export function through(s: GameState, job: Job, lens: Lens, max = 6 + s.departments.casting.level): { row: Row; why: string }[] {
   if (lens === 'all') return shortlist(s, job);
@@ -138,7 +131,7 @@ export function through(s: GameState, job: Job, lens: Lens, max = 6 + s.departme
   if (lens === 'affordable') {
     const f = job.film;
     const plan = job.kind === 'writer' ? f.people.development : job.kind === 'director' ? f.people.director : f.people.cast * (job.role!.importance === 'lead' ? 0.5 : 0.2);
-    return top(good.filter((r) => r.ask <= plan), (r) => r.fit! - Math.log1p(r.ask / Math.max(1, plan)) * 14).map((row) => ({ row, why: 'Inside the plan for this job' }));
+    return top(good.filter((r) => r.ask <= plan), (r) => r.fit!).map((row) => ({ row, why: 'Inside the plan for this job' }));
   }
   if (lens === 'stars') return top(good, (r) => r.t.fame).map((row) => ({ row, why: `Fame ${Math.round(row.t.fame)}, ${careerPhase(s, row.t).label.toLowerCase()}` }));
   if (lens === 'critics') return top(good.filter((r) => { const { c } = acclaim(s, r.t); return c.wins > 0 || c.nominations > 0 || r.t.reputation >= 60 || (c.films.length > 1 && c.critics! >= 64); }), (r) => acclaim(s, r.t).score + r.fit! * 0.3).map((row) => {
@@ -149,19 +142,21 @@ export function through(s: GameState, job: Job, lens: Lens, max = 6 + s.departme
   if (lens === 'free') return top(rows.filter((r) => r.free), (r) => r.fit!).map((row) => ({ row, why: row.willing ? 'Free for the shoot and will talk' : 'Free for the shoot, not keen yet' }));
   if (job.film.directorId === null) return [];
   const d = s.talent[job.film.directorId]!;
-  return top(good, (r) => directorView(s, job.film, r)).map((row) => ({ row, why: isPartnership(s, d.id, row.t.id) ? `A regular team with ${d.name}` : compatibility(s, d, row.t) > 0.25 ? `Suits how ${d.name} works` : `${d.name} rates them for this part` }));
+  const met = (r: Row) => isPartnership(s, d.id, r.t.id) || (relOf(s, d.id, r.t.id)?.n ?? 0) > 0;
+  return top(can.filter(met), (r) => r.fit!).map((row) => ({ row, why: isPartnership(s, d.id, row.t.id) ? `A regular team with ${d.name}` : `Has worked with ${d.name}` }));
 }
 
-/** What a reading showed. Plain words, about this part and today's cast only. */
+/** What a reading showed: one afternoon in a room, which is an impression and not the film. Somebody can read well and play it badly, or the other way round. */
 export function reading(s: GameState, f: Film, t: Talent, role: Character): { good: boolean | null; text: string }[] {
   if (!auditioned(s, f, t.id, role.id)) return [];
-  const fit = roleFit(s, t, role, f);
-  const out: { good: boolean | null; text: string }[] = [{ good: fit >= 66 ? true : fit < 50 ? false : null, text: fit >= 78 ? `Made ${role.name} their own` : fit >= 66 ? `Convincing as ${role.name}` : fit >= 50 ? `A fair ${role.name}, nothing more` : `Never quite found ${role.name}` }];
+  const off = (n: number) => noiseN(s.seedNum, f.id * 64 + role.id, t.id, n);
+  const fit = roleFit(s, t, role, f) + off(31) * 13;
+  const out: { good: boolean | null; text: string }[] = [{ good: fit >= 66 ? true : fit < 50 ? false : null, text: fit >= 66 ? `Read ${role.name} well` : fit >= 50 ? `A fair reading of ${role.name}` : `Did not find ${role.name} on the day` }];
   for (const c of f.characters) {
     if (c.actorId === null || c.actorId === t.id || c.importance === 'minor') continue;
     const o = s.talent[c.actorId]!;
-    const x = chemistry(s, t, o);
-    out.push({ good: x > 0.25 ? true : x < -0.2 ? false : null, text: x > 0.25 ? `Lit up with ${o.name}` : x < -0.2 ? `Flat with ${o.name}` : `Fine with ${o.name}` });
+    const x = chemistry(s, t, o) + off(100 + c.id) * 0.4;
+    out.push({ good: x > 0.25 ? true : x < -0.2 ? false : null, text: x > 0.25 ? `Easy in the room with ${o.name}` : x < -0.2 ? `Stiff with ${o.name} on the day` : `Nothing either way with ${o.name}` });
   }
   return out;
 }
@@ -182,8 +177,8 @@ export function ensemble(s: GameState, f: Film): { names: Talent[]; pairs: Pairi
     const b = f.characters.find((c) => c.id === r.b)!;
     const label = RELATION_TYPES[r.type].label;
     if (a.actorId === null || b.actorId === null) return { a, b, label, word: 'Not cast yet', tone: 'dim' };
-    const x = knownChemistry(s, s.talent[a.actorId]!, s.talent[b.actorId]!, f);
-    return { a, b, label, word: x === null ? 'Never worked together' : x > 0.25 ? 'Real chemistry' : x < -0.2 ? 'Little spark' : 'Professional', tone: x === null ? 'dim' : x > 0.25 ? 'good' : x < -0.2 ? 'bad' : 'dim' };
+    const last = lastTogether(s, a.actorId, b.actorId);
+    return { a, b, label, word: !last ? 'Not seen together yet' : last.word ? `${last.word} in ${last.film.title}` : `Together in ${last.film.title}`, tone: 'dim' };
   });
   const notes: string[] = [];
   const main = cast.filter((x) => x.c.importance !== 'minor');
@@ -228,11 +223,11 @@ export function applyFilters(rows: Row[], f: Filters, shortlisted: readonly numb
     return (!f.listed || shortlisted.includes(t.id)) && (!q || t.name.toLowerCase().includes(q)) && (!f.gender || t.gender === f.gender) && r.age >= f.ageMin && r.age <= f.ageMax && t.skills[0] >= f.skill && t.skills[1] >= f.second && (g < 0 || t.prof[g]! >= f.prof) && t.fame >= f.fameMin && t.fame <= f.fameMax && t.reputation >= f.rep && t.followers >= f.followers && (!f.ask || r.ask <= f.ask) && (r.fit === null || r.fit >= f.fit) && r.rel >= f.rel && (!f.free || r.free) && (!f.willing || r.willing !== false);
   });
 }
-export type SortId = 'suggested' | 'fit' | 'skill' | 'second' | 'prof' | 'fame' | 'rep' | 'followers' | 'ask' | 'age' | 'rel' | 'free' | 'willing' | 'name';
+export type SortId = 'fit' | 'skill' | 'second' | 'prof' | 'fame' | 'rep' | 'followers' | 'ask' | 'age' | 'rel' | 'free' | 'willing' | 'name';
 export function sortRows(rows: Row[], by: SortId, genre: Genre | ''): Row[] {
   const g = genre ? genreIndex[genre] : -1;
   const key: Record<SortId, (r: Row) => number | string> = {
-    suggested: (r) => -r.suggested, fit: (r) => -(r.fit ?? 0), skill: (r) => -r.t.skills[0], second: (r) => -r.t.skills[1], prof: (r) => -(g < 0 ? Math.max(...r.t.prof) : r.t.prof[g]!), fame: (r) => -r.t.fame, rep: (r) => -r.t.reputation, followers: (r) => -r.t.followers, ask: (r) => r.ask, age: (r) => r.age, rel: (r) => -r.rel, free: (r) => r.freeFrom, willing: (r) => (r.willing ? 0 : 1) * 1000 - (r.fit ?? 0), name: (r) => r.t.name,
+    fit: (r) => -(r.fit ?? 0), skill: (r) => -r.t.skills[0], second: (r) => -r.t.skills[1], prof: (r) => -(g < 0 ? Math.max(...r.t.prof) : r.t.prof[g]!), fame: (r) => -r.t.fame, rep: (r) => -r.t.reputation, followers: (r) => -r.t.followers, ask: (r) => r.ask, age: (r) => r.age, rel: (r) => -r.rel, free: (r) => r.freeFrom, willing: (r) => (r.willing ? 0 : 1) * 1000 - (r.fit ?? 0), name: (r) => r.t.name,
   };
   const k = key[by];
   return rows.map((r) => [k(r), r] as const).sort(([a], [b]) => (typeof a === 'string' ? a.localeCompare(b as string) : a - (b as number))).map((x) => x[1]);

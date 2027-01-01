@@ -62,8 +62,8 @@ function answer(s: GameState, n: Negotiation, mine: Film, t: Talent, x: Suitor):
 }
 
 /** One week of rivals circling the player's open talks. Returns only what deserves the player's attention. */
-export function stepCourtship(s: GameState): { filmId: number; text: string }[] {
-  const out: { filmId: number; text: string }[] = [];
+export function stepCourtship(s: GameState): { filmId: number; text: string; ref: string }[] {
+  const out: { filmId: number; text: string; ref: string }[] = [];
   const R = BAL.rivalry[s.difficulty];
   let seen: number | null = null;
   for (const id of s.shortlist) {
@@ -111,7 +111,7 @@ export function stepCourtship(s: GameState): { filmId: number; text: string }[] 
     if (!cares) continue;
     const text = `${s.studios[x.film.studioId]!.name} also wants ${t.name}, for ${x.film.title}.`;
     news(s, { kind: 'deal', text, talentId: t.id, filmId: mine.id, studioId: x.film.studioId, concernsId: mine.id, weight: 2 });
-    if (!mine.delegate.casting) out.push({ filmId: mine.id, text });
+    if (!mine.delegate.casting) out.push({ filmId: mine.id, text, ref: `t${n.key}` });
   }
   return out;
 }

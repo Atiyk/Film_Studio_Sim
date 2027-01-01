@@ -12,7 +12,7 @@ import { makeProperty } from '../systems/properties';
 import { makeTalent } from '../systems/talent';
 import { studioName } from './names';
 
-export const SCHEMA = 12;
+export const SCHEMA = 13;
 /** Raise this whenever the shared starting world changes, then run `npm run world`. */
 export const WORLD_VERSION = 6;
 
@@ -73,7 +73,7 @@ export function emptyState(o: Pick<NewGameOptions, 'seed' | 'difficulty'>): Game
     dateNotices: {},
     digitalOffers: [],
     services: newServices(),
-    openings: [],
+    inbox: [],
     feats: [],
     found: {},
     loans: [],
@@ -85,7 +85,7 @@ export function emptyState(o: Pick<NewGameOptions, 'seed' | 'difficulty'>): Game
     follows: [],
     rivalries: [],
     worldVersion: WORLD_VERSION,
-    settings: { autoEvents: false, autosave: true, delegate: { writing: false, casting: false, production: false, marketing: false, release: false }, strategy: 'balanced', tour: { state: 'off', filmId: null, seen: [] }, signoff: true },
+    settings: { autoEvents: false, autosave: true, delegate: { writing: false, casting: false, production: false, marketing: false, release: false, greenlight: false }, strategy: 'balanced', tour: { state: 'off', filmId: null, seen: [] }, signoff: true },
     gameOver: null,
     usedTitles: {},
     usedNames: {},

@@ -1,4 +1,5 @@
 import { usd } from '../usd';
+import { bottomLine } from './money';
 import { REGIONS } from '../config/regions';
 import { isOut, sum } from '../core';
 import { talkWord } from '../systems/response';
@@ -184,3 +185,36 @@ export function sinceOpening(f: Film): Turn[] {
   }
   return out.slice(0, 6);
 }
+
+/** One thing that happened to the studio's own work between two weeks, with the film it is about. */
+export interface Result { key: string; filmId: number; kind: 'opening' | 'digital' | 'end' | 'paid' | 'reviews'; text: string }
+/**
+ * What a stretch of weeks settled. Each figure covers the days it says it does, and is read from the film's own weeks: nothing is added up twice, and nothing
+ * is worked out for the occasion.
+ */
+export function results(s: GameState, from: number, to: number): Result[] {
+  const out: Result[] = [];
+  for (const f of mine(s)) {
+    const weeks = f.release?.weeks ?? [];
+    const first = weeks[0];
+    const last = weeks.at(-1);
+    const add = (kind: Result['kind'], text: string) => out.push({ key: `${kind}${f.id}`, filmId: f.id, kind, text });
+    if (first && first.week >= from && first.week <= to) {
+      const note = f.release!.opening;
+      const home = first.screens[0] > 0;
+      const said = note ? [`${note.critics}% of critics`, note.votes ? `${note.audience.toFixed(1)} out of 10 from audiences` : null].filter(Boolean).join(', ') : '';
+      add('opening', `${home ? `${usd(f.release!.openingWeekend)} in North America, Friday to Sunday. ` : ''}${usd(sum(first.gross))} worldwide in its first seven days.${said ? ` ${said}.` : ''}`);
+    }
+    if (f.digitalOnly && f.window && f.window.from >= from && f.window.from <= to) add('digital', `Sold to a streaming service for ${usd(f.window.price)}. It will not open in theatres.`);
+    if (f.stage === 'library' && last && last.week >= from && last.week <= to) {
+      const net = bottomLine(s, f).net;
+      add('end', `${usd(sum(f.gross))} worldwide in ${weeks.length} ${weeks.length === 1 ? 'week' : 'weeks'}. ${net >= 0 ? `${usd(net)} more in than out so far` : `${usd(-net)} short of its cost so far`}.`);
+    }
+    if (f.paidOff !== undefined && f.paidOff >= from && f.paidOff <= to) add('paid', 'More has come in than went out.');
+    if (f.screened !== null && f.screened >= from && f.screened <= to && f.reception && !first) add('reviews', `${f.reception.critics}% of critics recommend it.`);
+  }
+  const order = { opening: 0, digital: 1, end: 2, paid: 3, reviews: 4 };
+  return out.sort((a, b) => order[a.kind] - order[b.kind] || a.filmId - b.filmId);
+}
+/** Money that reached the studio from its films between two weeks. It is the studio's own, unlike tickets. Loans and investors' money are not in it. */
+export const received = (s: GameState, from: number, to: number): number => sum(s.ledger.filter((e) => e.week >= from && e.week <= to && (e.kind === 'receipts' || e.kind === 'library')).map((e) => e.amount));

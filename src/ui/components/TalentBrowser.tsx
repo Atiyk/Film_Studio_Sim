@@ -4,7 +4,7 @@ import type { TalentKind } from '../../engine/types';
 import { dateShort, plural, short, usd } from '../format';
 import { relationWord } from '../lib';
 import { useGame } from '../store';
-import { applyFilters, type Filters, type Job, NO_FILTERS, planFor, type Row, rowsFor, SKILLS, sortRows, type SortId, unsung } from '../talentTools';
+import { applyFilters, type Filters, type Job, NO_FILTERS, planFor, type Row, rowsFor, SKILLS, sortRows, type SortId } from '../talentTools';
 import { Icon } from './Icon';
 import { Portrait } from './Portrait';
 import { CompareSheet } from './Compare';
@@ -14,23 +14,24 @@ const memory = new Map<string, { f: Filters; sort: SortId }>();
 /** The one talent list in the game. With a job it also judges fit, price, dates and willingness. */
 export function TalentBrowser({ kind, job, onPick }: { kind: TalentKind; job: Job | null; onPick: (r: Row) => void }) {
   const { s, v } = useGame();
-  const slot = job ? `job-${kind}` : kind;
+  // Filters for a job belong to that job, so looking somebody up and coming back finds the list as it was.
+  const slot = `${s.seed}-${job ? `${job.film.id}-${job.role?.id ?? kind}` : kind}`;
   const start = memory.get(slot);
-  const [f, setF0] = useState<Filters>(() => (job ? { ...NO_FILTERS, free: true, genre: job.film.genre } : (start?.f ?? NO_FILTERS)));
-  const [sort, setSort0] = useState<SortId>(job ? 'suggested' : (start?.sort ?? 'fame'));
+  const [f, setF0] = useState<Filters>(() => start?.f ?? (job ? { ...NO_FILTERS, free: true, genre: job.film.genre } : NO_FILTERS));
+  const [sort, setSort0] = useState<SortId>(start?.sort ?? (job ? 'fit' : 'fame'));
   const [open, setOpen] = useState(false);
   const [n, setN] = useState(40);
   const [picks, setPicks] = useState<number[] | null>(null);
   const [side, setSide] = useState(false);
   const toggle = (id: number) => setPicks((p) => (p!.includes(id) ? p!.filter((x) => x !== id) : p!.length < 4 ? [...p!, id] : p));
-  const setF = (p: Partial<Filters>) => { const x = { ...f, ...p }; setF0(x); setN(40); if (!job) memory.set(slot, { f: x, sort }); };
-  const setSort = (x: SortId) => { setSort0(x); if (!job) memory.set(slot, { f, sort: x }); };
+  const setF = (p: Partial<Filters>) => { const x = { ...f, ...p }; setF0(x); setN(40); memory.set(slot, { f: x, sort }); };
+  const setSort = (x: SortId) => { setSort0(x); memory.set(slot, { f, sort: x }); };
   const all = useMemo(() => rowsFor(s, kind, job), [s, v, kind, job?.film.id, job?.role?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = useMemo(() => sortRows(applyFilters(all, f, s.shortlist), sort, f.genre), [all, f, sort, s.shortlist]);
   const [a, b] = SKILLS[kind];
   const active = (Object.keys(NO_FILTERS) as (keyof Filters)[]).filter((k) => k !== 'q' && f[k] !== NO_FILTERS[k] && !(job && (k === 'genre' && f.prof === 0))).length;
   const sorts: { id: SortId; label: string }[] = [
-    ...(job ? [{ id: 'suggested' as const, label: 'Suggested' }, { id: 'fit' as const, label: 'Fit' }, { id: 'willing' as const, label: 'Willingness' }] : []),
+    ...(job ? [{ id: 'fit' as const, label: 'Fit' }, { id: 'willing' as const, label: 'Willingness' }] : []),
     { id: 'fame', label: 'Fame' }, { id: 'skill', label: a }, { id: 'second', label: b }, { id: 'prof', label: f.genre ? `${GENRE_DEFS[f.genre].label} ability` : 'Best genre ability' }, { id: 'rep', label: 'Reputation' }, { id: 'followers', label: 'Followers' }, { id: 'ask', label: 'Lowest fee' }, { id: 'free', label: 'Available soonest' }, { id: 'rel', label: 'Relationship' }, { id: 'age', label: 'Youngest' }, { id: 'name', label: 'Name' },
   ];
   return (
@@ -99,7 +100,7 @@ function Line({ r, job, sort, genre, picked, onPick }: { r: Row; job: Job | null
       <span className="grow">
         <span className="strong clip" style={{ display: 'block' }}>{t.name}{s.shortlist.includes(t.id) && <span className="warn mini" title="On your shortlist"> <Icon name="star" size={13} /></span>}</span>
         <span className="small dim clip" style={{ display: 'block' }}>{r.age}, {GENRE_DEFS[best].label.toLowerCase()}, {a.toLowerCase()} {Math.round(t.skills[0])}{k !== 'Fame' && <>, fame {Math.round(t.fame)}</>}</span>
-        {(status || r.returning || unsung(t)) && <span className={`small ${status ? 'warn' : 'good'}`}>{status ?? (r.returning ? 'Played this part before' : 'Very good, and hardly known')}</span>}
+        {(status || r.returning) && <span className={`small ${status ? 'warn' : 'good'}`}>{status ?? 'Played this part before'}</span>}
       </span>
       <span style={{ textAlign: 'right' }} className="nowrap">
         <span className="strong num" style={{ display: 'block' }}>{val && `${k} ${val}`}{!val && k}</span>

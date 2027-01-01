@@ -3,6 +3,7 @@ import { setDelegation } from '../../engine/commands';
 import { budgetTotal } from '../../engine/systems/budget';
 import { modesFor } from '../../engine/systems/franchise';
 import { resumeProject, startFranchise } from '../../engine/commands';
+import { blockers } from '../../engine/insight/inbox';
 import { slateWatch, stretched, type Watch } from '../../engine/insight/slate';
 import type { Film, FilmDelegation, GameState } from '../../engine/types';
 import { dateShort, STAGE_LABEL, usd } from '../format';
@@ -20,7 +21,7 @@ export function StepButton({ f, step, at, small, tour }: { f: Film; step: Act; a
   const { s } = useGame();
   const [sure, setSure] = useState(false);
   const size = small ? { small } : {};
-  if (step.does === 'run') return s.decisions.length ? null : <SkipButton {...size} {...(tour ? { tour } : {})} kind={small ? '' : 'primary'} {...(step.run ?? {})} />;
+  if (step.does === 'run') return blockers(s).length ? null : <SkipButton {...size} {...(tour ? { tour } : {})} kind={small ? '' : 'primary'} {...(step.run ?? {})} />;
   if (step.does === 'decide') return <Button {...size} kind="primary" onClick={() => ask()}>{step.cta}</Button>;
   if (step.does === 'resume') return <Button {...size} kind={small ? '' : 'primary'} onClick={() => act((g) => resumeProject(g, f.id), `${f.title} is back in development.`)}>{step.cta}</Button>;
   if (step.does === 'new') return (
@@ -33,7 +34,7 @@ export function StepButton({ f, step, at, small, tour }: { f: Film; step: Act; a
   const here = onPage(step, f);
   if (here) return <Button {...size} kind={here.press ? 'primary' : ''} onClick={() => { const el = document.querySelector<HTMLElement>(`main [data-tour="${here.mark}"]`); el?.scrollIntoView({ block: here.press ? 'nearest' : 'start' }); if (here.press) el?.click(); else el?.querySelector<HTMLElement>('button, a[href], input')?.focus({ preventScroll: true }); }}>{here.label}</Button>;
   // Already looking at it, so the only thing left is to let it run.
-  if (step.does === 'tab' && step.run && !s.decisions.length) return <SkipButton {...size} {...(tour ? { tour } : {})} {...step.run} />;
+  if (step.does === 'tab' && step.run && !blockers(s).length) return <SkipButton {...size} {...(tour ? { tour } : {})} {...step.run} />;
   return null;
 }
 export interface SlateRow { f: Film; step: Act; watch: Watch[] }
@@ -55,7 +56,7 @@ function packageOf(s: GameState, f: Film): string {
   const star = f.characters.filter((c) => c.importance === 'lead' && c.actorId !== null).map((c) => s.talent[c.actorId!]!).sort((a, b) => b.fame - a.fame)[0]?.name;
   const money = f.stage === 'released' ? null : f.authorized !== null ? `${usd(f.authorized)} approved` : `${usd(budgetTotal(f))} planned`;
   const hands = (Object.keys(f.delegate) as (keyof FilmDelegation)[]).filter((k) => f.delegate[k]).length;
-  return [money, [director, star].filter(Boolean).join(' and ') || null, hands === 5 ? 'Run by your team' : null].filter(Boolean).join('. ');
+  return [money, [director, star].filter(Boolean).join(' and ') || null, hands >= 5 ? 'Run by your team' : null].filter(Boolean).join('. ');
 }
 
 export function SlateList({ rows, tools = rows.length > 3 }: { rows: SlateRow[]; tools?: boolean }) {
@@ -106,7 +107,7 @@ export function Stretched() {
   const over = stretched(s);
   return over ? <Note tone="warn">{over === 1 ? 'One film' : `${over} films`} more in production than the studio can look after. Problems on set are likelier until one finishes. <a className="link" href={href('studio', 'team')}>Departments</a></Note> : null;
 }
-/** Jobs that can be handed over for several films at once. Never the greenlight, a release or a sale. */
+/** Jobs that can be handed over for several films at once. The greenlight, the campaign and the release are handed over film by film or in the studio's settings. */
 const ROUTINE: (keyof FilmDelegation)[] = ['writing', 'casting', 'production'];
 const routine = (films: Film[]) => films.flatMap((f) => { const k = handOf(f); return k && ROUTINE.includes(k) && !f.delegate[k] ? [{ f, k }] : []; });
 export function HandOver({ films }: { films: Film[] }) {
@@ -127,7 +128,7 @@ export function HandOver({ films }: { films: Film[] }) {
       {open && (
         <Sheet title="Hand work to my team" onClose={() => setOpen(false)} footer={<div className="actions"><Button kind="primary" disabled={!chosen.length} why="Pick at least one film" onClick={give}>{chosen.length ? `Hand over ${chosen.length}` : 'Hand over'}</Button><Button onClick={() => setOpen(false)}>Cancel</Button></div>}>
           <div className="stack">
-            <p className="dim">They work inside each film's own budget and priority. You still greenlight every film and sign every release.</p>
+            <p className="dim">They work inside each film's own budget and priority. Anything else on a film stays with whoever has it now.</p>
             <div className="panel pad">{list.map(({ f, k }) => <Check key={f.id} label={f.title} note={`${JOB[k]}.${k === 'casting' || k === 'writing' ? ' They sign people as soon as terms are agreed.' : ''}`} checked={on.includes(f.id)} onChange={(x) => setOn(x ? [...on, f.id] : on.filter((id) => id !== f.id))} />)}</div>
             {list.length > 3 && <div><Button small onClick={() => setOn(on.length === list.length ? [] : list.map((x) => x.f.id))}>{on.length === list.length ? 'Choose none' : 'Choose all'}</Button></div>}
             {s.decisions.length > 0 && <p className="small dim">Decisions already waiting stay with you.</p>}

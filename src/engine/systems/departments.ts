@@ -81,3 +81,5 @@ export const inProduction = (s: GameState): number => activeFilms(s).filter((f) 
 export const capacity = (s: GameState): number => BASE_CAPACITY + Math.floor(s.studios[s.playerId]!.commercial / 22) + EFFECT.capacity[s.departments.production.level]!;
 /** Films beyond what the studio can look after. Each one makes every set a little rougher. */
 export const strain = (s: GameState, studioId: number): number => (studioId === s.playerId ? Math.max(0, inProduction(s) - capacity(s)) : 0);
+/** How good the player's own people are at a job they have been handed, from 0.8 with no department up to just over 1. It decides how many people they look at and how well they judge them. */
+export const teamSkill = (s: GameState, id: DepartmentId): number => 0.8 + effect(s, s.playerId, id, 'delegate');

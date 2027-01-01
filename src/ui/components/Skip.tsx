@@ -1,4 +1,5 @@
 import type { Goal } from '../../engine/advance';
+import { blockers } from '../../engine/insight/inbox';
 import type { Film, GameState } from '../../engine/types';
 import { dateShort, inWeeks } from '../format';
 import { myFilms, waitingFilms } from '../lib';
@@ -9,8 +10,8 @@ import { Button } from './ui';
 export function SkipButton({ goal = { kind: 'decision' }, label = 'Go to the next decision', kind = '', small, tour }: { goal?: Goal; label?: string; kind?: '' | 'primary'; small?: boolean; tour?: string }) {
   const { s } = useGame();
   if (s.gameOver) return null;
-  const due = s.decisions.some((d) => d.expires <= s.week);
-  return <Button kind={kind} icon="next" tour={tour} disabled={due} why="A decision needs an answer this week" {...(small ? { small } : {})} onClick={() => advance(goal)} once>{label}</Button>;
+  const due = blockers(s).length > 0;
+  return <Button kind={kind} icon="next" tour={tour} disabled={due} why="A question needs your answer first" {...(small ? { small } : {})} onClick={() => void advance(goal)} once>{label}</Button>;
 }
 /** The soonest thing any film in work will bring, for a studio with nothing to do until then. */
 export function comingUp(s: GameState): { film: Film; text: string } | null {
@@ -31,9 +32,8 @@ export function comingUp(s: GameState): { film: Film; text: string } | null {
 /** Shown only when every film is waiting on time. */
 export function Quiet() {
   const { s } = useGame();
-  if (s.decisions.length || waitingFilms(s).length || s.gameOver) return null;
   const next = comingUp(s);
-  if (!next) return null;
+  if (!next || waitingFilms(s).length || s.gameOver) return <div className="panel pad"><p className="dim">Nothing is waiting for an answer.</p></div>;
   return (
     <div className="panel pad row between wrap quiet">
       <p className="grow" style={{ minWidth: 200 }}>Nothing needs you now. <span className="dim">Next, {next.text}.</span></p>
