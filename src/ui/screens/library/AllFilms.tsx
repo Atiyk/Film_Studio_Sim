@@ -42,7 +42,7 @@ export function AllFilms() {
       { id: 'a', label: 'FilmIndex', key: (x: Film) => (x.reception?.votes ? x.reception.audience : -1), show: (x: Film) => (x.reception?.votes ? x.reception.audience.toFixed(1) : '') },
       { id: 'f', label: 'Framebook', hide: true, key: (x: Film) => (x.reception?.votes ? x.reception.fans : -1), show: (x: Film) => (x.reception?.votes ? x.reception.fans.toFixed(1) : '') },
       { id: 'p', label: 'Votes', hide: true, key: (x: Film) => x.reception?.votes ?? 0, show: (x: Film) => (x.reception?.votes ? short(x.reception.votes) : '') },
-      { id: 'w', label: 'Worldwide', key: worldwide, show: (x: Film) => (worldwide(x) ? usd(worldwide(x)) : x.digitalOnly ? 'Digital' : '') },
+      { id: 'w', label: 'Theatrical gross', key: worldwide, show: (x: Film) => (worldwide(x) ? usd(worldwide(x)) : x.digitalOnly ? 'Digital' : '') },
     ] : [{ id: 'd', label: 'Distributor', left: true, hide: true, show: (x: Film) => (x.release ? (s.studios[releasedBy(s, x)]?.name ?? s.distributors[releasedBy(s, x)]?.name ?? '') : '') }]),
   ];
   return (

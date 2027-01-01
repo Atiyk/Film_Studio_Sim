@@ -17,7 +17,7 @@ let held: View = { of: '', want: ANY, by: 'week', up: false, more: false, n: STE
 const COLUMNS: { id: Order; label: string; head: string; hide?: boolean; show: (r: Row) => React.ReactNode }[] = [
   { id: 'critics', label: 'Critics', head: 'Critics', hide: true, show: (r) => (r.critics === null ? null : `${r.critics}%`) },
   { id: 'audience', label: 'Audience', head: 'Audience', show: (r) => (r.audience === null ? null : r.audience.toFixed(1)) },
-  { id: 'gross', label: 'Worldwide gross', head: 'Gross', show: (r) => (r.gross === null ? null : usd(r.gross)) },
+  { id: 'gross', label: 'Theatrical gross', head: 'Theatrical', show: (r) => (r.gross === null ? null : usd(r.gross)) },
   { id: 'profit', label: 'Profit', head: 'Profit', show: (r) => <span className={profitTone(r.profit)}>{usd(r.profit)}</span> },
 ];
 const STATUS: Record<Standing, string> = { playing: 'In theatres', ended: 'Run ended', home: 'Straight to digital', shelved: 'Not released' };
@@ -50,7 +50,7 @@ export function Mine() {
   );
   return (
     <div className="stack s20">
-      <Facts items={[['Films', all.length], ['Worldwide gross', usd(sum(all.map((r) => r.gross ?? 0)))], ['Profit so far', signed(sum(all.map((r) => r.profit)))], ['Awards', sum(all.map((r) => r.f.awards.filter((x) => x.won).length))]]} />
+      <Facts items={[['Films', all.length], ['Worldwide theatrical gross', all.some((r) => r.gross !== null) ? usd(sum(all.map((r) => r.gross ?? 0))) : <span key="none" className="dim">No theatrical releases</span>], ...(all.some((r) => r.licence) ? [['Paid by digital services', usd(sum(all.map((r) => r.licence)))] as [string, string]] : []), ['Profit so far', signed(sum(all.map((r) => r.profit)))], ['Awards', sum(all.map((r) => r.f.awards.filter((x) => x.won).length))]]} />
       {all.length > 3 && (
         <div className="stack s8">
           <div className="filmbar">
@@ -85,7 +85,7 @@ export function Mine() {
                     <tr data-go="" onClick={(e) => { if (!(e.target as HTMLElement).closest('a,button')) window.location.hash = href('film', r.f.id); }}>
                       <td className="l main-col">
                         <a className="strong" href={href('film', r.f.id)}>{r.f.title}</a>
-                        <div className="small dim">{r.week !== null && <span className="only-s">{byYear ? dateShort(s, r.week).replace(/, .+$/, '') : dateShort(s, r.week)}. </span>}{genreName(r.f)}{r.status !== 'ended' && <span className={cx(r.status === 'playing' && 'accent')}>. {STATUS[r.status]}</span>}</div>
+                        <div className="small dim">{r.week !== null && <span className="only-s">{byYear ? dateShort(s, r.week).replace(/, .+$/, '') : dateShort(s, r.week)}. </span>}{genreName(r.f)}{r.status !== 'ended' && <span className={cx(r.status === 'playing' && 'accent')}>. {STATUS[r.status]}{r.status === 'home' && r.licence > 0 && `, sold for ${usd(r.licence)}`}</span>}</div>
                         {r.word && <div className="small word">{r.word}</div>}
                       </td>
                       <td className="hide-s">{r.week === null ? <None /> : byYear ? dateShort(s, r.week).replace(/, .+$/, '') : dateShort(s, r.week)}</td>

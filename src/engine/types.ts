@@ -572,6 +572,8 @@ export interface Film {
   beats: Partial<Record<Beat, number>>;
   library: { start: number; total: number; paid: number; /** The home rights were sold, so nothing more comes from them. */ sold?: true } | null;
   digitalOnly: boolean;
+  /** Its first weeks at home. `pool` is the FilmIndex votes still to come from people who see it there, `votes` the new ones of the last four weeks, oldest first. Gone once it is old news. */
+  home?: { from: number; pool: number; votes: number[] };
   /**
    * Why it skipped theatres: a home sale paid better, nobody would take it on, its studio chose to, or it was made for home from the start (`meant`).
    * On a finished film nobody has bought yet, `unwanted` says everyone has already passed on it once.
@@ -723,6 +725,8 @@ export interface Studio {
   /** Second logo color. */
   accent: string;
   founded: number;
+  /** How its films have gone down with each digital service's audience, by service. Missing until it has sold one. */
+  ties?: number[];
   closed: number | null;
   isPlayer: boolean;
   cash: number;

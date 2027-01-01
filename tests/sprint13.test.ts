@@ -10,14 +10,19 @@ import { autoRelease, goDigital } from '../src/engine/systems/ai';
 import { leftToSpend, planned } from '../src/engine/systems/approval';
 import { allModes } from '../src/engine/systems/authority';
 import { evenSplit, planBrief, respond, shiftSplit, splitMoney, splitProblem } from '../src/engine/systems/brief';
-import { premiereOffers } from '../src/engine/systems/digital';
+import { bondWord, cameHome, noteTie, premiereOffers } from '../src/engine/systems/digital';
+import { DIGITAL_BUYERS } from '../src/engine/config/digital';
+import { atHome } from '../src/engine/insight/athome';
+import { filmography } from '../src/engine/insight/library';
+import { making } from '../src/engine/insight/money';
+import { filmPnl } from '../src/engine/insight/pnl';
 import { planRelease } from '../src/engine/systems/distribution';
 import { raise, standsStill, stepStuck } from '../src/engine/systems/impasse';
 import type { Film, GameState } from '../src/engine/types';
 import { decode, encode } from '../src/persistence/codec';
 import { upgrade } from '../src/persistence/migrations';
 import { checkInvariants } from '../src/sim/invariants';
-import { copy, lab, must, run, world } from './helpers';
+import { copy, lab, must, play, run, world } from './helpers';
 
 const frozen = <T,>(s: GameState, read: () => T): T => { const was = JSON.stringify(s); const out = read(); expect(JSON.stringify(s)).toBe(was); return out; };
 const clean = (s: GameState) => { expect(checkInvariants(s)).toEqual([]); expect(JSON.parse(JSON.stringify(s))).toEqual(s); };
@@ -269,5 +274,85 @@ describe('a game saved by 0.13', () => {
     expect([d!.brief.budget, 'askHome' in d!]).toEqual([700, false]);
     for (const f of [a, b, c, d]) expect(sum(PRIORITY_IDS.map((k) => f!.brief.split[k]))).toBe(100);
     expect(JSON.stringify(s)).not.toMatch(/objective/);
+  });
+});
+
+describe('films at home', () => {
+  it('count as their own channel, and never as ticket sales', () => {
+    const s = world('home', 0);
+    const f = unreleased(s, { quality: 66, crowd: 68, critics: 74 });
+    const offer = premiereOffers(s, f)[0]!;
+    must(cmd.sellDigital(s, f.id, offer.buyer));
+    const row = filmography(s).find((r) => r.f.id === f.id)!;
+    expect([row.gross, row.licence, row.status]).toEqual([null, offer.price, 'home']);
+    const p = filmPnl(s, f);
+    expect(p.worldwide).toBe(0);
+    expect(p.groups.find((g) => g.id === 'home')!.lines[0]).toMatchObject({ amount: offer.price });
+    expect(f.reception!.votes).toBeGreaterThan(0);
+  });
+  it('are ranked by the votes that came in over four weeks, and only once they are out', () => {
+    const s = world('home', 0);
+    const [a, b, c] = [unreleased(s, { crowd: 72, quality: 70 }), unreleased(s, { crowd: 60 }), unreleased(s)];
+    must(cmd.sellDigital(s, a.id, premiereOffers(s, a)[0]!.buyer));
+    must(cmd.sellDigital(s, b.id, premiereOffers(s, b)[0]!.buyer));
+    a.home!.votes = [10, 20, 30, 40];
+    b.home!.votes = [5, 500];
+    const list = frozen(s, () => atHome(s)).filter((x) => [a, b, c].includes(x.f));
+    expect(list.map((x) => [x.f.id, x.fresh, x.weeks])).toEqual([[b.id, 505, 2], [a.id, 100, 4]]);
+    const was = a.reception!.votes;
+    s.decisions = [];
+    run(s, 2);
+    expect(a.home!.votes).toEqual([20, 30, 40, a.reception!.votes - was]);
+  });
+  it('a film from theatres arrives at home later, and is old news in time', () => {
+    const s = world('home2', 0);
+    const f = play(s, lab(s, { marketing: 8e6, week: s.week + 4, quality: 70 }));
+    expect(f.home).toBeUndefined();
+    while (s.week <= f.library!.start) advanceWeek(s);
+    expect(cameHome(s, f)).toBe(f.library!.start);
+    expect(atHome(s).find((x) => x.f === f)).toMatchObject({ way: 'theatres' });
+    run(s, 16);
+    expect(f.home).toBeUndefined();
+  });
+  it('the services want different films, leave different rights and remember a studio', () => {
+    const s = world('home', 0);
+    const horror = unreleased(s, { prefs: { genre: 'horror', theme: 'mystery' }, quality: 56, crowd: 64, critics: 50 });
+    const drama = unreleased(s, { prefs: { genre: 'drama', theme: 'mystery' }, quality: 76, crowd: 58, critics: 92 });
+    const names = (f: Film) => premiereOffers(s, f).map((o) => DIGITAL_BUYERS[o.buyer]!.name);
+    expect(names(horror)[0]).toBe('After Midnight');
+    expect(names(drama)[0]).toBe('The Reading Room');
+    expect(names(horror)).not.toContain('The Reading Room');
+    expect(new Set(DIGITAL_BUYERS.map((b) => b.rights.later)).size).toBe(4);
+    const i = DIGITAL_BUYERS.findIndex((b) => b.name === 'The Reading Room');
+    const plain = premiereOffers(s, drama).find((o) => o.buyer === i)!.price;
+    drama.reception!.audience = 8;
+    for (let n = 0; n < 3; n++) noteTie(s, drama, i);
+    drama.reception!.audience = 0;
+    const warm = premiereOffers(s, drama).find((o) => o.buyer === i)!.price;
+    expect(warm).toBeGreaterThan(plain);
+    expect(warm).toBeLessThan(plain * 1.12);
+    expect(bondWord(s, s.playerId, i)).toMatch(/well/);
+    // A friend is no reason to buy a film it has no use for.
+    horror.studioId = s.playerId;
+    expect(names(horror)).not.toContain('The Reading Room');
+  });
+});
+
+describe('the approved budget', () => {
+  it('stays apart from what has been spent, from the greenlight to the finished film', async () => {
+    let s = world('approved', 0);
+    const f = unreleased(s);
+    Object.assign(f, { stage: 'preproduction', authorized: 2e6 });
+    Object.assign(f.costs, { development: 100_000, talent: 200_000, physical: 0, post: 0, overrun: 0, marketing: 50_000, rights: 30_000 });
+    expect(making(f)).toEqual({ approved: 2e6, spent: 300_000, done: false, saved: null });
+    Object.assign(f, { stage: 'shooting' });
+    f.costs.physical = 900_000;
+    expect(making(f)).toMatchObject({ approved: 2e6, spent: 1_200_000, done: false });
+    f.stage = 'finished';
+    f.costs.post = 300_000;
+    s = await decode(await encode(s));
+    expect(making(s.films[f.id]!)).toEqual({ approved: 2e6, spent: 1_500_000, done: true, saved: 500_000 });
+    f.costs.overrun = 700_000;
+    expect(making(f).saved).toBe(-200_000);
   });
 });

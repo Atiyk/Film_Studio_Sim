@@ -1,7 +1,7 @@
 import { advises, hands } from '../engine/systems/authority';
 import type { Goal } from '../engine/advance';
 import { greenlightProblems, teamCannotStart, uncovered } from '../engine/commands';
-import { sum } from '../engine/core';
+import { filmCost, sum } from '../engine/core';
 import { canFound } from '../engine/systems/franchise';
 import { missingRoles } from '../engine/systems/production';
 import { blocks } from '../engine/insight/inbox';
@@ -60,6 +60,8 @@ export function nextStep(s: GameState, f: Film): Step {
       return wait('In the edit', `A finished film ${inWeeks(f.weeksLeft)}. Critics see it first.`, 'budget', 'Advance to the first reviews');
     case 'finished': {
       if (f.screened === null) return wait('Finished', 'Critics see it next week.', null, 'Advance to the first reviews');
+      // It had nowhere to open and the player chose to leave it. Nothing asks about it again until something changes.
+      if (f.stuck) return { ...wait('Finished, and waiting', 'Nobody has to do anything. You hear about it if a new buyer or opening turns up.', 'release'), cta: 'Look again' };
       if (hands(s, f, 'release')) return wait('Your team is arranging the release', 'They will pick the best route they can find.', 'release', 'Advance until they are done');
       if (advises(s, f, 'release') && !f.deals.length) return wait('Your team is comparing the ways out', 'They bring you one plan with its terms. You can still choose a way yourself.', 'release', 'Advance to their plan');
       const live = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final'));
@@ -115,7 +117,7 @@ export function primaryStep(s: GameState, f: Film): Act {
   if (f.stage === 'released') return { ...step, cta: 'View results', does: 'tab' };
   if (f.stage === 'library' && !f.digitalOnly) {
     const fresh = f.release?.weeks.length ? s.week - f.release.weeks.at(-1)!.week : 999;
-    if (canFound(s, f) && f.reception!.audience >= 6.8 && fresh < 104) return { title: 'Its run is over', detail: 'Audiences liked it. The story could go on.', tab: null, cta: 'Develop a follow-up', mine: false, run: null, does: 'new' };
+    if (canFound(s, f) && sum(f.gross) > filmCost(f) * 2 && f.reception!.audience >= 7.2 && fresh < 52) return { title: 'Its run is over', detail: 'A hit that audiences loved. The story could go on.', tab: null, cta: 'Develop a follow-up', mine: false, run: null, does: 'new' };
     return go('Its run is over', '', 'money', 'View final result', false);
   }
   return { ...step, does: step.cta ? 'tab' : step.run ? 'run' : null };

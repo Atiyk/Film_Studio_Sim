@@ -12,6 +12,7 @@ import { Icon } from '../components/Icon';
 import { Portrait } from '../components/Portrait';
 import { MODE_NOTE, Roadmap } from '../components/Roadmap';
 import { Button, Confirm, Empty, Facts, LinkButton, MoneyInput, Section, Sheet, SubTabs, Table } from '../components/ui';
+import { outWeek } from '../../engine/core';
 import { dateShort, exact, plural, usd, yearAt } from '../format';
 import { FilmLink, genreName, isOut, isPublic, reviewsOf, StudioLink, TalentLink, worldwide } from '../lib';
 import { href, swap } from '../router';
@@ -64,7 +65,7 @@ export function FranchiseScreen({ fr }: { fr: Franchise }) {
     <>
       <Back to="library" title={fr.name} />
       <div className="row wrap" style={{ marginBottom: 16 }}><p className="dim grow">{genreName(fr)}. Owned by <StudioLink st={s.studios[fr.ownerId]!} />.{fr.concluded && ' The story has been brought to a close.'}</p><FollowButton kind="franchise" id={fr.id} name={fr.name} /></div>
-      <Facts items={[['Films', films.length], ['Worldwide', usd(films.reduce((a, f) => a + worldwide(f), 0))], ['Per film', films.length ? usd(films.reduce((a, f) => a + worldwide(f), 0) / films.length) : 'None'], ['Critics, average', films.length ? `${Math.round(films.reduce((a, f) => a + (f.reception?.critics ?? 0), 0) / films.length)}%` : 'None'], ['Awards', won], ['Last film', yearAt(s, fr.lastRelease)]]} />
+      <Facts items={[['Films', films.length], ['Worldwide theatrical gross', usd(films.reduce((a, f) => a + worldwide(f), 0))], ['Per film', films.length ? usd(films.reduce((a, f) => a + worldwide(f), 0) / films.length) : 'None'], ['Critics, average', films.length ? `${Math.round(films.reduce((a, f) => a + (f.reception?.critics ?? 0), 0) / films.length)}%` : 'None'], ['Awards', won], ['Last film', yearAt(s, fr.lastRelease)]]} />
       <div className="two" style={{ marginTop: 24 }}>
         <div className="stack s28">
           {!mine && price !== null && <div className="nextup"><p>{s.studios[fr.ownerId]!.name} would sell the rights for {usd(price)}.{listing && ` ${listing.why}`}</p><div className="actions"><Button kind="primary" onClick={() => setBuy(true)}>Buy the franchise</Button>{!listing?.countered && <Haggle fr={fr} price={price} />}</div></div>}
@@ -77,7 +78,7 @@ export function FranchiseScreen({ fr }: { fr: Franchise }) {
                 {e.note && <p className="small dim">{e.note}</p>}
                 <div className="panel"><Table label={`${fr.name}: ${e.title}`} rows={e.films} id={(f) => f.id} go={(f) => href('film', f.id)} columns={[
                   { id: 't', label: 'Film', left: true, main: true, show: (f) => { const o = sharedWith(s, f, fr); return <><FilmLink f={f} /><div className="small dim">{f.mode && f.franchiseId === fr.id ? MODE_LABEL[f.mode] : f.crossId !== null ? 'Crossover' : 'Original'}{o && `, shared with ${o.name}`}</div></>; } },
-                  { id: 'y', label: 'Year', show: (f) => (f.release ? yearAt(s, f.release.week) : '') }, { id: 'c', label: 'Critics', show: (f) => (reviewsOf(s, f) ? `${reviewsOf(s, f)!.critics}%` : '') }, { id: 'a', label: 'Audience', hide: true, show: (f) => reviewsOf(s, f)?.audience.toFixed(1) ?? '' }, { id: 'w', label: 'Worldwide', show: (f) => usd(worldwide(f)) },
+                  { id: 'y', label: 'Year', show: (f) => (f.digitalOnly || f.release ? yearAt(s, outWeek(f)) : '') }, { id: 'c', label: 'Critics', show: (f) => (reviewsOf(s, f) ? `${reviewsOf(s, f)!.critics}%` : '') }, { id: 'a', label: 'Audience', hide: true, show: (f) => reviewsOf(s, f)?.audience.toFixed(1) ?? '' }, { id: 'w', label: 'Worldwide', show: (f) => usd(worldwide(f)) },
                 ]} /></div>
               </div>
             </Section>

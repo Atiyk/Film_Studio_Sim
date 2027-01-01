@@ -10,6 +10,8 @@ import type { Film, GameState, Studio } from '../../engine/types';
 import { Columns, LineChart } from '../components/charts';
 import { cx, Empty, More, Section, Segmented, Select, SubTabs, Table, type Column } from '../components/ui';
 import { dateShort, num, pct, shift, usd, yearAt, yearOf, yearShort, yearText } from '../format';
+import { type AtHome, atHome } from '../../engine/insight/athome';
+import { DIGITAL_BUYERS } from '../../engine/config/digital';
 import { FilmLink, genreName, isOut, Mark, StudioLink, worldwide } from '../lib';
 import { href, swap } from '../router';
 import { useGame } from '../store';
@@ -40,7 +42,7 @@ export function Industry({ tab, sub }: { tab: string; sub: string }) {
 }
 // ---------------------------------------------------------------- Box Office Monitor
 
-const CHARTS = [{ id: 'week', label: 'This week' }, { id: 'recap', label: 'Recap' }, { id: 'trending', label: 'Trending' }, { id: 'daily', label: 'Daily' }, { id: 'year', label: 'By year' }, { id: 'share', label: 'Market share' }];
+const CHARTS = [{ id: 'week', label: 'This week' }, { id: 'recap', label: 'Recap' }, { id: 'trending', label: 'Trending' }, { id: 'home', label: 'At home' }, { id: 'daily', label: 'Daily' }, { id: 'year', label: 'By year' }, { id: 'share', label: 'Market share' }];
 const titleCol = (s: GameState): Column<Film> => ({ id: 't', label: 'Film', left: true, main: true, show: (f) => <><FilmLink f={f} /><div className="small dim">{s.studios[f.studioId]!.name}</div></> });
 const money = (id: string, label: string, get: (f: Film) => number, hide = false): Column<Film> => ({ id, label, key: get, show: (f) => (get(f) ? usd(get(f)) : ''), hide });
 function BoxOffice({ sub }: { sub: string }) {
@@ -51,6 +53,7 @@ function BoxOffice({ sub }: { sub: string }) {
       {at === 'week' && <ThisWeek />}
       {at === 'recap' && <Recap />}
       {at === 'trending' && <Trending />}
+      {at === 'home' && <Home />}
       {at === 'daily' && <Daily />}
       {at === 'year' && <ByYear />}
       {at === 'share' && <Share />}
@@ -82,6 +85,30 @@ function ThisWeek() {
         </div>
       </Section>
       {h.length > 8 && <Section title="The past year"><div className="panel pad"><LineChart label="Total weekly gross" show={usd} labels={h.map((x) => fridayLabel(x.week))} series={[{ name: 'Weekly total', color: 'var(--c0)', points: h.map((x) => pick(x.gross)) }]} /></div></Section>}
+    </div>
+  );
+}
+/** What people are talking about at home. No service says how many watched, so this counts the votes they leave. */
+function Home() {
+  const { s, v } = useGame();
+  const list = useMemo(() => atHome(s), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [way, setWay] = useState<'all' | AtHome['way']>('all');
+  const rows = list.filter((x) => way === 'all' || x.way === way);
+  return (
+    <div className="stack s20">
+      <Segmented label="Films" value={way} onChange={setWay} options={[{ id: 'all', label: 'All at home' }, { id: 'premiere', label: 'Straight to digital' }, { id: 'theatres', label: 'After theatres' }]} />
+      <Section title="Most voted on at home, past four weeks">
+        <p className="small dim" style={{ marginBottom: 10 }}>Ranked by new FilmIndex votes since {dateShort(s, s.week - 4)}. Digital services do not say how many people watched, so nobody outside them knows.</p>
+        <div className="panel">
+          {rows.length ? <Table key={way} label="Most voted on at home" rank rows={rows} sort="n" step={20} id={(x) => x.f.id} me={(x) => x.f.studioId === s.playerId} columns={[
+            { id: 't', label: 'Film', left: true, main: true, show: (x) => <><FilmLink f={x.f} /><div className="small dim">{s.studios[x.f.studioId]!.name}. {x.way === 'premiere' ? 'Straight to digital' : 'After theatres'}{x.f.window && x.f.window.until > s.week ? `, on ${DIGITAL_BUYERS[x.f.window.buyer]!.name}` : ''}</div></> },
+            { id: 'n', label: 'New votes', key: (x) => x.fresh, show: (x) => num(x.fresh) },
+            { id: 'a', label: 'FilmIndex', key: (x) => x.f.reception!.audience, show: (x) => x.f.reception!.audience.toFixed(1) },
+            { id: 'w', label: 'Came home', hide: true, key: (x) => x.from, show: (x) => <>{dateShort(s, x.from)}{x.weeks < 4 && <div className="small dim">{x.weeks === 1 ? 'First week' : `${x.weeks} weeks so far`}</div>}</> },
+            { id: 'v', label: 'All votes', hide: true, key: (x) => x.f.reception!.votes, show: (x) => num(x.f.reception!.votes) },
+          ]} /> : <Empty title="Nothing new at home">{way === 'theatres' ? 'Films arrive here some weeks after they leave theatres.' : 'No film has gone straight to a digital service lately.'}</Empty>}
+        </div>
+      </Section>
     </div>
   );
 }

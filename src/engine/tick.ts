@@ -16,7 +16,7 @@ import { autoBeats } from './systems/beats';
 import { campaignFrom, campaignRoom, planBrief, respond, suggestBudget } from './systems/brief';
 import { stepLoans } from './systems/loans';
 import { stepDepartments, teamSkill } from './systems/departments';
-import { stepDigital } from './systems/digital';
+import { stepDigital, stepHome } from './systems/digital';
 import { acceptLate, festivalBids, lateBids } from './systems/late';
 import { fileWeek, hold, tell } from './systems/inbox';
 import { stepFestivals } from './systems/festivals';
@@ -202,6 +202,7 @@ function runWeek(s: GameState): TickReport {
   // 6. Everything on a slower clock.
   stepLibrary(s);
   stepDigital(s);
+  stepHome(s);
   stepFranchises(s);
   stepProperties(s, BAL.world.properties);
   stepRoadmaps(s);

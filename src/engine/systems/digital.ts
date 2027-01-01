@@ -49,9 +49,28 @@ export interface PremiereOffer {
 function liking(s: GameState, f: Film, i: number): number {
   const b = DIGITAL_BUYERS[i]!;
   const crowd = f.reception!.audience > 0 ? 40 + (f.reception!.audience - 3) * 7 : f.craft!.crowd;
-  return b.pays * Math.exp(b.genres[genreIdx(f.genre)]! * 0.5 + noiseN(s.seedNum, f.id, 1200, i) * 0.14)
+  return b.pays * bond(s, f.studioId, i) * (1 + honors(s, f) * 0.06 * b.critics) * Math.exp(b.genres[genreIdx(f.genre)]! * 0.5 + noiseN(s.seedNum, f.id, 1200, i) * 0.14)
     * (1 + (clamp((crowd - 62) / 40, -0.5, 0.5) * b.crowd + clamp((f.reception!.critics - 55) / 90, -0.5, 0.5) * b.critics + (castFame(f, s.talent) / 100 - 0.3) * 0.5 * b.names) * 0.5);
 }
+/**
+ * How a service looks at a studio it has bought from, around 1. A few films its audience took to make it keener on the next, and ones they did not make it
+ * warier. It only ever colors the price of a film it wants anyway.
+ */
+export const bond = (s: GameState, studioId: number, i: number): number => 1 + clamp((s.studios[studioId]?.ties?.[i] ?? 0) * BOND.each, -BOND.most, BOND.most) * DIGITAL_BUYERS[i]!.loyal;
+const BOND = { par: 6.4, keep: 0.75, each: 0.035, most: 0.08 };
+/** Remembers how a film did with the people who watch a service. Older ones count for less each time. */
+export function noteTie(s: GameState, f: Film, i: number): void {
+  const st = s.studios[f.studioId]!;
+  st.ties ??= DIGITAL_BUYERS.map(() => 0);
+  st.ties[i] = Math.round((st.ties[i]! * BOND.keep + clamp((f.reception!.audience - BOND.par) / 1.5, -1, 1)) * 100) / 100 || 0;
+}
+/** The same, in words. Null while there is no history worth a word. */
+export function bondWord(s: GameState, studioId: number, i: number): string | null {
+  const x = bond(s, studioId, i) - 1;
+  return x > 0.012 ? 'Your films have done well for them.' : x < -0.012 ? 'Your last films disappointed them.' : null;
+}
+/** Awards already won by the people who made it, which some services like to have on the front page. */
+const honors = (s: GameState, f: Film) => clamp([f.directorId, ...f.characters.filter((c) => c.importance === 'lead').map((c) => c.actorId)].reduce<number>((a, id) => a + (id !== null ? (s.talent[id]?.log.filter((n) => n.kind === 'award').length ?? 0) : 0), f.awards.filter((a) => a.won).length * 2) / 6, 0, 1);
 const wants = (f: Film, i: number) => f.craft!.crowd >= DIGITAL_BUYERS[i]!.floor.crowd || f.reception!.critics >= DIGITAL_BUYERS[i]!.floor.critics;
 /**
  * What each service would pay to have the film instead of theatres. It looks at how the film plays, who is in it and whether it looks like
@@ -114,6 +133,7 @@ export function offerWindow(s: GameState, f: Film): void {
 export function sellWindow(s: GameState, f: Film, o: DigitalOffer): void {
   const L = f.library!;
   noteBuy(s, o.buyer, o.price, 'window', f.genre);
+  noteTie(s, f, o.buyer);
   L.total = Math.max(L.paid, Math.round(L.total - L.total * o.share));
   f.window = { buyer: o.buyer, price: o.price, from: s.week, until: s.week + o.years * 52 };
   receive(s, f, o.price, 'ancillary', 'Exclusive digital window');
@@ -122,4 +142,40 @@ export function sellWindow(s: GameState, f: Film, o: DigitalOffer): void {
 }
 export function stepDigital(s: GameState): void {
   s.digitalOffers = s.digitalOffers.filter((o) => o.status === 'open' && o.expires > s.week && s.films[o.filmId]?.library && !s.films[o.filmId]!.library!.sold);
+}
+
+// ---------------------------------------------------------------- who watches at home
+
+/** Weeks a film counts as new at home, and the share of the votes still to come that arrives each week. */
+export const HOME = { weeks: 16, rate: 0.2, shown: 4 };
+/** The week the public could first see it at home. Null until then. */
+export function cameHome(s: GameState, f: Film): number | null {
+  const at = f.digitalOnly ? (f.homeWeek ?? null) : f.library && f.release?.weeks.length ? f.library.start : null;
+  return at !== null && at <= s.week ? at : null;
+}
+/** A film reaches homes. People who see it there vote like anybody else, most of them in the first weeks. */
+export function arriveHome(s: GameState, f: Film, votes: number): void {
+  if (votes < 1) return;
+  f.home = { from: s.week, pool: Math.round(votes), votes: [] };
+  noteHome(f);
+}
+function noteHome(f: Film): void {
+  const h = f.home!;
+  const now = Math.round(h.pool * HOME.rate);
+  h.pool -= now;
+  h.votes = [...h.votes, now].slice(-HOME.shown);
+  f.reception!.votes += now;
+  f.reception!.fanVotes += Math.round(now * 0.4);
+}
+/** How many more votes a film that played in theatres gets from people who waited: more for one people like, or one that few places showed. */
+const waiting = (f: Film) => f.reception!.votes * clamp((f.reception!.audience - 4) / 6, 0.05, 0.75) * 0.5;
+/** Once a week: films whose run is over arrive at home, and the ones already there collect votes until they are old news. */
+export function stepHome(s: GameState): void {
+  for (const f of Object.values(s.films)) {
+    if (f.home) {
+      if (f.home.from === s.week) continue;
+      if (s.week - f.home.from >= HOME.weeks) delete f.home;
+      else noteHome(f);
+    } else if (!f.digitalOnly && !f.archival && f.library?.start === s.week && f.reception?.votes) arriveHome(s, f, waiting(f));
+  }
 }

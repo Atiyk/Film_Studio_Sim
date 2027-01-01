@@ -34,7 +34,7 @@ import { campaignFrom, campaignRoom, planBrief } from './brief';
 import { raise, standsStill } from './impasse';
 import { availableProperties, developProperty } from './properties';
 import { ask, beginPreproduction, missingRoles, money, moveShoot, recalcPlan, resolveConflict, revisionCost, startRevision, startWriting } from './production';
-import { digitalValue, noteBuy, premiereOffers } from './digital';
+import { arriveHome, digitalValue, noteBuy, noteTie, premiereOffers } from './digital';
 import { expectedHome, toLibrary } from './results';
 import { honour, standing } from './attached';
 import { appraise, forHome, season, type Sketch } from './slate';
@@ -499,13 +499,17 @@ export function goDigital(s: GameState, f: Film, why: NonNullable<Film['digitalW
   f.digitalWhy = why;
   f.reception!.audience = Math.round(clamp(6.35 + (f.craft!.crowd - 65) / 8.4, 1.2, 9.4) * 10) / 10;
   f.reception!.fans = Math.round(clamp(3.05 + (f.craft!.total - 63) / 12, 0.6, 4.8) * 10) / 10;
-  f.reception!.votes = 400 + Math.round(v / 900);
-  f.reception!.fanVotes = 200 + Math.round(v / 2500);
+  f.reception!.votes = 0;
+  f.reception!.fanVotes = 0;
+  // Everybody who will watch it does so in the first months, and votes as they do.
+  arriveHome(s, f, 400 + v / 900);
+  noteTie(s, f, taken.buyer);
   noteRatings(s, f);
   if (f.studioId !== s.playerId && reportedBudget(s, f) >= 20e6) news(s, { kind: 'release', text: line(s, 'straightHome', f.id, { film: f.title, studio: s.studios[f.studioId]!.name, service: DIGITAL_BUYERS[taken.buyer]!.name }), filmId: f.id, studioId: f.studioId, weight: 1 });
   receive(s, f, v, 'ancillary', 'Digital licence');
   toLibrary(s, f);
-  f.library!.total = Math.round(v * 0.15);
+  // What the contract leaves the studio to sell elsewhere differs from one service to the next.
+  f.library!.total = Math.round(v * DIGITAL_BUYERS[taken.buyer]!.rights.later);
   return true;
 }
 

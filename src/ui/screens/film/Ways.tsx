@@ -4,7 +4,7 @@ import { sellDigital } from '../../../engine/commands';
 import { DIGITAL_BUYERS } from '../../../engine/config/digital';
 import { liveOffers, regionNames } from '../../../engine/insight/offers';
 import { type Range, routes } from '../../../engine/insight/routes';
-import { premiereOffers, serviceMood } from '../../../engine/systems/digital';
+import { bondWord, premiereOffers, serviceMood } from '../../../engine/systems/digital';
 import type { Film } from '../../../engine/types';
 import { Button, Confirm, Section, Sheet } from '../../components/ui';
 import { num, pct, usd } from '../../format';
@@ -99,7 +99,7 @@ export function DigitalList({ f, onPick }: { f: Film; onPick: (buyer: number) =>
   return (
     <Section title="Sell it straight to a streaming service">
       <div className="panel rows">
-        {list.map((o) => <div key={o.buyer} className="item"><span className="grow"><span className="strong" style={{ display: 'block' }}>{DIGITAL_BUYERS[o.buyer]!.name}</span><span className="small dim">{DIGITAL_BUYERS[o.buyer]!.note} {o.years} years. {serviceMood(s, o.buyer)}.</span></span><span className="strong num">{usd(o.price)}</span><Button small onClick={() => onPick(o.buyer)}>Sell</Button></div>)}
+        {list.map((o) => <div key={o.buyer} className="item"><span className="grow"><span className="strong" style={{ display: 'block' }}>{DIGITAL_BUYERS[o.buyer]!.name}</span><span className="small dim">{DIGITAL_BUYERS[o.buyer]!.note} {serviceMood(s, o.buyer)}.{bondWord(s, f.studioId, o.buyer) && ` ${bondWord(s, f.studioId, o.buyer)}`}</span><span className="small" style={{ display: 'block' }}>{DIGITAL_BUYERS[o.buyer]!.rights.takes}, worldwide, for {o.years} years. Yours to sell: {DIGITAL_BUYERS[o.buyer]!.rights.leaves.toLowerCase()}.</span></span><span className="strong num">{usd(o.price)}</span><Button small onClick={() => onPick(o.buyer)}>Sell</Button></div>)}
         {!list.length && <p className="pad dim">No service wants it today.</p>}
       </div>
     </Section>
@@ -109,5 +109,5 @@ export function DigitalSale({ f, buyer, onClose }: { f: Film; buyer: number; onC
   const { s } = useGame();
   const x = premiereOffers(s, f).find((o) => o.buyer === buyer);
   if (!x) return null;
-  return <Confirm tour="sign-digital" title="Skip theatres?" yes={`Take ${usd(x.price)}`} onClose={onClose} onYes={() => act((g) => sellDigital(g, f.id, x.buyer), (n) => `Sold for ${usd(n)}.`)}><p>{DIGITAL_BUYERS[x.buyer]!.name} pays once and has the film to itself for {x.years} years. There is no box office, and very little home income afterwards. It does little for your name with theatres.</p></Confirm>;
+  return <Confirm tour="sign-digital" title="Skip theatres?" yes={`Take ${usd(x.price)}`} onClose={onClose} onYes={() => act((g) => sellDigital(g, f.id, x.buyer), (n) => `Sold for ${usd(n)}.`)}><p>{DIGITAL_BUYERS[x.buyer]!.name} pays once and has the film to itself for {x.years} years, starting this week. It takes {DIGITAL_BUYERS[x.buyer]!.rights.takes.toLowerCase()} everywhere. You may still sell: {DIGITAL_BUYERS[x.buyer]!.rights.leaves.toLowerCase()}. There is no box office, and it does little for your name with theatres.</p></Confirm>;
 }
