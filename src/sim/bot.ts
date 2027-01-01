@@ -23,7 +23,8 @@ import { roleFit } from '../engine/systems/casting';
 import { type BudgetPreset, exposure, fullBudget, suggestedTotal, usualBudget } from '../engine/systems/budget';
 import { capacity, inProduction, nextLevel, weeklyPayroll } from '../engine/systems/departments';
 import { debt, loanTerms } from '../engine/systems/loans';
-import type { CastStrategy, Decision, Film, GameState, Objective, Proposal, DepartmentId, TalentKind } from '../engine/types';
+import { SPLITS } from '../engine/config/marketing';
+import type { CastStrategy, Decision, Film, GameState, Proposal, DepartmentId, TalentKind } from '../engine/types';
 
 export interface Policy {
   name: string;
@@ -44,7 +45,8 @@ export interface Policy {
   self: boolean;
   /** Most of a film's cost it will let investors carry. It asks for no more than it needs. */
   investors: number;
-  objective: Objective;
+  /** What its advertising is for. One of the starting points a player is offered. */
+  campaign: keyof typeof SPLITS;
   delegate?: boolean;
   series?: boolean;
   /** Script quality worth another draft. */
@@ -61,31 +63,31 @@ export interface Policy {
   repeats?: boolean;
 }
 export const POLICIES: Policy[] = [
-  { name: 'Low-budget horror', genres: ['horror', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'discovery', level: 1, least: 0.8, preset: 'balanced', bet: 0.3, slate: 3, self: false, investors: 0.2, objective: 'efficient', series: true, script: 62 },
-  { name: 'Feel-good romcoms', genres: ['comedy'], themes: ['romance', 'marriage', 'friendship'], tone: 'feelgood', scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.75, preset: 'balanced', bet: 0.3, slate: 3, self: false, investors: 0.4, objective: 'reach', script: 64 },
-  { name: 'Diversified indie', genres: ['horror', 'comedy', 'drama', 'thriller', 'scifi'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.27, slate: 4, self: false, investors: 0.4, objective: 'reach', series: true, script: 64 },
-  { name: 'Prestige dramas', genres: ['drama', 'drama', 'thriller', 'documentary'], scopes: ['contained', 'moderate'], strategy: 'craft', level: 1.4, least: 0.95, preset: 'balanced', bet: 0.4, slate: 2, self: false, investors: 0.4, objective: 'prestige', script: 74, writers: 2.5 },
-  { name: 'Talent discovery', genres: ['drama', 'comedy', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'discovery', level: 1.1, least: 0.85, preset: 'screen', bet: 0.27, slate: 4, self: false, investors: 0.3, objective: 'reach', script: 66, pacts: true },
-  { name: 'Franchise builder', genres: ['action', 'horror', 'comedy', 'scifi'], scopes: ['contained', 'moderate', 'epic'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.35, slate: 3, self: false, investors: 0.5, objective: 'franchise', series: true, script: 64, pacts: true, borrows: true },
-  { name: 'Bigger mainstream', genres: ['action', 'comedy', 'scifi', 'musical'], scopes: ['contained', 'moderate', 'epic'], strategy: 'stars', level: 1, least: 0.7, preset: 'names', bet: 0.4, slate: 2, self: false, investors: 0.65, objective: 'reach', series: true, script: 66, borrows: true },
-  { name: 'Self-releaser', genres: ['comedy', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.25, slate: 3, self: true, investors: 0.35, objective: 'efficient', script: 64 },
+  { name: 'Low-budget horror', genres: ['horror', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'discovery', level: 1, least: 0.8, preset: 'balanced', bet: 0.3, slate: 3, self: false, investors: 0.2, campaign: 'core', series: true, script: 62 },
+  { name: 'Feel-good romcoms', genres: ['comedy'], themes: ['romance', 'marriage', 'friendship'], tone: 'feelgood', scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.75, preset: 'balanced', bet: 0.3, slate: 3, self: false, investors: 0.4, campaign: 'reach', script: 64 },
+  { name: 'Diversified indie', genres: ['horror', 'comedy', 'drama', 'thriller', 'scifi'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.27, slate: 4, self: false, investors: 0.4, campaign: 'reach', series: true, script: 64 },
+  { name: 'Prestige dramas', genres: ['drama', 'drama', 'thriller', 'documentary'], scopes: ['contained', 'moderate'], strategy: 'craft', level: 1.4, least: 0.95, preset: 'balanced', bet: 0.4, slate: 2, self: false, investors: 0.4, campaign: 'prestige', script: 74, writers: 2.5 },
+  { name: 'Talent discovery', genres: ['drama', 'comedy', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'discovery', level: 1.1, least: 0.85, preset: 'screen', bet: 0.27, slate: 4, self: false, investors: 0.3, campaign: 'reach', script: 66, pacts: true },
+  { name: 'Franchise builder', genres: ['action', 'horror', 'comedy', 'scifi'], scopes: ['contained', 'moderate', 'epic'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.35, slate: 3, self: false, investors: 0.5, campaign: 'usual', series: true, script: 64, pacts: true, borrows: true },
+  { name: 'Bigger mainstream', genres: ['action', 'comedy', 'scifi', 'musical'], scopes: ['contained', 'moderate', 'epic'], strategy: 'stars', level: 1, least: 0.7, preset: 'names', bet: 0.4, slate: 2, self: false, investors: 0.65, campaign: 'reach', series: true, script: 66, borrows: true },
+  { name: 'Self-releaser', genres: ['comedy', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.25, slate: 3, self: true, investors: 0.35, campaign: 'core', script: 64 },
 ];
 
 const EVERY: Genre[] = ['horror', 'comedy', 'drama', 'thriller', 'scifi', 'action', 'musical', 'documentary'];
 /** Players who learn. Kept apart from the fixed plans above, which stay as they are so that versions can be compared. */
 export const LEARNERS: Policy[] = [
-  { name: 'Learner, careful', genres: ['comedy', 'thriller', 'horror', 'drama'], scopes: ['contained'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.24, slate: 3, self: false, investors: 0.35, objective: 'efficient', script: 66, series: true, pacts: true, adapts: true },
-  { name: 'Learner, ambitious', genres: ['thriller', 'scifi', 'comedy', 'action'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1.15, least: 0.85, preset: 'balanced', bet: 0.38, slate: 3, self: true, investors: 0.5, objective: 'efficient', script: 68, series: true, pacts: true, borrows: true, adapts: true },
-  { name: 'Learner, craft first', genres: ['drama', 'thriller', 'documentary', 'comedy'], scopes: ['contained'], strategy: 'craft', level: 1.25, least: 0.9, preset: 'screen', bet: 0.3, slate: 2, self: false, investors: 0.4, objective: 'prestige', script: 70, writers: 1.5, pacts: true, adapts: true },
-  { name: 'Same film every time', genres: ['horror'], themes: ['survival'], tone: 'dark', scopes: ['contained'], strategy: 'thrift', level: 1, least: 0.8, preset: 'balanced', bet: 0.2, slate: 5, self: false, investors: 0.2, objective: 'efficient', script: 60, repeats: true },
-  { name: 'Same money, one genre', genres: ['horror'], scopes: ['contained'], strategy: 'thrift', level: 1, least: 0.8, preset: 'balanced', bet: 0.2, slate: 5, self: false, investors: 0.2, objective: 'efficient', script: 60 },
-  { name: 'Same money, five genres', genres: ['horror', 'comedy', 'drama', 'thriller', 'scifi'], scopes: ['contained'], strategy: 'thrift', level: 1, least: 0.8, preset: 'balanced', bet: 0.2, slate: 5, self: false, investors: 0.2, objective: 'efficient', script: 60 },
+  { name: 'Learner, careful', genres: ['comedy', 'thriller', 'horror', 'drama'], scopes: ['contained'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.24, slate: 3, self: false, investors: 0.35, campaign: 'core', script: 66, series: true, pacts: true, adapts: true },
+  { name: 'Learner, ambitious', genres: ['thriller', 'scifi', 'comedy', 'action'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1.15, least: 0.85, preset: 'balanced', bet: 0.38, slate: 3, self: true, investors: 0.5, campaign: 'core', script: 68, series: true, pacts: true, borrows: true, adapts: true },
+  { name: 'Learner, craft first', genres: ['drama', 'thriller', 'documentary', 'comedy'], scopes: ['contained'], strategy: 'craft', level: 1.25, least: 0.9, preset: 'screen', bet: 0.3, slate: 2, self: false, investors: 0.4, campaign: 'prestige', script: 70, writers: 1.5, pacts: true, adapts: true },
+  { name: 'Same film every time', genres: ['horror'], themes: ['survival'], tone: 'dark', scopes: ['contained'], strategy: 'thrift', level: 1, least: 0.8, preset: 'balanced', bet: 0.2, slate: 5, self: false, investors: 0.2, campaign: 'core', script: 60, repeats: true },
+  { name: 'Same money, one genre', genres: ['horror'], scopes: ['contained'], strategy: 'thrift', level: 1, least: 0.8, preset: 'balanced', bet: 0.2, slate: 5, self: false, investors: 0.2, campaign: 'core', script: 60 },
+  { name: 'Same money, five genres', genres: ['horror', 'comedy', 'drama', 'thriller', 'scifi'], scopes: ['contained'], strategy: 'thrift', level: 1, least: 0.8, preset: 'balanced', bet: 0.2, slate: 5, self: false, investors: 0.2, campaign: 'core', script: 60 },
 ];
 /** One kind of film and nothing else, to find a recipe that beats every other. */
 export const STRESS: Policy[] = [
-  { name: 'Only documentaries', genres: ['documentary'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.27, slate: 4, self: false, investors: 0.35, objective: 'reach', script: 64 },
-  { name: 'Only musicals', genres: ['musical'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.27, slate: 4, self: false, investors: 0.35, objective: 'reach', script: 64 },
-  { name: 'Only middle budgets', genres: ['comedy', 'thriller', 'drama', 'scifi'], scopes: ['moderate'], strategy: 'balanced', level: 1, least: 0.7, preset: 'balanced', bet: 0.6, slate: 2, self: false, investors: 0.65, objective: 'reach', script: 66, borrows: true },
+  { name: 'Only documentaries', genres: ['documentary'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.27, slate: 4, self: false, investors: 0.35, campaign: 'reach', script: 64 },
+  { name: 'Only musicals', genres: ['musical'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.27, slate: 4, self: false, investors: 0.35, campaign: 'reach', script: 64 },
+  { name: 'Only middle budgets', genres: ['comedy', 'thriller', 'drama', 'scifi'], scopes: ['moderate'], strategy: 'balanced', level: 1, least: 0.7, preset: 'balanced', bet: 0.6, slate: 2, self: false, investors: 0.65, campaign: 'reach', script: 66, borrows: true },
 ];
 /** What a player who pays attention would plan for next, from things a player can see. */
 function learn(s: GameState, p: Policy): Policy {
@@ -147,6 +149,7 @@ function answer(s: GameState, d: Decision): void {
     const [a, b] = [s.talent[d.data.a!]!, s.talent[d.data.b!]!];
     pick = a.skills[0] > b.skills[0] + 6 ? 'backA' : b.skills[0] > a.skills[0] + 6 ? 'backB' : can('extra') && (d.data.cost ?? Infinity) < cash * 0.02 ? 'extra' : 'middle';
   }
+  else if (d.kind === 'impasse') pick = ['sell', 'small', 'later', 'theatres'].find(can) ?? 'hold';
   if (!can(pick)) pick = d.fallback;
   if (!cmd.decide(s, d.id, pick).ok) cmd.decide(s, d.id, d.fallback);
 }
@@ -243,7 +246,7 @@ function sequel(s: GameState, p: Policy, free: number): boolean {
   return false;
 }
 function setup(s: GameState, f: Film, p: Policy): void {
-  cmd.setDelegation(s, f.id, { ...allModes('manual'), casting: p.delegate ? 'delegate' : 'manual' }, { strategy: p.strategy, ...(p.objective === 'prestige' ? { style: 'awards' as const } : {}) });
+  cmd.setDelegation(s, f.id, { ...allModes('manual'), casting: p.delegate ? 'delegate' : 'manual' }, { strategy: p.strategy, ...(p.campaign === 'prestige' ? { style: 'awards' as const } : {}) });
 }
 function work(s: GameState, f: Film, p: Policy): void {
   if (f.stage === 'concept') {
@@ -345,7 +348,7 @@ function sell(s: GameState, f: Film, p: Policy): void {
   if (selfNet + home < digitalValue(s, f) * 1.1 || selfNet < -0.2 * self.marketing) return void (cmd.recut(s, f.id).ok || cmd.sellDigital(s, f.id));
   if (!f.release && !cmd.setReleaseDate(s, f.id, pickReleaseWeek(s, f, s.week + 10, 16, 0.85, rngFor(s, 'ai'))).ok) return;
   cmd.setSelfRelease(s, f.id, ALL.filter((r) => !dealFor(f, r)));
-  if (!cmd.briefCampaign(s, f.id, self.marketing, p.objective).ok) return void cmd.sellDigital(s, f.id);
+  if (!cmd.briefCampaign(s, f.id, self.marketing, SPLITS[p.campaign].split).ok) return void cmd.sellDigital(s, f.id);
   cmd.askCircuits(s, f.id);
   for (const o of s.exhibitionOffers.filter((x) => x.filmId === f.id && x.status === 'open')) cmd.takeExhibition(s, o.id);
   if (!cmd.confirmRelease(s, f.id).ok) cmd.sellDigital(s, f.id);

@@ -11,7 +11,7 @@ import { ageOf, backendShare, bumpRel, filmProfit, libraryLeft, news, relValue, 
 import { clamp, noise01, noiseN } from '../rng';
 import type { Character, Film, GameState, Negotiation, PairResult, Studio, Talent, TalentKind } from '../types';
 import { dropPactUse, heldElsewhere, pactFee, pactOf, pactPull, pactRate, usePact } from './agreements';
-import { genreIdx, genreProf, productionNeeds, weekMemo } from './filmmath';
+import { atHome, genreIdx, genreProf, productionNeeds, weekMemo } from './filmmath';
 import { directionPull } from './direction';
 import { isPartnership } from './partners';
 import { favourite, originOf } from './series';
@@ -415,7 +415,7 @@ export function autoHire(
     if (reach < 1 && !known(t)) continue;
     if (!isFree(t, a, b) || heldElsewhere(s, t, studio.id)) continue;
     if (s.negotiations[negKey(f.id, t.id)]?.status === 'dead') continue;
-    const fit = kind === 'actor' ? roleFit(s, t, c!, f) : t.skills[0] * 0.55 + t.skills[1] * 0.15 + (kind === 'director' ? t.skills[2] * 0.1 : 0) + t.prof[g]! * 0.2;
+    const fit = kind === 'actor' ? roleFit(s, t, c!, f) : t.skills[0] * 0.55 + t.skills[1] * 0.15 + (kind === 'director' ? t.skills[2] * 0.1 : 0) + t.prof[g]! * 0.2 + atHome(t, f);
     if (fit <= 0) continue;
     const star = kind === 'writer' ? 0 : t.fame * (strat === 'stars' ? 0.62 : strat === 'craft' ? 0.12 : strat === 'discovery' ? -0.3 : strat === 'thrift' ? 0.16 : 0.32) * (c ? IMPORTANCE[c.importance].weight ** 0.5 : 1);
     const price = (rate / opts.cap) * (strat === 'thrift' ? 34 : strat === 'discovery' ? 24 : 18);
@@ -424,8 +424,9 @@ export function autoHire(
   }
   scored.sort((x, y) => y.v - x.v);
   let talks = 0;
-  for (const { t } of scored.slice(0, 26)) {
-    if (talks >= 6) break;
+  for (const [i, { t }] of scored.entries()) {
+    // Nobody at the top of the list will even talk about a small film by a studio they have not heard of. Then it asks further down until somebody will.
+    if (talks >= 6 || (i >= 26 && talks > 0)) break;
     if ((kind !== 'writer' && !shareFits(s, f, t, c)) || !interest(s, t, f, studio, c).willing) continue;
     talks++;
     const n = openNegotiation(s, f, t, c);

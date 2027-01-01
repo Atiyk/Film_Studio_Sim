@@ -16,6 +16,7 @@ import { OpeningSheet } from '../../components/Opening';
 import { sinceOpening } from '../../../engine/insight/weekly';
 import { receptionNote } from '../../../engine/systems/audience';
 import { talkWord } from '../../../engine/systems/response';
+import { CampaignSoFar } from './Ads';
 import { CampaignLog, Forecasts, range, TrackingCharts } from './Forecasts';
 import { Boost, LateOffers } from './Release';
 
@@ -86,6 +87,7 @@ export function RunTab({ f }: { f: Film }) {
       )}
       {mine && <Boost f={f} />}
       {mine && <TrackingCharts f={f} />}
+      {mine && <CampaignSoFar f={f} />}
       {mine && <CampaignLog f={f} />}
       {mine && <Forecasts f={f} />}
     </div>

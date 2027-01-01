@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { DIGITAL_BUYERS } from '../../../engine/config/digital';
 import { BAL } from '../../../engine/config/balance';
+import { making } from '../../../engine/insight/money';
 import { filmPnl, type PnlGroup } from '../../../engine/insight/pnl';
 import type { Film } from '../../../engine/types';
 import { BottomLine } from '../../components/BottomLine';
 import { Icon } from '../../components/Icon';
-import { Button, cx, Note, Section } from '../../components/ui';
+import { Button, cx, KV, Note, Section } from '../../components/ui';
 import { pct, usd } from '../../format';
 import { profitTone } from '../../lib';
 import { useGame } from '../../store';
@@ -16,6 +17,7 @@ const n = (x: number) => (x < 0 ? `-${usd(-x)}` : usd(x));
 export function MoneyTab({ f }: { f: Film }) {
   const { s } = useGame();
   const p = filmPnl(s, f);
+  const m = making(f);
   const [open, setOpen] = useState<PnlGroup['id'][]>([]);
   const all = open.length === p.groups.length;
   return (
@@ -47,6 +49,14 @@ export function MoneyTab({ f }: { f: Film }) {
         </p>
       </Section>
       {f.stage === 'released' && <Note>The run is not over. Theatres pay as they go. Distributors pay once their fee and marketing are covered.</Note>}
+      {m.approved !== null && m.spent > 0 && (
+        <Section title="Cost against the approved budget">
+          <div className="panel pad stack s8">
+            <KV items={[['Approved production budget', usd(m.approved)], [m.done ? 'Actual production cost' : 'Spent on production so far', usd(m.spent)], m.saved !== null && Math.abs(m.saved) >= 1000 && [m.saved > 0 ? 'Under budget by' : 'Over budget by', usd(Math.abs(m.saved)), 'total']]} />
+            <p className="small dim">Rights and advertising are not part of this budget.{!m.done && ' What is approved and not yet spent is still in your account.'}</p>
+          </div>
+        </Section>
+      )}
       <Windows f={f} />
       {f.window && !f.digitalOnly && <Note tone="good">{DIGITAL_BUYERS[f.window.buyer]!.name} paid {usd(f.window.price)} for the first {Math.round((f.window.until - f.window.from) / 52)} years at home.</Note>}
     </div>

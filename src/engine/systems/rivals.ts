@@ -196,4 +196,4 @@ function announceStance(s: GameState, st: Studio, was: Stance): void {
   if (to === 'growing' && was === 'steady') return;
   news(s, { kind: 'studio', text, studioId: st.id, weight: big ? 2 : 1 });
 }
-const r3 = (x: number) => Math.round(x * 1000) / 1000;
+const r3 = (x: number) => Math.round(x * 1000) / 1000 + 0;

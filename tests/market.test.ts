@@ -68,7 +68,8 @@ describe('what sells a film', () => {
     const [critics, both] = [praised(60), praised(82)];
     expect(Math.max(...critics)).toBeLessThan(5e6);
     for (const [i, x] of both.entries()) expect(x).toBeGreaterThan(critics[i]! * 1.3);
-    expect(sum(both)).toBeGreaterThan(sum(critics) * 2.5);
+    // One breakout would decide a sum, so the usual film is compared.
+    expect(sum(both.map((x, i) => Math.log(x / critics[i]!))) / both.length).toBeGreaterThan(Math.log(1.7));
     const t = world('lab1');
     const split = lab(t, { quality: 50, crowd: 80, marketing: 20e6, week: t.week + 12 });
     play(t, split);

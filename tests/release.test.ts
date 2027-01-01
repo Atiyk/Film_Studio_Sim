@@ -6,10 +6,10 @@ import { FIRST_FILMS } from '../src/engine/config/presets';
 import { newGame } from '../src/engine/game';
 import { openingReport, results } from '../src/engine/insight/weekly';
 import type { Film, GameState } from '../src/engine/types';
-import { copy, lab, must } from './helpers';
+import { copy, lab, must, wayOut } from './helpers';
 
 const fresh = (seed = 'first') => newGame({ seed, studioName: 'Test Pictures', color: '#2f43c4', mark: 0, difficulty: 'normal' });
-const answer = (s: GameState) => { for (const d of s.decisions.slice()) must(cmd.decide(s, d.id, d.kind === 'digital' ? 'theatres' : d.fallback)); };
+const answer = (s: GameState) => { for (const d of s.decisions.slice()) must(cmd.decide(s, d.id, wayOut(d) ?? d.fallback)); };
 /** The default first film: a starter idea, a team for the hiring, a signed distributor and a date eight weeks away. Commands only. */
 export function firstFilm(s: GameState, ahead = 8): Film {
   const f = must(cmd.createProject(s, cmd.draftConcept(s, { ...FIRST_FILMS[0]!.pick, source: 'generated' }), FIRST_FILMS[0]!.total));
@@ -127,7 +127,9 @@ describe('what stops time around an opening', () => {
     const due = f.release!.week;
     advanceTo(s, { kind: 'opening', filmId: f.id });
     expect(s.week).toBe(due + 1);
-    expect(f.release!.week).toBeGreaterThan(due);
+    // It leaves the calendar and asks, once. It does not go round looking for the same theatres.
+    expect([f.stage, f.release]).toEqual(['finished', null]);
+    expect(s.decisions.filter((d) => d.kind === 'impasse' && d.filmId === f.id)).toHaveLength(1);
   });
   it('stops waiting for an opening that has been called off', () => {
     const s = start();

@@ -1,10 +1,12 @@
 import { hands } from '../../../engine/systems/authority';
 import { useState } from 'react';
 import { BAL } from '../../../engine/config/balance';
-import { FOCUS_IDS, REVISIONS } from '../../../engine/config/revisions';
+import { ADAPT, FOCUS_IDS, REVISIONS, STAGED } from '../../../engine/config/revisions';
+import { asAdapted, roughCost, scaleWord, sizeNote } from '../../../engine/insight/scale';
+import { budgetTotal } from '../../../engine/systems/budget';
 import { standing } from '../../../engine/systems/attached';
 import { Attached } from '../../components/Attached';
-import { addCharacter, commissionRevision, editCharacter, editProject, recastStory, removeCharacter, replaceWriter, restructure, revisionBlock, rewritePremise, setDirection, setRelation } from '../../../engine/commands';
+import { addCharacter, commissionRevision, editCharacter, editProject, recastStory, newFilmTitle, ownName, removeCharacter, renameCharacters, type Result, restoreWords, type Words, wordsOf, replaceWriter, restructure, revisionBlock, rewritePremise, setDirection, setRelation } from '../../../engine/commands';
 import { type Archetype, ARCHETYPES, DOC_ARCHETYPES, FICTION_ARCHETYPES, IMPORTANCE, type Importance, RELATION_IDS, RELATION_TYPES, type RelationType, SCOPE_DEFS, STRUCTURES, type Tone, TONE_DEFS, TONES } from '../../../engine/config/story';
 import { rngFor } from '../../../engine/core';
 import { makeCharacter } from '../../../engine/gen/concept';
@@ -14,7 +16,7 @@ import { crowding } from '../../../engine/systems/filmmath';
 import { revisionCost } from '../../../engine/systems/production';
 import { DIRECTION_IDS, DIRECTIONS } from '../../../engine/config/direction';
 import { HEARTS } from '../../../engine/systems/weights';
-import type { Character, CharRelation, Direction, Film, Focus, Heart } from '../../../engine/types';
+import type { Character, CharRelation, Direction, Film, Focus, GameState, Heart } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { Button, Confirm, KV, Note, Section, Select, Sheet, Slider, Text } from '../../components/ui';
 import { inWeeks, usd } from '../../format';
@@ -143,19 +145,24 @@ function DirectionPick({ f }: { f: Film }) {
     </Section>
   );
 }
+const rough = (x: Parameters<typeof roughCost>[0]) => { const [a, b] = roughCost(x); return `${usd(a)} to ${usd(b)}`; };
+const SIZES = ['contained', 'moderate', 'epic'] as const;
+const after = (f: Film, id: Focus): Partial<Pick<Film, 'scope' | 'staged'>> => (STAGED[id] ? { staged: (f.staged ?? 1) * STAGED[id]! } : { scope: SIZES[Math.max(0, Math.min(2, SIZES.indexOf(f.scope) + (id === 'bigger' ? 1 : id === 'smaller' ? -1 : 0)))]! });
 /** One thing to ask the writer for. Every choice says what it gives and what it takes, and none says how the script will turn out. */
-function Revise({ f, onClose }: { f: Film; onClose: () => void }) {
-  const [id, setId] = useState<Focus>('polish');
+function Revise({ f, adapt, onClose }: { f: Film; adapt: boolean; onClose: () => void }) {
+  const { s } = useGame();
+  const choices = FOCUS_IDS.filter((x) => ADAPT.includes(x) === adapt && !revisionBlock(f, x));
+  const [id, setId] = useState<Focus>(choices[0]!);
   const tones = TONES.filter((t) => t !== f.tone);
   const [tone, setTone] = useState<Tone>(tones[0]!);
   const R = REVISIONS[id];
   const cost = revisionCost(f, id);
   const [lo, hi] = BAL.script.revisionWeeks;
   return (
-    <Sheet title="Ask for a new draft" onClose={onClose} footer={<div className="actions"><Button kind="primary" tour="revise" onClick={() => { if (act((g) => commissionRevision(g, f.id, id, id === 'tone' ? tone : null), (w) => `New draft ${inWeeks(w)}.`)) onClose(); }}>Pay {usd(cost)}</Button><Button onClick={onClose}>Cancel</Button></div>}>
+    <Sheet title={adapt ? `Adapt the size of ${f.title}` : 'Ask for a new draft'} onClose={onClose} footer={<div className="actions"><Button kind="primary" tour="revise" onClick={() => { if (act((g) => commissionRevision(g, f.id, id, id === 'tone' ? tone : null), (w) => `New draft ${inWeeks(w)}.`)) onClose(); }}>Pay {usd(cost)}</Button><Button onClick={onClose}>Cancel</Button></div>}>
       <div className="stack">
         <div role="radiogroup" aria-label="What to ask for" className="stack s4">
-          {FOCUS_IDS.filter((x) => !revisionBlock(f, x)).map((x) => (
+          {choices.map((x) => (
             <label key={x} className="check prio">
               <input type="radio" name="focus" checked={x === id} onChange={() => setId(x)} />
               <span><span className="strong">{REVISIONS[x].label}</span><span className="small dim" style={{ display: 'block' }}>{REVISIONS[x].note}</span></span>
@@ -163,7 +170,8 @@ function Revise({ f, onClose }: { f: Film; onClose: () => void }) {
           ))}
         </div>
         {id === 'tone' && <Select label="New tone" value={tone} onChange={setTone} options={tones.map((t) => ({ id: t, label: TONE_DEFS[t].label }))} />}
-        <KV items={[['You get', R.gives], ['You give up', R.takes], ['Time', `${lo + R.weeks} to ${hi + R.weeks} weeks`], ['Cost', usd(cost)]]} />
+        <KV items={[['You get', R.gives], ['You give up', R.takes], ['Time', `${lo + R.weeks} to ${hi + R.weeks} weeks`], ['Cost', usd(cost)], adapt && ['Rough cost to make now', rough(asAdapted(f, {}))], adapt && ['Afterwards', rough(asAdapted(f, after(f, id)))]]} />
+        {adapt && <p className="small dim">{sizeNote(s, asAdapted(f, after(f, id)))} Your budget of {usd(budgetTotal(f))} stays as it is until you change it. What you paid for the rights, and who owns them, does not change.</p>}
         <p className="small dim">Most revisions help a script. Some do nothing, and some do harm. A better writer makes the good ones more likely.</p>
       </div>
     </Sheet>
@@ -173,15 +181,17 @@ export function ScriptTab({ f }: { f: Film }) {
   const { s } = useGame();
   const [hire, setHire] = useState(() => f.stage === 'concept' && resumeHiring(f, true) !== null);
   const [edit, setEdit] = useState(false);
-  const [rev, setRev] = useState<'draft' | 'writer' | null>(null);
+  const [rev, setRev] = useState<'draft' | 'size' | 'writer' | null>(null);
   const mine = isMine(s, f);
   const writer = f.script.writerId !== null ? s.talent[f.script.writerId]! : null;
   const open = mine && f.stage === 'concept';
   const editable = mine && ['concept', 'writing', 'packaging'].includes(f.stage);
+  const [was, setWas] = useState<Words | null>(null);
+  const change = (fn: (g: GameState) => Result<unknown>) => { const now = wordsOf(f); if (act(fn)) setWas(now); };
   const run = (id: string) => act((g) => restructure(g, f.id, id));
   const crowd = crowding(f);
   const signed = f.directorId !== null || f.characters.some((c) => c.actorId !== null);
-  const facts = <div className="panel pad"><KV items={[['Genre', genreName(f)], ['Theme', themeName(f)], ['Tone', TONE_DEFS[f.tone].label], ['Structure', STRUCTURES[f.structure]?.label ?? 'Original'], ['Scale', SCOPE_DEFS[f.scope].label], ['Running time', `${f.runtime} minutes`], ['Rating', f.rating], ['Format', f.format === 'live' ? 'Live action' : 'Animation']]} /></div>;
+  const facts = <div className="panel pad"><KV items={[['Genre', genreName(f)], ['Theme', themeName(f)], ['Tone', TONE_DEFS[f.tone].label], ['Structure', STRUCTURES[f.structure]?.label ?? 'Original'], ['Scale', `${SCOPE_DEFS[f.scope].label}. ${scaleWord(f)}`], ['Rough cost to make', rough(f)], ['Running time', `${f.runtime} minutes`], ['Rating', f.rating], ['Format', f.format === 'live' ? 'Live action' : 'Animation']]} /></div>;
   // The story was settled when the film was created. Changing it stays one step away, so that hiring the writer is what this page is about.
   const story = (
     <>
@@ -190,8 +200,11 @@ export function ScriptTab({ f }: { f: Film }) {
           <Title f={f} />
           <Text label="Premise" area maxLength={600} value={synopsisText(f.synopsis, f.characters)} onChange={(text) => act((g) => editProject(g, f.id, { synopsis: linkNames(text, f.characters) }))} hint="Names stay in step with the characters below." />
           <div className="actions">
-            <Button small icon="dice" onClick={() => act((g) => rewritePremise(g, f.id))}>{open && f.idea && !f.idea.own.includes('title') ? 'New title and premise' : 'New premise'}</Button>
-            {open && f.franchiseId === null && <Button small icon="talent" onClick={() => act((g) => recastStory(g, f.id))}>New characters</Button>}
+            {ownName(f) && <Button small icon="dice" onClick={() => change((g) => newFilmTitle(g, f.id))}>New title</Button>}
+            {open && <Button small icon="dice" onClick={() => change((g) => rewritePremise(g, f.id))}>New premise</Button>}
+            <Button small icon="dice" onClick={() => change((g) => renameCharacters(g, f.id))}>New names</Button>
+            {open && f.franchiseId === null && <Button small icon="talent" onClick={() => change((g) => recastStory(g, f.id))}>New characters</Button>}
+            {was && <Button small kind="quiet" onClick={() => { if (act((g) => restoreWords(g, f.id, was))) setWas(null); }}>Undo</Button>}
           </div>
         </div>
       )}
@@ -218,7 +231,7 @@ export function ScriptTab({ f }: { f: Film }) {
             {f.script.drafts > 0 && <KV items={[['Writer', writer ? <TalentLink key="w" t={writer} /> : 'None'], ['Drafts', f.script.drafts]]} />}
             {f.stage === 'packaging' && (
               <>
-                <div className="actions"><Button disabled={signed || !writer} why="Revise before anyone signs on" onClick={() => setRev('draft')}>Commission a revision</Button><Button kind="quiet" disabled={signed} why="Change writers before anyone signs on" onClick={() => setRev('writer')}>Change writer</Button></div>
+                <div className="actions"><Button disabled={signed || !writer} why="Revise before anyone signs on" onClick={() => setRev('draft')}>Commission a revision</Button><Button disabled={signed || !writer} why="Adapt it before anyone signs on" onClick={() => setRev('size')}>Adapt its size</Button><Button kind="quiet" disabled={signed} why="Change writers before anyone signs on" onClick={() => setRev('writer')}>Change writer</Button></div>
                 {f.script.log.length > 0 && <ul className="stack s4 small">{f.script.log.map((x, i) => <li key={i}><span className="strong">{REVISIONS[x.focus].label}.</span> <span className="dim">{x.text}</span></li>)}</ul>}
                 {f.attached.some((a) => standing(s, a) !== 'gone') && <Attached list={f.attached} budget={f.budget} />}
                 <p className="small dim">{signed ? 'People have signed on to this draft, so it stays as it is.' : `A revision starts at ${usd(revisionCost(f, 'tighten'))} and three weeks. Each new draft gains less than the last. You do not need one.`}</p>
@@ -245,7 +258,7 @@ export function ScriptTab({ f }: { f: Film }) {
         </Section>
       </div>
       {hire && <Hire job={{ film: f, kind: 'writer', role: null }} onClose={() => setHire(false)} />}
-      {rev === 'draft' && <Revise f={f} onClose={() => setRev(null)} />}
+      {(rev === 'draft' || rev === 'size') && <Revise f={f} adapt={rev === 'size'} onClose={() => setRev(null)} />}
       {rev === 'writer' && <Confirm title={`Replace ${writer?.name ?? 'the writer'}?`} yes="Change writer" onClose={() => setRev(null)} onYes={() => act((g) => replaceWriter(g, f.id), 'Pick someone new to take over the draft.')}><p>What you have paid is gone. The next writer starts from this draft, so a stronger writer lifts it and a weaker one can drag it down. {writer && `${writer.name} will not enjoy the call.`}</p></Confirm>}
     </div>
   );

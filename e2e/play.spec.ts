@@ -110,6 +110,7 @@ test('A: a first romantic comedy, from a blank page to the last week of its run,
     if (!(await g.main.getByText('Signed deals').count())) {
       await g.button('Limited').click();
       await g.button('North America').click();
+      await g.money('Approved for advertising', '1,000,000');
       await g.button('Plan the campaign').click();
       await g.button(/^Ask circuits/).click();
       if (await g.button('Accept').count()) await g.button('Accept').first().click();
@@ -182,7 +183,7 @@ test('B: a self-released film: exact campaign, compared dates, bargained theatre
   await pickDate(g, 'Pick a date', 11);
   await g.button('North America').click();
   await g.button('Europe').click();
-  await g.money('Money', '6,250,000');
+  await g.money('Approved for advertising', '6,250,000');
   await g.button('Plan the campaign').click();
   await expect(g.main).toContainText('$6.25M');
   await g.button('Channels and regions').click();
@@ -246,6 +247,7 @@ test('C: a series: start it, plan it, and bring the characters and their actors 
   const g = new Game(page);
   await g.import(s);
   await g.open(`film/${f.id}`);
+  await page.getByRole('tab', { name: 'Overview' }).click();
   await g.button('Create a sequel').click();
   await g.dialog.getByRole('button', { name: /Start/ }).last().click();
   // Straight to the next film. The franchise page is where the longer plan lives.
@@ -374,6 +376,7 @@ test('second route: delegated casting, a negotiated distribution deal, and a ful
 
   await test.step('the casting team fills every job within the budget it was given', async () => {
     await g.tab('Cast');
+    await g.who();
     await g.main.getByRole('group', { name: 'Director and cast: who decides' }).getByRole('button', { name: 'Delegate' }).first().click();
     await g.dialog.getByRole('button', { name: 'Start looking' }).click();
     await g.until('a full cast', async () => /(Ready|Almost ready) to greenlight/.test(await g.text()), 20);

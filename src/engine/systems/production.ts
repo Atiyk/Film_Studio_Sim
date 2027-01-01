@@ -6,14 +6,14 @@ import { delayReasons, line } from '../config/lines';
 import { BAL } from '../config/balance';
 import { GENRE_DEFS } from '../config/genres';
 import { ARCHETYPES, type Tone, TONE_DEFS } from '../config/story';
-import { REVISIONS } from '../config/revisions';
+import { REVISIONS, STAGED } from '../config/revisions';
 import { bumpRel, news, newId, relOf, relValue, rngFor, spend, sum } from '../core';
 import { clamp, type Rng } from '../rng';
 import type { Decision, DecisionKind, DecisionOption, Film, Focus, GameState, Talent } from '../types';
 import { addBooking, castChemistry, chemistry, compatibility, earliestFree, isFree, release, removeBooking, roleFit, shootPeople, shootWindow, talentCommitments } from './casting';
 import { usePact } from './agreements';
 import { absorb, approveMore, exposure } from './budget';
-import { adequacy, complexity, complexityEffect, crowding, genreIdx, genreProf, planDurations, productionNeeds, teamCapacity } from './filmmath';
+import { adequacy, ambitionOf, atHome, complexity, complexityEffect, crowding, genreProf, planDurations, productionNeeds, teamCapacity } from './filmmath';
 import { developFromFilm } from './talent';
 import { isPartnership, partnerSpirit } from './partners';
 import { effect, strain } from './departments';
@@ -93,6 +93,16 @@ function reshape(s: GameState, f: Film, id: Focus, ability: number): { quality: 
     recalcPlan(s, f);
     return { quality: id === 'bigger' ? -2.6 + skill : -0.8 + skill * 0.6, text: `The story is ${f.scope} in scale now. The budget has not been changed to match.` };
   }
+  if (id === 'places' || id === 'people') {
+    // Whether it works depends on what the story was made of. Neither is good or bad in itself.
+    const show = ambitionOf(f);
+    f.staged = Math.round((f.staged ?? 1) * STAGED[id]! * 100) / 100;
+    if (id === 'people') f.aim = 'core';
+    recalcPlan(s, f);
+    return id === 'places'
+      ? { quality: 1 - show * 3.2 + skill * 0.8, text: 'It plays out in a handful of places now. The budget has not been changed to match.' }
+      : { quality: 1.4 - show * 4.5 + skill * 1.8, text: 'The set pieces are gone and the characters carry it. The budget has not been changed to match.' };
+  }
   if (id === 'broaden' || id === 'sharpen') {
     f.aim = id === 'broaden' ? 'broad' : 'core';
     return { quality: 0, text: id === 'broaden' ? 'Written for more kinds of moviegoers.' : 'Written for the people who love films like this.' };
@@ -106,7 +116,7 @@ function finishDraft(s: GameState, f: Film): void {
   if (!f.revision) {
     const steady = 1.15 - w.skills[3] / 250;
     const muse = w.traits.includes('creative') ? 1.25 : w.traits.includes('easygoing') ? 0.85 : 1;
-    const q = 10 + ability * 0.79 + complexityEffect(complexity(f), ability) - crowding(f) * 2.6 + w.pref[genreIdx(f.genre)]! * 2.5 + rng.normal(0, BAL.script.noise * steady * muse);
+    const q = 10 + ability * 0.79 + complexityEffect(complexity(f), ability) - crowding(f) * 2.6 + atHome(w, f) + rng.normal(0, BAL.script.noise * steady * muse);
     f.script.quality = f.script.drafts > 0 ? clamp(f.script.quality * 0.45 + q * 0.55, 8, 98) : clamp(q, 8, 98);
     const novelty = 34 + w.skills[1] * 0.42 + (f.franchiseId ? -14 : 0) + (f.source === 'remake' ? -12 : 0) + rng.normal(0, 9);
     f.script.originality = clamp(f.script.drafts > 0 ? (f.script.originality + novelty) / 2 : novelty, 5, 98);
@@ -591,7 +601,7 @@ export function assembleCraft(s: GameState, f: Film): void {
   const w = f.script.writerId !== null ? relValue(s, d.id, f.script.writerId) : 0;
   // People who have made good films together know what the other one means. It makes a bad day less likely, not a good film better.
   const shorthand = (id: number | null) => (id !== null && isPartnership(s, d.id, id) ? 0.82 : 1);
-  const direction = clamp(5 + dAbility * 0.87 + complexityEffect(cx, dAbility) + env * 4 + spark + w / 25 + d.pref[genreIdx(f.genre)]! * 2.5 + (d.traits.includes('perfectionist') ? 1.5 : 0) + rng.normal(0, Q.directorNoise * wild * aim.swing * shorthand(f.script.writerId)) + f.adjust.direction + aim.direction + belief(s, f).direction, 5, 99);
+  const direction = clamp(5 + dAbility * 0.87 + complexityEffect(cx, dAbility) + env * 4 + spark + w / 25 + atHome(d, f) + (d.traits.includes('perfectionist') ? 1.5 : 0) + rng.normal(0, Q.directorNoise * wild * aim.swing * shorthand(f.script.writerId)) + f.adjust.direction + aim.direction + belief(s, f).direction, 5, 99);
   let cast = 0;
   let weight = 0;
   const share = partWeights(f);

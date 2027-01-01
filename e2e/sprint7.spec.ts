@@ -39,7 +39,7 @@ async function follow(g: Game, o: { team?: boolean; until: (x: Step) => boolean;
     if (o.until(x)) return log;
     await o.each?.(x, n);
     // Time can take several presses, because it stops for news. Nothing else should be asked for over and over.
-    if (x.mark && x.mark !== 'skip' && log.filter((y) => y.mark === x.mark && y.say === x.say).length > (['carry-on', 'decide'].includes(x.mark) ? 25 : 6)) throw new Error(`Stuck at "${x.title}": ${x.say} [${x.mark}]`);
+    if (x.mark && x.mark !== 'skip' && log.filter((y) => y.mark === x.mark && y.say === x.say).length > (['carry-on', 'decide', 'advance'].includes(x.mark) ? 25 : 6)) throw new Error(`Stuck at "${x.title}": ${x.say} [${x.mark}]`);
     const coach = page.locator('.coach').filter({ visible: true }).last();
     const ok = coach.getByRole('button', { name: /^(Keep|Skip the test|Follow the money)/ });
     if (x.mark === 'hiring' && o.team) { await page.locator('[data-tour="hiring"]').getByRole('button', { name: 'Delegate' }).click(); await page.waitForTimeout(700); continue; }
@@ -58,7 +58,7 @@ async function follow(g: Game, o: { team?: boolean; until: (x: Step) => boolean;
 /** A refusal is part of the lesson. After one, this player matches the ask. */
 const matching = (g: Game) => async (x: Step) => { if (x.mark === 'offer' && x.say.startsWith('They said no')) { const m = g.dialog.getByRole('button', { name: 'Match the ask' }); if (await m.isEnabled()) await m.click(); } };
 
-const PICK = { ways: (lit: Locator) => lit.locator('.way').filter({ hasText: 'Sign with' }).getByRole('button'), deal: /^Accept/, offers: /^Accept/, campaign: /^Plan the campaign/, 'campaign-go': /^Plan the campaign/ };
+const PICK = { ways: (lit: Locator) => lit.locator('.way').filter({ hasText: 'Sign with' }).getByRole('button'), deal: /^Accept/, offers: /^Accept/, campaign: /^(Suggest a figure|Plan the campaign)/, 'campaign-go': /^Plan the campaign/ };
 
 const pointing = (page: Page, at: string) => expect(async () => expect((await look(page))?.mark).toBe(at)).toPass({ timeout: 8_000 });
 
@@ -123,7 +123,7 @@ test('it can be stopped, skipped and picked up again', async ({ page }) => {
   await follow(g, { until: (x) => x.mark === 'pick', pick: PICK });
   // Closing the list is allowed. The guide goes back to the button that opens it.
   await g.dialog.getByRole('button', { name: 'Close' }).first().click();
-  await expect(async () => expect((await look(page))!.mark).toBe('writer')).toPass();
+  await expect(async () => expect((await look(page))!.mark).toBe('writer-go')).toPass();
   await page.getByRole('button', { name: 'Stop the tutorial' }).click();
   await expect(page.locator('.coach')).toHaveCount(0);
   await g.open('settings');

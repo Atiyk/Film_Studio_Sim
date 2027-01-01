@@ -90,10 +90,10 @@ function Game() {
   return (
     <div className="shell">
       <header className="masthead">
-        <div className="folio"><b>{date(s, s.week)}</b>Week {weekNo(s.week)} of 52</div>
+        <a className="folio" href={href('studio', 'cash')}><b className={cx('num', st.cash < 0 && 'bad')}>{balance(s)}</b><span>{freeText(s)}</span></a>
         <a className="word" href={href('industry')} aria-label={`${TITLE}, trade news`}><Wordmark /></a>
         <a href={href('studio')} className="house">
-          <span style={{ minWidth: 0 }}><span className="strong clip" style={{ display: 'block' }}>{st.name}</span><span className={cx('num', st.cash < 0 ? 'bad' : 'dim')}>{balance(s)}</span><span className="small dimmer" style={{ display: 'block' }}>{freeText(s)}</span></span>
+          <span style={{ minWidth: 0 }}><span className="strong clip" style={{ display: 'block' }}>{st.name}</span></span>
           <Mark st={st} size={42} />
         </a>
       </header>
@@ -102,7 +102,7 @@ function Game() {
           <nav aria-label="Main">{nav(TABS)}</nav>
           <button type="button" className="searchbox" onClick={() => setFind(true)}><Icon name="search" size={18} /><span>Search</span><kbd>/</kbd></button>
           <button type="button" className="iconbtn" aria-label={count ? `Inbox, ${count} new` : 'Inbox'} title="Inbox" onClick={() => openInbox('all')}><Icon name="bell" />{count > 0 && <span className="dot" />}</button>
-          <div className="when"><div className="strong">{date(s, s.week)}</div><Needs onInbox={() => openInbox('marked')} /></div>
+          <div className="when"><div className="strong" title={`Week ${weekNo(s.week)} of 52`}>{date(s, s.week)}</div><Needs onInbox={() => openInbox('marked')} /></div>
           <Advance />
         </div>
       </div>

@@ -15,6 +15,8 @@ export interface Row {
   critics: number | null;
   /** Everything taken in theatres so far. Null when it never played in one, which is not the same as taking nothing. */
   gross: number | null;
+  /** What a digital service paid for it, as a premiere or for its first years at home. Never part of a gross. */
+  licence: number;
   /** Received less spent, to date. */
   profit: number;
   word: string | null;
@@ -31,6 +33,7 @@ export function filmography(s: GameState): Row[] {
         audience: f.reception?.votes ? f.reception.audience : null,
         critics: f.reception ? f.reception.critics : null,
         gross: f.release?.weeks.length ? sum(f.gross) : null,
+        licence: f.window?.price ?? 0,
         profit: Math.round(filmProfit(f)),
         word: distinction(s, f),
       };

@@ -11,6 +11,8 @@ import { lastTogether, pairsOf, seen } from '../src/engine/insight/performances'
 import { routes } from '../src/engine/insight/routes';
 import { wall } from '../src/engine/insight/wall';
 import { received, results, studioWeek } from '../src/engine/insight/weekly';
+import { SCHEMA } from '../src/engine/gen/world';
+import { SPLITS } from '../src/engine/config/marketing';
 import { planBrief } from '../src/engine/systems/brief';
 import { bidsFor, isTentpole } from '../src/engine/systems/distribution';
 import { castStep } from '../src/engine/systems/ai';
@@ -24,7 +26,7 @@ import type { Film, GameState, Modes } from '../src/engine/types';
 import { decode, encode } from '../src/persistence/codec';
 import { checkInvariants } from '../src/sim/invariants';
 import { ensemble, reading, rowsFor, shortlist, sortRows } from '../src/ui/talentTools';
-import { copy, lab, must, play, run, world } from './helpers';
+import { copy, lab, must, play, run, world, wayOut } from './helpers';
 
 const ALL = allModes('delegate');
 const NONE = allModes('manual');
@@ -32,10 +34,10 @@ const NONE = allModes('manual');
 const frozen = <T,>(s: GameState, read: () => T): T => { const was = JSON.stringify(s); const out = read(); expect(JSON.stringify(s)).toBe(was); return out; };
 const begin = (s: GameState, hands: Modes, i = 0): Film => {
   const f = must(cmd.createProject(s, cmd.draftConcept(s, { ...FIRST_FILMS[i]!.pick, source: 'generated' }), FIRST_FILMS[i]!.total));
-  must(cmd.setDelegation(s, f.id, { ...NONE, ...hands }));
+  must(cmd.setDelegation(s, f.id, { ...NONE, ...hands }, { brief: { ...f.brief, budget: 1.5e6 } }));
   return f;
 };
-const answer = (s: GameState) => { for (const d of s.decisions.slice()) must(cmd.decide(s, d.id, d.kind === 'digital' ? 'theatres' : d.kind === 'plan' ? 'go' : d.fallback)); };
+const answer = (s: GameState) => { for (const d of s.decisions.slice()) must(cmd.decide(s, d.id, wayOut(d) ?? (d.kind === 'plan' ? 'go' : d.fallback))); };
 const until = (s: GameState, done: () => boolean, weeks = 150) => { for (let i = 0; i < weeks && !done(); i++) { advanceWeek(s); answer(s); } return done(); };
 /** A real bid, for a film of its own. */
 const offer = (from: GameState) => { const s = copy(from); const f = lab(s, { week: s.week + 20, marketing: 0 }); f.studioId = s.playerId; return bidsFor(s, f, rngFor(s, 'offers'))[0]!; };
@@ -277,10 +279,10 @@ describe('a team with the whole film', () => {
     const f = lab(s, { week: s.week + 12, marketing: 5e6 });
     f.studioId = s.playerId;
     f.campaign!.spent = 0;
-    const plain = planBrief(s, f, 2e6, 'reach').holdback;
+    const plain = planBrief(s, f, 2e6, SPLITS.reach.split).holdback;
     f.releaseType = 'platform';
-    expect(planBrief(s, f, 2e6, 'reach').holdback).toBeGreaterThan(plain);
-    expect(must(cmd.briefCampaign(s, f.id, 2e6, 'reach')).holdback).toBe(0.5);
+    expect(planBrief(s, f, 2e6, SPLITS.reach.split).holdback).toBeGreaterThan(plain);
+    expect(must(cmd.briefCampaign(s, f.id, 2e6, SPLITS.reach.split)).holdback).toBe(0.5);
   });
   it('gives a job back at once and keeps what it has done', () => {
     const s = world('back');
@@ -413,19 +415,19 @@ describe('the marketing brief', () => {
   it('spends where and on whom it was told to, and takes nothing extra', () => {
     const { s, f } = ready();
     const cash = player(s).cash;
-    const c = must(cmd.briefCampaign(s, f.id, 5e6, 'reach', { audience: [0], regions: [0, 1] }));
+    const c = must(cmd.briefCampaign(s, f.id, 5e6, SPLITS.reach.split, { audience: [0], regions: [0, 1] }));
     expect(c.budget).toBe(5e6);
     expect(sum(c.regions.slice(2))).toBe(0);
     expect(sum(c.regions)).toBeCloseTo(1, 6);
     expect(player(s).cash).toBe(cash);
     expect(f.brief).toMatchObject({ audience: [0], regions: [0, 1] });
-    const wide = planBrief(s, f, 5e6, 'reach');
-    expect(planBrief(s, f, 5e6, 'reach', { audience: [0] }).mix).not.toEqual(wide.mix);
+    const wide = planBrief(s, f, 5e6, SPLITS.reach.split);
+    expect(planBrief(s, f, 5e6, SPLITS.reach.split, { audience: [0] }).mix).not.toEqual(wide.mix);
   });
   it('is not the studio’s to write when a distributor runs the campaign', () => {
     const { s, f } = ready();
     f.release!.selfReleased = [];
-    expect(cmd.briefCampaign(s, f.id, 5e6, 'reach')).toEqual({ ok: false, error: 'Your distributor is running this campaign.' });
+    expect(cmd.briefCampaign(s, f.id, 5e6, SPLITS.reach.split)).toEqual({ ok: false, error: 'Your distributor is running this campaign.' });
   });
 });
 
@@ -448,7 +450,7 @@ describe('a game saved by 0.11', () => {
   const open = () => decode(new Uint8Array(readFileSync(new URL('./fixtures/save-v12.atl', import.meta.url))));
   it('opens with its film, its money and nothing it never knew', async () => {
     const s = await open();
-    expect(s.schema).toBe(14);
+    expect(s.schema).toBe(SCHEMA);
     expect(s).not.toHaveProperty('openings');
     expect(s.settings.modes.greenlight).toBe('manual');
     const films = Object.values(s.films).filter((f) => f.studioId === s.playerId);

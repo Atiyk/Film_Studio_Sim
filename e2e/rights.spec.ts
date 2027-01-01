@@ -45,6 +45,7 @@ test('a franchise shows where it stands, a lead signs for two more, and a spin-o
   const g = new Game(page);
   await g.import(s);
   await g.open(`film/${f.id}`);
+  await page.getByRole('tab', { name: 'Overview' }).click();
   await g.button('Create a sequel').click();
   await g.dialog.getByRole('button', { name: /Start/ }).last().click();
   await expect(page).toHaveURL(/new\//);

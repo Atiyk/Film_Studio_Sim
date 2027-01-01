@@ -425,6 +425,38 @@ const STEPS: Record<number, (s: Raw) => void> = {
       if (mine.release === 'delegate') f.askHome = true;
     }
   },
+  // 14 -> 15: advertising is approved by the player, in shares of one figure. Zero stops meaning "the team decides". A sale to a service has its own date.
+  14: (s) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const split = (broad: number, core: number, prestige: number, abroad: number, momentum: number): Any => ({ broad, core, prestige, abroad, momentum });
+    const SPLIT: Record<string, Any> = { reach: split(80, 15, 0, 0, 5), efficient: split(0, 95, 0, 0, 5), international: split(25, 20, 0, 50, 5), prestige: split(0, 15, 75, 0, 10), franchise: split(50, 35, 0, 10, 5) };
+    const add = (x: unknown): number => (Array.isArray(x) ? x.reduce((a: number, b) => a + (Number(b) || 0), 0) : 0);
+    const ledger = (Array.isArray(s.ledger) ? s.ledger : []) as Any[];
+    for (const f of Object.values((s.films ?? {}) as Record<string, Any>)) {
+      const was = (f.brief ?? { budget: null }) as Any;
+      const { objective, ...rest } = was;
+      // The ledger never said which part of a film's marketing was advertising. Counting all of it can only leave less to spend, never more.
+      f.adsPaid ??= Math.max(0, Number(f.costs?.marketing) || 0);
+      const deals = (Array.isArray(f.deals) ? f.deals : []) as Any[];
+      if (f.campaign) f.campaign.funded ??= split(0, 0, 0, 0, 0);
+      const mine = f.studioId === s.playerId;
+      let budget: number | null = typeof was.budget === 'number' && Number.isFinite(was.budget) ? was.budget : null;
+      // A campaign that is already running was agreed to. What it still plans to spend stays approved and nothing beyond it is.
+      if (mine && f.campaign && ['finished', 'scheduled', 'released'].includes(f.stage)) {
+        const left = Math.max(0, (Number(f.campaign.budget) || 0) - (Number(f.campaign.spent) || 0) - add(deals.map((d) => Math.max(0, (Number(d.marketing) || 0) - (Number(d.marketingSpent) || 0)))));
+        budget = Math.max(budget ?? 0, Math.ceil(f.adsPaid + left));
+      } else if (budget !== null) budget = Math.max(budget, f.adsPaid);
+      // Before a campaign there were only screenings and festival fees, and nobody has approved a figure yet.
+      else if (mine && f.stage !== 'library' && f.stage !== 'abandoned') f.adsPaid = 0;
+      f.brief = { ...rest, budget, split: rest.split ?? { ...(SPLIT[objective as string] ?? SPLIT.franchise) }, ...(objective === 'franchise' && f.franchiseId != null && !rest.angle ? { angle: 'franchise' } : {}) };
+      delete f.askHome;
+      // Critics see a film weeks before a service buys it. Only a record of the sale itself dates the release, and without one the film has no exact date.
+      if (f.digitalOnly && f.homeWeek === undefined) {
+        const sold = f.window?.from ?? ledger.find((e) => e.filmId === f.id && e.label === 'Digital licence')?.week ?? f.library?.start;
+        if (typeof sold === 'number') f.homeWeek = sold;
+      }
+    }
+  },
 };
 
 export class SaveError extends Error {}

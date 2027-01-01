@@ -74,6 +74,11 @@ export class Game {
     await this.frames();
   };
   private frames = () => this.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  /** Opens the choice of who does the work in front of a film. It is one line until somebody asks for it. */
+  async who() {
+    const open = this.button('Change who decides').first();
+    if (await open.count()) await open.click();
+  }
   async tab(name: string) {
     await this.page.getByRole('tab', { name }).click();
     await this.settled();

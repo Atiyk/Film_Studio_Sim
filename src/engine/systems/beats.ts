@@ -1,5 +1,6 @@
 import { hands } from './authority';
-import { filmCost, isPublic, news, spend, spendable } from '../core';
+import { filmCost, isPublic, news, spendable } from '../core';
+import { payAds, unplanned } from './approval';
 import { A_GENRE_FILM } from '../config/genres';
 import { line } from '../config/lines';
 import { clamp } from '../rng';
@@ -25,19 +26,23 @@ export interface BeatState {
   cost: number;
 }
 const making = (f: Film) => Math.max(filmCost(f) - f.costs.marketing, f.budget.physical + f.budget.post);
+/** What a campaign moment costs the studio. */
+export function beatCost(f: Film, beat: Beat): number {
+  const made = making(f);
+  return beat === 'announcement' ? roundMoney(clamp(made * 0.002, 10_000, 250_000)) : beat === 'trailer' ? roundMoney(clamp(made * 0.006, 20_000, 1_500_000)) : beat === 'final' ? roundMoney(clamp((f.campaign?.budget ?? 0) * 0.08, 20_000, 8e6)) : 0;
+}
 /** Whether a campaign moment is open to a film today. Reading it commits nothing. */
 export function beatState(s: GameState, f: Film, beat: Beat): BeatState {
   const done = f.beats[beat] ?? null;
   const away = f.release && f.stage !== 'released' ? f.release.week - s.week : null;
-  const made = making(f);
-  const cost = beat === 'announcement' ? roundMoney(clamp(made * 0.002, 10_000, 250_000)) : beat === 'trailer' ? roundMoney(clamp(made * 0.006, 20_000, 1_500_000)) : beat === 'final' ? roundMoney(clamp((f.campaign?.budget ?? 0) * 0.08, 20_000, 8e6)) : 0;
+  const cost = beatCost(f, beat);
   let why: string | null = null;
   if (done !== null) why = 'Done.';
   else if (f.stage === 'released' && beat !== 'extension' && beat !== 'awards') why = 'The film is already out.';
   else if (beat === 'announcement') why = !isPublic(f) ? 'Greenlight the film first.' : f.beats.trailer !== undefined ? 'The trailer has already told everyone.' : null;
   else if (beat === 'trailer') why = !['post', 'finished', 'scheduled'].includes(f.stage) ? 'There is nothing to show until filming ends.' : away !== null && away < 2 ? 'Too close to opening to matter.' : null;
-  else if (beat === 'launch') why = f.stage !== 'scheduled' || !f.campaign ? 'Confirm a release plan first.' : null;
-  else if (beat === 'final') why = f.stage !== 'scheduled' || !f.campaign || !f.release?.selfReleased.length ? 'For films you are releasing yourself.' : away! > 2 ? `Opens ${away! - 2} week${away! - 2 > 1 ? 's' : ''} from now.` : null;
+  else if (beat === 'launch') why = f.stage !== 'scheduled' ? 'Confirm a release plan first.' : !f.campaign ? 'Plan the campaign first.' : null;
+  else if (beat === 'final') why = f.stage !== 'scheduled' || !f.release?.selfReleased.length ? 'For films you are releasing yourself.' : !f.campaign ? 'Plan the campaign first.' : away! > 2 ? `Opens ${away! - 2} week${away! - 2 > 1 ? 's' : ''} from now.` : null;
   else if (beat === 'extension') why = f.stage !== 'released' ? 'Opens with the film.' : !f.release!.selfReleased.length ? 'Your distributor is running this campaign.' : s.week - f.release!.week > 3 ? 'The first month is over.' : null;
   else why = 'Waits for a nomination.';
   return { done, why, cost };
@@ -62,7 +67,7 @@ export function runBeat(s: GameState, f: Film, beat: Beat, payer?: Deal): void {
     payer.marketingSpent += cost;
     s.distributors[payer.distributorId]!.cash -= cost;
     if (f.campaign) charge(f.campaign, payer, cost);
-  } else spend(s, f, 'marketing', cost);
+  } else payAds(s, f, cost);
   f.beats[beat] = s.week;
   const st = s.studios[f.studioId]!;
   const fr = f.franchiseId !== null ? s.franchises[f.franchiseId] : undefined;
@@ -108,7 +113,7 @@ export function autoBeats(s: GameState, f: Film): void {
   if (mine) return;
   const go = (beat: Beat) => {
     const { why, cost } = beatState(s, f, beat);
-    if (why === null && cost <= (theirs ? theirs.marketing - theirs.marketingSpent : spendable(s, s.studios[f.studioId]!))) runBeat(s, f, beat, theirs);
+    if (why === null && cost <= (theirs ? theirs.marketing - theirs.marketingSpent : Math.min(unplanned(s, f), spendable(s, s.studios[f.studioId]!)))) runBeat(s, f, beat, theirs);
   };
   if (f.beats.announcement === undefined && f.budget.physical > 8e6) go('announcement');
   if (f.stage === 'scheduled' && f.beats.trailer === undefined && f.release!.week - s.week <= 14) go('trailer');

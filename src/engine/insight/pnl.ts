@@ -54,7 +54,7 @@ export function filmPnl(s: GameState, f: Film): Pnl {
     });
   if (w.home > 0) {
     const p = w.homeParts;
-    groups.push({ id: 'home', label: 'Streaming, licensing and other income', amount: w.home, kind: 'part', lines: lines(p ? [{ label: 'Digital and home release', amount: p.digital }, { label: 'Streaming and television', amount: p.television }, { label: 'Library licensing', amount: p.licensing }] : [{ label: f.digitalOnly ? 'Digital release and licences' : 'Home rights sold', amount: w.home }]) });
+    groups.push({ id: 'home', label: 'Streaming, licensing and other income', amount: w.home, kind: 'part', lines: lines(p ? [{ label: 'Digital and home release', amount: p.digital }, { label: 'Streaming and television', amount: p.television }, { label: 'Library licensing', amount: p.licensing }] : f.digitalOnly && f.window ? [{ label: 'Paid by the digital service', amount: Math.min(w.home, f.window.price) }, { label: 'Other home licences', amount: w.home - Math.min(w.home, f.window.price) }] : [{ label: f.digitalOnly ? 'Digital release and licences' : 'Home rights sold', amount: w.home }]) });
   }
   groups.push({
     id: 'costs', label: 'Costs paid by the studio', amount: w.production + w.marketing + w.investment, kind: 'part',

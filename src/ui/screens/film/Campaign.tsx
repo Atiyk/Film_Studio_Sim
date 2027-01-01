@@ -1,19 +1,20 @@
 import { hands } from '../../../engine/systems/authority';
-import { FilmMode } from '../../components/Handoff';
+import { ModeLine } from '../../components/Handoff';
 import { useState } from 'react';
 import { briefCampaign, setDelegation, setReleaseType, useBeat as takeBeat } from '../../../engine/commands';
 import { BEAT_IDS, BEATS, beatState } from '../../../engine/systems/beats';
-import { OBJECTIVES, suitedObjective } from '../../../engine/systems/brief';
+import { campaignPaid } from '../../../engine/systems/approval';
+import { suitedSplit } from '../../../engine/systems/brief';
 import { SEGMENTS } from '../../../engine/config/genres';
 import { ANGLE_IDS, ANGLES } from '../../../engine/config/marketing';
 import { REGIONS } from '../../../engine/config/regions';
-import { sum } from '../../../engine/core';
 import { angleFit } from '../../../engine/systems/marketing';
-import type { Angle, Beat, Brief as BriefOf, Film, Objective, ReleaseType } from '../../../engine/types';
+import type { Angle, Beat, Brief as BriefOf, Film, ReleaseType } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
-import { Button, MoneyInput, Section, Segmented, Select } from '../../components/ui';
+import { Button, Fold, Section, Segmented, Select } from '../../components/ui';
 import { dateShort, usd } from '../../format';
 import { act, useGame } from '../../store';
+import { AdMoney, Shares } from './Ads';
 
 export const FORMATS: Record<ReleaseType, { label: string; note: string }> = {
   wide: { label: 'Wide', note: 'As many theatres as will take it, everywhere at once. Needs a campaign big enough to fill them.' },
@@ -31,33 +32,37 @@ export function Format({ f }: { f: Film }) {
     </div>
   );
 }
-/** The whole campaign in four answers: how much, for whom, where and on what. Anything left open is filled in by whoever plans it. */
-export function BriefForm({ f, own, most }: { f: Film; own: number[]; most: number }) {
+/** The whole campaign on one page: how much, what it is for, and for whom. Anything left open is filled in by whoever plans it. */
+export function BriefForm({ f, own }: { f: Film; own: number[] }) {
   const { s } = useGame();
   const c = f.campaign;
-  const set = c || hands(s, f, 'marketing');
-  const [b, setB] = useState<BriefOf>(() => ({ ...f.brief, objective: set ? f.brief.objective : suitedObjective(s, f), ...(c ? { budget: Math.round(c.budget - sum(f.deals.map((d) => d.marketing))) } : {}) }));
+  const team = hands(s, f, 'marketing');
+  const [b, setB] = useState<BriefOf>(() => ({ ...f.brief, split: c || team || f.brief.budget !== null ? f.brief.split : suitedSplit(s, f) }));
   const change = (p: Partial<BriefOf>, drop: 'audience' | 'regions' | 'angle' | null = null) => {
     const next = { ...b, ...p };
     if (drop) delete next[drop];
     setB(next);
-    if (hands(s, f, 'marketing')) act((g) => setDelegation(g, f.id, {}, { brief: next }));
+    if (team && next.budget !== null) act((g) => setDelegation(g, f.id, {}, { brief: next }));
   };
   const flip = (list: number[] | undefined, x: number, all: number) => { const on = list ?? []; const to = on.includes(x) ? on.filter((y) => y !== x) : [...on, x].sort((p, q) => p - q); return to.length === all ? [] : to; };
   const aim = (x: number) => { const to = flip(b.audience, x, SEGMENTS.length); change(to.length ? { audience: to } : {}, to.length ? null : 'audience'); };
-  const go = (x: number) => { const to = flip(b.regions, x, own.length); change(to.length ? { regions: to } : {}, to.length ? null : 'regions'); };
+  const to = (x: number) => { const at = flip(b.regions, x, own.length); change(at.length ? { regions: at } : {}, at.length ? null : 'regions'); };
   const angles = ANGLE_IDS.filter((a) => a !== 'franchise' || f.franchiseId !== null).map((a) => ({ a, fit: angleFit(s, f, a) })).sort((x, y) => y.fit - x.fit);
   return (
     <div className="stack">
-      <MoneyInput label="Money" value={b.budget ?? 0} max={Math.max(0, Math.floor(most))} onChange={(x) => change({ budget: x > 0 ? x : null })} hint={b.budget ? 'The campaign never goes over this.' : 'At $0 your team proposes a figure.'} />
+      <AdMoney f={f} value={b.budget} onChange={(budget) => change({ budget })} />
+      {(b.budget ?? 0) > 0 && <>
+      <Shares value={b.split} money={b.budget! - f.adsPaid > 0 ? b.budget! - f.adsPaid : 0} onChange={(split) => change({ split })} />
+      <Fold title="Who, where and how it is sold" note="Left alone, whoever plans it decides" start={!!(b.audience?.length || b.regions?.length || b.angle)}><div className="stack">
       <fieldset className="stack s4"><legend className="flabel">Who it is for</legend><div className="chips">{SEGMENTS.map((x, i) => <button key={x} type="button" className="chip" aria-pressed={!!b.audience?.includes(i)} onClick={() => aim(i)}>{x}</button>)}</div><p className="small dim">{b.audience?.length ? 'Money moves to the channels these people use.' : 'Nobody picked, so it is aimed at whoever the film suits.'}</p></fieldset>
-      {own.length > 1 && <fieldset className="stack s4"><legend className="flabel">Where the money goes</legend><div className="chips">{own.map((r) => <button key={r} type="button" className="chip" aria-pressed={!!b.regions?.includes(r)} onClick={() => go(r)}>{REGIONS[r]!.name}</button>)}</div><p className="small dim">{b.regions?.length ? 'The film still opens in the others, with nothing spent there.' : 'Nowhere picked, so it is shared among all your territories.'}</p></fieldset>}
+      {own.length > 1 && <fieldset className="stack s4"><legend className="flabel">Where the money goes</legend><div className="chips">{own.map((r) => <button key={r} type="button" className="chip" aria-pressed={!!b.regions?.includes(r)} onClick={() => to(r)}>{REGIONS[r]!.name}</button>)}</div><p className="small dim">{b.regions?.length ? 'The film still opens in the others, with nothing spent there.' : 'Nowhere picked, so it is shared among all your territories.'}</p></fieldset>}
       <div className="fields">
         <Select label="What it is sold on" value={b.angle ?? ''} onChange={(x: Angle | '') => change(x ? { angle: x } : {}, x ? null : 'angle')} options={[{ id: '', label: 'Whatever suits it' }, ...angles.map(({ a, fit }) => ({ id: a, label: `${ANGLES[a].label}${fit >= 0.7 ? ' (true to the film)' : fit < 0.4 ? ' (a stretch)' : ''}` }))]} hint={b.angle ? ANGLES[b.angle].note : 'People who feel misled say so.'} />
-        <Select label="Style" value={b.objective} onChange={(x: Objective) => change({ objective: x })} options={(Object.keys(OBJECTIVES) as Objective[]).filter((k) => k !== 'franchise' || f.franchiseId !== null).map((k) => ({ id: k, label: OBJECTIVES[k].label }))} hint={OBJECTIVES[b.objective].note} />
       </div>
-      {!hands(s, f, 'marketing') && <div className="actions"><Button kind={c ? '' : 'primary'} tour="campaign-go" onClick={() => act((g) => briefCampaign(g, f.id, b.budget, b.objective, b), (x) => `Campaign planned at ${usd(x.budget)}.`)}>{c ? 'Plan it again from this' : 'Plan the campaign'}</Button></div>}
-      <div className="stack s4"><FilmMode f={f} k="marketing" /></div>
+      </div></Fold>
+      </>}
+      {!team && b.budget !== null && <div className="actions"><Button kind={c ? '' : 'primary'} tour="campaign-go" onClick={() => act((g) => briefCampaign(g, f.id, Math.max(0, b.budget! - f.adsPaid + campaignPaid(f)), b.split, b), (x) => (x.budget > 0 ? `Campaign planned at ${usd(x.budget)}.` : 'It opens with no paid advertising.'))}>{b.budget <= 0 ? 'Open without advertising' : c ? 'Plan it again from this' : 'Plan the campaign'}</Button></div>}
+      <div className="handoff"><ModeLine f={f} k="marketing" /></div>
     </div>
   );
 }

@@ -1,5 +1,9 @@
+import { GENRE_DEFS, GENRES } from '../config/genres';
+import { careerPhase } from './careers';
+import { strengths } from './standing';
+import { identityOf } from '../systems/brand';
 import { fridayLabel, weekOfYear, WINDOWS, yearIndex } from '../config/calendar';
-import { activeFilms, isOut, isPublic, sum } from '../core';
+import { activeFilms, outWeek, isOut, isPublic, sum } from '../core';
 import { nextDates, SHOWS } from '../systems/awards';
 import { clashes, DATE_WINDOW } from '../systems/distribution';
 import type { Film, GameState, NewsItem } from '../types';
@@ -70,7 +74,7 @@ export function closeToHome(s: GameState, page: FrontPage, n = 5): Nearby[] {
   return out;
 }
 
-export interface Piece { id: 'season' | 'awards' | 'year'; title: string; lines: { text: string; film: Film | null }[]; more: { label: string; to: string } }
+export interface Piece { id: 'season' | 'awards' | 'year' | 'supply' | 'person' | 'studio'; title: string; lines: { text: string; film: Film | null; /** Whose page a line leads to when it is not about a film. */ person?: number; studio?: number }[]; more: { label: string; to: string; /** Only for a page outside Industry. */ page?: string } }
 const gross = (f: Film) => sum(f.gross);
 const list = (x: string[]) => (x.length < 2 ? x.join('') : `${x.slice(0, -1).join(', ')} and ${x.at(-1)!}`);
 /** The seasons the trade writes about in advance, and how long before. */
@@ -141,8 +145,75 @@ function yearPiece(s: GameState): Piece | null {
   if (loved && loved !== first) lines.push({ film: loved, text: `Audiences liked ${loved.title} best.` });
   return lines.length ? { id: 'year', title: 'The year that was', lines, more: { label: 'Yearbook', to: 'yearbook' } } : null;
 }
-/** The regular pieces that are due this week, most timely first. Most weeks have none or one. */
-export const pieces = (s: GameState): Piece[] => [awardsPiece(s), yearPiece(s), seasonPiece(s)].filter((x): x is Piece => x !== null).slice(0, 2);
+const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const many = (n: number, what: string) => `${WORD[n] ?? n} ${what}${n === 1 ? '' : 's'}`;
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+const QUARTER = 13;
+/** Kinds of film the calendar has far more or far fewer of than in the same weeks a year ago. Counted from announced dates and from what really opened. */
+function supplyPiece(s: GameState): Piece | null {
+  if (s.week - s.playerStart < 52) return null;
+  const dated = activeFilms(s).filter((f) => f.release && f.stage === 'scheduled' && isPublic(f) && f.release.week >= s.week && f.release.week < s.week + QUARTER);
+  const then = Object.values(s.films).filter((f) => f.release && isOut(f) && !f.digitalOnly && f.release.week >= s.week - 52 && f.release.week < s.week - 52 + QUARTER);
+  const rows = GENRES.map((g) => ({ g, now: dated.filter((f) => f.genre === g), was: then.filter((f) => f.genre === g) }));
+  const until = fridayLabel(s.week + QUARTER - 1);
+  const up = rows.filter((x) => x.now.length >= 5 && x.now.length >= x.was.length * 1.8 && x.now.length - x.was.length >= 3).sort((a, b) => b.now.length - b.was.length - a.now.length + a.was.length)[0];
+  // Late dates are still to come, so a gap is only a gap when it is wide.
+  const down = rows.filter((x) => x.was.length >= 6 && x.now.length <= 1).sort((a, b) => b.was.length - a.was.length)[0];
+  const more = { label: 'Calendar', to: 'calendar' };
+  if (up) {
+    const label = GENRE_DEFS[up.g].label.toLowerCase();
+    const weeks = new Map<number, Film[]>();
+    for (const f of up.now) weeks.set(f.release!.week, [...(weeks.get(f.release!.week) ?? []), f]);
+    const crowd = [...weeks].sort((a, b) => b[1].length - a[1].length || a[0] - b[0])[0]!;
+    return { id: 'supply', title: `A crowded season for ${label}`, more, lines: [
+      { film: null, text: `${cap(many(up.now.length, `${label} film`))} are dated between now and ${until}. ${up.was.length ? cap(WORD[up.was.length] ?? String(up.was.length)) : 'None'} opened in the same weeks last year.` },
+      ...(crowd[1].length > 1 ? [{ film: crowd[1][0]!, text: `${list(crowd[1].slice(0, 3).map((f) => f.title))} share ${fridayLabel(crowd[0])}.` }] : []),
+    ] };
+  }
+  if (down) {
+    const label = GENRE_DEFS[down.g].label.toLowerCase();
+    return { id: 'supply', title: `Where are the ${label} films?`, more, lines: [{ film: null, text: `${down.now.length ? 'Only one is' : 'None are'} dated between now and ${until}. ${cap(WORD[down.was.length] ?? String(down.was.length))} opened in the same weeks last year.` }] };
+  }
+  return null;
+}
+/** Somebody whose career has just turned, and what the record says about them. */
+function personPiece(s: GameState): Piece | null {
+  const n = s.news.filter((x) => x.week > s.week - 5 && x.talentId !== undefined && (x.kind === 'breakout' || (x.kind === 'career' && x.weight >= 2 && x.filmId !== undefined))).sort((a, b) => b.weight - a.weight || b.id - a.id).find((x) => { const t = s.talent[x.talentId!]; return !!t && t.retired === null && t.films.filter((id) => s.films[id] && isOut(s.films[id]!)).length >= 2; });
+  if (!n) return null;
+  const t = s.talent[n.talentId!]!;
+  const films = t.films.map((id) => s.films[id]).filter((f): f is Film => !!f && isOut(f) && !!f.reception).sort((a, b) => outWeek(b) - outWeek(a));
+  const last = n.filmId !== undefined && s.films[n.filmId] ? s.films[n.filmId]! : films[0]!;
+  const before = films.find((f) => f !== last);
+  const next = activeFilms(s).filter((f) => !isOut(f) && isPublic(f) && (f.directorId === t.id || f.characters.some((c) => c.actorId === t.id && c.importance !== 'minor'))).sort((a, b) => (a.release?.week ?? 1e9) - (b.release?.week ?? 1e9))[0];
+  const score = (f: Film) => (f.digitalOnly ? `${f.reception!.critics}% from critics` : `${usd(gross(f))} worldwide and ${f.reception!.critics}% from critics`);
+  const lines: Piece['lines'] = [{ film: last, text: `${last.title} has ${score(last)}.${before ? ` ${before.title}, the film before it, had ${score(before)}.` : ''}` }];
+  lines.push({ film: null, person: t.id, text: careerPhase(s, t).why });
+  if (next) lines.push({ film: next, text: `Next is ${next.title}${next.release && next.stage === 'scheduled' ? `, dated ${fridayLabel(next.release.week)}` : ''}.` });
+  return { id: 'person', title: `Spotlight: ${t.name}`, lines, more: { label: 'Profile', page: 'person', to: String(t.id) } };
+}
+/** A company that is among the best at something, whatever its size. Each gets its turn, and the reader's own studio waits like the others. */
+function studioPiece(s: GameState): Piece | null {
+  if (s.week - s.playerStart < 52) return null;
+  const turn = Math.floor(s.week / ROTA);
+  const open = Object.values(s.studios).filter((x) => x.closed === null).sort((a, b) => a.id - b.id);
+  for (let i = 0; i < 3; i++) {
+    const st = open[(turn + i * 5) % open.length]!;
+    const good = strengths(s, st);
+    if (!good.length) continue;
+    const recent = Object.values(s.films).filter((f) => f.studioId === st.id && isOut(f) && f.reception && s.week - outWeek(f) <= 52);
+    const top = [...recent].filter((f) => !f.digitalOnly).sort((a, b) => gross(b) - gross(a))[0];
+    const known = identityOf(s, st).main;
+    const lines: Piece['lines'] = [{ film: null, studio: st.id, text: `${cap(good[0]!.text.toLowerCase())} over the past three years${good[1] ? `, and ${good[1].text.toLowerCase()}` : ''}.` }];
+    if (top) lines.push({ film: top, text: `${cap(many(recent.length, 'film'))} in the past 12 months, led by ${top.title} with ${usd(gross(top))} worldwide.` });
+    return { id: 'studio', title: `${st.name}${known && !/studio$/.test(known) ? `, ${/specialist/.test(known) ? 'the ' : 'known for '}${known.toLowerCase()}` : ''}`, lines, more: st.isPlayer ? { label: 'Your identity', page: 'studio', to: 'identity' } : { label: 'Studio', page: 'rival', to: String(st.id) } };
+  }
+  return null;
+}
+/** Longer pieces take turns, one subject a week and a week off. When there is nothing to write about, nothing is printed. */
+const ROTA = 4;
+const feature = (s: GameState): Piece | null => [supplyPiece, personPiece, studioPiece, () => null][s.week % ROTA]!(s);
+/** The regular pieces that are due this week, most timely first, and the week's feature. Some weeks have none. */
+export const pieces = (s: GameState): Piece[] => [awardsPiece(s), yearPiece(s), seasonPiece(s)].filter((x): x is Piece => x !== null).slice(0, 2).concat(feature(s) ?? []);
 
 export interface PastWeek { week: number; total: number; film: Film; gross: number; fresh: boolean }
 /** Who led North America in each of the last few weeks, from each week's own tickets. Skipping ahead leaves every week here with its own date. */

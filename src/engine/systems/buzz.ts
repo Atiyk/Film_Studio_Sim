@@ -2,7 +2,8 @@ import { hands } from './authority';
 import { line } from '../config/lines';
 import { CHANNELS, CHANNEL_IDS } from '../config/marketing';
 import { REGIONS } from '../config/regions';
-import { news, rngFor, spend, spendable, sum } from '../core';
+import { news, rngFor, spendable, sum } from '../core';
+import { agreePlan, approveAds, payAds, unplanned } from './approval';
 import { clamp } from '../rng';
 import type { CampaignEvent, Film, GameState } from '../types';
 import { angleFit, angleMismatch, autoMix, bestAngle, dealFor } from './marketing';
@@ -15,7 +16,7 @@ const note = (s: GameState, f: Film, kind: CampaignEvent['kind'], text: string, 
 /** Changes how much people want to see the film. Log-odds, so the same event matters less to a sure thing. */
 export function addBuzz(f: Film, amount: number, region: number | null = null): void {
   const b = f.campaign!.buzz;
-  for (let r = 0; r < b.length; r++) if (region === null || r === region) b[r] = Math.round(clamp(b[r]! + amount, -0.5, 0.6) * 1000) / 1000;
+  for (let r = 0; r < b.length; r++) if (region === null || r === region) b[r] = Math.round(clamp(b[r]! + amount, -0.5, 0.6) * 1000) / 1000 + 0; // never -0, which a save would not keep
 }
 /** Whether the player runs this campaign and wants to be asked. */
 const mine = (s: GameState, f: Film) => f.studioId === s.playerId && !hands(s, f, 'release') && !hands(s, f, 'marketing') && f.release!.selfReleased.length > 0;
@@ -68,7 +69,9 @@ export function campaignEvents(s: GameState, f: Film): void {
       { id: 'stay', label: 'Keep it', detail: 'Save the money and trust the rest of the campaign.' },
     ], 'stay', { cost, hit: Math.round(hit * 1000), k: 2 });
     else if (rng.chance(0.6)) {
-      if (rel.selfReleased.length) spend(s, f, 'marketing', cost);
+      // A new cut is paid for like everything else. A team with nothing left to spend lives with the old one.
+      if (rel.selfReleased.length && cost > unplanned(s, f)) return;
+      if (rel.selfReleased.length) payAds(s, f, cost);
       addBuzz(f, -hit * 0.6);
     }
   } else if (kind === 'interview' && star) {
@@ -118,10 +121,12 @@ export function answerCampaign(s: GameState, f: Film, data: Record<string, numbe
   if (!c || !f.release) return;
   if (choice === 'push') {
     addMoney(f, data.push!);
+    agreePlan(s, f);
     addBuzz(f, 0.05);
     note(s, f, 'spend', `Added ${money(data.push!)} while people were talking.`, true);
   } else if (choice === 'recut') {
-    spend(s, f, 'marketing', data.cost!);
+    approveAds(s, f, Math.max(0, data.cost! - unplanned(s, f)));
+    payAds(s, f, data.cost!);
     addBuzz(f, (-data.hit! / 1000) * rngFor(s, 'reception').range(0.5, 1.25));
     note(s, f, 'trailer', 'A new trailer went out.', true);
   } else if (choice === 'shift') {

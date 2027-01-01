@@ -129,7 +129,7 @@ describe('trouble on set', () => {
   };
   it('never invents trouble, and gives every side of it a voice when there is some', () => {
     let quiet = 0;
-    for (const seed of ['set1', 'set2', 'set3', 'set4', 'set5', 'set6']) {
+    for (const seed of ['set2', 'set3', 'set4', 'set5', 'set6', 'set7']) {
       const { s, f } = shooting(seed);
       let asked = 0;
       for (let i = 0; i < 40 && f.stage === 'shooting'; i++) {

@@ -1,18 +1,21 @@
 import { useState } from 'react';
-import { buyProperty, exerciseOption, haggleProperty, optionProperty, optionsHeld, refuseProperty } from '../../engine/commands';
+import { filmCost } from '../../engine/core';
+import { buyProperty, exerciseOption, greenlightProblems, haggleProperty, optionProperty, optionsHeld, refuseProperty } from '../../engine/commands';
 import { priceToWin } from '../../engine/systems/bidding';
 import { Attached } from '../components/Attached';
-import { KIND_LABEL, optionPrice } from '../../engine/systems/properties';
+import { asWritten, KIND_LABEL, optionPrice } from '../../engine/systems/properties';
+import { whyHere } from '../../engine/systems/pitches';
+import { roughCost, scaleWord, sizeNote } from '../../engine/insight/scale';
 import { synopsisText } from '../../engine/gen/synopsis';
 import { SCOPE_DEFS, TONE_DEFS } from '../../engine/config/story';
-import type { Film, GameState, Property, PropertyOffer } from '../../engine/types';
+import type { Film, GameState, Property, PropertyOffer, Talent } from '../../engine/types';
 import { liveProposals } from '../../engine/systems/proposals';
 import { Icon } from '../components/Icon';
 import { Proposals } from '../components/Proposals';
 import { HandOver, SlateList, slateRows, Stretched } from '../components/Slate';
-import { Button, Confirm, Empty, LinkButton, Meter, MoneyInput, Note, Section, Sheet, SubTabs } from '../components/ui';
+import { Button, Confirm, Empty, Fold, KV, LinkButton, Meter, MoneyInput, Note, Section, Sheet, SubTabs } from '../components/ui';
 import { dateShort, usd } from '../format';
-import { genreName, myCatalogue, myFilms, themeName } from '../lib';
+import { FilmLink, genreName, myCatalogue, myFilms, TalentLink, themeName } from '../lib';
 import { go, href, swap } from '../router';
 import { act, useGame } from '../store';
 import { Acquisitions } from './projects/Acquisitions';
@@ -52,16 +55,20 @@ function Development({ films }: { films: Film[] }) {
   const { s } = useGame();
   const shelved = myCatalogue(s).filter((f) => f.stage === 'shelved');
   const waiting = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage === 'held');
+  const scrapped = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage === 'abandoned').sort((a, b) => b.id - a.id);
+  const ready = films.filter((f) => f.stage === 'packaging' && !greenlightProblems(s, f).length);
+  const rest = films.filter((f) => !ready.includes(f));
   const plans = seriesPlans(s);
   const held = optionsHeld(s);
   return (
     <div className="stack s28">
-      {films.length ? <div className="stack"><SlateList rows={slateRows(s, films)} /><div><HandOver films={films} /></div></div> : <div className="panel">
+      {films.length ? <div className="stack s28">{ready.length > 0 && <Section title="Ready to greenlight"><SlateList rows={slateRows(s, ready)} tools={false} /></Section>}{rest.length > 0 && (ready.length > 0 ? <Section title="In development"><SlateList rows={slateRows(s, rest)} /></Section> : <SlateList rows={slateRows(s, rest)} />)}<div><HandOver films={films} /></div></div> : <div className="panel">
         <Empty title="No films in development" action={<LinkButton kind="primary" to={href('new')}>Create a film</LinkButton>}>Developing a script is cheap. Greenlighting is where the money goes.</Empty>
       </div>}
       {held.length > 0 && <Options held={held} />}
       {plans.length > 0 && <Section title="Planned franchise films"><div className="panel rows">{plans.map((p) => <a key={p.id} className="item" href={href('series', p.franchiseId)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{p.title}</span><span className="small dim">{s.franchises[p.franchiseId]!.name}</span></span><span className="small dim nowrap">Aiming for {dateShort(s, p.target)}</span><Icon name="right" size={16} /></a>)}</div></Section>}
       {waiting.length > 0 && <Section title="On hold"><SlateList rows={slateRows(s, waiting)} tools={false} /></Section>}
+      {scrapped.length > 0 && <Fold title="Projects you gave up on" note={`${scrapped.length}, ${usd(scrapped.reduce((a, f) => a + filmCost(f), 0))} spent`}><div className="panel rows">{scrapped.slice(0, 20).map((f) => <a key={f.id} className="item" href={href('film', f.id)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{f.title}</span><span className="small dim">{genreName(f)}</span></span><span className="num dim">{filmCost(f) > 0 ? usd(filmCost(f)) : 'Nothing spent'}</span></a>)}</div></Fold>}
       {shelved.length > 0 && <Section title="On the shelf"><SlateList rows={slateRows(s, shelved)} tools={false} /></Section>}
     </div>
   );
@@ -106,10 +113,10 @@ function Incoming({ offers }: { offers: PropertyOffer[] }) {
               <button key={x.id} type="button" className="item" onClick={() => setOpen(x.id)}>
                 <div className="grow">
                   <div className="strong clip">{p.title}</div>
-                  <div className="small dim">{KIND_LABEL[p.kind]}, {genreName(p).toLowerCase()}</div>
-                  <div className="small dim">From {x.from}. {x.rival ? <span className="warn">{s.studios[x.rival.studioId]!.name} wants it. Until {dateShort(s, x.rival.by)}</span> : <>Until {dateShort(s, x.expires)}</>}</div>
+                  <div className="small dim">{KIND_LABEL[p.kind]}, {genreName(p).toLowerCase()}. {p.kind !== 'franchise' && `${scaleWord(asWritten(p))}.`}</div>
+                  <div className="small dim">{x.by !== undefined ? <span className="accent">{x.from} wants to make it with you</span> : <>From {x.from}</>}. {x.rival ? <span className="warn">{s.studios[x.rival.studioId]!.name} wants it. Until {dateShort(s, x.rival.by)}</span> : <>Until {dateShort(s, x.expires)}</>}</div>
                 </div>
-                <div className="num strong">{usd(priceToWin(x))}</div>
+                <div className="ask"><span className="num strong">{usd(priceToWin(x))}</span><span className="small dim num">{p.kind === 'franchise' ? 'for the series' : `To make: ${bracket(p)}`}</span></div>
               </button>
             );
           })}
@@ -136,6 +143,14 @@ function Options({ held }: { held: Property[] }) {
       </div>
     </Section>
   );
+}
+const bracket = (p: Property) => { const [a, b] = roughCost(asWritten(p)); return `${usd(a)} to ${usd(b)}`; };
+/** Who it came from, when it came from somebody who wants to be in it. */
+function Brought({ t, p }: { t: Talent; p: Property }) {
+  const { s } = useGame();
+  const why = whyHere(s, t, p.genre);
+  const job = t.kind === 'director' ? 'direct' : t.kind === 'writer' ? 'see it made' : 'play the lead';
+  return <Note tone="good"><TalentLink t={t} /> brought this to you and wants to {job}. {why?.kind === 'together' ? <>You made <FilmLink f={why.film} /> together.</> : why ? <>They had seen <FilmLink f={why.film} />.</> : null} {t.kind === 'writer' ? 'The script is theirs.' : 'You would still agree a fee, and nobody has signed.'}</Note>;
 }
 function OfferSheet({ o, onClose }: { o: PropertyOffer; onClose: () => void }) {
   const { s } = useGame();
@@ -166,7 +181,14 @@ function OfferSheet({ o, onClose }: { o: PropertyOffer; onClose: () => void }) {
             <div className="small dim">Offered by {o.from} until {dateShort(s, o.expires)}.</div>
           </div>
         </div>
+        {o.by !== undefined && s.talent[o.by] && <Brought t={s.talent[o.by]!} p={p} />}
         <p className="prose">{synopsisText(p.synopsis, p.characters ?? [])}</p>
+        {p.kind !== 'franchise' && (
+          <div className="stack s8">
+            <KV items={[['Price of the rights', usd(priceToWin(o))], ['Rough cost to make', bracket(p)], ['Kind of production', scaleWord(asWritten(p))]]} />
+            <p className="small dim">{sizeNote(s, asWritten(p)) ?? 'You set the exact budget later, and can adapt the script to a different size first.'} Buying it does not commit you to making it.</p>
+          </div>
+        )}
         {live && o.rival && <Note tone="warn">{s.studios[o.rival.studioId]!.name} has offered {usd(o.rival.price)}. They buy it on {dateShort(s, o.rival.by)} unless you beat that first. The sellers will take the first better offer.</Note>}
         <Attached list={p.attached} />
         <div className="stack s8">

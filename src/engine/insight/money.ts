@@ -60,3 +60,19 @@ export function bottomLine(s: GameState, f: Film): BottomLine {
     recouping: behind.sort((a, b) => a.left - b.left)[0] ?? null,
   };
 }
+
+/** What was approved for making a film and what has really been spent on it. Rights and advertising are counted elsewhere, so the two figures are about the same things. */
+export interface Making {
+  /** Null before the greenlight, and for films made before the figure was kept. */
+  approved: number | null;
+  spent: number;
+  /** The film is finished, so `spent` is what it cost. */
+  done: boolean;
+  /** Approved less spent once it is finished. Below zero it went over. Null until both are known. */
+  saved: number | null;
+}
+export function making(f: Film): Making {
+  const spent = Math.round(exposure(f).spent);
+  const done = !['concept', 'writing', 'packaging', 'held', 'preproduction', 'shooting', 'post', 'abandoned'].includes(f.stage);
+  return { approved: f.authorized, spent, done, saved: done && f.authorized !== null ? Math.round(f.authorized) - spent : null };
+}

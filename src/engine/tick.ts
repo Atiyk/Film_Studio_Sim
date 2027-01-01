@@ -9,13 +9,14 @@ import { BAL } from './config/balance';
 import { fridayLabel, weekOfYear } from './config/calendar';
 import { GENRE_DEFS, NG } from './config/genres';
 import { INDIE_SEEDS, STUDIO_SEEDS } from './config/studios';
-import { activeFilms, book, calendarYear, creditLimit, filmProfit, filmsOf, isOut, news, newId, rngFor, spendable, sum, vec, yearName } from './core';
+import { activeFilms, book, calendarYear, creditLimit, filmProfit, filmsOf, isOut, news, newId, player, rngFor, spendable, sum, vec, yearName } from './core';
 import { adviseStart, stepAdvice, weakDraft } from './systems/advice';
+import { raise, stepStuck } from './systems/impasse';
 import { autoBeats } from './systems/beats';
-import { campaignFrom, planBrief } from './systems/brief';
+import { campaignFrom, campaignRoom, planBrief, respond, suggestBudget } from './systems/brief';
 import { stepLoans } from './systems/loans';
 import { stepDepartments, teamSkill } from './systems/departments';
-import { stepDigital } from './systems/digital';
+import { stepDigital, stepHome } from './systems/digital';
 import { acceptLate, festivalBids, lateBids } from './systems/late';
 import { fileWeek, hold, tell } from './systems/inbox';
 import { stepFestivals } from './systems/festivals';
@@ -45,7 +46,7 @@ import { stepMoments } from './systems/moments';
 import { stepResearch } from './systems/research';
 import { noteSupply, noteTickets, stepMarket } from './systems/market';
 import { refreshInterest, stepCampaign } from './systems/marketing';
-import { shootPeople } from './systems/casting';
+import { interest, isFree, roleFit, shootPeople, shootWindow } from './systems/casting';
 import { ask, missingRoles, money, nextShoot, startRevision, stepProduction } from './systems/production';
 import { ANSWER } from './systems/bidding';
 import { stepProposals } from './systems/proposals';
@@ -179,6 +180,11 @@ function runWeek(s: GameState): TickReport {
       stop({ kind: 'offers', text: `${late.length === 1 ? 'A distributor wants' : `${late.length} distributors want`} ${f.title} for places it has not opened.`, filmId: f.id, ref: `o${f.id}` });
     } else acceptLate(s, f, late, s.week + 1);
   }
+  for (const f of running) {
+    if (f.studioId !== s.playerId || !hands(s, f, 'marketing')) continue;
+    const why = respond(s, f);
+    if (why) tell(s, f, `${why} Your team has moved what is left of the campaign for ${f.title} to suit.`);
+  }
   for (const f of running) if (f.release!.build) stepBuild(s, f);
   for (const f of running) creditRun(s, f);
   const done = reviewRuns(s, running, (f, r, screens, weeks) => extensionAsk(s, f, r, screens, weeks));
@@ -196,6 +202,7 @@ function runWeek(s: GameState): TickReport {
   // 6. Everything on a slower clock.
   stepLibrary(s);
   stepDigital(s);
+  stepHome(s);
   stepFranchises(s);
   stepProperties(s, BAL.world.properties);
   stepRoadmaps(s);
@@ -236,7 +243,7 @@ function runWeek(s: GameState): TickReport {
   stepResearch(s);
   for (const d of s.decisions) if (!known.has(d.id)) stop({ kind: 'decision', text: d.title, ref: `d${d.id}`, ...(d.filmId !== null ? { filmId: d.filmId } : {}) });
   for (const o of s.propertyOffers) if (o.rival && o.rival.by === s.week + ANSWER) stop({ kind: 'offer', text: `${s.studios[o.rival.studioId]!.name} wants to buy ${s.properties[o.propertyId]!.title} too.`, ref: `p${o.id}` });
-  for (const o of s.propertyOffers) if (o.id > knownOffers) stop({ kind: 'offer', text: `New material: ${s.properties[o.propertyId]!.title}.`, ref: `p${o.id}` });
+  for (const o of s.propertyOffers) if (o.id > knownOffers) stop({ kind: 'offer', text: o.by !== undefined ? `${o.from} brings you ${s.properties[o.propertyId]!.title}.` : `New material: ${s.properties[o.propertyId]!.title}.`, ref: `p${o.id}` });
   if (me && had >= 0 && me.cash < 0) stop({ kind: 'money', text: 'The studio has run out of cash and is living on credit.' });
   // The last week an answer still counts.
   const last = new Set(s.distributionOffers.filter((o) => (o.status === 'open' || o.status === 'final') && o.expires === s.week).map((o) => o.filmId));
@@ -258,6 +265,12 @@ function paidOff(s: GameState): Film[] {
 function open(s: GameState, f: Film, stop: (x: Stop) => void): void {
   const rel = f.release!;
   if (!rel.bookings.length) {
+    // The player's film stops here once, with a question. It never goes round looking for the same theatres every other week.
+    if (f.studioId === s.playerId) {
+      raise(s, f, 'unbooked');
+      stop({ kind: 'release', text: `${f.title} could not open: no theatre has booked it.`, filmId: f.id });
+      return;
+    }
     rel.week = s.week + 2;
     if (rel.moves++ > 5) {
       f.stage = 'finished';
@@ -265,7 +278,6 @@ function open(s: GameState, f: Film, stop: (x: Stop) => void): void {
       f.campaign = null;
       rel.selfReleased = [];
     }
-    if (f.studioId === s.playerId) stop({ kind: 'release', text: `${f.title} could not open: no theatre has booked it.`, filmId: f.id });
     return;
   }
   refreshInterest(s, f);
@@ -291,6 +303,10 @@ function delegateWork(s: GameState, me: Studio): void {
   for (const f of activeFilms(s)) {
     if (f.studioId !== me.id) continue;
     stepAdvice(s, f);
+    const fresh = stepStuck(s, f);
+    if (fresh) tell(s, f, fresh);
+    // Every circuit has turned down the plan the player made, and nobody else is there. That is an answer, and it is put in front of them.
+    if (refused(s, f)) raise(s, f, 'unbooked');
     if (hands(s, f, 'casting') && (f.stage === 'packaging' || f.stage === 'preproduction') && f.purse > 0 && (missingRoles(f).length || f.directorId === null)) {
       const had = new Set(shootPeople(s, f).map((p) => p.t.id));
       castStep(s, f, f.purse, teamSkill(s, 'casting'));
@@ -306,16 +322,31 @@ function delegateWork(s: GameState, me: Studio): void {
       tell(s, f, `Your team asked ${s.talent[f.script.writerId!]!.name} for another draft of ${f.title}.`);
     }
     if (f.stage === 'packaging' && (modeOf(s, f, 'greenlight') !== 'manual' || hands(s, f, 'casting'))) packaged(s, f);
-    if (modeOf(s, f, 'marketing') !== 'manual' && !(hands(s, f, 'release') && f.stage === 'finished') && delegateCampaign(s, f)) tell(s, f, `Your team has planned the campaign for ${f.title}: ${usd(f.campaign!.budget)}.`);
+    if (modeOf(s, f, 'marketing') !== 'manual' && !(hands(s, f, 'release') && f.stage === 'finished') && delegateCampaign(s, f)) tell(s, f, f.campaign!.budget ? `Your team has planned the campaign for ${f.title}: ${usd(f.campaign!.budget)}.` : `${f.title} has no advertising budget, so your team has planned none.`);
     if ((hands(s, f, 'release') || (advises(s, f, 'release') && !f.release)) && f.stage === 'finished' && f.screened !== null) {
       const how = autoRelease(s, me, f, rng);
       const by = [...new Set(f.deals.map((d) => s.distributors[d.distributorId]!.name))];
-      if (how === 'dated') tell(s, f, `Your team has dated ${f.title} for ${fridayLabel(f.release!.week)}, ${by.length ? `with ${list(by)}` : `and is releasing it for you with ${usd(f.campaign!.budget)} of advertising`}.`);
+      if (how === 'dated') tell(s, f, `Your team has dated ${f.title} for ${fridayLabel(f.release!.week)}, ${by.length ? `with ${list(by)}` : `and is releasing it for you with ${f.campaign!.budget ? `${usd(f.campaign!.budget)} of` : 'no paid'} advertising`}.`);
     }
   }
 }
+/** A finished film with a date, territories and a no from every circuit asked. Somebody who has been told to wait has heard it already. */
+const refused = (s: GameState, f: Film): boolean => {
+  const own = f.stage === 'finished' && !f.stuck && !f.deals.length ? f.release?.selfReleased ?? [] : [];
+  const asked = s.exhibitionOffers.filter((o) => o.filmId === f.id && o.kind === 'opening');
+  return own.length > 0 && asked.length >= own.length && asked.every((o) => o.status === 'withdrawn' || o.status === 'declined') && !f.release!.bookings.length && !s.distributionOffers.some((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final'));
+};
 /** Weeks a team looks before it says that it is not getting anywhere. */
 const PATIENCE = 8;
+/** Whether there are people free and suited to the first part still open who would do it for the right money. */
+const openTo = (s: GameState, f: Film): boolean => {
+  const c = missingRoles(f)[0];
+  if (!c) return true;
+  const [a, b] = shootWindow(f);
+  let n = 0;
+  for (const t of Object.values(s.talent)) if (t.kind === 'actor' && isFree(t, a, b) && roleFit(s, t, c, f) > 0 && interest(s, t, f, player(s), c).willing && ++n >= 6) return true;
+  return false;
+};
 /**
  * The package is the team's to finish. With the right to greenlight it starts the shoot once everything is in place and paid for out of the budget
  * the player approved. It never raises that budget, and never spends money the studio would have to borrow.
@@ -323,7 +354,7 @@ const PATIENCE = 8;
 function packaged(s: GameState, f: Film): void {
   const open = missingRoles(f).length > 0 || f.directorId === null;
   if (open) {
-    if (hands(s, f, 'casting') && s.week - f.created >= PATIENCE * 4) hold(s, f, 'people', `Your team has not filled every job on ${f.title}. What is left of the budget for people may be too little for them.`);
+    if (hands(s, f, 'casting') && s.week - f.created >= PATIENCE * 4) hold(s, f, 'people', `Your team has not filled every job on ${f.title}. ${openTo(s, f) ? 'What is left of the budget for people may be too little for them.' : 'Hardly anybody who suits the parts that are left wants to do this script.'}`);
     return;
   }
   if (modeOf(s, f, 'greenlight') === 'manual') return;
@@ -339,13 +370,15 @@ const list = (x: string[]) => (x.length < 3 ? x.join(' and ') : `${x.slice(0, -1
 /** Sets the campaign from the player's brief as soon as there is a date and territories to sell. */
 export function delegateCampaign(s: GameState, f: Film): boolean {
   if (!f.release?.selfReleased.length || (f.stage !== 'finished' && f.stage !== 'scheduled') || f.campaign) return false;
-  const p = planBrief(s, f, f.brief.budget, f.brief.objective, f.brief);
-  if (spendable(s, s.studios[f.studioId]!) < p.budget) return false;
-  // With the campaign in its hands the team gets on with it. Otherwise it names a figure and waits.
-  if (!hands(s, f, 'marketing') && f.studioId === s.playerId) {
-    if (!s.decisions.some((d) => d.kind === 'plan' && d.filmId === f.id)) ask(s, { kind: 'plan', film: f, title: `Your team has a campaign for ${f.title}`, body: `It would spend ${money(p.budget)} of the studio's money on it, up to and after opening day.`, options: [{ id: 'go', label: `Approve ${money(p.budget)}`, detail: 'The team runs the campaign and stays inside this figure.' }, { id: 'keep', label: 'I will run it', detail: 'Nothing is spent until you set a campaign.' }], fallback: 'keep', weeks: 3, data: { campaign: p.budget, job: jobCode('marketing') } });
+  // Nobody has said what may be spent. The team can name a figure and no more, whoever runs the campaign afterwards.
+  if (f.brief.budget === null && f.studioId === s.playerId) {
+    const want = suggestBudget(s, f);
+    if (spendable(s, s.studios[f.studioId]!) < want) return false;
+    if (!s.decisions.some((d) => d.kind === 'plan' && d.filmId === f.id)) ask(s, { kind: 'plan', film: f, title: `How much may ${f.title} spend on advertising?`, body: `Your team suggests ${money(want)} of the studio's money, up to and after opening day. Nothing is spent until you approve a figure.`, options: [{ id: 'go', label: `Approve ${money(want)}`, detail: 'The team runs the campaign and stays inside this figure.' }, { id: 'none', label: 'Spend nothing', detail: 'It opens with no paid advertising. Reviews and word of mouth do the work.' }, { id: 'keep', label: 'I will run it', detail: 'Nothing is spent until you set a campaign.' }], fallback: 'keep', weeks: 3, data: { campaign: want, job: jobCode('marketing'), forced: 1 } });
     return false;
   }
+  const p = planBrief(s, f, campaignRoom(f), f.brief.split, f.brief);
+  if (spendable(s, s.studios[f.studioId]!) < p.budget) return false;
   f.campaign = campaignFrom(s, f, p);
   refreshInterest(s, f);
   noteForecast(s, f, f.release.bookings.length ? 'booked' : 'plan');

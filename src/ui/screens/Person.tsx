@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { careerPhase, highlights } from '../../engine/insight/careers';
+import { identity, suits, withUs } from '../../engine/insight/identity';
 import { honoursOf } from '../../engine/insight/records';
 import { careerHistory, type History } from '../../engine/insight/histories';
 import { collaborations } from '../../engine/insight/partnerships';
@@ -54,6 +55,9 @@ export function Person({ t }: { t: Talent }) {
   const team = new Set(partnersOf(s, t.id).map((p) => p.id));
   const phase = careerPhase(s, t);
   const best = highlights(s, t);
+  const who = identity(s, t);
+  const good = suits(t);
+  const ours = withUs(s, t);
   const drift = t.skills.map((x, i) => x - t.prev[i]!);
   return (
     <>
@@ -65,7 +69,8 @@ export function Person({ t }: { t: Talent }) {
           <h1>{t.name}</h1>
           <p className="dim">{KIND_NAME[t.kind][0]}, {ageOf(s, t)}. {t.debut < 0 ? 'Working since before Year 1.' : `Working since ${yearAt(s, t.debut)}.`}{t.retired !== null && ` Retired in ${yearAt(s, t.retired)}.`}</p>
           {t.retired === null && <p><span className="tag">{phase.label}</span> <span className="dim">{phase.why}</span></p>}
-          <p>{t.traits.map((x) => TRAITS[x].label).join(', ')}</p>
+          {who && <p><b>{who.label}.</b> <span className="dim">{who.why}</span></p>}
+          <p className="dim">{t.traits.map((x) => TRAITS[x].label).join(', ')}</p>
         </div>
         <div className="row s6 who-do">{t.retired === null && <FollowButton kind="talent" id={t.id} name={t.name} />}<StarButton id={t.id} name={t.name} /></div>
       </div>
@@ -96,6 +101,7 @@ export function Person({ t }: { t: Talent }) {
           {t.retired === null && (
             <Section title="Working together">
               <div className="panel pad stack">
+                {ours.length > 0 && <p>{ours.length === 1 ? 'One film' : `${ours.length} films`} with you. The latest was <FilmLink f={ours[0]!} />, {ours[0]!.reception!.critics}% with critics{ours[0]!.awards.some((a) => a.won) && ' and an award winner'}.</p>}
                 {tie && tie.film.studioId === s.playerId && <p>On <FilmLink f={tie.film} /> now.</p>}
                 {team.has(s.playerId) && <p className="good">A regular partner of your studio. Two good films together made them easier to sign and calmer on set.</p>}
                 {pact ? <p>{PACT_DEFS[pact.kind].label} agreement with {pact.studioId === s.playerId ? 'you' : s.studios[pact.studioId]!.name}, until {dateShort(s, pact.end)}.{pact.kind === 'multi' && pact.studioId === s.playerId && ` ${pact.used.length} of ${pact.films} films used${pact.franchiseId !== null && s.franchises[pact.franchiseId] ? `, all for ${s.franchises[pact.franchiseId]!.name}${pact.role !== null ? ` as ${s.franchises[pact.franchiseId]!.characters.find((x) => x.id === pact.role)?.name ?? 'one part'}` : ''}` : ''}. The next costs ${usd(pact.base * (1 + pact.raise) ** pact.used.length)} for a lead.`}{pact.studioId !== s.playerId && pact.kind === 'exclusive' && ' They cannot work for anyone else.'}</p> : <p className="dim">No long-term agreement with anyone.</p>}
@@ -113,6 +119,7 @@ export function Person({ t }: { t: Talent }) {
           </Section>
           {history.studios.length > 1 && <Section title="Studios"><ul className="panel rows">{history.studios.slice(0, 5).map((x) => <li key={x.studioId} className="item" style={{ minHeight: 44 }}><Mark st={s.studios[x.studioId]!} size={24} /><span className="grow strong"><StudioLink st={s.studios[x.studioId]!} /></span><span className="small dim">{x.films} film{x.films === 1 ? '' : 's'}, last in {yearAt(s, x.last)}</span></li>)}</ul></Section>}
           <Section title="Genres">
+            {good.length > 0 && <div className="panel pad" style={{ marginBottom: 10 }}><KV items={good.map((x) => [x.word, x.genres.map((g) => GENRE_DEFS[g].label).join(', ')])} /></div>}
             <div className="panel">
               <Table label="Genre ability, public image and preference" rows={GENRES.map((g, i) => ({ g, i }))} id={(x) => x.g} columns={[
                 { id: 'g', label: 'Genre', left: true, show: (x) => GENRE_DEFS[x.g].label },

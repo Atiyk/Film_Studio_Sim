@@ -1,5 +1,5 @@
 import { hands } from './authority';
-import { news } from '../core';
+import { news, relOf } from '../core';
 import { IMPORTANCE } from '../config/story';
 import { clamp, noise01 } from '../rng';
 import type { Character, Film, GameState, Negotiation, Talent } from '../types';
@@ -19,6 +19,22 @@ import { confidence, visible } from './rivals';
  */
 /** Weeks someone will wait before choosing. */
 export const WAIT = 3;
+
+/**
+ * What a shared past is worth when two offers stand side by side: films made together, and how people were treated on them. It takes several to matter and never
+ * outweighs a film somebody would much rather make. Below zero when the past was unpleasant.
+ */
+export function loyalty(s: GameState, t: Talent, studioId: number): number {
+  const r = relOf(s, t.id, studioId);
+  if (!r) return 0;
+  const shared = Math.min(4, r.n);
+  return clamp(r.v * 0.12 + (r.v > 0 ? shared * 2.5 : 0), -10, 18) * (t.traits.includes('loyal') ? 1.3 : 1);
+}
+/** How far somebody leans to the player's film over a rival's, all told. Positive means they would sooner do this one. */
+export const leaning = (s: GameState, t: Talent, mine: Film, c: Character | null, theirs: Film, role: Character | null): number =>
+  interest(s, t, mine, s.studios[mine.studioId]!, c).score + loyalty(s, t, mine.studioId) - interest(s, t, theirs, s.studios[theirs.studioId]!, role).score - loyalty(s, t, theirs.studioId);
+/** Lean it takes to turn a rival's money down and go on talking. */
+const STAYS = 12;
 
 interface Suitor {
   film: Film;
@@ -57,7 +73,8 @@ export function suitor(s: GameState, mine: Film, t: Talent): Suitor | null {
 function answer(s: GameState, n: Negotiation, mine: Film, t: Talent, x: Suitor): void {
   const c = mine.characters.find((y) => y.id === n.characterId) ?? null;
   const lean = clamp(1 + (x.want - interest(s, t, mine, s.studios[mine.studioId]!, c).score) * 0.006, 0.85, 1.15);
-  const ask = clamp(nice(x.fee * lean), n.ask, nice(n.ask * 1.33));
+  // Somebody who likes working here does not use another offer to squeeze quite so hard.
+  const ask = clamp(nice(x.fee * lean), n.ask, nice(n.ask * (1.33 - clamp(loyalty(s, t, mine.studioId), 0, 18) * 0.01)));
   n.floor = Math.round(n.floor * (1 + (ask / n.ask - 1) * 0.8));
   n.ask = ask;
 }
@@ -87,7 +104,13 @@ export function stepCourtship(s: GameState): { filmId: number; text: string; ref
       const role = f?.characters.find((c) => c.id === n.rival!.characterId) ?? null;
       const open = f?.stage === 'packaging' && !heldElsewhere(s, t, f.studioId) && isFree(t, ...shootWindow(f)) && (t.kind === 'director' ? f.directorId === null : role !== null && role.actorId === null && !f.characters.some((c) => c.actorId === t.id));
       if (!f || !open) n.rival = null;
-      else if (s.week >= n.rival.until) {
+      else if (s.week >= n.rival.until && leaning(s, t, mine, mine.characters.find((c) => c.id === n.characterId) ?? null, f, role) >= STAYS && loyalty(s, t, mine.studioId) >= 6) {
+        // They pass on a sure thing. Nothing is signed here either, and the price stands.
+        const theirs = openNegotiation(s, f, t, role);
+        if (theirs.status === 'open') theirs.status = 'dead';
+        n.rival = null;
+        if (cares) news(s, { kind: 'deal', text: `${t.name} turned down ${f.title} at ${s.studios[f.studioId]!.name} and is still talking to you about ${mine.title}.`, talentId: t.id, filmId: mine.id, studioId: f.studioId, concernsId: mine.id, weight: 2 });
+      } else if (s.week >= n.rival.until) {
         const theirs = openNegotiation(s, f, t, role);
         if (theirs.status === 'open') {
           theirs.attempts++;

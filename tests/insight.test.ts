@@ -141,7 +141,8 @@ describe('the price of success', () => {
   });
   it('and a film that looks cheap is a harder sell, less so in horror', () => {
     const s = world('cheap');
-    const f = lab(s, { marketing: 0, week: s.week + 20 });
+    // Known faces, so that there is some interest for the look of it to take away.
+    const f = lab(s, { marketing: 0, week: s.week + 20, prefs: { genre: 'drama' }, stars: byFame(s, -1).slice(0, 3) });
     const at = (physical: number, genre = f.genre) => { const x = { ...f, genre, budget: { ...f.budget, physical, post: physical / 4 } }; return { pull: productionPull(x), want: interestFor(s, x, 0) }; };
     expect(at(300_000).want).toBeLessThan(at(30e6).want);
     expect(at(300_000, 'horror').pull).toBeGreaterThan(at(300_000).pull);

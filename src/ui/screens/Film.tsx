@@ -7,6 +7,9 @@ import { TONE_DEFS } from '../../engine/config/story';
 import { filmCost, player } from '../../engine/core';
 import { synopsisText } from '../../engine/gen/synopsis';
 import { reportedBudget } from '../../engine/insight/market';
+import { making } from '../../engine/insight/money';
+import { cameHome } from '../../engine/systems/digital';
+import { DIGITAL_BUYERS } from '../../engine/config/digital';
 import { earliestOpening } from '../../engine/insight/ready';
 import { showName } from '../../engine/systems/awards';
 import { canFound, MODE_LABEL, modesFor } from '../../engine/systems/franchise';
@@ -19,6 +22,7 @@ import { Icon } from '../components/Icon';
 import { StepButton } from '../components/Slate';
 import { SeasonNote } from '../components/MarketBrief';
 import { Portrait } from '../components/Portrait';
+import { FollowButton } from '../components/Follow';
 import { Button, Confirm, cx, KV, LinkButton, Note, Section, SubTabs } from '../components/ui';
 import { date, dateShort, monthYear, num, STAGE_LABEL, usd, yearText } from '../format';
 import { genreName, isDoc, isMine, isOut, isPublic, primaryStep, reviewsOf, StageBar, StudioLink, TalentLink, themeName, worldwide } from '../lib';
@@ -61,12 +65,13 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
       <Back to={mine ? 'projects' : 'library'}>
         <span className="grow" />
         {mine && f.stage !== 'abandoned' && <FilmMenu f={f} />}
+        {!mine && isPublic(f) && <FollowButton kind="film" id={f.id} name={f.title} />}
       </Back>
       <div className="hero">
         <div className="stack s8">
           <h1>{f.title}</h1>
           <p className="dim">{genreName(f)}. {themeName(f)}. {f.runtime} min, {f.rating}</p>
-          <p><StudioLink st={s.studios[f.studioId]!} />{f.release && !['concept', 'writing', 'packaging'].includes(f.stage) && <span className="dim">, {f.release.weeks.length ? 'opened' : 'opens'} {date(s, f.release.week)}</span>}</p>
+          {mine && !out ? (f.release && !['concept', 'writing', 'packaging'].includes(f.stage) && <p className="dim">Opens {date(s, f.release.week)}</p>) : <p><StudioLink st={s.studios[f.studioId]!} />{f.digitalOnly ? <span className="dim">, {f.homeWeek !== undefined ? `went straight to digital ${date(s, f.homeWeek)}` : 'went straight to digital'}</span> : f.release && !['concept', 'writing', 'packaging'].includes(f.stage) && <span className="dim">, {f.release.weeks.length ? 'opened' : 'opens'} {date(s, f.release.week)}</span>}</p>}
           {mine && !out && f.stage !== 'shelved' && f.stage !== 'held' && f.stage !== 'abandoned' && <StageBar f={f} />}
           {(f.stage === 'shelved' || f.stage === 'held' || f.stage === 'abandoned' || (!mine && !out)) && <div><span className="tag">{STAGE_LABEL[f.stage]}</span></div>}
           {f.awards.some((a) => a.won) && <div className="row s6 warn small strong"><Icon name="award" size={18} />{f.awards.filter((a) => a.won).length} won, {f.awards.length} nominated</div>}
@@ -96,23 +101,56 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
 }
 function FilmMenu({ f }: { f: Film }) {
   const { s } = useGame();
-  const [ask, setAsk] = useState<'abandon' | 'sell' | 'series' | 'hold' | null>(null);
+  const [ask, setAsk] = useState<'abandon' | 'sell' | 'hold' | null>(null);
   const early = f.stage === 'concept' || f.stage === 'packaging';
   const cost = early ? holdCost(s, f) : 0;
   const developing = (f.stage === 'packaging' || f.stage === 'held') && f.script.drafts > 0 && !f.franchiseId;
-  const can = !isOut(f) && f.stage !== 'shelved' && !f.deals.length;
+  const can = ['concept', 'writing', 'packaging', 'held', 'preproduction', 'shooting', 'post'].includes(f.stage) && !f.deals.length;
+  // Before the greenlight it is a project that is scrapped. After it, a production that is stopped, with everything that costs.
+  const unmade = ['concept', 'writing', 'packaging', 'held'].includes(f.stage);
+  const signed = [f.directorId, ...f.characters.map((c) => c.actorId)].filter((x) => x !== null).length;
   return (
     <>
-      {canFound(s, f) && <Button small onClick={() => setAsk('series')}>Create a sequel</Button>}
       {f.franchiseId !== null && <LinkButton small to={href('series', f.franchiseId)}>Franchise</LinkButton>}
       {early && <Button small onClick={() => setAsk('hold')}>Put on hold</Button>}
       {developing && <Button small onClick={() => setAsk('sell')}>Sell project</Button>}
-      {can && <button type="button" className="iconbtn" aria-label="Abandon this film" title="Abandon this film" onClick={() => setAsk('abandon')}><Icon name="trash" size={18} /></button>}
-      {ask === 'abandon' && <Confirm title={`Abandon ${f.title}?`} yes="Abandon the film" danger onClose={() => setAsk(null)} onYes={() => { if (act((g) => abandon(g, f.id), `${f.title} is over.`)) go('projects'); }}><p>{filmCost(f) > 0 ? `The ${usd(filmCost(f))} spent so far is gone.` : 'Nothing has been spent yet.'} {f.directorId !== null || f.characters.some((c) => c.actorId !== null) ? 'Everyone attached is released and will remember it.' : ''}</p></Confirm>}
+      {can && <Button small kind="quiet" onClick={() => setAsk('abandon')}>{unmade ? 'Scrap project' : 'Stop production'}</Button>}
+      {ask === 'abandon' && (
+        <Confirm title={unmade ? `Scrap ${f.title}?` : `Stop making ${f.title}?`} yes={unmade ? 'Scrap it for good' : 'Stop production'} danger onClose={() => setAsk(null)} onYes={() => { if (act((g) => abandon(g, f.id), `${f.title} is over.`)) go('projects', unmade ? 'development' : ''); }}>
+          <p>{filmCost(f) > 0 ? `The ${usd(filmCost(f))} you have spent is gone.` : 'Nothing has been spent yet.'} {f.script.drafts > 0 || f.costs.rights > 0 ? 'The script and its rights go with it.' : ''}</p>
+          {signed > 0 && <p>{signed === 1 ? 'One person has signed. They are' : `${signed} people have signed. They are`} released from their dates, and will remember it.{!unmade && ' Your name as a reliable studio suffers too.'}</p>}
+          {f.stage === 'writing' && <p>The writer is let go and keeps the fee.</p>}
+          {f.equity.amount > 0 && <p>Investors get back whatever of their money is still unspent.</p>}
+          <p className="small dim">This cannot be undone. What it cost stays in your records.{developing && ` You could sell it for ${usd(projectValue(s, f))} instead.`}{f.stage !== 'held' && early && ' Putting it on hold keeps the script.'}</p>
+        </Confirm>
+      )}
       {ask === 'hold' && <Confirm title={`Put ${f.title} on hold?`} yes={cost > 0 ? `Pay ${usd(cost)} and hold` : 'Put it on hold'} onClose={() => setAsk(null)} onYes={() => { if (act((g) => holdProject(g, f.id), `${f.title} is on hold.`)) go('projects', 'development'); }}><p>The script stays as it is and costs nothing while it waits. Pick it up again whenever you like.</p>{cost > 0 && <p>Everyone who has signed is let go with a tenth of their fee, and they will remember it.</p>}</Confirm>}
       {ask === 'sell' && <Confirm title={`Sell ${f.title}?`} yes={`Sell for ${usd(projectValue(s, f))}`} onClose={() => setAsk(null)} onYes={() => { if (act((g) => sellProject(g, f.id), (v) => `Sold for ${usd(v)}.`)) go('projects'); }}><p>The script goes to whoever wants it. You have put {usd(filmCost(f))} into it so far. A rival may make it.</p></Confirm>}
-      {ask === 'series' && <Confirm title={`Make ${f.title} a franchise?`} yes="Start the sequel" onClose={() => setAsk(null)} onYes={() => { const r = act((g) => startFranchise(g, f.id), 'The franchise is yours to build.'); if (r) go('new', `${r.value.id}-${modesFor(s, r.value).includes('sequel') ? 'sequel' : 'standalone'}`); }}><p>Its characters carry over, with their fates and the actors who played them. Audiences bring their feelings about this film to the next one.</p></Confirm>}
     </>
+  );
+}
+/** The money approved for making a film and the money that went into it are different figures, and are never shown as one. */
+function madeFor(f: Film): [string, string][] {
+  const m = making(f);
+  return [
+    ...(m.approved !== null ? [['Approved production budget', usd(m.approved)] as [string, string]] : []),
+    [m.done ? 'Actual production cost' : 'Spent on production so far', usd(m.spent)],
+    ...(m.saved !== null && Math.abs(m.saved) >= 1000 ? [[m.saved > 0 ? 'Under budget by' : 'Over budget by', usd(Math.abs(m.saved))] as [string, string]] : []),
+  ];
+}
+/** The follow-up is always possible and never pressed on anybody. A film people took to says so, and any other just offers it. */
+function Further({ f }: { f: Film }) {
+  const { s } = useGame();
+  const [ask, setAsk] = useState(false);
+  if (!canFound(s, f) || !isMine(s, f)) return null;
+  const liked = !!f.reception?.votes && f.reception.audience >= 6.8;
+  return (
+    <div className="stack s8">
+      <h3>The story could go on</h3>
+      <p className="small dim">{liked ? 'Audiences liked it, and its characters are yours.' : 'Its characters are yours to use again.'}</p>
+      <div><Button small onClick={() => setAsk(true)}>Create a sequel</Button></div>
+      {ask && <Confirm title={`Make ${f.title} a franchise?`} yes="Start the sequel" onClose={() => setAsk(false)} onYes={() => { const r = act((g) => startFranchise(g, f.id), 'The franchise is yours to build.'); if (r) go('new', `${r.value.id}-${modesFor(s, r.value).includes('sequel') ? 'sequel' : 'standalone'}`); }}><p>Its characters carry over, with their fates and the actors who played them. Audiences bring their feelings about this film to the next one.</p></Confirm>}
+    </div>
   );
 }
 /** How a film came to skip theatres. Going straight home on purpose and ending up there are different stories. */
@@ -166,15 +204,16 @@ function Overview({ f }: { f: Film }) {
             {f.digitalOnly && f.digitalWhy && <p style={{ marginBottom: 10 }}>{HOME_WHY[f.digitalWhy]}</p>}
             <KV items={[
               ['Origin', SOURCE[f.source]], fr && ['Franchise', <a key="s" className="link" href={href('series', fr.id)}>{fr.name}</a>], fr && f.mode && ['Place in the franchise', MODE_LABEL[f.mode]], ['Tone', TONE_DEFS[f.tone].label], (mine || isOut(f)) && f.direction !== 'balanced' && ['Creative direction', DIRECTIONS[f.direction].label], f.format === 'animation' && ['Format', 'Animation'], sold.length > 0 && ['Distributor', sold.join(', ')], f.release && f.release.selfReleased.length > 0 && ['Released by', s.studios[f.studioId]!.name],
-              !early && ['Production budget', mine ? usd(filmCost(f) - f.costs.marketing) : `About ${usd(reportedBudget(s, f))}, by trade estimate`], mine && (f.campaign?.spent ?? 0) > 0 && ['Marketing', usd(f.campaign!.spent)], item !== undefined && ['On the roadmap', STATUS_LABEL[statusOf(s, item)]], isOut(f) && ['Worldwide gross', f.digitalOnly ? 'Digital release' : usd(worldwide(f))], isOut(f) && f.tickets > 0 && ['Tickets', num(f.tickets)],
+              !mine && !early && ['Production budget', `About ${usd(reportedBudget(s, f))}, by trade estimate`], ...(mine && !early ? madeFor(f) : []), mine && (f.campaign?.spent ?? 0) > 0 && ['Marketing', usd(f.campaign!.spent)], item !== undefined && ['On the roadmap', STATUS_LABEL[statusOf(s, item)]], isOut(f) && ['Worldwide theatrical gross', f.digitalOnly ? 'None. It never played in theatres' : usd(worldwide(f))], mine && f.digitalOnly && f.window && ['Paid by the service', usd(f.window.price)], mine && !f.digitalOnly && f.window && ['Paid for its exclusive window', usd(f.window.price)], cameHome(s, f) !== null && ['At home', `Since ${dateShort(s, cameHome(s, f)!)}${f.window && cameHome(s, f)! >= f.window.from && s.week < f.window.until ? `, on ${DIGITAL_BUYERS[f.window.buyer]!.name}` : ''}`], isOut(f) && f.tickets > 0 && ['Tickets', num(f.tickets)],
             ]} />
           </div>
         </Section>
+        {mine && isOut(f) && <Further f={f} />}
         {f.awards.length > 0 && (
           <Section title="Awards"><ul className="panel rows">{f.awards.map((a, i) => <li key={i} className="item" style={{ minHeight: 44 }}><span className={a.won ? 'warn' : 'dimmer'}><Icon name="award" size={18} /></span><span className="grow">{a.category}{a.talentId !== null && !isDoc(f) && s.talent[a.talentId] ? <span className="small dim">, {s.talent[a.talentId]!.name}</span> : null}</span><span className="small dim">{a.won ? 'Won' : 'Nominated'}, {showName(a.show)}, {yearText(a.year)}</span></li>)}</ul></Section>
         )}
         {mine && f.incidents.length > 0 && <Section title={isOut(f) ? 'The story so far' : 'During production'}><ul className="panel rows">{f.incidents.slice(-6).reverse().map((x, i) => <li key={i} className="pad" style={{ paddingBlock: 9 }}>{x.text}<span className="small dimmer"> {dateShort(s, x.week)}</span></li>)}</ul></Section>}
-        {mine && f.stage === 'abandoned' && <Note>{player(s).name} gave up on this film. {filmCost(f) > 0 && `${usd(filmCost(f))} was spent.`}</Note>}
+        {mine && f.stage === 'abandoned' && <Note>{player(s).name} gave up on this project. {filmCost(f) > 0 && `${usd(filmCost(f))} was spent on it.`}</Note>}
       </div>
     </div>
   );

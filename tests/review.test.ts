@@ -118,12 +118,14 @@ describe('money', () => {
       f.brief.budget = budget;
       // With the release and the campaign both in its hands, the team has nothing left to ask.
       f.modes = { ...f.modes, release: 'delegate', marketing: 'delegate' };
-      return { how: autoRelease(s, player(s), f, rngFor(s, 'ai')), f };
+      return { how: autoRelease(s, player(s), f, rngFor(s, 'ai')), f, s };
     };
     const free = plan(null);
     const tight = plan(300e3);
     // The money for a proper limited run is not there, so the team fills a few nights with the people who want it most.
-    expect([free.how, free.f.releaseType]).toEqual(['dated', 'limited']);
+    // With no figure approved it lays out a plan and waits. With one it gets on with it.
+    expect(free.how).toBe('waiting');
+    expect(free.s.decisions.find((d) => d.kind === 'plan')!.data.spend).toBeGreaterThan(300e3);
     expect([tight.how, tight.f.releaseType]).toEqual(['dated', 'event']);
     expect(tight.f.campaign!.budget).toBeLessThan(300e3 + 1);
   });

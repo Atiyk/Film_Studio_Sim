@@ -113,7 +113,7 @@ function one(i: number, rule: Rule): Line | null {
   player(s).cash = Math.max(player(s).cash, z.cash);
   // The team releases it, and every plan and every sale it proposes is approved, so no film is left unsold for want of an answer.
   const out = () => f.release !== null || f.digitalOnly;
-  const answer = () => { for (const q of [...s.decisions]) applyDecision(s, q.id, q.filmId !== f.id ? q.fallback : q.kind === 'plan' ? 'go' : q.kind === 'digital' ? 'sell' : q.fallback); };
+  const answer = () => { for (const q of [...s.decisions]) applyDecision(s, q.id, q.filmId !== f.id ? q.fallback : q.kind === 'plan' ? 'go' : q.kind === 'digital' ? 'sell' : q.kind === 'impasse' ? q.options[0]!.id : q.fallback); };
   autoRelease(s, player(s), f, rngFor(s, 'ai'));
   answer();
   for (let k = 0; k < 110 && (f.stage as string) !== 'library'; k++) { if (!out()) f.modes.release = k < 40 ? 'delegate' : 'manual'; advanceWeek(s); answer(); }

@@ -34,7 +34,8 @@ export function stepBidding(s: GameState): void {
     }
     // The better it reads, the more people have read it. A weak script is nobody's race.
     const want = clamp((p.reader - 58) / 30, 0, 1) + p.attached.length * 0.15 + p.following / 300;
-    if (!rng.chance(want * 0.11)) continue;
+    // Somebody who came because they want to make it here does not shop it around much.
+    if (!rng.chance(want * (o.by !== undefined ? 0.04 : 0.11))) continue;
     const g = genreIdx(p.genre);
     const pool = Object.values(s.studios).filter((st) => st.ai && st.closed === null && st.ai.genreBias[g]! > 0.25 && canPay(st, o.ask * 1.05) && room(s, st));
     if (!pool.length) continue;

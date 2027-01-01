@@ -56,7 +56,7 @@ test('1. the three ways in open the same studio, and only the guided one points 
     await g.button('Open the studio').click();
     await expect(page.getByRole('heading', { name: 'Same Start', level: 1 })).toBeVisible({ timeout: 40_000 });
     await expect(page.getByRole('region', { name: 'Tutorial' })).toHaveCount(guide);
-    await expect(g.main).toContainText('$10M');
+    await expect(page.locator('.folio .num:visible, .when .num:visible').first()).toHaveText(/^\$10(,000,000|M)(?![0-9])/);
     await expect(g.main).toContainText('No question or offer is open');
     await expect(g.main.getByRole('button', { name: 'How the business works' }).or(g.main.getByRole('link', { name: 'How the business works' }))).toHaveCount(1);
     await g.concept('Comedy', 'First Steps');
@@ -97,6 +97,7 @@ test('3. manual, recommend and delegate each do what they say, and taking a job 
   await g.concept('Comedy', 'Asked First');
   await g.button('Add to the slate').click();
   await g.settled();
+  await g.who();
   await group(g, 'Script').getByRole('button', { name: 'Recommend' }).click();
   await expect(g.main).toContainText('Your team is looking for a writer');
   await g.button('Advance to their proposal').first().click();
@@ -110,6 +111,7 @@ test('3. manual, recommend and delegate each do what they say, and taking a job 
   await g.settled();
   if (await page.getByRole('dialog').count()) await g.dialog.getByRole('button', { name: 'Done' }).click();
   await expect(g.main).toContainText('being written');
+  await g.who();
   await g.button('Who decides what on this film').click();
   await g.dialog.getByRole('group', { name: 'Everything' }).getByRole('button', { name: 'Manual' }).click();
   await g.dialog.getByRole('button', { name: 'Done' }).click();
@@ -225,7 +227,7 @@ test('7. a hoped-for week is a note until it is a date, and the library sorts an
   const titles = () => g.main.locator('.films tbody a').allInnerTexts();
   await expect(g.main).toContainText('Salt Road');
   if (viewport!.width >= 640) {
-    const by = g.main.getByRole('columnheader', { name: /Box office|Gross/ }).getByRole('button');
+    const by = g.main.getByRole('columnheader', { name: /Theatrical/ }).getByRole('button');
     await by.click();
     const a = (await titles()).filter((x) => /Salt|Empty|Long Yes/.test(x));
     await by.click();

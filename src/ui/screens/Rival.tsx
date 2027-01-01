@@ -18,7 +18,7 @@ import { dateShort, pct, STAGE_LABEL, usd, yearAt, yearShort, yearText } from '.
 import { FilmItem, FilmLink, genreName, isOut, isPublic, Mark, relationWord, worldwide } from '../lib';
 import { href } from '../router';
 import { useGame } from '../store';
-import { KnownFor } from './studio/Identity';
+import { KnownFor, StandsOut } from './studio/Identity';
 
 export function Rival({ st }: { st: Studio }) {
   const { s, v } = useGame();
@@ -54,6 +54,7 @@ export function Rival({ st }: { st: Studio }) {
         <div className="stack s28">
           <Section title="Reputation"><div className="panel pad stack"><Meter label="Prestige" value={st.prestige} /><Meter label="Commercial" value={st.commercial} /><Meter label="Treatment of talent" value={st.talentStanding} /></div></Section>
           {st.ai && <Section title="How they work"><div className="panel pad stack s8"><p>{st.ai.plan}</p><p className="small dim">Usually {st.ai.releases[0]} to {st.ai.releases[1]} films a year. The trade puts most of its budgets between {usd(st.ai.base.range[0])} and {usd(st.ai.base.range[1])}.</p>{st.ai.stance !== 'steady' && <p className="small"><span className="dim">Lately:</span> {STANCE_LABEL[st.ai.stance].toLowerCase()}.</p>}</div></Section>}
+          <StandsOut st={st} />
           <KnownFor id={st.id} />
           <Rivalries id={st.id} />
           <Section title="Recognition by region"><div className="panel pad"><Bars max={100} show={(x) => String(Math.round(x))} items={REGIONS.map((r, i) => ({ key: r.id, label: r.name, value: regionalScore(st.recognition, st.regional, i) }))} /></div></Section>

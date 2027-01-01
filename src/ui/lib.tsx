@@ -10,7 +10,7 @@ import { StudioMark } from './components/Logo';
 import { Portrait } from './components/Portrait';
 import { STAGE_LABEL } from './format';
 import { href } from './router';
-import { nextStep, progressOf } from './steps';
+import { nextStep } from './steps';
 
 export { type Act, nextStep, primaryStep, progressOf, type Step } from './steps';
 
@@ -77,13 +77,12 @@ export const STAGES: { id: Stage; label: string }[] = [
 export const Track = ({ f }: { f: Film }) => { const at = STAGES.findIndex((x) => x.id === f.stage); return <div className="stagebar" aria-hidden="true">{STAGES.map((x, i) => <span key={x.id}>{i <= at && <i />}</span>)}</div>; };
 const NEXT: Partial<Record<Stage, string>> = { concept: 'writing', writing: 'casting', packaging: 'preparing the shoot', preproduction: 'shooting', shooting: 'the edit', post: 'the first reviews', finished: 'a release date', scheduled: 'opening weekend', released: 'home release' };
 export function StageBar({ f }: { f: Film }) {
-  const { s } = useGame();
   const at = STAGES.findIndex((x) => x.id === f.stage);
   if (at < 0) return null;
   return (
     <div className="stack s4">
       <Track f={f} />
-      <div><span className="strong">{STAGE_LABEL[f.stage]}</span><span className="dim">{progressOf(s, f) && `. ${progressOf(s, f)}`}{NEXT[f.stage] && `. Next: ${NEXT[f.stage]}`}</span></div>
+      <div><span className="strong">{STAGE_LABEL[f.stage]}</span><span className="dim">{NEXT[f.stage] && `. Next: ${NEXT[f.stage]}`}</span></div>
     </div>
   );
 }

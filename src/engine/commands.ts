@@ -8,19 +8,23 @@ import { BAL } from './config/balance';
 import { CHANNEL_IDS } from './config/marketing';
 import { CHAINS_BY_REGION, REGIONS, type RegionVec } from './config/regions';
 import { ARCHETYPES, IMPORTANCE, isDocStructure, type RelationType, STRUCTURES, type Tone } from './config/story';
-import { backendShare, activeFilms, bumpRel, creditLimit, book, newId, news, player, receive, relValue, rngFor, spend, spendable, sum, vec } from './core';
-import { type Concept, type ConceptPrefs, followLead, followShape, generateConcept, makeCharacter, newFaces, reshape, restory } from './gen/concept';
+import { backendShare, activeFilms, bumpRel, creditLimit, book, newId, news, player, receive, relValue, rngFor, spend, spendable, sum, vec, isPublic } from './core';
+import { GENRES } from './config/genres';
+import { MEASURES, placeOf, samePin, SPANS } from './insight/standing';
+import { type Concept, type ConceptPrefs, followLead, followShape, generateConcept, makeCharacter, newFaces, newNames, newTitle, reshape, restory } from './gen/concept';
 import { linkNames, relink } from './gen/synopsis';
 import { clamp, noise01 } from './rng';
 import { openLate, unsold } from './systems/late';
-import { cancelFilm, goDigital } from './systems/ai';
+import { autoRelease, cancelFilm, goDigital } from './systems/ai';
+import { raise } from './systems/impasse';
 import { fridayLabel } from './config/calendar';
 import { earliestOpening } from './insight/ready';
 import { tell } from './systems/inbox';
 import { briefChanged } from './systems/vision';
 import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistribution, counterExhibition, passedOver, pickReleaseWeek, rebooking, refreshOffer, settleWeek } from './systems/distribution';
 import { beatState, runBeat } from './systems/beats';
-import { type Aimed, planBrief } from './systems/brief';
+import { agreePlan, approveAds, planned, unplanned } from './systems/approval';
+import { type Aimed, campaignRoom, planBrief, redirect, splitProblem } from './systems/brief';
 import { loanTerms, repay, takeLoan } from './systems/loans';
 import { lowerLevel, nextLevel, payFee, setLevel } from './systems/departments';
 import { ARM_LEVEL, DEPARTMENTS, LEVEL_NAMES } from './config/departments';
@@ -48,7 +52,7 @@ import { priceToWin } from './systems/bidding';
 import { developProperty, OPTION_WEEKS, optionPrice, scriptWorth } from './systems/properties';
 import { premiereOffers, sellWindow } from './systems/digital';
 import { book as bookScreening, screeningCost } from './systems/screening';
-import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Direction, Film, Job, Mode, Focus, Franchise, FranchiseMode, GameState, Loan, Negotiation, Objective, ReleaseStyle, ReleaseType, RoadmapItem, Settings, DepartmentId, Talent, FestivalRun, Follow } from './types';
+import type { Angle, Beat, Campaign, CastStrategy, Channel, Character, Direction, Film, Job, Mode, Focus, Franchise, FranchiseMode, GameState, Loan, Negotiation, Split, ReleaseStyle, ReleaseType, RoadmapItem, Settings, DepartmentId, Talent, FestivalRun, Follow, Pin } from './types';
 
 export type Result<T = undefined> = { ok: true; value: T } | { ok: false; error: string };
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
@@ -98,7 +102,9 @@ export const recastDraft = (s: GameState, c: Concept): Concept => {
   const next = { ...c, ...newFaces(s, rngFor(s, 'names'), c), own: c.own.filter((k) => k !== 'characters') };
   return { ...next, title: followLead(c, c.characters, next.characters) };
 };
-export const repremiseDraft = (s: GameState, c: Concept): Concept => ({ ...c, own: c.own.filter((k) => k !== 'synopsis'), ...restory(rngFor(s, 'names'), c, s.usedTitles, true) });
+export const repremiseDraft = (s: GameState, c: Concept): Concept => ({ ...c, own: c.own.filter((k) => k !== 'synopsis'), ...restory(rngFor(s, 'names'), c, s.usedTitles, true, true) });
+export const retitleDraft = (s: GameState, c: Concept): Concept => ({ ...c, title: newTitle(rngFor(s, 'names'), c, s.usedTitles), own: c.own.filter((k) => k !== 'title') });
+export const renameDraft = (s: GameState, c: Concept): Concept => { const characters = newNames(rngFor(s, 'names'), c.characters, c.relations); return { ...c, characters, title: followLead(c, c.characters, characters) }; };
 export const editDraftCast = (c: Concept, characters: Character[], relations: Concept['relations']): Concept => ({ ...c, characters, relations, own: claim(c.own, ['characters']), title: followLead(c, c.characters, characters), synopsis: relink(c.synopsis, c.characters, characters) });
 /** A project seen as a concept, so both follow the same rules. */
 const told = (f: Film) => ({ ...f, idea: f.idea ? { idea: f.idea.idea, place: f.idea.place } : null, own: f.idea?.own ?? ['title', 'synopsis'] });
@@ -163,12 +169,46 @@ export function recastStory(s: GameState, id: number): Result {
   f.title = followLead(before, before.characters, f.characters);
   return fine;
 }
-/** A new premise about the same people. */
+const WORDS_OPEN: Film['stage'][] = ['concept', 'writing', 'packaging'];
+/** A new premise about the same people. The title stays. */
 export function rewritePremise(s: GameState, id: number): Result {
   const f = mine(s, id);
   if (f.stage !== 'concept') return no('The screenplay is written around this premise now.');
   const x = told(f);
-  retell(s, f, restory(rngFor(s, 'names'), x, s.usedTitles, true), x.own.filter((k) => k !== 'synopsis'));
+  retell(s, f, restory(rngFor(s, 'names'), x, s.usedTitles, true, true), x.own.filter((k) => k !== 'synopsis'));
+  return fine;
+}
+/** Material with a name of its own keeps it unless the player types another. */
+export const ownName = (f: Pick<Film, 'source' | 'franchiseId'>) => !['book', 'graphic', 'remake', 'franchise'].includes(f.source) && f.franchiseId === null;
+export function newFilmTitle(s: GameState, id: number): Result {
+  const f = mine(s, id);
+  if (!WORDS_OPEN.includes(f.stage)) return no('The film is already in production.');
+  if (!ownName(f)) return no('It is known by this title.');
+  f.title = newTitle(rngFor(s, 'names'), told(f), s.usedTitles);
+  if (f.idea) f.idea.own = f.idea.own.filter((k) => k !== 'title');
+  return fine;
+}
+export function renameCharacters(s: GameState, id: number): Result {
+  const f = mine(s, id);
+  if (!WORDS_OPEN.includes(f.stage)) return no('The film is already in production.');
+  const before = f.characters;
+  if (before.every((c) => c.actorId !== null || c.originId !== null)) return no('Everybody in it is cast, or known from an earlier film.');
+  f.characters = newNames(rngFor(s, 'names'), before, f.relations);
+  f.title = followLead(told(f), before, f.characters);
+  return fine;
+}
+/** The words of a story as they stood, so that a generated change can be taken back. */
+export type Words = Pick<Film, 'title' | 'synopsis' | 'idea' | 'characters' | 'relations'>;
+export const wordsOf = (f: Film): Words => JSON.parse(JSON.stringify({ title: f.title, synopsis: f.synopsis, idea: f.idea, characters: f.characters, relations: f.relations })) as Words;
+export function restoreWords(s: GameState, id: number, was: Words): Result {
+  const f = mine(s, id);
+  if (!WORDS_OPEN.includes(f.stage)) return no('The film is already in production.');
+  const same = was.characters.length === f.characters.length && was.characters.every((c) => f.characters.some((x) => x.id === c.id));
+  if (!same && (f.stage !== 'concept' || f.characters.some((c) => c.actorId !== null))) return no('The people in the story have changed since.');
+  if (same) for (const c of f.characters) { if (c.actorId === null) c.name = was.characters.find((x) => x.id === c.id)!.name; }
+  else Object.assign(f, { characters: was.characters, relations: was.relations });
+  Object.assign(f, { title: was.title, synopsis: was.synopsis, idea: was.idea });
+  recalcPlan(s, f);
   return fine;
 }
 export function addCharacter(s: GameState, id: number): Result<Character> {
@@ -414,6 +454,8 @@ export function commissionRevision(s: GameState, filmId: number, focus: Focus = 
 export function revisionBlock(f: Film, focus: Focus): string | null {
   if (focus === 'smaller' && f.scope === 'contained') return 'It is already as small as it gets.';
   if (focus === 'bigger' && f.scope === 'epic') return 'It is already as big as it gets.';
+  if ((focus === 'places' || focus === 'people') && f.script.log.some((x) => x.focus === focus)) return 'An earlier draft has already done that.';
+  if (focus === 'places' && f.scope === 'contained') return 'It already keeps to a few places.';
   if (focus === 'broaden' && f.aim === 'broad') return 'It is already written that way.';
   if (focus === 'sharpen' && f.aim === 'core') return 'It is already written that way.';
   return null;
@@ -512,16 +554,24 @@ export function setShootDate(s: GameState, filmId: number, start: number): Resul
 }
 export function setDelegation(s: GameState, filmId: number, patch: Partial<Record<Job, Mode | null>>, opts: { strategy?: CastStrategy; style?: ReleaseStyle; brief?: Film['brief'] } = {}): Result {
   const f = mine(s, filmId);
-  if (opts.brief?.budget != null && !(opts.brief.budget >= 0)) return no('Enter a budget, or leave it to the team.');
+  const next = opts.brief;
+  if (next) {
+    if (next.budget !== null && !(Number.isFinite(next.budget) && next.budget >= 0)) return no('Enter a budget.');
+    if ((next.budget ?? 0) < f.adsPaid) return no(`${usd(f.adsPaid)} has already been spent on advertising.`);
+    const bad = splitProblem(next.split);
+    if (bad) return no(bad);
+  }
   setModes(s, f, patch);
   const changed = opts.brief && JSON.stringify(opts.brief) !== JSON.stringify(f.brief);
   if (opts.brief) f.brief = { ...opts.brief };
   if (opts.strategy) f.castStrategy = opts.strategy;
   if (opts.style) f.releaseStyle = opts.style;
   // A campaign already planned follows the new brief. What has been spent stays spent.
-  if (hands(s, f, 'marketing') && !hands(s, f, 'release') && f.campaign && (changed || patch.marketing === 'delegate') && f.release?.selfReleased.length && (f.stage === 'finished' || f.stage === 'scheduled')) {
-    const r = briefCampaign(s, filmId, f.brief.budget, f.brief.objective, f.brief);
+  if (f.campaign && (changed || (patch.marketing === 'delegate' && !hands(s, f, 'release'))) && f.brief.budget !== null && f.release?.selfReleased.length && (f.stage === 'finished' || f.stage === 'scheduled')) {
+    const { budget } = f.brief;
+    const r = briefCampaign(s, filmId, campaignRoom(f), f.brief.split, f.brief);
     if (!r.ok) return r;
+    f.brief.budget = budget;
   }
   return fine;
 }
@@ -581,6 +631,7 @@ export function greenlight(s: GameState, filmId: number): Result {
 export function abandon(s: GameState, filmId: number): Result {
   const f = mine(s, filmId);
   if (['released', 'library', 'abandoned'].includes(f.stage)) return no('This film cannot be abandoned.');
+  if (['finished', 'scheduled', 'shelved'].includes(f.stage)) return no('The film is finished. Release it, sell it, or leave it waiting.');
   if (f.deals.length) return no('You have sold the rights. The film has to be delivered.');
   const people = shootPeople(s, f);
   for (const { t } of people) bumpRel(s, t.id, s.playerId, -9);
@@ -594,6 +645,8 @@ export function abandon(s: GameState, filmId: number): Result {
     }
   }
   cancelFilm(s, f);
+  f.held = null;
+  for (const n of Object.values(s.negotiations)) if (n.filmId === f.id && n.status === 'open') n.status = 'dead';
   return fine;
 }
 /** Sells an unmade project to whoever wants it. The script goes with it. */
@@ -613,7 +666,7 @@ export function sellProject(s: GameState, filmId: number): Result<number> {
   if (!a.ok) return a;
   book(s, player(s), v, 'Project sold', 'other', f);
   const id = newId(s);
-  s.properties[id] = { id, kind: 'turnaround', title: f.title, synopsis: f.synopsis, characters: f.characters.map((x) => ({ ...x, actorId: null, salary: 0 })), relations: f.relations.map((x) => ({ ...x })), genre: f.genre, genre2: f.genre2, theme: f.theme, theme2: f.theme2, tone: f.tone, structure: f.structure, scope: f.scope, following: 0, quality: Math.round(f.script.quality), reader: Math.round(f.script.quality), originality: f.script.originality, ask: Math.max(10_000, v), ownerId: null, optionUntil: null, optionedBy: null, optionPaid: 0, created: s.week, writerId: f.script.writerId, sourceFilmId: null, franchiseId: null, attached: [] };
+  s.properties[id] = { id, kind: 'turnaround', title: f.title, synopsis: f.synopsis, characters: f.characters.map((x) => ({ ...x, actorId: null, salary: 0 })), relations: f.relations.map((x) => ({ ...x })), genre: f.genre, genre2: f.genre2, theme: f.theme, theme2: f.theme2, tone: f.tone, structure: f.structure, scope: f.scope, following: 0, quality: Math.round(f.script.quality), reader: Math.round(f.script.quality), originality: f.script.originality, ...(f.staged !== undefined ? { staged: f.staged } : {}), ask: Math.max(10_000, v), ownerId: null, optionUntil: null, optionedBy: null, optionPaid: 0, created: s.week, writerId: f.script.writerId, sourceFilmId: null, franchiseId: null, attached: [] };
   return ok(v);
 }
 
@@ -715,19 +768,22 @@ export function useBeat(s: GameState, filmId: number, beat: Beat): Result {
   if (b.why) return no(b.why);
   if (beat === 'extension' || beat === 'awards') return no('Choose how much to spend first.');
   if (!affordable(s, b.cost)) return broke(s, b.cost);
+  approveAds(s, f, Math.max(0, b.cost - unplanned(s, f)));
   runBeat(s, f, beat);
   if (f.campaign && f.release) refreshInterest(s, f);
   return fine;
 }
-/** Has the marketing team plan and set the campaign now, inside a budget and an objective. */
-export function briefCampaign(s: GameState, filmId: number, budget: number | null, objective: Objective, aimed: Aimed = {}): Result<Campaign> {
+/** Approves a budget for the campaign and plans it. Zero is an answer: the film opens with no paid advertising. */
+export function briefCampaign(s: GameState, filmId: number, budget: number, shares: Split, aimed: Aimed = {}): Result<Campaign> {
   const f = mine(s, filmId);
-  if (budget !== null && !(budget >= 0)) return no('Enter a budget, or leave it to the team.');
+  if (!(Number.isFinite(budget) && budget >= 0)) return no('Enter a budget.');
+  const bad = splitProblem(shares);
+  if (bad) return no(bad);
   if (!f.release) return no('Pick a release date first.');
   if (!f.release.selfReleased.length) return no('Your distributor is running this campaign.');
-  const plan = planBrief(s, f, budget, objective, aimed);
+  const plan = planBrief(s, f, budget, shares, aimed);
   const r = setCampaign(s, filmId, plan);
-  if (r.ok) f.brief = { budget, objective, ...(aimed.audience?.length ? { audience: aimed.audience } : {}), ...(aimed.regions?.length ? { regions: aimed.regions } : {}), ...(aimed.angle ? { angle: aimed.angle } : {}) };
+  if (r.ok) f.brief = { budget: f.brief.budget, split: { ...shares }, ...(aimed.audience?.length ? { audience: aimed.audience } : {}), ...(aimed.regions?.length ? { regions: aimed.regions } : {}), ...(aimed.angle ? { angle: aimed.angle } : {}) };
   return r;
 }
 export function rescheduleCost(s: GameState, f: Film): number {
@@ -872,11 +928,30 @@ export function setCampaign(s: GameState, filmId: number, p: CampaignPlan): Resu
     reach: f.campaign?.reach ?? vec(),
     buzz: f.campaign?.buzz ?? vec(),
     log: f.campaign?.log ?? [],
+    funded: f.campaign?.funded ?? base.funded,
     startWeek: f.stage === 'scheduled' ? (f.campaign?.startWeek ?? base.startWeek) : Math.max(s.week, f.release.week - leadWeeks(base.budget)),
   };
+  // The figure the player set is the figure approved, with whatever a trailer or a premiere has already cost.
+  f.brief = { ...f.brief, budget: Math.ceil(f.adsPaid + planned(f)) };
   refreshInterest(s, f);
   noteForecast(s, f, f.release.bookings.length ? 'booked' : 'plan');
   return ok(f.campaign);
+}
+/**
+ * Points what has not been spent yet at something else. The total stays what it was, and so does everything already paid for.
+ * A team that runs the campaign does the same through this.
+ */
+export function redirectCampaign(s: GameState, filmId: number, shares: Split): Result {
+  const f = mine(s, filmId);
+  const c = f.campaign;
+  if (!c || !f.release || (f.stage !== 'scheduled' && f.stage !== 'released')) return no('There is no campaign to change.');
+  if (!f.release.selfReleased.length) return no('Your distributor is running this campaign.');
+  if (f.stage === 'released' && s.week - f.release.week > 3 && !f.release.build) return no('Paid marketing stops helping after the first month.');
+  const bad = splitProblem(shares);
+  if (bad) return no(bad);
+  if (planned(f) < 1) return no('Everything approved has been spent.');
+  redirect(s, f, shares);
+  return fine;
 }
 export const suggestedMix = (s: GameState, f: Film, budget: number) => autoMix(s, f, budget);
 /** Extra spending while the film is in theatres. */
@@ -890,6 +965,7 @@ export function boostCampaign(s: GameState, filmId: number, amount: number): Res
   const c = f.campaign;
   const left = c.budget - c.spent;
   addMoney(f, Math.round(amount));
+  agreePlan(s, f);
   c.holdback = Math.max(c.holdback, Math.min(1, (left + amount) / c.budget));
   f.beats.extension ??= s.week;
   c.log.push({ week: s.week, kind: 'spend', text: `Added ${usd(amount)} after opening.`, good: true });
@@ -917,7 +993,8 @@ export function confirmRelease(s: GameState, filmId: number): Result {
   f.stage = 'scheduled';
   noteForecast(s, f, rel.bookings.length ? 'booked' : 'plan');
   for (const o of s.distributionOffers) if (o.filmId === f.id && (o.status === 'open' || o.status === 'final')) o.status = 'declined';
-  s.decisions = s.decisions.filter((d) => !(d.kind === 'digital' && d.filmId === f.id));
+  s.decisions = s.decisions.filter((d) => !((d.kind === 'digital' || d.kind === 'impasse') && d.filmId === f.id));
+  delete f.stuck;
   news(s, { kind: 'release', text: `${player(s).name} dates ${f.title}.`, filmId: f.id, studioId: s.playerId, weight: 1 });
   return fine;
 }
@@ -932,6 +1009,16 @@ export function sellDigital(s: GameState, filmId: number, buyer?: number): Resul
   if (f.stage === 'shelved') s.active.push(f.id);
   goDigital(s, f, 'chosen', buyer);
   return ok(v);
+}
+/** Sends the team out again with a film that was put on hold. The player asked for it, so it happens whether or not anything has changed. */
+export function lookAgain(s: GameState, filmId: number): Result {
+  const f = mine(s, filmId);
+  if (!f.stuck || f.stage !== 'finished') return no('This film is not on hold.');
+  if (s.decisions.some((d) => d.kind === 'impasse' && d.filmId === f.id)) return no('Answer the question about it first.');
+  delete f.stuck;
+  if (hands(s, f, 'release')) autoRelease(s, player(s), f, rngFor(s, 'ai'));
+  else raise(s, f, 'unwanted');
+  return fine;
 }
 /** Sells the one exclusive window a film gets after a good run. */
 export function takeWindow(s: GameState, offerId: number): Result<number> {
@@ -1031,6 +1118,7 @@ function purchase(s: GameState, propertyId: number, price: number, done: () => v
   if (!affordable(s, cost)) return broke(s, cost);
   done();
   const f = developProperty(s, rngFor(s, 'names'), p, s.playerId, cost);
+  if (p.broughtBy !== undefined) bumpRel(s, p.broughtBy, s.playerId, 5);
   applyBudget(f, allocate(usualBudget(s, f), f));
   recalcPlan(s, f);
   for (const t of honour(s, f, p)) news(s, { kind: 'career', text: `${t.name} had signed on to ${f.title}, but cannot make the dates.`, filmId: f.id, studioId: s.playerId, weight: 2 });
@@ -1420,10 +1508,23 @@ export function toggleFollow(s: GameState, kind: Follow['kind'], id: number): Re
     s.follows = s.follows.filter((x) => x.kind !== kind || x.id !== id);
     return fine;
   }
-  if (!{ talent: s.talent, studio: s.studios, franchise: s.franchises }[kind][id]) return no('There is nothing there to follow.');
-  if (kind === 'studio' && id === s.playerId) return no('You will hear about your own studio anyway.');
+  if (kind === 'genre' ? !GENRES[id] : !{ talent: s.talent, studio: s.studios, franchise: s.franchises, film: s.films }[kind][id]) return no('There is nothing there to follow.');
+  if (kind === 'film' && !isPublic(s.films[id]!)) return no('Nobody has announced that film.');
+  if ((kind === 'studio' ? id : kind === 'film' ? s.films[id]!.studioId : 0) === s.playerId) return no('You will hear about your own studio anyway.');
   if (s.follows.length >= 80) return no('Eighty is the limit. Stop following something first.');
   s.follows.push({ kind, id, since: s.week });
+  return fine;
+}
+/** Keeps a table of studios in view, or lets it go. Nobody is told, and nothing depends on it. */
+export function togglePin(s: GameState, q: Pick<Pin, 'measure' | 'genre' | 'span' | 'small'>): Result {
+  const pins = s.pins ?? [];
+  if (pins.some((x) => samePin(x, q))) {
+    s.pins = pins.filter((x) => !samePin(x, q));
+    return fine;
+  }
+  if (!MEASURES[q.measure] || !SPANS.some((x) => x.id === q.span) || (q.genre !== null && !GENRES.includes(q.genre))) return no('There is no such table.');
+  if (pins.length >= 6) return no('Six is the limit. Stop tracking something first.');
+  s.pins = [...pins, { measure: q.measure, genre: q.genre, span: q.span, small: q.small, week: s.week, from: placeOf(s, q, s.playerId).at?.place ?? null }];
   return fine;
 }
 export function setSettings(s: GameState, patch: Partial<Settings>): Result {

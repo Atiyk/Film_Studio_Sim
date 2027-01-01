@@ -8,8 +8,8 @@ import type { Film, GameState, Talent } from '../types';
  * Where someone is in their career, read from what they have actually done. It describes the past. It is not a rating,
  * it predicts nothing, and no formula in the engine reads it.
  */
-export type Phase = 'emerging' | 'breakout' | 'established' | 'commercial' | 'prestige' | 'veteran' | 'resurgence' | 'cooling' | 'working';
-const PHASE: Record<Phase, string> = { emerging: 'Emerging', breakout: 'Breaking out', established: 'Established', commercial: 'Commercial star', prestige: 'Prestige performer', veteran: 'Veteran', resurgence: 'Comeback', cooling: 'Cooling off', working: 'Working' };
+export type Phase = 'emerging' | 'breakout' | 'established' | 'commercial' | 'prestige' | 'veteran' | 'resurgence' | 'cooling' | 'working' | 'demand' | 'reinventing';
+const PHASE: Record<Phase, string> = { emerging: 'Emerging', breakout: 'Breaking out', established: 'Established', commercial: 'Commercial star', prestige: 'Prestige performer', veteran: 'Veteran', resurgence: 'Comeback', cooling: 'Cooling off', working: 'Working', demand: 'In demand', reinventing: 'Reinventing themselves' };
 const OTHER: Partial<Record<Phase, [director: string, writer: string]>> = { commercial: ['Commercial director', 'Writer of hits'], prestige: ['Prestige director', 'Prestige writer'] };
 export const phaseLabel = (p: Phase, kind: Talent['kind']) => (kind === 'actor' ? PHASE[p] : (OTHER[p]?.[kind === 'director' ? 0 : 1] ?? PHASE[p]));
 export interface CareerPhase {
@@ -50,6 +50,10 @@ export function careerPhase(s: GameState, t: Talent): CareerPhase {
   if (recent.length >= 3 && recent.slice(-3).every(poor)) return say('cooling', 'The last three films drew weak reviews and small crowds.');
   if (idle >= 4 && !t.bookings.some((b) => b.end > s.week)) return say('cooling', `Nothing in theatres for ${Math.floor(idle)} years.`);
   if (years <= 9 && last && main.some(good) && (rise >= 9 || (t.fame >= 38 && main.length <= 5))) return say('breakout', `${[...main].filter(good).sort((a, b) => gross(b) - gross(a))[0]!.title} put them on the map.`);
+  const turn = t.log.findLast((l) => l.kind === 'reinvention' && s.week - l.week < 52 * 3);
+  if (turn && turn.filmId !== undefined && s.films[turn.filmId]) return say('reinventing', `${s.films[turn.filmId]!.title} showed a different side of them.`);
+  const ahead = t.bookings.filter((b) => b.end > s.week).length;
+  if (ahead >= 2 && last && main.some(good) && t.fame < 70) return say('demand', `${ahead} films lined up after ${last.title}.`);
   const hits = recent.filter((f) => gross(f) >= 150e6 && (t.kind !== 'actor' || role(f) === 'lead'));
   if (hits.length >= 2 && (t.kind === 'writer' || t.fame >= 55)) return say('commercial', `${hits.length} of the last ${recent.length} films passed $150M worldwide.`);
   const win = won[won.length - 1];

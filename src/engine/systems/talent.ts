@@ -85,7 +85,7 @@ export function makeTalent(s: GameState, rng: Rng, kind: TalentKind, opts: { age
     pref: pref.map((x) => hundredth(x)),
     regional: regional.map(Math.round) as RegionVec,
     traits,
-    form: Math.round(rng.bounded(0, 0.4, -1, 1) * 100) / 100,
+    form: hundredth(rng.bounded(0, 0.4, -1, 1)),
     lastSalary: 0,
     bookings: [],
     films: [],
@@ -227,6 +227,8 @@ function turningPoint(s: GameState, film: Film, t: Talent, weight: number, perf:
   }
   if (t.reputation < 66 && !been('acclaim') && rec.critics >= 70 && rng.chance(0.42 * shone * able * clamp((rec.critics - 62) / 25, 0, 1) * (0.5 + weight * 0.5))) {
     t.reputation = r1(clamp(t.reputation + rng.range(7, 14), 1, 88));
+    // Superb work in a small film is seen by the people who hire, and a little by everybody else.
+    if (t.kind !== 'writer' && t.fame < 40 && rec.critics >= 80) t.fame = r1(t.fame + rng.range(2, 5) * (0.5 + weight * 0.5));
     logTalent(s, t, `Won over the critics with ${film.title}.`, { kind: 'acclaim', filmId: film.id });
     if (mine || t.fame > 22) news(s, { kind: 'breakout', text: line(s, 'acclaim', t.id, { name: t.name, film: film.title }), filmId: film.id, talentId: t.id, weight: mine ? 3 : 1 });
   } else if (t.prof[g]! < 74 && t.assoc[g]! < 42 && !been('genre') && rng.chance(0.3 * shone * able)) {

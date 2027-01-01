@@ -109,7 +109,7 @@ export type Direction = 'balanced' | 'commercial' | 'artistic' | 'character' | '
 export type FranchiseMode = 'sequel' | 'prequel' | 'spinoff' | 'crossover' | 'generation' | 'reboot' | 'finale' | 'standalone';
 
 /** What a new draft was asked to do. */
-export type Focus = 'polish' | 'tighten' | 'tone' | 'smaller' | 'bigger' | 'broaden' | 'sharpen';
+export type Focus = 'polish' | 'tighten' | 'tone' | 'smaller' | 'bigger' | 'places' | 'people' | 'broaden' | 'sharpen';
 export interface Script {
   /** Every revision asked for, oldest first, with what changed on the page. */
   log: { week: number; focus: Focus; text: string }[];
@@ -191,7 +191,9 @@ export type Channel = 'social' | 'digital' | 'tv' | 'trailers' | 'outdoor' | 'pr
 export type Angle = 'humor' | 'action' | 'romance' | 'emotion' | 'suspense' | 'star' | 'spectacle' | 'acclaim' | 'franchise';
 
 /** What a delegated or suggested campaign is trying to do. */
-export type Objective = 'reach' | 'efficient' | 'international' | 'franchise' | 'prestige';
+/** What advertising money is meant to do. Shares of one budget, in whole percent. */
+export type Priority = 'broad' | 'core' | 'prestige' | 'abroad' | 'momentum';
+export type Split = Record<Priority, number>;
 /** Public moments in the selling of a film. Each happens at most once. */
 export type Beat = 'announcement' | 'trailer' | 'launch' | 'final' | 'extension' | 'awards';
 export interface Campaign {
@@ -213,6 +215,8 @@ export interface Campaign {
   buzz: RegionVec;
   /** How much the film is being talked about, per region, 0..1. Built by an active, honest campaign and lost quickly without one. */
   momentum: RegionVec;
+  /** What the studio's own money has gone to so far, in dollars. */
+  funded: Split;
   log: CampaignEvent[];
 }
 export interface CampaignEvent {
@@ -458,8 +462,10 @@ export type ReleaseStyle = 'return' | 'awareness' | 'conservative' | 'internatio
 
 /** What a campaign is told to do. Everything but the first two can be left to whoever plans it. */
 export interface Brief {
+  /** The most the studio may spend on advertising this film, start to finish. Null: nobody has approved a figure yet, and nothing is spent until somebody does. Zero means zero. */
   budget: number | null;
-  objective: Objective;
+  /** What the money is for, in percent. Always adds up to 100. */
+  split: Split;
   /** Audience segments it is aimed at. */
   audience?: number[];
   /** Territories its money goes to. Places left out still open, with nothing spent on them. */
@@ -566,6 +572,8 @@ export interface Film {
   beats: Partial<Record<Beat, number>>;
   library: { start: number; total: number; paid: number; /** The home rights were sold, so nothing more comes from them. */ sold?: true } | null;
   digitalOnly: boolean;
+  /** Its first weeks at home. `pool` is the FilmIndex votes still to come from people who see it there, `votes` the new ones of the last four weeks, oldest first. Gone once it is old news. */
+  home?: { from: number; pool: number; votes: number[] };
   /**
    * Why it skipped theatres: a home sale paid better, nobody would take it on, its studio chose to, or it was made for home from the start (`meant`).
    * On a finished film nobody has bought yet, `unwanted` says everyone has already passed on it once.
@@ -573,6 +581,8 @@ export interface Film {
   digitalWhy: 'paid' | 'unwanted' | 'chosen' | 'meant' | null;
   /** How much bigger than an ordinary film of its kind people expect this one to look, because of the chapters before it. 1 for anything new. */
   lift: number;
+  /** What it takes to stage the story against an ordinary one of its size, once a draft has given it fewer places or put its people first. Missing means 1. */
+  staged?: number;
   /** Developed for people who would rather watch it at home. It can still open in theatres if somebody wants it there. */
   homeFirst: boolean;
   /** How the market for it stood when the money was committed: how keen people were on this kind of film, and on the series it belongs to. Never corrected afterwards. */
@@ -598,14 +608,12 @@ export interface Film {
   noted?: true;
   /** When the player last told the team not to start it yet. */
   startPassed?: number;
-  /** Carried over from before Delegate could sell a film straight to a service. The team asks first on this one. */
-/** The week the player would like it to open. It books nothing, costs nothing and goes when a real date is set. */
+  /** The week the player would like it to open. It books nothing, costs nothing and goes when a real date is set. */
   pencil?: number;
   /** What the film rests on, when its writer and the studio agreed on something other than what its parts say. */
   heart?: Heart;
   /** What its writer and its director saw in it, and what the studio said. */
   readings?: Reading[];
-  askHome?: true;
   /** What it became, long after its run. Absent for the many films that became nothing in particular. */
   legacy?: Legacy[];
   /** Commercial standing, prestige and recognition its studio has already been given while it is still playing. Taken off what the end of the run brings. */
@@ -614,8 +622,14 @@ export interface Film {
   archival?: boolean;
   castStrategy: CastStrategy;
   releaseStyle: ReleaseStyle;
-  /** What the marketing team has been told to do. A null budget means whatever they judge best. */
+  /** What the studio has approved for advertising, and what it is for. Read and changed through `systems/approval.ts`. */
   brief: Brief;
+  /** Advertising the studio has paid for so far. Booking, festival and rescheduling costs are not in it, and neither is anything a distributor paid. */
+  adsPaid: number;
+  /** The week a film sold straight to a service was released there. */
+  homeWeek?: number;
+  /** Nobody would show or buy it as things stood. The team leaves it alone until something it has not seen before turns up, or the player asks it to look again. */
+  stuck?: Stuck;
   /** Region whose industry and language the film comes from. 0 is North America. */
   origin: number;
   /** The rest of the production budget: what is set aside for the script and the people. */
@@ -713,6 +727,8 @@ export interface Studio {
   /** Second logo color. */
   accent: string;
   founded: number;
+  /** How its films have gone down with each digital service's audience, by service. Missing until it has sold one. */
+  ties?: number[];
   closed: number | null;
   isPlayer: boolean;
   cash: number;
@@ -978,6 +994,10 @@ export interface Property {
   writerId: number | null;
   sourceFilmId: number | null;
   franchiseId: number | null;
+  /** As on the film it was adapted for, when somebody sold it on. */
+  staged?: number;
+  /** A director, writer or actor whose own project it is. */
+  broughtBy?: number;
   attached: Attachment[];
   /** The people in the story, so a bought script keeps the cast its premise describes. */
   characters?: Character[];
@@ -1009,6 +1029,8 @@ export interface PropertyOffer {
   note: string;
   /** Another studio that has made an offer. It buys the script in `by` unless it is outbid. */
   rival: { studioId: number; price: number; by: number } | null;
+  /** The person who brought it to this studio because they want to make it there. They are in the business, not an agent. */
+  by?: number;
 }
 
 export interface NegotiationEntry {
@@ -1061,6 +1083,7 @@ export type DecisionKind =
   | 'vision'
   | 'conflict'
   | 'digital'
+  | 'impasse'
   | 'onset'
   | 'overrun'
   | 'testscreening'
@@ -1330,9 +1353,23 @@ export interface Note {
 }
 /** Somebody or something the player follows in the trades. It changes what they are shown and nothing else. */
 export interface Follow {
-  kind: 'talent' | 'studio' | 'franchise';
+  /** A genre is followed by its place in `GENRES`. */
+  kind: 'talent' | 'studio' | 'franchise' | 'film' | 'genre';
   id: number;
   since: number;
+}
+export type PinMeasure = 'gross' | 'audience' | 'critics' | 'awards' | 'steady' | 'series';
+/** A table of studios the player chose to keep an eye on. It asks for nothing and pays nothing. See `insight/standing.ts`. */
+export interface Pin {
+  measure: PinMeasure;
+  genre: Genre | null;
+  /** Years looked back on, or 0 for all of them. */
+  span: 0 | 1 | 3;
+  /** Without the majors. */
+  small: boolean;
+  /** When it was pinned, and where the studio stood that day. */
+  week: number;
+  from: number | null;
 }
 /** Two studios that keep meeting. Kept from dates, awards and people they really competed for. It is a record, and nothing in the business reads it. */
 export interface Rivalry {
@@ -1405,6 +1442,7 @@ export interface GameState {
   /** People the player is keeping an eye on. */
   shortlist: number[];
   follows: Follow[];
+  pins?: Pin[];
   rivalries: Rivalry[];
   /** Version of the starting world. 0 marks games begun before there was a shared one. */
   worldVersion: number;
@@ -1414,3 +1452,6 @@ export interface GameState {
   usedTitles: Record<string, 1>;
   usedNames: Record<string, 1>;
 }
+
+/** Everything that was on offer for a film when it came to a dead end. */
+export interface Stuck { week: number; seen: string[] }

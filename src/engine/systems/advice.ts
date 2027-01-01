@@ -7,7 +7,7 @@ import { castStep, hireWriter } from './ai';
 import { heldElsewhere } from './agreements';
 import { interest, isFree, makeOffer, openingAsk, openNegotiation, roleFit, shareFits, shootPeople, shootWindow, sign } from './casting';
 import { teamSkill } from './departments';
-import { genreProf, weekMemo } from './filmmath';
+import { atHome, genreProf, weekMemo } from './filmmath';
 import { hold, tell } from './inbox';
 import { ask, missingRoles, revisionCost, startRevision, startWriting, writerAbility, writingWeeks } from './production';
 
@@ -31,7 +31,7 @@ function rehearse<T>(s: GameState, f: Film, run: (c: GameState, g: Film) => T): 
   }
 }
 const pending = (s: GameState, f: Film, job: Job): Decision | undefined => s.decisions.find((d) => d.filmId === f.id && jobOf(d) === job);
-const directing = (t: Talent, f: Film) => t.skills[0] * 0.55 + genreProf(t, f) * 0.25 + t.skills[1] * 0.1 + t.skills[2] * 0.1;
+const directing = (t: Talent, f: Film) => t.skills[0] * 0.55 + genreProf(t, f) * 0.25 + t.skills[1] * 0.1 + t.skills[2] * 0.1 + atHome(t, f);
 const KEEP = (what: string) => ({ id: 'keep', label: what, detail: 'This film only. Nothing is signed.' });
 const AGAIN = { id: 'again', label: 'Look for someone else', detail: 'Nobody here is approached. They come back with other names.' };
 

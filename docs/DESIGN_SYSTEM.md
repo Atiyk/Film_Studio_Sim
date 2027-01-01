@@ -53,12 +53,12 @@ Dark is chosen, not inverted. The three rating services keep looks of their own 
 
 | Part | In | Notes |
 | --- | --- | --- |
-| Masthead and desk bar | `App.tsx` | Date, wordmark and studio against the sky, five sections and Next week on the floor below. On a phone, one dock at the thumb |
+| Masthead and desk bar | `App.tsx` | Cash with what is committed, wordmark and studio against the sky. Five sections, the date and Next week on the floor below. Each is said once. On a phone, one dock at the thumb |
 | `Section`, `.panel`, `.rows` | `components/ui.tsx` | The headline on its line, a panel, a list on it |
 | `Table` | `components/ui.tsx` | Sorts from its headings, hides what a phone has no room for, scrolls inside itself |
 | `.ledger` | `styles.css` | A label, a line, a figure. For accounts and terms |
 | `.contract` | `film/Offers.tsx` | A contract on the desk: a line, terms, the answer at the foot |
-| Desk | `Studio.tsx` | The studio's home: what needs an answer, every film in work with its stage and next step, this week's results, the cash and what is committed. No stories |
+| Desk | `Studio.tsx` | The studio's home: what needs an answer, every film in work with its stage and next step, this week's results and what is committed. The cash is in the masthead. No stories |
 | `.slates` | `components/Slate.tsx` | Films in work, in one set of columns. Rows keep their places while weeks go by, and new films go at the end |
 | Inbox | `components/Inbox.tsx`, `Attention.tsx` | One list, newest first. An exclamation mark with the words Action required or Important. Nothing else carries that mark |
 | Week control | `components/Advance.tsx` | Next week, and a menu beside it for 2, 4 and 8 weeks and the jumps to a date or a decision |
@@ -66,6 +66,11 @@ Dark is chosen, not inverted. The three rating services keep looks of their own 
 | `.front`, `.paper` | `industry/FrontPage.tsx` | The Friday Ledger, in Industry only: a name between two rules, one lead story, a ruled side column, stories close to the studio with the reason beside each, a piece for the season or the awards when one is due, then the wire |
 | `.films` | `library/Mine.tsx` | The studio's films as a table that sorts from its headings. On a phone the order is a list and the less used columns go. What is unknown is a dash and sorts last |
 | `ModePick` | `studio/Delegation.tsx` | Manual, Recommend, Delegate. The same three words in the same order wherever somebody decides who decides |
+| `ModeLine` | `components/Handoff.tsx` | Who decides, in one line with Change who decides beside it. It opens when pressed. Money that a team may spend is never folded away |
+| `Shares` | `film/Ads.tsx` | Five priorities in percent that always add up to 100, as sliders with the money each one means |
+| `.newswire`, `.story` | `components/NewsList.tsx` | One headline for a story, with what belongs to it under it |
+| Rankings, tracked tables | `industry/Rankings.tsx`, `studio/Identity.tsx` | One table with a measure, a genre, a period and a size of company. Track this table puts your place in it on the Identity page |
+| `.setup-logo` | `Start.tsx` | The mark a new studio has, and Customize. Nothing else until it is opened |
 | `.said` | `film/Ratings.tsx` | What was particular about a film's reception, each line with who said it |
 | `Sheet`, `Confirm` | `components/ui.tsx` | Anything that has to be answered. Escape closes it, focus stays in it and goes back where it was |
 | `Tour` | `components/Tour.tsx` | The guide. A strip with room of its own under the desk bar, never over the page. Inside a sheet it takes a row above the buttons |

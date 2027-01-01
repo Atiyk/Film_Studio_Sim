@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BAL } from '../../engine/config/balance';
 import { STUDIO_COLORS } from '../../engine/config/studios';
-import { ACCENT } from '../../engine/gen/world';
+import { ACCENT, initialsOf } from '../../engine/gen/world';
 import type { Difficulty } from '../../engine/types';
 import type { SlotMeta } from '../../persistence/store';
 import { Icon } from '../components/Icon';
@@ -136,6 +136,7 @@ function Setup({ onBack }: { onBack: () => void }) {
   const [difficulty, setDifficulty] = useState<Difficulty>('normal');
   const [mode, setMode] = useState(getStart());
   const [bad, setBad] = useState(false);
+  const [draw, setDraw] = useState(false);
   const field = useRef<HTMLDivElement>(null);
   const begin = () => {
     if (!name.trim()) {
@@ -178,9 +179,12 @@ function Setup({ onBack }: { onBack: () => void }) {
         <p className="small dim">The game is the same with each of them. You can change this later in Settings.</p>
       </fieldset>
       <section className="stack">
-        <h2>Logo</h2>
-        <LogoPicker look={look} name={name} onChange={setLook} />
-        <p className="small dim">For looks only. You can change it later from the studio's identity page.</p>
+        <div className="setup-logo">
+          <StudioMark mark={look.mark} color={look.color} accent={look.accent} initials={look.initials || initialsOf(name)} name={name || 'Your Studio'} size={56} />
+          <div className="grow"><h2>Logo</h2><p className="small dim">Made from the studio's name. You can change it now or at any time from the studio's Identity page.</p></div>
+          <Button ariaExpanded={draw} onClick={() => setDraw(!draw)}>{draw ? 'Close' : 'Customize'}</Button>
+        </div>
+        {draw && <LogoPicker look={look} name={name} onChange={setLook} />}
       </section>
       <Button type="submit" kind="primary">Open the studio</Button>
     </form>

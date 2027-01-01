@@ -1,4 +1,4 @@
-import type { Angle, Channel } from '../types';
+import type { Angle, Channel, Priority, Split } from '../types';
 
 export interface ChannelDef {
   label: string;
@@ -46,3 +46,35 @@ export const ANGLE_SEG: Record<Angle, number[]> = {
   franchise: [1.1, 1.15, 0.95, 1.05, 1.05, 0.9, 0.85, 1.2],
 };
 export const ANGLE_IDS = Object.keys(ANGLES) as Angle[];
+
+export interface PriorityDef {
+  label: string;
+  note: string;
+  /** How the money leans between channels, against what the film would usually use. */
+  mix: Partial<Record<Channel, number>>;
+  /** Part of this money kept for the weeks after opening. */
+  hold: number;
+  /** Spend against the budget that usually leaves the most. Used only when somebody asks for a suggestion. */
+  spend: number;
+}
+/** Five uses for one budget. They overlap in the channels they buy, so putting everything into one runs into the same limits any channel has. */
+export const PRIORITIES: Record<Priority, PriorityDef> = {
+  broad: { label: 'Broad awareness', note: 'Television, outdoor and wide digital, so that as many people as possible have heard of it.', mix: { tv: 1.5, outdoor: 1.5, digital: 1.1 }, hold: 0.08, spend: 1.2 },
+  core: { label: 'Core audience', note: 'The people most likely to love a film like this, through the channels they use.', mix: { tv: 0.35, outdoor: 0.4, social: 1.6, digital: 1.3, trailers: 1.5 }, hold: 0.12, spend: 0.7 },
+  prestige: { label: 'Prestige and awards', note: 'Critics, previews and long interviews, with money kept for a long run.', mix: { press: 2.3, previews: 1.8, talent: 1.5, tv: 0.35, outdoor: 0.35 }, hold: 0.3, spend: 0.75 },
+  abroad: { label: 'International', note: 'Spent only outside North America, where you are releasing it yourself.', mix: {}, hold: 0.1, spend: 1 },
+  momentum: { label: 'Word of mouth', note: 'Mostly kept until people have seen it, then spent on getting them talking.', mix: { social: 1.6, previews: 1.5, talent: 1.4 }, hold: 0.9, spend: 0.8 },
+};
+export const PRIORITY_IDS = Object.keys(PRIORITIES) as Priority[];
+export const split = (broad: number, core: number, prestige: number, abroad: number, momentum: number): Split => ({ broad, core, prestige, abroad, momentum });
+/** Where a campaign starts when nobody has said what it is for. */
+export const USUAL: Split = split(50, 35, 0, 10, 5);
+/** Starting points a player can pick and then change. */
+export const SPLITS = {
+  usual: { label: 'Balanced', split: USUAL },
+  reach: { label: 'As wide as possible', split: split(80, 15, 0, 0, 5) },
+  core: { label: 'Its own crowd', split: split(0, 95, 0, 0, 5) },
+  prestige: { label: 'Critics and awards', split: split(0, 15, 75, 0, 10) },
+  abroad: { label: 'The rest of the world', split: split(25, 20, 0, 50, 5) },
+  talk: { label: 'Build on word of mouth', split: split(10, 45, 5, 0, 40) },
+} as const;

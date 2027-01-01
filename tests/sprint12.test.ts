@@ -28,20 +28,20 @@ import { decode, encode } from '../src/persistence/codec';
 import { upgrade } from '../src/persistence/migrations';
 import { checkInvariants } from '../src/sim/invariants';
 import { rowsFor, sortRows } from '../src/ui/talentTools';
-import { actors, copy, lab, must, play, run, world } from './helpers';
+import { actors, copy, lab, must, play, run, world, wayOut } from './helpers';
 
 /** Reads something and proves that reading left no mark, on the luck still to come as much as on anything else. */
 const frozen = <T,>(s: GameState, read: () => T): T => { const was = JSON.stringify(s); const out = read(); expect(JSON.stringify(s)).toBe(was); return out; };
 const clean = (s: GameState) => { expect(checkInvariants(s)).toEqual([]); expect(JSON.parse(JSON.stringify(s))).toEqual(s); };
 const begin = (s: GameState, mode: Mode, i = 0): Film => {
   const f = must(cmd.createProject(s, cmd.draftConcept(s, { ...FIRST_FILMS[i]!.pick, source: 'generated' }), FIRST_FILMS[i]!.total));
-  must(cmd.setDelegation(s, f.id, allModes(mode)));
+  must(cmd.setDelegation(s, f.id, allModes(mode), { brief: { ...f.brief, budget: 1.5e6 } }));
   return f;
 };
 const plans = (s: GameState, f: Film) => s.decisions.filter((d) => d.kind === 'plan' && d.filmId === f.id);
 /** Weeks until the team puts a plan on the desk. Everything else is settled the way it would settle itself. */
 const nextPlan = (s: GameState, f: Film, weeks = 60): Decision | undefined => {
-  for (let i = 0; i < weeks && !plans(s, f).length; i++) { advanceWeek(s); for (const d of s.decisions.slice()) if (d.kind !== 'plan') must(cmd.decide(s, d.id, d.kind === 'digital' ? 'theatres' : d.fallback)); }
+  for (let i = 0; i < weeks && !plans(s, f).length; i++) { advanceWeek(s); for (const d of s.decisions.slice()) if (d.kind !== 'plan') must(cmd.decide(s, d.id, wayOut(d) ?? d.fallback)); }
   return plans(s, f)[0];
 };
 const spent = (s: GameState, f: Film) => s.ledger.filter((e) => e.filmId === f.id && e.amount < 0).length;
@@ -151,7 +151,7 @@ describe('who decides', () => {
     const s = world('w2');
     player(s).cash = 30e6;
     const f = begin(s, 'delegate');
-    for (let i = 0; i < 140 && f.stage !== 'released' && f.stage !== 'library'; i++) { advanceWeek(s); expect(plans(s, f), `week ${i}`).toEqual([]); for (const d of s.decisions.slice()) must(cmd.decide(s, d.id, d.kind === 'digital' ? 'theatres' : d.fallback)); }
+    for (let i = 0; i < 140 && f.stage !== 'released' && f.stage !== 'library'; i++) { advanceWeek(s); expect(plans(s, f), `week ${i}`).toEqual([]); for (const d of s.decisions.slice()) must(cmd.decide(s, d.id, wayOut(d) ?? d.fallback)); }
     expect(f.stage === 'released' || f.digitalOnly).toBeTruthy();
     const poor = world('poor');
     const g = begin(poor, 'delegate');
