@@ -1,11 +1,11 @@
-import { hands } from '../engine/systems/authority';
+import { advises, hands } from '../engine/systems/authority';
 import type { Goal } from '../engine/advance';
 import { greenlightProblems, teamCannotStart, uncovered } from '../engine/commands';
 import { sum } from '../engine/core';
 import { canFound } from '../engine/systems/franchise';
 import { missingRoles } from '../engine/systems/production';
 import { blocks } from '../engine/insight/inbox';
-import type { Film, GameState } from '../engine/types';
+import type { Film, GameState, Job } from '../engine/types';
 import { dateShort, inWeeks, STAGE_LABEL, usd } from './format';
 
 const worldwide = (f: Film) => sum(f.gross);
@@ -24,18 +24,22 @@ export interface Step {
 export function nextStep(s: GameState, f: Film): Step {
   const go = (title: string, detail: string, tab: string, cta: string): Step => ({ title, detail, tab, cta, mine: true, run: null });
   const wait = (title: string, detail: string, tab: string | null = null, label?: string): Step => ({ title, detail, tab, cta: null, mine: false, run: label ? { goal: { kind: f.stage === 'scheduled' ? 'opening' : 'moment', filmId: f.id }, label } : null });
+  // A team that may advise has its proposal ready within the week. Until it has come back empty-handed, there is nothing the player must do first.
+  const coming = (job: Job, ref: string) => advises(s, f, job) && !s.inbox.some((n) => n.ref === `h${f.id}/${ref}`);
   const writer = f.script.writerId !== null ? s.talent[f.script.writerId]! : null;
   // With casting in the team's hands, the next thing to look at is the finished package.
   const script = hands(s, f, 'casting') ? (hands(s, f, 'greenlight') ? 'Advance to the next news' : 'Advance until it is ready to greenlight') : f.revision ? 'Advance to the new draft' : 'Advance to the finished script';
   switch (f.stage) {
     case 'concept':
       if (hands(s, f, 'writing')) return wait('Your team is hiring a writer', 'They keep trying each week.', 'script', script);
+      if (coming('writing', 'writer')) return wait('Your team is looking for a writer', 'They bring you a name and a price before anybody signs. You can still choose one yourself.', 'script', 'Advance to their proposal');
       return go('Hire a writer', 'Shape the idea and its characters first. They are fixed once writing begins.', 'script', 'Find a writer');
     case 'writing':
       return wait(f.revision ? 'The screenplay is being revised' : 'The screenplay is being written', `${writer?.name ?? 'The writer'} delivers ${inWeeks(f.weeksLeft)}.`, 'script', script);
     case 'packaging': {
       const roles = missingRoles(f);
       if (hands(s, f, 'casting') && (roles.length || f.directorId === null)) return wait('Your casting team is working', `${f.directorId === null ? 'A director and ' : ''}${roles.length} role${roles.length === 1 ? '' : 's'} still to fill. They keep trying each week.`, 'cast', script);
+      if (coming('casting', 'people') && (roles.length || f.directorId === null)) return wait(f.directorId === null ? 'Your team is looking for a director' : 'Your team is putting a cast together', 'They bring you names and prices before anybody signs. You can still choose people yourself.', 'cast', 'Advance to their proposal');
       if (f.directorId === null) return go('Hire a director', 'The script is ready. A director first makes casting easier.', 'cast', 'Find a director');
       if (roles.length) return go(`Cast ${roles.length === 1 ? roles[0]!.name : `${roles.length} more roles`}`, 'Roles marked minor fill themselves with day players.', 'cast', 'Open casting');
       const p = greenlightProblems(s, f);
@@ -57,6 +61,7 @@ export function nextStep(s: GameState, f: Film): Step {
     case 'finished': {
       if (f.screened === null) return wait('Finished', 'Critics see it next week.', null, 'Advance to the first reviews');
       if (hands(s, f, 'release')) return wait('Your team is arranging the release', 'They will pick the best route they can find.', 'release', 'Advance until they are done');
+      if (advises(s, f, 'release') && !f.deals.length) return wait('Your team is comparing the ways out', 'They bring you one plan with its terms. You can still choose a way yourself.', 'release', 'Advance to their plan');
       const live = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final'));
       if (f.deals.length && uncovered(f).length === 0) return go('Set the release date', 'Every territory is sold. Pick a date and confirm.', 'release', 'Plan the release');
       if (live.length) return go(`${live.length} distribution offer${live.length === 1 ? '' : 's'}`, `Good until ${dateShort(s, Math.min(...live.map((o) => o.expires)))}. You can also release it yourself.`, 'release', 'Compare offers');

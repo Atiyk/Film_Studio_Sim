@@ -29,7 +29,7 @@ export class Game {
     await this.page.getByLabel('Studio name').fill(name);
     await this.page.getByRole('radio', { name: new RegExp(`^${o.difficulty ?? 'Normal'}`) }).click();
     // Whether the first film is guided is settled here, and nothing asks about it afterwards.
-    await this.page.getByRole('radio', { name: o.tour ? /^Guided/ : /^Unrestricted/ }).click();
+    await this.page.getByRole('radio', { name: o.tour ? /^Guided/ : /^Skip/ }).click();
     await this.button('Open the studio').click();
     await expect(this.page.getByRole('heading', { name, level: 1 })).toBeVisible({ timeout: 40_000 });
   }

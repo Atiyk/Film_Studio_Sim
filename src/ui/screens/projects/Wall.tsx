@@ -21,25 +21,26 @@ const RIVALS: { id: RivalShow; label: string }[] = [{ id: 'near', label: 'Rivals
 const KEEP = { all: 'All films', made: 'In production', dated: 'Opening', plans: 'Still plans' } as const;
 type Keep = keyof typeof KEEP;
 const kept = (f: Film, k: Keep) => k === 'all' || (k === 'made' ? ['preproduction', 'shooting', 'post'].includes(f.stage) : k === 'dated' ? ['finished', 'scheduled', 'released', 'library'].includes(f.stage) : ['concept', 'writing', 'packaging'].includes(f.stage));
-/** The span looked at last, kept while the game is open. */
-let lastSpan = 13;
+const QUARTER = 13;
+/** The span the player chose last, kept while the game is open. Until they have, it is a quarter, or a year when the film in question opens later than that. */
+let lastSpan: number | null = null;
 /** One schedule for everything the studio is making, beside what everybody else has announced. Dates change through the same plan and rules as on the film's page. */
 export function Schedule({ plans }: { plans: RoadmapItem[] }) {
   const { s, v } = useGame();
+  const dated = useMemo(() => wall(s).films.map((x) => x.f).filter((f) => f.stage !== 'released'), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const first = dated.find((f) => f.stage === 'finished' && f.release) ?? dated.find((f) => f.stage === 'finished') ?? dated.find((f) => f.stage === 'scheduled') ?? dated[0];
+  const [id, setId] = useState<number | null>(null);
+  const f = dated.find((x) => x.id === id) ?? first;
+  const pick = usePick(f);
   const [at, setAt] = useState(0);
-  const [span, setSpan0] = useState(lastSpan);
+  const [span, setSpan0] = useState(lastSpan ?? (pick && pick.week >= s.week + QUARTER ? YEAR : QUARTER));
   const setSpan = (n: number) => { lastSpan = n; setSpan0(n); setAt(0); };
   const step = Math.ceil(span / 2);
   const [rivals, setRivals] = useState<RivalShow>('near');
   const [keep, setKeep] = useState<Keep>('all');
   const whole = useMemo(() => wall(s, at, rivals, span), [s, v, at, rivals, span]); // eslint-disable-line react-hooks/exhaustive-deps
   const w = { ...whole, films: whole.films.filter((x) => kept(x.f, keep)) };
-  const dated = useMemo(() => wall(s).films.map((x) => x.f).filter((f) => f.stage !== 'released'), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
-  const first = dated.find((f) => f.stage === 'finished' && f.release) ?? dated.find((f) => f.stage === 'finished') ?? dated.find((f) => f.stage === 'scheduled') ?? dated[0];
-  const [id, setId] = useState<number | null>(null);
-  const f = dated.find((x) => x.id === id) ?? first;
   const over = inProduction(s) - capacity(s);
-  const pick = usePick(f);
   const aims = keep === 'all' || keep === 'plans' ? plans : [];
   return (
     <div className="stack s28">

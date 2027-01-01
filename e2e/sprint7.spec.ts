@@ -42,7 +42,7 @@ async function follow(g: Game, o: { team?: boolean; until: (x: Step) => boolean;
     if (x.mark && x.mark !== 'skip' && log.filter((y) => y.mark === x.mark && y.say === x.say).length > (['carry-on', 'decide'].includes(x.mark) ? 25 : 6)) throw new Error(`Stuck at "${x.title}": ${x.say} [${x.mark}]`);
     const coach = page.locator('.coach').filter({ visible: true }).last();
     const ok = coach.getByRole('button', { name: /^(Keep|Skip the test|Follow the money)/ });
-    if (x.mark === 'hiring' && o.team) { await page.getByRole('button', { name: 'My team' }).click(); await page.waitForTimeout(700); continue; }
+    if (x.mark === 'hiring' && o.team) { await page.locator('[data-tour="hiring"]').getByRole('button', { name: 'Delegate' }).click(); await page.waitForTimeout(700); continue; }
     if (await ok.count()) { o.acks?.push(x.mark); await ok.click(); continue; }
     if (!x.mark) { await coach.getByRole('button', { name: 'Take me there' }).click(); continue; }
     const lit = page.locator('.coached').first();

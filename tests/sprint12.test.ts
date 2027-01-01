@@ -41,7 +41,7 @@ const begin = (s: GameState, mode: Mode, i = 0): Film => {
 const plans = (s: GameState, f: Film) => s.decisions.filter((d) => d.kind === 'plan' && d.filmId === f.id);
 /** Weeks until the team puts a plan on the desk. Everything else is settled the way it would settle itself. */
 const nextPlan = (s: GameState, f: Film, weeks = 60): Decision | undefined => {
-  for (let i = 0; i < weeks && !plans(s, f).length; i++) { advanceWeek(s); for (const d of s.decisions.slice()) if (d.kind !== 'plan') must(cmd.decide(s, d.id, d.fallback)); }
+  for (let i = 0; i < weeks && !plans(s, f).length; i++) { advanceWeek(s); for (const d of s.decisions.slice()) if (d.kind !== 'plan') must(cmd.decide(s, d.id, d.kind === 'digital' ? 'theatres' : d.fallback)); }
   return plans(s, f)[0];
 };
 const spent = (s: GameState, f: Film) => s.ledger.filter((e) => e.filmId === f.id && e.amount < 0).length;

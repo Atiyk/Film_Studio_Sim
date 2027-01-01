@@ -1,4 +1,4 @@
-import { hands } from '../engine/systems/authority';
+import { modeOf } from '../engine/systems/authority';
 import { greenlightProblems, uncovered } from '../engine/commands';
 import { usd } from './format';
 import { blockers } from '../engine/insight/inbox';
@@ -57,7 +57,8 @@ export function lessons(s: GameState): Lesson[] {
   const go = (tab: string) => (f ? href('film', f.id, tab) : href('new'));
   const placed = !!f && (f.digitalOnly || (f.deals.length > 0 && uncovered(f).length === 0) || (f.release?.selfReleased.length ?? 0) > 0);
   const out = !!f && (f.digitalOnly || (f.release?.weeks.length ?? 0) > 0);
-  const teamHas = (k: Job) => !!f && hands(s, f, k);
+  // It finds people and plans either way. The only difference is whether it asks before it signs.
+  const teamHas = (k: Job) => !!f && modeOf(s, f, k) !== 'manual';
   const next = [{ mark: 'skip' }, { mark: 'advance', say: 'Press Next week, or the arrow beside it to go 2, 4 or 8 weeks. Time stops for a question only you can answer.' }];
   const move = `Press ${(f && nextStep(s, f).run?.label) || 'Go to the next decision'}. Time stops sooner if something needs you.`;
   const casting = !!f && missingRoles(f).length === 0;

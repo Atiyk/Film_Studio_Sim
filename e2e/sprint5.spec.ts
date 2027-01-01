@@ -11,6 +11,8 @@ test('a first film from a starter idea, made with a team, reaches the end in a f
   const g = new Game(page);
   await g.found('starter', { tour: true });
   let presses = 0;
+  // Theatres once. If none will have it, the next certain offer is taken.
+  let asked = 0;
   const press = async (l: ReturnType<Game['button']>) => {
     await l.click();
     presses++;
@@ -22,18 +24,18 @@ test('a first film from a starter idea, made with a team, reaches the end in a f
   await press(page.locator('.starters .pick').first());
   await expect(page.getByLabel('Title', { exact: true })).not.toHaveValue('');
   await g.fits();
-  await press(page.getByRole('radio', { name: 'My team' }).or(g.button('My team')).first());
-  await expect(g.main).toContainText('You can take over at any point');
+  await press(g.main.locator('[data-tour="hiring"]').getByRole('button', { name: 'Delegate' }));
+  await expect(g.main).toContainText('You can change it at any point');
   await press(g.button('Add to the slate'));
   for (let i = 0; i < 90 && !(await coach.innerText().catch(() => '')).includes('whole business'); i++) {
     if (await page.getByRole('dialog').count()) {
       const commit = g.dialog.getByRole('button', { name: /^Greenlight/ });
       if (await commit.count()) await press(commit.last());
-      else await g.clear((t) => { presses += 2; return /outside theatres/.test(t) ? 'Open it in theatres anyway' : undefined; });
+      else await g.clear((t) => { presses += 2; return /outside theatres/.test(t) ? (asked++ ? 'Sell for' : 'Open it in theatres anyway') : undefined; });
       continue;
     }
-    const asked = page.locator('.coached[data-tour="needs"]').filter({ visible: true }).first();
-    if (await asked.count()) { await press(asked); continue; }
+    const lit = page.locator('.coached[data-tour="needs"]').filter({ visible: true }).first();
+    if (await lit.count()) { await press(lit); continue; }
     const mine = page.locator('[data-tour="greenlight"]').filter({ visible: true }).first();
     const on = coach.getByRole('button', { name: /^(Keep|Skip the test|Follow the money)/ });
     if (await on.count()) await press(on.first());
@@ -41,7 +43,8 @@ test('a first film from a starter idea, made with a team, reaches the end in a f
     else if (await g.button('Take me there').count()) await press(g.button('Take me there').first());
     // The film's own button names what comes next, and moves time when that is all there is to do.
     else if (await page.locator('main [data-tour="skip"]').filter({ visible: true }).count()) await press(page.locator('main [data-tour="skip"]').filter({ visible: true }).first());
-    else if (await page.locator('.handoff').getByText('My team').count()) await press(page.locator('.handoff').getByText('My team').first());
+    else if (await g.button('Answer it').count()) await press(g.button('Answer it').first());
+    else if (await page.locator('.handoff').getByRole('button', { name: 'Recommend', pressed: false }).count()) await press(page.locator('.handoff').getByRole('button', { name: 'Recommend', pressed: false }).first());
     // Otherwise the tutorial has lit the control it means.
     else await press(page.locator('.coached').filter({ visible: true }).first());
   }

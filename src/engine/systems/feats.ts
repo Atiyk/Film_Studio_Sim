@@ -84,7 +84,7 @@ function reached(s: GameState, have: Set<string>): Found[] {
     if (entries.length < 2) continue;
     for (const mark of GROSS_MARKS) {
       const f = entries.find((x) => total(x) >= mark);
-      if (f) add({ key: `entry:${fr.id}:${mark}`, text: `${f.title} is the first ${fr.name} film to pass ${label(mark)} worldwide.`, film: f, when: lastSeen(s, f) });
+      if (f) add({ key: `entry:${fr.id}:${mark}`, text: `${f.title} is the first film in ${fr.name} to pass ${label(mark)} worldwide.`, film: f, when: lastSeen(s, f) });
     }
     const prize = entries.find((f) => f.awards.some((a) => a.won));
     if (prize) add({ key: `prize:${fr.id}`, text: `${prize.title} brings the ${fr.name} series its first award.`, film: prize, when: Math.max(...s.awards.filter((a) => a.week <= s.week && a.categories.some((c) => c.nominees[c.winner]?.filmId === prize.id)).map((a) => a.week), outWeek(prize)) });
