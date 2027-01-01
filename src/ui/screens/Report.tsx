@@ -63,7 +63,8 @@ export function Counsel({ d }: { d: Decision }) {
   const o = c && d.options.find((x) => x.id === c.pick);
   return o ? <p className="counsel small"><span className="strong">Your team would choose “{o.label}”.</span> {c.why}</p> : null;
 }
-function DecisionCard({ d, onLeave }: { d: Decision; onLeave: () => void }) {
+/** `brief` is for one of several alike, whose shared words have been said once above them. */
+export function DecisionCard({ d, onLeave, brief, here }: { d: Decision; onLeave: () => void; brief?: boolean; here?: boolean }) {
   const { s } = useGame();
   const f = d.filmId !== null ? s.films[d.filmId] : undefined;
   const job = d.kind === 'plan' ? jobOf(d) : null;
@@ -71,14 +72,14 @@ function DecisionCard({ d, onLeave }: { d: Decision; onLeave: () => void }) {
   return (
     <article className="stack">
       <div>
-        <Flag level={blocks(d) ? 'action' : 'important'} />
-        <h3 style={{ fontSize: 18 }}>{d.title}</h3>
-        {f && <div className="small"><FilmLink f={f} /></div>}
+        {!brief && <Flag level={blocks(d) ? 'action' : 'important'} />}
+        <h3 className="ask-title">{d.title}</h3>
+        {f && !brief && <div className="small"><FilmLink f={f} /></div>}
       </div>
-      <p className="prose">{d.body}</p>
+      {!brief && <p className="prose">{d.body}</p>}
       {d.terms && <dl className="terms">{d.terms.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
       <Counsel d={d} />
-      <div className="stack s8" data-tour="decide">
+      <div className="answers" data-tour="decide">
         {d.options.map((o) => (
           <button key={o.id} type="button" className="pick" onClick={() => act((g) => decide(g, d.id, o.id))}>
             <span className="strong">{o.label}</span>
@@ -88,14 +89,14 @@ function DecisionCard({ d, onLeave }: { d: Decision; onLeave: () => void }) {
       </div>
       {f && job && <div><a className="link small" href={href('film', f.id, DESK_TAB[job])} onClick={onLeave}>Change it yourself on the {TAB_NAME[job]} page</a></div>}
       {offer && offer.status === 'open' && <Counter o={offer} />}
-      <Until d={d} />
+      {!brief && <Until d={d} here={here} />}
     </article>
   );
 }
 /** How long a question can wait, and what happens if it is left. Time never passes over one that only the player can answer. */
-export function Until({ d }: { d: Decision }) {
+export function Until({ d, here }: { d: Decision; /** It is read on a page, so there is nothing to close. */ here?: boolean | undefined }) {
   const { s } = useGame();
-  return <p className="small dim">{blocks(d) ? 'Time waits for your answer. You can close this and look around first.' : `${d.expires <= s.week ? 'Open this week.' : `Open until ${dateShort(s, d.expires)}.`} Without an answer: ${d.options.find((o) => o.id === d.fallback)?.label.toLowerCase()}.`}</p>;
+  return <p className="small dim">{blocks(d) ? `Time waits for your answer. ${here ? 'You can look around first.' : 'You can close this and look around first.'}` : `${d.expires <= s.week ? 'Open this week.' : `Open until ${dateShort(s, d.expires)}.`} Without an answer: ${d.options.find((o) => o.id === d.fallback)?.label.toLowerCase()}.`}</p>;
 }
 /** One counteroffer on screens, share and length, for bookings and extensions alike. */
 export function Counter({ o }: { o: ExhibitionOffer }) {

@@ -1,22 +1,21 @@
-import { useState } from 'react';
 import { debtRoom } from '../../engine/commands';
 import { player } from '../../engine/core';
 import { outlook as project, promised } from '../../engine/insight/finance';
+import { purse } from '../../engine/insight/money';
 import { regard } from '../../engine/insight/studio';
 import { nextDates, SHOWS } from '../../engine/systems/awards';
 import { weeklyPayroll, yearlyPayroll } from '../../engine/systems/departments';
-import { MessageItem, useAttention } from '../components/Attention';
+import { DeskBoard } from '../components/DeskBoard';
 import { Icon } from '../components/Icon';
 import { Recap } from '../components/Recap';
-import { Quiet } from '../components/Skip';
 import { SlateList, slateRows, Stretched, useKept } from '../components/Slate';
 import type { Film } from '../../engine/types';
 import { identityOf } from '../../engine/systems/brand';
-import { Button, LinkButton, Meter, Note, Section, SubTabs } from '../components/ui';
+import { LinkButton, Meter, Note, Section, SubTabs } from '../components/ui';
 import { dateShort, plural, usd } from '../format';
 import { Mark, myFilms } from '../lib';
 import { href, swap } from '../router';
-import { openInbox, useGame } from '../store';
+import { useGame } from '../store';
 import { Cash, owedTotal } from './studio/Cash';
 import { History } from './studio/History';
 import { Identity } from './studio/Identity';
@@ -30,11 +29,12 @@ export function StudioScreen({ tab, sub = '' }: { tab: string; sub?: string }) {
   const at = TABS.some((t) => t.id === tab) ? tab : 'overview';
   return (
     <>
-      <header className="pagehead">
+      <header className="pagehead home">
         <Mark st={st} size={44} />
         <div className="grow" style={{ minWidth: 0 }}><h1>{st.name}</h1><Known /></div>
         <a className="iconbtn" href={href('help')} aria-label="How the business works"><Icon name="help" /></a>
         <a className="iconbtn" href={href('settings')} aria-label="Settings and saves"><Icon name="settings" /></a>
+        {at === 'overview' && <Errands first={!myFilms(s).length} />}
       </header>
       <SubTabs label="Studio" value={at} tabs={TABS} onChange={(t) => swap('studio', t)} />
       {at === 'overview' && <Overview />}
@@ -58,23 +58,22 @@ function Overview() {
   const h = films.length || burn || s.loans.length ? project(s) : null;
   const ahead = h ? promised(s) : 0;
   const short = ahead > Math.max(0, st.cash) + room.limit;
-  const due = h ? h.production + h.marketing + h.retainers : 0;
+  const inFilms = purse(s).committed;
+  const kept = h?.retainers ?? 0;
   const owed = owedTotal(s.loans, st.cash);
   // Only what applies. A studio with no debt or departments is not shown empty boxes for them.
   const facts: [string, React.ReactNode][] = [
-    ...(due > 0 ? [['Owed on films in progress', usd(due)] as [string, React.ReactNode]] : []),
+    ...(inFilms > 0 ? [['Committed to films', usd(inFilms)] as [string, React.ReactNode]] : []),
+    ...(kept > 0 ? [['Talent agreements, a year', usd(kept)] as [string, React.ReactNode]] : []),
     ...(burn > 0 ? [['Departments, a year', usd(yearlyPayroll(s))] as [string, React.ReactNode]] : []),
     ...(owed > 0 ? [['Debt', usd(owed)] as [string, React.ReactNode]] : []),
   ];
   return (
     <div className="stack s28">
-      <Errands first={!films.length} />
       {st.cash < -room.limit ? <Note tone="bad">Past the credit limit. The studio closes if this lasts ten weeks. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : st.cash < 0 ? <Note tone="warn">Living on credit at {(room.interest * 5200).toFixed(0)}% a year. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : short ? <Note tone="warn">{usd(ahead)} is already promised over the next six months, which is more than your cash and credit together. <a className="link" href={href('studio', 'cash')}>See commitments</a></Note> : null}
+      <DeskBoard />
       <div className="desktop">
-        <div className="stack s28">
-          <Waiting />
-          <Pipeline films={films} />
-        </div>
+        <div className="stack s28"><Pipeline films={films} /></div>
         <div className="stack s28">
           {facts.length > 0 && (
             <Section title="Commitments" action={<a className="link small" href={href('studio', 'cash')}>Cash</a>}>
@@ -101,27 +100,6 @@ function Errands({ first }: { first: boolean }) {
     </nav>
   );
 }
-/** Everything that needs the studio head, all of it here. What time waits for comes first, then what runs out, soonest first. */
-const SHOWN = 8;
-function Waiting() {
-  const list = useAttention();
-  const [all, setAll] = useState(false);
-  const stop = list.filter((m) => m.level === 'action');
-  const rest = list.filter((m) => m.level !== 'action');
-  // A question that stops time is never folded away.
-  const shown = all ? rest : rest.slice(0, Math.max(2, SHOWN - stop.length));
-  const rows = (of: typeof list) => <ul className="panel rows">{of.map((m) => <li key={m.key}><MessageItem m={m} /></li>)}</ul>;
-  return (
-    <Section title={list.length ? `On your desk (${list.length})` : 'On your desk'} action={<button type="button" className="link small" onClick={() => openInbox('all')}>Inbox</button>}>
-      {!list.length && <Quiet />}
-      {stop.length > 0 && rows(stop)}
-      {stop.length > 0 && rest.length > 0 && <h3 className="desk-rest">Can wait, but not for long</h3>}
-      {rest.length > 0 && rows(shown)}
-      {shown.length < rest.length && <div><Button small onClick={() => setAll(true)}>Show {rest.length - shown.length} more</Button></div>}
-    </Section>
-  );
-}
-
 /** What the trade calls the studio. Nothing until there are films to say it about. */
 function Known() {
   const { s } = useGame();
@@ -132,7 +110,8 @@ function Known() {
 /** Every film in work: where it is, how far along, and the one thing to do about it. */
 function Pipeline({ films }: { films: Film[] }) {
   const { s } = useGame();
-  const rows = useKept(slateRows(s, films));
+  // What is open on each film stands on the desk above, so it is not said again here.
+  const rows = useKept(slateRows(s, films)).map((r) => ({ ...r, needs: [] }));
   if (!rows.length) return <Section title="Films in work"><div className="panel pad"><p className="dim">No film in work. Start from an idea of your own, a script an agent has sent, or somebody you want to work with. Nothing is paid until you hire.</p></div></Section>;
   return (
     <Section title={rows.length > 1 ? `Films in work (${rows.length})` : 'Your film'} action={<a className="link small" href={href('projects')}>All projects</a>}>
@@ -152,12 +131,12 @@ function Ahead() {
   }
   for (const i of s.roadmap) if (i.status === 'planned' && s.franchises[i.franchiseId]?.ownerId === s.playerId && i.target - s.week < 70) rows.push({ week: i.target, text: `${i.title} is due. It needs to start soon`, to: href('series', i.franchiseId) });
   const won = s.years.some((y) => y.films > 0);
-  if (won) for (const d of nextDates(s.week).slice(0, 2)) if (d.week - s.week <= 26) rows.push({ week: d.week, text: `${SHOWS[d.show].name}${d.what === 'nominations' ? ' nominations' : ''}`, to: href('library', 'awards') });
+  if (won) for (const d of nextDates(s.week).slice(0, 2)) if (d.week - s.week <= 26) rows.push({ week: d.week, text: `${SHOWS[d.show].name}${d.what === 'nominations' ? ' nominations' : ''}`, to: href('industry', 'awards') });
   rows.sort((a, b) => a.week - b.week);
   if (!rows.length) return null;
   return (
     <Section title="Coming up" action={<a className="link small" href={href('projects', 'schedule')}>Schedule</a>}>
-      <ul className="panel rows">{rows.slice(0, 6).map((r, i) => <li key={i}><a className="item" style={{ minHeight: 44 }} href={r.to}><span className="num dim" style={{ width: 58 }}>{dateShort(s, r.week).replace(/, .+$/, '')}</span><span className="grow">{r.text}</span></a></li>)}</ul>
+      <ul className="panel rows">{rows.slice(0, 6).map((r, i) => <li key={i}><a className="item" style={{ minHeight: 44 }} href={r.to}><span className="num dim" style={{ width: 66 }}>{dateShort(s, r.week)}</span><span className="grow">{r.text}</span></a></li>)}</ul>
     </Section>
   );
 }

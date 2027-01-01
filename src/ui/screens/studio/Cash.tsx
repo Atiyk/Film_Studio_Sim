@@ -22,8 +22,8 @@ export function Cash() {
     <div className="stack s28">
       <div className="two even">
         <Section title="Cash in the bank"><div className="panel pad">{old.length > 1 ? <LineChart label="Cash at the end of each quarter" show={usd} floor={Math.min(0, ...old.map((q) => q.close))} base={0} labels={old.map((q) => `Q${q.quarter} ${yearShort(q.year)}`)} series={[{ name: 'Cash', color: 'var(--c0)', points: old.map((q) => q.close) }]} /> : <p className="dim">{usd(player(s).cash)} today. The chart starts after the first quarter.</p>}</div></Section>
-        <Section title="Already committed, next twelve months">
-          <div className="panel pad">{due > 0 ? <KV items={[h.production > 0 && ['Films in production', usd(h.production)], h.marketing > 0 && ['Campaigns', usd(h.marketing)], h.payroll > 0 && ['Departments', usd(h.payroll)], h.retainers > 0 && ['Talent agreements', usd(h.retainers)], h.loans > 0 && ['Loan payments', usd(h.loans)], ['Total', usd(due), 'total'], h.penalties > 0 && ['Owed if promised films are never made', usd(h.penalties)]]} /> : <p className="dim">Nothing. The studio owes nobody and has no running costs.</p>}</div>
+        <Section title="Going out over the next twelve months">
+          <div className="panel pad">{due > 0 ? <KV items={[h.production > 0 && ['Films in production', usd(h.production)], h.marketing > 0 && ['Campaigns', usd(h.marketing)], h.production + h.marketing > 0 && h.payroll + h.retainers + h.loans > 0 && ['Committed to films', <b key="c">{usd(h.production + h.marketing)}</b>], h.payroll > 0 && ['Departments', usd(h.payroll)], h.retainers > 0 && ['Talent agreements', usd(h.retainers)], h.loans > 0 && ['Loan payments', usd(h.loans)], ['Total', usd(due), 'total'], h.penalties > 0 && ['Owed if promised films are never made', usd(h.penalties)]]} /> : <p className="dim">Nothing. The studio owes nobody and has no running costs.</p>}</div>
         </Section>
       </div>
       <Promises />

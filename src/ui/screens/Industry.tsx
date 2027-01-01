@@ -21,8 +21,10 @@ import { YearbookScreen } from './industry/Yearbook';
 import { AwardsRace, Anticipated, Recap, Trending } from './industry/Trades';
 import { Rankings } from './industry/Rankings';
 import { News } from './industry/FrontPage';
+import { Awards } from './Awards';
+import { predictions } from '../../engine/insight/trades';
 
-const TABS = [{ id: 'news', label: 'News' }, { id: 'boxoffice', label: 'Box office' }, { id: 'calendar', label: 'Calendar' }, { id: 'market', label: 'Market research' }, { id: 'rankings', label: 'Rankings' }, { id: 'awards', label: 'Awards race' }, { id: 'studios', label: 'Studios' }, { id: 'yearbook', label: 'Yearbook' }];
+const TABS = [{ id: 'news', label: 'News' }, { id: 'boxoffice', label: 'Box office' }, { id: 'calendar', label: 'Calendar' }, { id: 'market', label: 'Market research' }, { id: 'rankings', label: 'Rankings' }, { id: 'awards', label: 'Awards' }, { id: 'studios', label: 'Studios' }, { id: 'yearbook', label: 'Yearbook' }];
 export function Industry({ tab, sub }: { tab: string; sub: string }) {
   const at = TABS.some((t) => t.id === tab) ? tab : 'news';
   return (
@@ -34,10 +36,21 @@ export function Industry({ tab, sub }: { tab: string; sub: string }) {
       {at === 'calendar' && <CalendarTab sub={sub} />}
       {at === 'market' && <Market sub={sub} />}
       {at === 'rankings' && <Rankings sub={sub} />}
-      {at === 'awards' && <AwardsRace />}
+      {at === 'awards' && <AwardsTab sub={sub} />}
       {at === 'studios' && <Studios />}
       {at === 'yearbook' && <YearbookScreen sub={sub} />}
     </>
+  );
+}
+/** The race while there is one to follow, and every ceremony that has been held. */
+function AwardsTab({ sub }: { sub: string }) {
+  const { s } = useGame();
+  const at = sub === 'race' || sub === 'ceremonies' ? sub : predictions(s) || !s.awards.length ? 'race' : 'ceremonies';
+  return (
+    <div className="stack">
+      <div className="chips" role="group" aria-label="Awards view">{[{ id: 'race', label: 'The race' }, { id: 'ceremonies', label: 'Ceremonies' }].map((c) => <button key={c.id} type="button" className="chip" aria-pressed={c.id === at} onClick={() => swap('industry', 'awards', c.id)}>{c.label}</button>)}</div>
+      {at === 'race' ? <AwardsRace /> : <Awards />}
+    </div>
   );
 }
 // ---------------------------------------------------------------- Box Office Monitor

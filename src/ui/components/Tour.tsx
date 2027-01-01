@@ -29,8 +29,8 @@ function find(s: GameState, l: Lesson | undefined): Spot | null {
     return el ? { el, mark: 'close', say: 'Finish here if you want to, or close this to carry on.', host } : null;
   }
   // On the right film with another part of it showing.
-  const tab = l.tab && location.hash.startsWith(l.to.replace(/\/[a-z]+$/, '')) ? document.querySelector<HTMLElement>(`.subtabs [data-tour="tab-${l.tab}"][aria-selected="false"]`) : null;
-  return tab ? { el: tab, mark: `tab-${l.tab}`, say: `Open ${tab.textContent}.`, host } : null;
+  const tab = l.tab && location.hash.startsWith(l.to.replace(/\/[a-z]+$/, '')) ? document.querySelector<HTMLElement>(`.parts [data-tour="tab-${l.tab}"][aria-expanded="false"]`) : null;
+  return tab ? { el: tab, mark: `tab-${l.tab}`, say: `Open ${tab.dataset.name}.`, host } : null;
 }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** The part of the page a control can be read in: below the guide, above the bar at the foot of a phone. */

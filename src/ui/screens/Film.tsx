@@ -1,6 +1,6 @@
 import { pairsOf, perfWord, seen } from '../../engine/insight/performances';
 import { About } from '../components/About';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { abandon, holdCost, holdProject, projectValue, sellProject, startFranchise } from '../../engine/commands';
 import { DIRECTIONS } from '../../engine/config/direction';
 import { TONE_DEFS } from '../../engine/config/story';
@@ -23,13 +23,16 @@ import { StepButton } from '../components/Slate';
 import { SeasonNote } from '../components/MarketBrief';
 import { Portrait } from '../components/Portrait';
 import { FollowButton } from '../components/Follow';
-import { Button, Confirm, cx, KV, LinkButton, Note, Section, SubTabs } from '../components/ui';
+import { Button, Confirm, cx, KV, LinkButton, Note, Section } from '../components/ui';
 import { date, dateShort, monthYear, num, STAGE_LABEL, usd, yearText } from '../format';
-import { genreName, isDoc, isMine, isOut, isPublic, primaryStep, reviewsOf, StageBar, StudioLink, TalentLink, themeName, worldwide } from '../lib';
+import { genreName, isDoc, isMine, isOut, isPublic, myFilms, primaryStep, reviewsOf, StageBar, StudioLink, TalentLink, themeName, worldwide } from '../lib';
 import { criticQuotes, reasonLabel } from '../reviews';
 import { go, href, swap } from '../router';
 import { act, useGame } from '../store';
 import { type Distinction, distinctions } from '../../engine/insight/distinctions';
+import { Pager, Rail, useSwipe } from '../components/Rail';
+import { RAIL, useWide } from '../wide';
+import { Part, type PartId, partsOf, useParts } from './film/Parts';
 import { BudgetTab } from './film/Budget';
 import { CastTab } from './film/Cast';
 import { ReleaseTab } from './film/Release';
@@ -46,58 +49,50 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
   const mine = isMine(s, f);
   const out = isOut(f);
   const step = mine && f.stage !== 'abandoned' ? primaryStep(s, f) : null;
+  const { open, toggle } = useParts(s, f, tab);
+  const wide = useWide(RAIL);
+  const roomy = useWide(640);
+  const films = myFilms(s);
+  const swipe = useSwipe(f, open.includes(tab) ? tab : '', mine && !wide);
   if (!mine && !isPublic(f)) return <><Back to="industry" title="In development" /><p className="dim">{s.studios[f.studioId]!.name} has not announced this film.</p></>;
-  const tabs = !mine
-    ? [{ id: 'overview', label: 'Overview' }, ...(reviewsOf(s, f) ? [{ id: 'ratings', label: 'Ratings' }] : []), ...(f.release?.weeks.length ? [{ id: 'results', label: 'Box office' }] : [])]
-    : [
-        { id: 'overview', label: 'Overview' },
-        ...(out || f.stage === 'abandoned' ? [] : [{ id: 'script', label: 'Script' }, { id: 'cast', label: 'Cast' }, { id: 'budget', label: ['concept', 'writing', 'packaging'].includes(f.stage) ? 'Budget and dates' : 'Production' }]),
-        ...(['finished', 'scheduled', 'shelved'].includes(f.stage) ? [{ id: 'release', label: 'Release' }] : []),
-        ...(f.reception ? [{ id: 'ratings', label: 'Ratings' }] : []),
-        ...(f.release?.weeks.length ? [{ id: 'results', label: 'Box office' }] : []),
-        ...(filmCost(f) > 0 ? [{ id: 'money', label: 'Profit and loss' }] : []),
-      ];
-  // With no part of the page asked for, it opens on the work waiting there, or on the box office while the film is playing.
-  const first = step?.does === 'tab' && (step.mine || f.stage === 'released') ? step.tab : null;
-  const at = tabs.some((t) => t.id === tab) ? tab : (tabs.find((t) => t.id === first)?.id ?? 'overview');
-  return (
-    <>
-      <Back to={mine ? 'projects' : 'library'}>
-        <span className="grow" />
-        {mine && f.stage !== 'abandoned' && <FilmMenu f={f} />}
-        {!mine && isPublic(f) && <FollowButton kind="film" id={f.id} name={f.title} />}
-      </Back>
-      <div className="hero">
-        <div className="stack s8">
-          <h1>{f.title}</h1>
-          <p className="dim">{genreName(f)}. {themeName(f)}. {f.runtime} min, {f.rating}</p>
-          {mine && !out ? (f.release && !['concept', 'writing', 'packaging'].includes(f.stage) && <p className="dim">Opens {date(s, f.release.week)}</p>) : <p><StudioLink st={s.studios[f.studioId]!} />{f.digitalOnly ? <span className="dim">, {f.homeWeek !== undefined ? `went straight to digital ${date(s, f.homeWeek)}` : 'went straight to digital'}</span> : f.release && !['concept', 'writing', 'packaging'].includes(f.stage) && <span className="dim">, {f.release.weeks.length ? 'opened' : 'opens'} {date(s, f.release.week)}</span>}</p>}
-          {mine && !out && f.stage !== 'shelved' && f.stage !== 'held' && f.stage !== 'abandoned' && <StageBar f={f} />}
-          {(f.stage === 'shelved' || f.stage === 'held' || f.stage === 'abandoned' || (!mine && !out)) && <div><span className="tag">{STAGE_LABEL[f.stage]}</span></div>}
-          {f.awards.some((a) => a.won) && <div className="row s6 warn small strong"><Icon name="award" size={18} />{f.awards.filter((a) => a.won).length} won, {f.awards.length} nominated</div>}
-        </div>
+  const parts = partsOf(s, f);
+  const row = mine && films.length > 1 && films.includes(f);
+  const at = open.includes(tab) ? tab : '';
+  const show: Record<PartId, () => ReactNode> = {
+    overview: () => <Overview f={f} />, script: () => <ScriptTab f={f} />, cast: () => <CastTab f={f} />, budget: () => <BudgetTab f={f} />,
+    release: () => <ReleaseTab f={f} />, ratings: () => <RatingsTab f={f} />, results: () => <RunTab f={f} />, money: () => <MoneyTab f={f} />,
+  };
+  const dated = f.release && !['concept', 'writing', 'packaging'].includes(f.stage);
+  const page = (
+    <div className="filmpage">
+      <div className="hero" {...swipe}>
+        <Back to={mine ? 'projects' : 'library'} title={f.title}>
+          {mine && roomy && f.stage !== 'abandoned' && <FilmMenu f={f} />}
+          {!mine && isPublic(f) && <FollowButton kind="film" id={f.id} name={f.title} />}
+        </Back>
+        <p className="dim small">{genreName(f)}. {themeName(f)}. {f.runtime} min, {f.rating}{mine && !out && dated && `. Opens ${date(s, f.release!.week)}`}</p>
+        {!(mine && !out) && <p><StudioLink st={s.studios[f.studioId]!} />{f.digitalOnly ? <span className="dim">, {f.homeWeek !== undefined ? `went straight to digital ${date(s, f.homeWeek)}` : 'went straight to digital'}</span> : dated && <span className="dim">, {f.release!.weeks.length ? 'opened' : 'opens'} {date(s, f.release!.week)}</span>}</p>}
+        {mine && !out && f.stage !== 'shelved' && f.stage !== 'held' && f.stage !== 'abandoned' && <StageBar f={f} />}
+        {(f.stage === 'shelved' || f.stage === 'held' || f.stage === 'abandoned' || (!mine && !out)) && <div><span className="tag">{STAGE_LABEL[f.stage]}</span></div>}
+        {f.awards.some((a) => a.won) && <div className="row s6 warn small strong"><Icon name="award" size={18} />{f.awards.filter((a) => a.won).length} won, {f.awards.length} nominated</div>}
       </div>
+      {row && !wide && <Pager f={f} tab={at} />}
       {step && (
         <section className={cx('work', step.mine && 'mine')} aria-label="Next">
           <div className="row wrap">
             <div className="grow" style={{ minWidth: 200 }}>{step.title !== step.cta && <h2>{step.title}</h2>}{step.detail && <p className="dim">{step.detail}</p>}</div>
-            <StepButton f={f} step={step} at={at} tour="skip" />
+            <StepButton f={f} step={step} at={step.tab && open.includes(step.tab) ? step.tab : 'shut'} tour="skip" />
           </div>
           {handOf(f) && <Handoff f={f} />}
         </section>
       )}
-      <SubTabs label="Film" value={at} tabs={tabs} onChange={(t) => swap('film', f.id, t)} />
-      {at === 'overview' && <Overview f={f} />}
-      {at === 'script' && <ScriptTab f={f} />}
-      {at === 'cast' && <CastTab f={f} />}
-      {at === 'budget' && <BudgetTab f={f} />}
-      {at === 'release' && <ReleaseTab f={f} />}
-      {at === 'ratings' && <RatingsTab f={f} />}
-      {at === 'results' && <RunTab f={f} />}
-      {at === 'money' && <MoneyTab f={f} />}
-      <About tab={at} />
-    </>
+      <div className="parts">
+        {parts.map((p) => <Part key={p.id} s={s} f={f} id={p.id} label={p.label} open={open.includes(p.id)} onToggle={() => toggle(p.id)}>{show[p.id]()}<About tab={p.id} /></Part>)}
+      </div>
+      {mine && !roomy && f.stage !== 'abandoned' && <div className="actions" style={{ marginTop: 18 }}><FilmMenu f={f} /></div>}
+    </div>
   );
+  return row && wide ? <div className="withrail"><Rail f={f} tab={at} />{page}</div> : page;
 }
 function FilmMenu({ f }: { f: Film }) {
   const { s } = useGame();
@@ -182,7 +177,7 @@ function Overview({ f }: { f: Film }) {
             </div>
           </Section>
         )}
-        <Section title="People" action={mine && early ? <button type="button" className="link small" onClick={() => swap('film', f.id, 'cast')}>Casting</button> : undefined}>
+        {(!mine || isOut(f) || f.stage === 'abandoned') && <Section title="People">
           <div className="panel rows">
             {writer && <Credit id={writer.id} job="Screenplay" />}
             {director && <Credit id={director.id} job="Director" />}
@@ -190,7 +185,7 @@ function Overview({ f }: { f: Film }) {
             {!writer && !director && !cast.length && <p className="pad dim">Nobody is attached yet.</p>}
           </div>
           <Together f={f} />
-        </Section>
+        </Section>}
       </div>
       <div className="stack s28">
         {mine && !isOut(f) && ['concept', 'writing', 'packaging', 'preproduction', 'shooting', 'post'].includes(f.stage) && (

@@ -50,7 +50,7 @@ export function Advance() {
       </div>
       {menu && (
         <div className="spans" role="menu" aria-label="How many weeks" onKeyDown={keys}>
-          {SPANS.map((n) => <button key={n} type="button" role="menuitem" onClick={jump({ kind: 'weeks', n })}><span className="strong">{n === 1 ? '1 week' : `${n} weeks`}</span><span className="small dim">To {dateShort(s, s.week + n).replace(/, .+$/, '')}</span></button>)}
+          {SPANS.map((n) => <button key={n} type="button" role="menuitem" onClick={jump({ kind: 'weeks', n })}><span className="strong">{n === 1 ? '1 week' : `${n} weeks`}</span><span className="small dim">To {dateShort(s, s.week + n)}</span></button>)}
           <button type="button" role="menuitem" onClick={() => { setMenu(false); setMore(true); }}><span className="strong">Until something happens</span><Icon name="right" size={16} /></button>
         </div>
       )}

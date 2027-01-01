@@ -101,7 +101,7 @@ function seasonPiece(s: GameState): Piece | null {
   return { id: 'season', title: x.id === 'summer' ? 'What is coming this summer' : `What is coming for ${x.name}`, lines, more: { label: 'Calendar', to: 'calendar' } };
 }
 function awardsPiece(s: GameState): Piece | null {
-  const more = { label: 'Awards race', to: 'awards' };
+  const more = { label: 'Awards', to: 'awards' };
   const rec = s.awards.findLast((x) => x.show !== 'lanterns');
   const show = rec && SHOWS[rec.show as keyof typeof SHOWS];
   const count = (pick: (c: NonNullable<typeof rec>['categories'][number]) => number[]) => {

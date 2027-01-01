@@ -17,11 +17,10 @@ import { dateShort, exact, plural, usd, yearAt } from '../format';
 import { FilmLink, genreName, isOut, isPublic, reviewsOf, StudioLink, TalentLink, worldwide } from '../lib';
 import { href, swap } from '../router';
 import { act, useGame } from '../store';
-import { Awards } from './Awards';
 import { AllFilms } from './library/AllFilms';
 import { Mine } from './library/Mine';
 
-const TABS = [{ id: 'mine', label: 'My films' }, { id: 'all', label: 'All films' }, { id: 'series', label: 'Franchises' }, { id: 'awards', label: 'Awards' }];
+const TABS = [{ id: 'mine', label: 'My films' }, { id: 'all', label: 'All films' }, { id: 'series', label: 'Franchises' }];
 export function Library({ tab }: { tab: string }) {
   const at = TABS.some((t) => t.id === tab) ? tab : 'mine';
   return (
@@ -31,7 +30,6 @@ export function Library({ tab }: { tab: string }) {
       {at === 'mine' && <Mine />}
       {at === 'all' && <AllFilms />}
       {at === 'series' && <SeriesList />}
-      {at === 'awards' && <Awards />}
     </>
   );
 }

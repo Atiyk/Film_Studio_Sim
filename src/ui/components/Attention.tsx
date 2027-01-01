@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { attention, type Level, type Message } from '../../engine/insight/inbox';
+import type { GameState } from '../../engine/types';
 import { dateShort } from '../format';
 import { href } from '../router';
 import { ask, useGame } from '../store';
@@ -16,10 +17,12 @@ export function useAttention(): Message[] {
 }
 /** How long is left, in the words of a desk diary. */
 const left = (week: number, now: number, on: string) => (week <= now ? 'This week' : `By ${on}`);
+/** How long something can wait, in one short phrase. */
+export const dueText = (s: GameState, level: Level, by: number | null): string => (level === 'action' ? 'Time waits for your answer' : by !== null ? left(by, s.week, dateShort(s, by)) : 'No date on it');
 /** One message with the way to whatever it is about. */
 export function MessageItem({ m, onGo, when }: { m: Message; onGo?: () => void; when?: boolean }) {
   const { s } = useGame();
-  const day = (w: number) => dateShort(s, w).replace(/, .+$/, '');
+  const day = (w: number) => dateShort(s, w);
   const inner = (
     <>
       <span className="grow stack s4">
