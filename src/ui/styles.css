@@ -703,3 +703,8 @@ body:has(.sheet) .coach:not(.inside) { visibility: hidden; }
 /* What a script costs to buy, with what it would roughly cost to make. */
 .ask { display: grid; gap: 2px; justify-items: end; text-align: right; flex: none; }
 @media (max-width: 639px) { .ask { max-width: 104px; } }
+/* The narrowest phones. Choices wrap onto a second line, and the date comes before how much of the cash is free. */
+@media (max-width: 359px) {
+  .seg { flex-wrap: wrap; } .seg button { flex: 1 0 auto; padding: 0 7px; font-size: 13px; }
+  .timebar .when .strong .small { display: none; } .timebar { gap: 0; padding-inline: 10px; } .timebar .advance button:first-child svg { display: none; }
+}

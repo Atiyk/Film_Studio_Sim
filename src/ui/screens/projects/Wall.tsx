@@ -48,7 +48,7 @@ export function Schedule({ plans }: { plans: RoadmapItem[] }) {
         <div className="row between wrap">
           <div className="row s4">
             <button type="button" className="iconbtn" aria-label="Earlier" disabled={at <= EARLIEST} onClick={() => setAt(Math.max(EARLIEST, at - step))}><Icon name="left" /></button>
-            <b className="nowrap" aria-live="polite">{span === YEAR ? `${monthYear(s, w.from)} to ${monthYear(s, w.to - 1)}` : `${dateShort(s, w.from)} to ${dateShort(s, w.to - 1)}`}</b>
+            <b style={{ minWidth: 0 }} aria-live="polite">{span === YEAR ? `${monthYear(s, w.from)} to ${monthYear(s, w.to - 1)}` : `${dateShort(s, w.from)} to ${dateShort(s, w.to - 1)}`}</b>
             <button type="button" className="iconbtn" aria-label="Later" disabled={at >= LATEST} onClick={() => setAt(Math.min(LATEST, at + step))}><Icon name="right" /></button>
             {at !== 0 && <Button small onClick={() => setAt(0)}>Today</Button>}
           </div>
