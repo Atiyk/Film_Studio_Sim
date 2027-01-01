@@ -117,10 +117,10 @@ describe('trouble on set', () => {
   const shooting = (seed: string) => {
     const s = world(seed);
     player(s).cash = 5e7;
-    const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama', scope: 'contained' }), 3e6));
+    const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama', scope: 'contained' }), 6e6));
     must(cmd.setDelegation(s, f.id, { writing: 'delegate', casting: 'delegate' }));
     for (let i = 0; i < 90 && f.stage !== 'shooting'; i++) {
-      if (f.stage === 'packaging') { if (f.plan.start < s.week + f.plan.preWeeks) cmd.setShootDate(s, f.id, s.week + f.plan.preWeeks + 1); cmd.greenlight(s, f.id); }
+      if (f.stage === 'packaging') { if (f.plan.start < s.week + f.plan.preWeeks) for (let n = 1; n < 30 && !cmd.setShootDate(s, f.id, s.week + f.plan.preWeeks + n).ok; n++); cmd.greenlight(s, f.id); }
       for (const d of [...s.decisions]) cmd.decide(s, d.id, d.fallback);
       advanceWeek(s);
     }

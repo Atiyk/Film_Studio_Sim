@@ -12,12 +12,13 @@ import { lab, run, world } from './helpers';
 const live = (o: { status: string }) => o.status === 'open' || o.status === 'final';
 /** A finished film of the player's that critics have seen, with real offers on the desk that run to `until`. */
 function onDesk(s: GameState, weeks: number): Film {
-  const f = lab(s, { week: s.week + 30, marketing: 0 });
+  const f = lab(s, { week: s.week + 30, marketing: 0, quality: 80, critics: 84 });
   f.studioId = s.playerId;
   if (!s.active.includes(f.id)) s.active.push(f.id);
   Object.assign(f, { stage: 'finished', release: null, campaign: null, screened: s.week, weeksLeft: 0 });
   f.modes.release = 'manual';
-  s.distributionOffers = bidsFor(s, f, rngFor(s, 'offers'));
+  s.distributionOffers = [];
+  for (let i = 0; i < 20 && !s.distributionOffers.length; i++) s.distributionOffers = bidsFor(s, f, rngFor(s, 'offers'));
   for (const o of s.distributionOffers) o.expires = s.week + weeks;
   expect(s.distributionOffers.length).toBeGreaterThan(0);
   return f;

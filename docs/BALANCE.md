@@ -1,6 +1,58 @@
 # Balance
 
-What 0.12 changed comes first, then 0.11. Neither touched what audiences do, what films cost or what they earn. The 0.10 and 0.9 tables below still describe those.
+What 0.13 changed comes first, then 0.12 and 0.11. None of them touched what audiences do, what films cost or what they earn. The 0.10 and 0.9 tables below still describe those.
+
+# 0.13 beside 0.12
+
+The version before is Long Shadow with its fixes, commit `8545cb6`. No price, budget, audience, screen or box office number changed. What did change is who a film rests on, readings by writers and directors (rivals have them too), who decides, and when a studio's standing moves. All of these reshuffle the luck of every world, so nothing below is the same film twice.
+
+## The work itself
+
+Every film made by rivals in 4 worlds over 104 weeks, about 2,250 films in each version and 1,500 of them released. Measured before the change to when standing moves.
+
+| | Before | After |
+| --- | --- | --- |
+| Script | 63.3 | 63.5 |
+| Direction | 66.0 | 65.9 |
+| Cast | 67.4 | 67.1 |
+| Whole film | 67.1 | 67.1 |
+| Critics | 58.8 | 59.8 |
+| Audience | 6.84 | 6.87 |
+| Mean gross | $189.3M | $189.5M |
+
+Of 631 films counted, about one in five directors and nearly one in four writers had another reading. 62% of films rested on their leads in the ordinary way, 13% on one person, 12% on two sides, 7% on two people and 6% on the group.
+
+## Automated careers
+
+`npm run sim -- --bots --years 5`, seeds 2101 to 2104 and 2201 to 2208: eight plans in twelve worlds, 96 careers in each version. These are automated plans and not people. Money is what films had brought in and are expected to bring, less what they cost. The medians are averages of each plan's median, weighted by its films.
+
+| Budget | Films | Lost money | Median profit | Profit on each of the studio's own dollars |
+| --- | --- | --- | --- | --- |
+| Under $5M | 1,978 before, 2,086 after | 30%, 34% | $2.2M, $1.6M | $3.94, $3.58 |
+| $5M to $15M | 174, 140 | 34%, 30% | $11.5M, $13.4M | $1.77, $2.62 |
+| $15M to $40M | 62, 58 | 42%, 31% | $14.9M, $12.1M | $1.64, $1.00 |
+
+Every studio stayed open in both. The typical career had $64M in cash before and $61M after, and was worth $112M and $108M. 92% had grown before and 94% after. Single plans moved a lot in both directions: the low-budget horror plan fell in one set of worlds and rose in the other. The two larger budget groups are small samples and settle nothing by themselves. Films under $5M lost money somewhat more often. Between single plans the change ran from a few points down to eight points up, so four points over all of them is not clearly more than luck, and it is worth watching.
+
+## Twenty years with no player
+
+`npm run sim -- --years 20 --seeds 3001,3002`.
+
+| | Before | After |
+| --- | --- | --- |
+| Worldwide a year, low, mean, high | $18.2B, $30.7B, $34.1B | $19.2B, $30.9B, $34.4B |
+| Hits, losses | 33%, 36% | 33%, 34% |
+| Median return | 40% | 46% |
+| Critics, audience | 59, 6.94 | 59, 6.98 |
+| Work in the first, middle and last year | 67.4, 69.8, 69.9 | 67.4, 69.7, 70.1 |
+| Actors, directors, writers at the end | 621, 97, 126 | 626, 97, 124 |
+| Studios closed | 0 | 0 |
+
+The worst-off rival ended at -$0.1M against $0.5M. Two worlds cannot tell those apart.
+
+## When standing moves
+
+From the fourth week in theatres a film is credited with the standing its tickets so far have earned, as if it would lose all it cost. The end of the run takes that out and adds the whole result. A test follows one film both ways to the same three figures.
 
 # 0.12 beside 0.11
 

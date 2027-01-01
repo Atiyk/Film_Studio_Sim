@@ -121,7 +121,8 @@ describe('what stops time around an opening', () => {
     const s = start();
     const f = player(s, dated(s, 3));
     s.settings.modes.production = 'delegate';
-    f.modes.release = 'manual';
+    // Nobody but the theatres has anything to ask.
+    f.modes = { ...f.modes, release: 'manual', marketing: 'delegate' };
     f.release!.bookings = [];
     const due = f.release!.week;
     advanceTo(s, { kind: 'opening', filmId: f.id });

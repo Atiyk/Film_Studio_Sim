@@ -15,7 +15,7 @@ Shadows belong to the title page, the share picture, the icon and the floor of a
 3. **Color repeats, words carry.** Every good, bad or doubtful state says so in words, and the color agrees with it. Nothing can only be told by its color.
 4. **Numbers line up.** Figures that can be compared use tabular numerals and sit on the right.
 5. **No labels about labels.** No small capitals above a headline, no numbered sections, no sentence explaining what a page is for.
-6. **Pictures belong to films and people.** Posters, portraits and studio marks are drawn in code from the record. No stock pictures, and no poster where a line of text does the job.
+6. **A film is its title and its facts.** Films have no pictures. Portraits and studio marks are drawn in code from the record. No stock pictures, no generated posters, and no empty frame where one would go.
 7. **Facts only.** A picture, a headline or a flourish never says more than the record does.
 
 ## Type
@@ -24,7 +24,8 @@ Shadows belong to the title page, the share picture, the icon and the floor of a
 | --- | --- | --- |
 | Display and figures | Jost, 600 | Page and section headlines, lead stories, names at the top of a profile, large amounts and scores |
 | Everything else | Instrument Sans | Text, tables, forms, buttons |
-| Posters and studio marks | Gloock, Sofia Sans Extra Condensed | Lettering on a film's poster or a company's logo, and nowhere in the interface |
+| The trade paper and studio marks | Gloock | The paper's name and headlines in Industry, and the lettering of some company logos |
+| Studio marks | Sofia Sans Extra Condensed | The lettering of other company logos, and nowhere else |
 
 Text is 15px, a fact that decides something 18 to 20px (`.big-fact`), secondary text 13px, and nothing that has to be read is smaller than 11.5px. All the faces ship with the game under open licenses.
 
@@ -62,13 +63,16 @@ Dark is chosen, not inverted. The three rating services keep looks of their own 
 | Inbox | `components/Inbox.tsx`, `Attention.tsx` | One list, newest first. An exclamation mark with the words Action required or Important. Nothing else carries that mark |
 | Week control | `components/Advance.tsx` | Next week, and a menu beside it for 2, 4 and 8 weeks and the jumps to a date or a decision |
 | Result strip | `components/Recap.tsx` | What the weeks just played settled, in lines above the page. It goes when the player moves on |
-| `.front` | `industry/FrontPage.tsx` | A front page, in Industry only: one lead story, a ruled side column, three more stories, then the wire |
+| `.front`, `.paper` | `industry/FrontPage.tsx` | The Friday Ledger, in Industry only: a name between two rules, one lead story, a ruled side column, stories close to the studio with the reason beside each, a piece for the season or the awards when one is due, then the wire |
+| `.films` | `library/Mine.tsx` | The studio's films as a table that sorts from its headings. On a phone the order is a list and the less used columns go. What is unknown is a dash and sorts last |
+| `ModePick` | `studio/Delegation.tsx` | Manual, Recommend, Delegate. The same three words in the same order wherever somebody decides who decides |
+| `.said` | `film/Ratings.tsx` | What was particular about a film's reception, each line with who said it |
 | `Sheet`, `Confirm` | `components/ui.tsx` | Anything that has to be answered. Escape closes it, focus stays in it and goes back where it was |
 | `Tour` | `components/Tour.tsx` | The guide. A strip with room of its own under the desk bar, never over the page. Inside a sheet it takes a row above the buttons |
 | `.ways` | `film/Ways.tsx` | Three cards: streaming, a distributor, your own release. The same few terms in the same order, one action each, or the reason there is none. No forecast and no favorite |
-| `.wall` | `projects/Wall.tsx` | A year on one axis. Solid is committed, outlined is a plan. Under 900px it is a list by month |
+| `.wall` | `projects/Wall.tsx` | Eight weeks, a quarter or a year on one axis. Solid is committed, outlined is a plan. Under 900px it is a list by month |
 | `Scene`, `Wordmark` | `components/Wordmark.tsx` | The title page with its floor and shadows, and the flat mark for the masthead |
-| `OpeningSheet` | `components/Opening.tsx` | The week's figure stands on the floor beside the poster. The lamp is lit for a record |
+| `OpeningSheet` | `components/Opening.tsx` | The week's figure stands on the floor under the title. The lamp is lit for a record |
 | `.records`, `.feat` | `styles.css` | A first or a record, said once |
 
 ## Motion

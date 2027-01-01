@@ -1,6 +1,6 @@
 import '@fontsource-variable/instrument-sans';
 import '@fontsource-variable/jost';
-// These two are only for posters and studio marks, which keep the lettering they were drawn with.
+// For studio marks, and Gloock for the name and headlines of the trade paper as well.
 import '@fontsource-variable/sofia-sans-extra-condensed';
 import '@fontsource/gloock';
 import './styles.css';

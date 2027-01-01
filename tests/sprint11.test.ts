@@ -84,7 +84,8 @@ describe('one inbox', () => {
   it('lists everything once, newest first, without changing the game', () => {
     const s = played();
     const list = frozen(s, () => inbox(s));
-    expect(list.length).toBeGreaterThan(8);
+    // A team with the whole film no longer asks for a routine yes, so there is less to list than there was.
+    expect(list.length).toBeGreaterThan(5);
     expect(new Set(list.map((m) => m.key)).size).toBe(list.length);
     expect(new Set(list.map((m) => `${m.week}/${m.text}`)).size).toBe(list.length);
     expect(list.every((m, i) => !i || list[i - 1]!.week >= m.week)).toBe(true);

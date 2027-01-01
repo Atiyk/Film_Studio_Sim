@@ -38,6 +38,7 @@ describe('seeded randomness', () => {
     const { interest, openingAsk } = await import('../src/engine/systems/casting');
     const { forecast } = await import('../src/engine/systems/boxoffice');
     const s = world();
+    while (!Object.values(s.films).some((x) => x.stage === 'packaging')) run(s, 1);
     const before = JSON.stringify(s);
     const f = Object.values(s.films).find((x) => x.stage === 'packaging')!;
     for (const t of Object.values(s.talent).slice(0, 40)) {

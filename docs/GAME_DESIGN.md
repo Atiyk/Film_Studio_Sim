@@ -99,9 +99,21 @@ There are no running costs until you hire someone. The game is still meant to be
 
 ## Delegation
 
-Every job on a film can be handed over: writing, casting, the greenlight, trouble on set, the campaign and the release. All of them, none, or any mix. Studio, Departments sets what new films hand over, and each film can differ. Handing a job over or taking it back counts from then on and never undoes what is signed.
+Every kind of work on a film is set to Manual, Recommend or Delegate: the script, the director and cast, the greenlight, trouble on set, the campaign and the release. Manual leaves it to the player. Recommend brings one plan with names, dates and prices, and nothing is signed or spent before a yes. Delegate does the work and does not ask for a routine yes. Work that nobody on staff does starts at Manual, and work that a department does starts at Recommend. Studio, Departments sets it for every film, and each film can differ. A change counts from then on and never undoes what is signed.
 
-Your people follow the same rules as rivals, at the same prices, inside the film's budget. What the department adds is how many people they look at and how well they judge. With no Casting department they know the names everybody knows, whoever has worked with the studio and about a third of the rest. At the top level they miss few. Distribution sets how far off they read an offer. They judge a finished film by its reviews and a test audience, as the player does, and never by how it will really be received. Unless you turn it off, they bring a release or an unpriced campaign to you before anything is signed.
+An approved plan is checked again before it is carried out. If somebody has left or costs more than the page said, that part is not signed and the player is told.
+
+The studio's people follow the same rules as rivals, at the same prices, inside the film's budget. What the department adds is how many people they look at and how well they judge. With no Casting department they know the names everybody knows, whoever has worked with the studio and about a third of the rest. At the top level they miss few. Distribution sets how far off they read an offer. They judge a finished film by its reviews and a test audience, as the player does, and never by how it will really be received.
+
+## Another way to see a film
+
+About one writer or director in five sees a given film differently from its brief. A writer may think the story belongs to other people in it, and a director may want another creative direction. It comes from who they are and what they have made. Agreeing changes the film they make, and what it is worth depends on them: a strong mind makes more of its own idea, and a weak one should have kept to the brief. Most films have no such question.
+
+What a film rests on comes from its parts and the ties between them: the leads, one person, two people, both sides of a conflict, or the whole group. It sets how much of the acting each part is. The shares always add up to one film, so more parts or one big name are not a better film.
+
+## What a film becomes
+
+A record of the studio is noted in the week it falls and stays a record of its day after another film takes it. Well after its run a film may be called an audience favorite, a cult classic, a commercial breakthrough, an awards landmark or the film that defined its series. Most never are. The words are given once, with the figures they were given for, and change nothing else.
 
 ## Time
 
@@ -109,14 +121,14 @@ Time moves by one week, or by 2, 4 or 8 at once. Eight at once is eight ordinary
 
 ## Starting out
 
-Ten presets, such as a workplace comedy or a survival story, fill in a concept you can then change. They carry no bonus. A new studio is either a guided or an unrestricted sandbox, chosen beside its name. Guided points at every press of a real first film, moves on when the thing has happened by whatever route, and can be stopped and resumed. Unrestricted puts nothing over the screens and never asks again. Money, people and rules are the same in both.
+Ten presets, such as a workplace comedy or a survival story, fill in a concept you can then change. They carry no bonus. A new studio starts as a guided sandbox, a standard sandbox or with no guidance, chosen beside its name. Guided points at every press of a real first film, moves on when the thing has happened by whatever route, and can be stopped and resumed. Standard points at nothing and keeps a short explanation one press away on each part of a film. The last has neither. Money, people, luck and rules are the same in all three.
 
 A concept hangs together: the title, premise, place, characters and structure come from one idea. Change one part and the generated parts follow. Anything you chose or wrote stays as it is.
 
 ## Money on screen
 
-The Studio section shows cash, this year's profit, what is already committed and any debt. Each film has its own profit and loss, read from the money that has actually moved. Loans and investors' money are never shown as income, and income still to come is never counted.
+The Studio page shows cash first, with what is already committed and any debt. The year's profit is on the Cash page and not on the first one. Each film has its own profit and loss, read from the money that has actually moved. Loans and investors' money are never shown as income, and income still to come is never counted.
 
 ## Interface
 
-Five sections: Studio, Projects, Talent, Industry, Library. All five sit in the bar on a phone, with cash, the date and Next week always in view. The Studio page is a desk: what needs an answer, every film in work with what it needs next, what the last weeks settled and what the cash already owes. The trade paper is in Industry. Everything the studio is told is in one inbox, newest first, where Action required means time waits and Important means it runs out or changes what the studio can do. Projects, Schedule is the year on one axis with rivals' announced dates. The Library is the studio's films by year. A film has one page from idea to library, with its stage and next step at the top and the choice to hand that step to your team. Detail sits behind tabs. Warm paper background, dark ink, one accent color, and a condensed sans for headings and figures. Posters and portraits are drawn in code from each film's or person's data. There is a dark theme.
+Five sections: Studio, Projects, Talent, Industry, Library. All five sit in the bar on a phone, with cash, the date and Next week always in view. The Studio page is a desk: what needs an answer, every film in work with what it needs next, what the last weeks settled and what the cash already owes. The trade paper is in Industry. Everything the studio is told is in one inbox, newest first, where Action required means time waits and Important means it runs out or changes what the studio can do. Projects, Schedule is eight weeks, a quarter or a year on one axis with rivals' announced dates, and a film can have a hoped-for week long before it is ready, which books nothing. The Library is the studio's films in any order, with search and filters. A film has one page from idea to library, with its stage and next step at the top and the choice to hand that step to your team. Detail sits behind tabs. Warm paper background, dark ink, one accent color, and a condensed sans for headings and figures. Portraits are drawn in code from each person's data, and films have no pictures. There is a dark theme.

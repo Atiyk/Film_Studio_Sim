@@ -1,10 +1,25 @@
 # Saves and upgrades
 
-A save is the whole game as JSON, compressed, with a checksum. The current format is 12. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
+A save is the whole game as JSON, compressed, with a checksum. The current format is 14. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
 
 The game saves at least every four weeks and whenever a week brings something that needs you. It also saves when you pause for two and a half seconds. A long career is tens of megabytes, so ordinary autosaves are put together between frames (`encodeGently()`) and never hold up the page. If the game moves on before one is whole it is dropped and started again, and after twelve weeks without one the plain autosave runs. Leaving the tab, closing the game and saving by hand always write at once.
 
 The first time an older game is opened, the original file is copied to its own slot before anything is written, so it can always be reached again.
+
+## What format 14 changed
+
+This is the step for games begun in version 0.12 (format 13). No cash moves, and no contract, offer, score or date changes.
+
+| Part of the game | After the upgrade |
+| --- | --- |
+| Who decides | One setting with three levels replaces two switches and a sign-off. Work done by hand stays Manual. Work the team prepared and you signed is Recommend. Only what really ran without a question is Delegate |
+| Films in work | Follow the studio's setting, unless they were set differently before. A release handed over entirely still asks before it sells to a service, as it did |
+| Short explanations | On. They can be turned off in Settings. Nobody is sent back to the guide |
+| Hoped-for weeks, other readings of a film, what a film rests on | Empty until something is chosen. What a film rests on is read from its parts |
+| What films became | Read from their own results in the weeks after the upgrade. What is long past is written down without news |
+| Standing earned by a film still playing | Starts to count from its next week. The end of its run settles the same total once |
+| Distribution offers already on the desk | Keep their terms. Those without a week say that the distributor will name one |
+| Posters | Were drawn from a number and never stored as pictures. The number stays in the save and is not used |
 
 ## What format 13 changed
 

@@ -546,8 +546,8 @@ describe('people nobody has heard of', () => {
     expect(list.every((x) => !/hardly|bargain|best/i.test(x.why))).toBe(true);
     expect(rowsFor(s, 'actor', { film: f, kind: 'actor', role: c }).some((r) => unsung(r.t) && r.ask < 1e6)).toBe(true);
     // A team looking for talent finds somebody able at the same prices, without being told where to look.
-    // Three hires say little about that, so each world fills four parts.
-    const hired = SEEDS.flatMap((seed) => {
+    // A few hires say little about that, so each of eight worlds fills four parts.
+    const hired = [...SEEDS, 'lab4', 'lab5', 'lab6', 'lab7', 'lab8'].flatMap((seed) => {
       const w = world(seed);
       player(w).cash = 60e6;
       return Array.from({ length: 4 }, () => {

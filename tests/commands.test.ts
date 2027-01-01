@@ -65,10 +65,12 @@ describe('handing over the release', () => {
     expect(desk.length).toBeGreaterThan(0);
     // One offer that beats any digital licence, so the choice does not depend on how this seed's offers fell.
     desk[0]!.terms.minimumGuarantee = 40e6;
-    // A new studio's team puts its plan on the desk first. One told to go ahead signs it.
+    // A team that may only recommend puts its plan on the desk. One told to go ahead signs it.
+    f.modes.release = 'recommend';
     expect(autoRelease(s, s.studios[s.playerId]!, f, rngFor(s, 'ai'))).toBe('waiting');
     expect(desk.some((o) => o.status === 'accepted')).toBe(false);
     s.decisions = [];
+    f.modes.release = 'delegate';
     expect(autoRelease(s, s.studios[s.playerId]!, f, rngFor(s, 'ai'))).toBe('dated');
     expect(desk.filter((o) => o.status === 'accepted')).toEqual([desk[0]]);
     run(s, 1);

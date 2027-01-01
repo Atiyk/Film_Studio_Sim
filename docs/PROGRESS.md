@@ -1,6 +1,6 @@
 # Progress
 
-Version 0.12.0. The full loop is playable, from concept to library, with no placeholder screens. [SPRINT_11.md](SPRINT_11.md) lists what the last sprint changed and replaced, and [SPRINT_9.md](SPRINT_9.md) maps the last production brief to the code.
+Version 0.13.0. The full loop is playable, from concept to library, with no placeholder screens. [SPRINT_12.md](SPRINT_12.md) lists what the last sprint changed and replaced, and [SPRINT_9.md](SPRINT_9.md) maps the last production brief to the code.
 
 ## Done
 
@@ -15,9 +15,9 @@ Version 0.12.0. The full loop is playable, from concept to library, with no plac
 - **Money:** one cash page, profit and loss for each film, bank loans, investors and profit shares. No running costs until a department opens.
 - **Studio:** a desk with what needs an answer and every film in work, one inbox, any job handed to the team or kept, with teams that see more and judge better as departments grow, identity earned from released films, business ties, six departments with five levels, history with a review of each year, promises and options in one list, and a logo that can be changed.
 - **Industry:** a front page every week made from real events, people, studios and series to follow, rivalries that come from real meetings, rivals that rest a tired series, cultural moments, trending and anticipated films, awards predictions, a weekly recap with your films and every studio, charts, calendar, rankings by genre, theme and kind of story, and a yearbook every year that says what stood out. Trade stories about runs in progress, read from the public record. Rivals plan a year of films against what they can afford and release, grow and shrink with their results, and follow public hits. A record book that keeps who held each record before.
-- **Library:** your films by year, every film with filters, franchises and awards, and a page for every studio, person, film and franchise.
+- **Library:** your films in any order with search and filters, what each of them became, every film, franchises and awards, and a page for every studio, person, film and franchise.
 - **Saves:** autosave that never stops the game, several slots, export and import, checksum, a previous copy of each slot, migrations that keep the original.
-- **Interface:** the Long Shadow look, a midnight sky, a blue floor and one warm lamp, described in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). A guided start or an unrestricted one. Phone and desktop layouts, light and dark themes, keyboard and screen reader names on controls, offline play.
+- **Interface:** the Long Shadow look, a midnight sky, a blue floor and one warm lamp, described in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). A guided start, a standard one, or no guidance. Phone and desktop layouts, light and dark themes, keyboard and screen reader names on controls, offline play.
 
 ## Known limitations
 
@@ -29,5 +29,6 @@ Version 0.12.0. The full loop is playable, from concept to library, with no plac
 - **Selling a weak film to a service usually loses money.** Rivals lose half the cost of such films on average. It is a floor under a loss, not a plan.
 - **Browser coverage.** Tested in Chromium at phone and desktop sizes. Not tested in Safari or Firefox, or on a physical phone.
 - **Templates.** Titles, premises and news are written by rules. They fit the genre and the facts, and over a long career you will notice the patterns.
-- **Portraits and posters** are drawn in code. They are consistent and original, not photographic.
+- **Portraits** are drawn in code. They are consistent and original, not photographic. Films have no pictures for now, by the owner's decision.
+- **A weak film can go unbooked.** A team asked to put a badly reviewed small film in theatres brings a plan, no theatre takes it, and it comes back to the question of a service. It says so each time.
 - **No physical facilities,** by the owner's decision.
