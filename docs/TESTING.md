@@ -2,6 +2,18 @@
 
 ## Suites
 
+### Long Shadow and five fixes, after 0.12
+
+| Command | What ran | Result |
+| --- | --- | --- |
+| `npm test` | All 27 engine files, 474 tests | 473 passed in the full run. The last, in `sprint11.test.ts`, waited for a shoot that happened to have trouble. It now sets up its own question and passes |
+| `npm run e2e` | 80 scenarios at two sizes | 158 passed in the full run and one failed: the first romantic comedy, on a phone, where a signed actor now left before the shoot. The test now casts the part again, as a player would, and passes at both sizes |
+| `npm run sim -- --bots` | The same six seeds on old and new code, 48 careers each, five or six years | No studio closed in either. On the four seeds run for five years, films under $5M lost money 31% of the time before and 32% after, and $5M to $15M 44% and 40%. Single plans move a great deal both ways, because the luck of every career is reshuffled |
+
+`tests/review12.test.ts` and `e2e/review12.spec.ts` are new. They cover the last week of an offer and the week after it, for distributors and for scripts, how a change is written after a very small week, and films that keep their places and columns while the weeks go by.
+
+**Not run:** a 20-year comparison. Without a player the industry run is the same to the last figure on one seed for two years, because only offers made to the player changed.
+
 ### 0.12
 
 | Command | Covers | Result for 0.12 |
