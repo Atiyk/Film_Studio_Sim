@@ -141,8 +141,10 @@ describe('selling a film in parts', () => {
   it('pays a larger guarantee once, when the film has earned it, and says so beforehand', () => {
     const s = world('lab1');
     const f = lab(s, { marketing: 4e6, week: s.week + 6, regions: [] });
-    s.distributionOffers.push(...bidsFor(s, f, rngFor(s, 'offers')));
-    const o = s.distributionOffers.find((x) => x.filmId === f.id && x.terms.regions.length === 6)!;
+    // Some rounds of bidding bring nobody who wants the whole world.
+    const everywhere = () => s.distributionOffers.find((x) => x.filmId === f.id && x.terms.regions.length === 6);
+    for (let i = 0; i < 12 && !everywhere(); i++) s.distributionOffers.push(...bidsFor(s, f, rngFor(s, 'offers')));
+    const o = everywhere()!;
     Object.assign(o.terms, { minimumGuarantee: 1e6, raise: { gross: 20e6, to: 3e6 }, timing: 'mutual' });
     expect(raiseText(o.terms.raise!, o.terms.minimumGuarantee)).toBe('$2M more, once it has taken $20M at the box office there');
     const cash = player(s).cash;
