@@ -9,7 +9,7 @@ import { interest, isFree, makeOffer, openingAsk, openNegotiation, roleFit, shar
 import { teamSkill } from './departments';
 import { genreProf, weekMemo } from './filmmath';
 import { hold, tell } from './inbox';
-import { ask, missingRoles, moveShoot, revisionCost, startRevision, startWriting, writerAbility, writingWeeks } from './production';
+import { ask, missingRoles, revisionCost, startRevision, startWriting, writerAbility, writingWeeks } from './production';
 
 /**
  * What the studio's people prepare when they may advise and not decide. Each recommendation is one plan with names, dates and prices in it. Nothing is signed,
@@ -51,7 +51,7 @@ function stands(s: GameState, f: Film, d: Decision): boolean {
   const job = jobOf(d)!;
   if (job === 'writing') return d.data.draft ? f.stage === 'packaging' && weakDraft(s, f) : f.stage === 'concept' && canSign(s, f, d.data.t0!, null, 'writer');
   if (job === 'casting') return (f.stage === 'packaging' || f.stage === 'preproduction') && parts(d).every((p) => (p.role === null ? f.directorId === null : missingRoles(f).some((c) => c.id === p.role)) && canSign(s, f, p.t, p.role, p.role === null ? 'director' : 'actor'));
-  if (job === 'greenlight') return f.stage === 'packaging' && !missingRoles(f).length && f.directorId !== null && f.plan.start === d.data.start;
+  if (job === 'greenlight') return f.stage === 'packaging' && !missingRoles(f).length && f.directorId !== null && f.plan.start === d.data.start && f.plan.start >= s.week + f.plan.preWeeks;
   return true;
 }
 const parts = (d: Decision) => Array.from({ length: d.data.n ?? 0 }, (_, i) => ({ t: d.data[`t${i}`]!, role: d.data[`r${i}`]! < 0 ? null : d.data[`r${i}`]!, fee: d.data[`f${i}`]! }));
@@ -126,7 +126,6 @@ function adviseCast(s: GameState, f: Film): void {
 /** A finished package the team would start. `cost` is what the studio has to find for it. */
 export function adviseStart(s: GameState, f: Film, cost: number): void {
   if (pending(s, f, 'greenlight') || (f.startPassed !== undefined && s.week - f.startPassed < STANDS * 2)) return;
-  if (f.plan.start < s.week + f.plan.preWeeks) moveShoot(s, f, s.week + f.plan.preWeeks);
   const st = s.studios[f.studioId]!;
   plan(s, f, 'greenlight', {
     title: `${f.title} is ready to start`, body: 'Everybody is signed and your team recommends giving it the greenlight.',

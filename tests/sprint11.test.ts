@@ -1,3 +1,4 @@
+import { fitRank } from '../src/engine/insight/fit';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { advanceTo, waitingFor } from '../src/engine/advance';
@@ -335,15 +336,15 @@ describe('how good the studio’s people are', () => {
     s.shortlist.push(t.id);
     expect(heardOf(s, f, t, r)).toBe(true);
   });
-  it('leaves somebody better for the job in the full list, which stays in exact order', () => {
+  it('leaves somebody better for the job in the full list, which is in order of the five words', () => {
     let missed = 0;
     for (const seed of ['find1', 'find2', 'find3', 'find4']) {
       const s = world(seed);
       const f = begin(s, {});
       const job = { film: f, kind: 'actor' as const, role: f.characters[0]! };
       const rows = rowsFor(s, 'actor', job);
-      const fits = sortRows(rows, 'fit', '').map((r) => r.fit!);
-      expect(fits.every((x, i) => !i || fits[i - 1]! >= x)).toBe(true);
+      const fits = sortRows(rows, 'fit', '').map((r) => fitRank(r.fit!));
+      expect(fits.every((x, i) => !i || fits[i - 1]! <= x)).toBe(true);
       const first = frozen(s, () => shortlist(s, job));
       const best = Math.max(...first.map((x) => x.row.suggested));
       if (rows.some((r) => r.suggested > best)) missed++;

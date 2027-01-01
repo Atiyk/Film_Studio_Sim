@@ -46,7 +46,7 @@ import { stepResearch } from './systems/research';
 import { noteSupply, noteTickets, stepMarket } from './systems/market';
 import { refreshInterest, stepCampaign } from './systems/marketing';
 import { shootPeople } from './systems/casting';
-import { ask, missingRoles, money, moveShoot, startRevision, stepProduction } from './systems/production';
+import { ask, missingRoles, money, nextShoot, startRevision, stepProduction } from './systems/production';
 import { ANSWER } from './systems/bidding';
 import { stepProposals } from './systems/proposals';
 import { stepProperties } from './systems/properties';
@@ -327,7 +327,8 @@ function packaged(s: GameState, f: Film): void {
     return;
   }
   if (modeOf(s, f, 'greenlight') === 'manual') return;
-  if (f.plan.start < s.week + f.plan.preWeeks) moveShoot(s, f, s.week + f.plan.preWeeks);
+  // A proposal leaves the player a little time to answer it. Somebody who is busy that week may be free the next.
+  if (f.plan.start < s.week + f.plan.preWeeks) nextShoot(s, f, s.week + f.plan.preWeeks + (advises(s, f, 'greenlight') ? 2 : 0));
   const why = teamCannotStart(s, f);
   if (why) return hold(s, f, 'start', `Your team cannot start ${f.title}. ${why}`);
   if (advises(s, f, 'greenlight')) return adviseStart(s, f, greenlightCost(f) - investorCash(f));

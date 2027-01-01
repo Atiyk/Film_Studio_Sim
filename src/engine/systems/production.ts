@@ -146,6 +146,12 @@ export function moveShoot(s: GameState, f: Film, start: number): { ok: true } | 
   return { ok: true };
 }
 
+/** Moves a shoot to the first week, from `from` on, when everybody signed is free. Leaves it alone when there is none within a year. */
+export function nextShoot(s: GameState, f: Film, from: number): boolean {
+  for (let start = from; start < from + 52; start++) if (moveShoot(s, f, start).ok) return true;
+  return false;
+}
+
 /** A shoot that runs long holds its people longer. Whoever they owed next has a problem. */
 export function extendShoot(s: GameState, f: Film, weeks: number): void {
   if (weeks <= 0) return;
