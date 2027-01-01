@@ -72,10 +72,13 @@ export function Tour() {
     if (!on) return;
     let frame = 0;
     let now: Spot | null = null;
+    // What was pointed at before this ran may be gone, so the first look always counts.
+    let first = true;
     const look = () => {
       frame = 0;
       const x = find(s, l);
-      if (!same(now, x)) {
+      if (first || !same(now, x)) {
+        first = false;
         now?.el.classList.remove('coached');
         x?.el.classList.add('coached');
         // A new thing to press is brought into view once. After that the page is the reader's to scroll.

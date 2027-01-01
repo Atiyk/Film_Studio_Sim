@@ -42,6 +42,8 @@ export class Game {
   async open(path: string) {
     await this.page.evaluate((x) => { location.hash = `#/${x}`; }, path);
     await this.settled();
+    // Stories about one film in particular start from a blank one.
+    if (path === 'new') await this.button(/^Your own/).click();
   }
   /** Types an exact amount and leaves the field, which is when it counts. */
   async money(label: string, amount: string, within: Page | Locator = this.page) {
@@ -88,12 +90,14 @@ export class Game {
       const d = this.dialog;
       seen.push(await d.innerText());
       const picks = d.locator('.pick');
+      const past = d.getByRole('button', { name: /^(Skip to the score|Not now)$/ });
       const see = d.getByRole('button', { name: /^See (the decision|\d+ decisions)/ });
       if (await picks.count()) {
         const want = choose?.(seen[seen.length - 1]!);
         await (want ? picks.filter({ hasText: want }) : picks).first().click();
       } else if (await see.count()) await see.click();
-      else await d.getByRole('button', { name: /^(Continue|Done|Look around|Close)$/ }).first().click();
+      else if (await past.count()) await past.first().click();
+      else await d.getByRole('button', { name: /^(Continue|Next|Done|Look around|Close)$/ }).first().click();
       await this.settled();
     }
     return seen;
@@ -135,7 +139,7 @@ export class Game {
         await expect(this.page.getByRole('dialog')).toHaveCount(0);
         return name.replace(/^.*: /, '');
       }
-      await this.dialog.getByRole('button', { name: 'Close' }).first().click();
+      await this.dialog.getByRole('button', { name: 'Back to the list' }).click();
     }
     throw new Error('Nobody would sign');
   }

@@ -183,7 +183,7 @@ export const PRIMARY: Record<TalentKind, string> = { actor: 'acting', director: 
 export function marketRate(t: Talent): number {
   const S = BAL.salary;
   const star = t.kind === 'writer' ? t.reputation * 0.72 : t.fame;
-  const model = S.base[t.kind] * Math.exp(star * S.fameSlope[t.kind] + (t.reputation - 45) * S.reputationSlope + (t.skills[0] - 50) * S.skillSlope[t.kind]);
+  const model = S.base[t.kind] * Math.exp(star * S.fameSlope[t.kind] + (t.reputation - 45) * S.reputationSlope + (t.skills[0] - S.skillPivot[t.kind]) * S.skillSlope[t.kind]);
   return t.lastSalary > 0 ? model * 0.72 + clamp(t.lastSalary, model * 0.35, model * 2.4) * 0.28 : model;
 }
 export const lastInSeries = (s: GameState, franchiseId: number | null, not = -1): Film | null => (franchiseId === null ? null : (s.franchises[franchiseId]?.films.map((id) => s.films[id]).findLast((x) => x && x.id !== not && x.release && sum(x.gross) > 0) ?? null));
