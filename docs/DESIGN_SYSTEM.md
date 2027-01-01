@@ -1,11 +1,17 @@
 # Design system
 
-The game looks like the trade paper its own industry would read: warm newsprint, charcoal ink, ruled columns, one wine-red spot color. It is also a desk that is used for hours, so a table stays a table and the next press is always in the same place. Everything is in `src/ui/styles.css`, with tokens at the top. Nothing is loaded from the network.
+The look is called Long Shadow. Names stand on a line and the work is below it, the way the names on a call sheet stand above the line. The scene is a midnight sky, a blue floor, and one warm lamp that throws the shadows. It is also a desk that is used for hours, so a table stays a table and the next press is always in the same place. Everything is in `src/ui/styles.css`, with tokens at the top. Nothing is loaded from the network.
+
+## The mark
+
+The wordmark is ABOVE THE LINE in Jost, with the O of ABOVE filled as the lamp. It stands on a line wherever there is one: on the blue desk bar in the game, and on the floor of the title page, where each letter throws a shadow away from the lamp. The letters are outlines in `components/Wordmark.tsx`, so the mark never depends on a font. The app icon is the lamp, a figure and its shadow.
+
+Shadows belong to the title page, the share picture, the icon and the floor of an opening. They never fall across something that has to be read or pressed.
 
 ## Rules
 
-1. **A rule and a headline, not a box.** A section opens with a 2px rule and a serif headline. Panels are pages: a surface with a line above and below, no side borders, no rounded corners, no shadow. Shadows belong to things that really float: sheets, menus and messages.
-2. **One spot color.** Wine red marks the main action, the current place and links. It is never decoration.
+1. **A headline on a line, not a box.** A section headline stands on a 2px blue line, and its panel hangs directly below. Panels are a surface with a hairline at the foot, no side borders and no drop shadow. Drop shadows belong to things that really float: sheets, menus and messages.
+2. **One lamp.** Warm yellow fills the main action, and marks the current section on the floor. By night it is also the color of links and the current place. By day those are blue, because yellow text cannot be read on a pale page. It is never decoration.
 3. **Color repeats, words carry.** Every good, bad or doubtful state says so in words, and the color agrees with it. Nothing can only be told by its color.
 4. **Numbers line up.** Figures that can be compared use tabular numerals and sit on the right.
 5. **No labels about labels.** No small capitals above a headline, no numbered sections, no sentence explaining what a page is for.
@@ -16,25 +22,29 @@ The game looks like the trade paper its own industry would read: warm newsprint,
 
 | Role | Face | Where |
 | --- | --- | --- |
-| Display | Gloock | The masthead, page and section headlines, lead stories, the name at the top of a profile |
-| Figures | Sofia Sans Extra Condensed | Large amounts, scores, chart places, tags |
-| Everything else | Sofia Sans | Text, tables, forms, buttons |
+| Display and figures | Jost, 600 | Page and section headlines, lead stories, names at the top of a profile, large amounts and scores |
+| Everything else | Instrument Sans | Text, tables, forms, buttons |
+| Posters and studio marks | Gloock, Sofia Sans Extra Condensed | Lettering on a film's poster or a company's logo, and nowhere in the interface |
 
-Text is 15px, a fact that decides something 18 to 20px (`.big-fact`), secondary text 13px, and nothing that has to be read is smaller than 11.5px. All three faces ship with the game under open licenses.
+Text is 15px, a fact that decides something 18 to 20px (`.big-fact`), secondary text 13px, and nothing that has to be read is smaller than 11.5px. All the faces ship with the game under open licenses.
 
 ## Color
 
+Three colors make the scene and never change with the theme: `--ground` `#0a1d2e`, `--floor` `#1f6296` and `--lamp` `#ffc36b`.
+
 | Token | Light | Dark | For |
 | --- | --- | --- | --- |
-| `--bg` | `#eee9de` | `#171614` | The page |
-| `--surface` | `#f8f5ee` | `#1f1d1b` | Panels, sheets, fields |
-| `--sunken` | `#e2dccf` | `#2b2825` | Tracks and hover |
-| `--ink`, `--ink-2`, `--ink-3` | `#1f1c1a`, `#4e4841`, `#655d53` | `#f2ece1`, `#c3bbb0`, `#a39b90` | Text, from first to last |
-| `--rule`, `--line-strong`, `--line` | `#1f1c1a`, `#7f776a`, `#d2cab9` | `#d9d1c5`, `#8a8279`, `#3a3632` | Section rules, borders of controls, hairlines |
-| `--accent` | `#74223a` | `#eaa0ae` | Links, current place, focus |
-| `--fill` | `#74223a` | `#8e2f49` | The one filled button |
-| `--good`, `--warn`, `--bad` | `#23593f`, `#75490a`, `#a33016` | `#8cc9a5`, `#e3b567`, `#ff8f73` | States, each with a soft version behind it |
-| `--c0` to `--c7` | See the stylesheet | Their own steps | Charts, in a fixed order that never changes with rank |
+| `--bg` | `#e9f0f5` | `#0a1d2e` | The page |
+| `--surface` | `#f8fbfd` | `#10283c` | Panels, sheets, fields |
+| `--sunken` | `#d6e2eb` | `#1b3a54` | Tracks and hover |
+| `--ink`, `--ink-2`, `--ink-3` | `#0a1d2e`, `#334b5e`, `#4b6274` | `#e6f2f8`, `#b9d2e1`, `#9ab8cc` | Text, from first to last |
+| `--rule`, `--line-strong`, `--line` | `#1f6296`, `#64798a`, `#c3d3de` | `#4c8fbf`, `#6e96b1`, `#25465f` | Section lines, borders of controls, hairlines |
+| `--accent` | `#1b5887` | `#ffc36b` | Links, current place, focus |
+| `--fill` with `--fill-ink` | `#ffc36b`, `#0a1d2e` | The same | The one filled button |
+| `--good`, `--warn`, `--bad` | `#1b5e43`, `#704a00`, `#a5301c` | `#8ed6b4`, `#ffc36b`, `#ffa491` | States, each with a soft version behind it |
+| `--c0` to `--c4` | See the stylesheet | Their own steps | Charts, in a fixed order that never changes with rank |
+
+The masthead, the title page and an opening are set at night in both themes. The desk bar and the phone's dock are the floor in both themes, with tokens of their own.
 
 Dark is chosen, not inverted. The three rating services keep looks of their own inside the same grid, because they are other companies.
 
@@ -42,12 +52,13 @@ Dark is chosen, not inverted. The three rating services keep looks of their own 
 
 | Part | In | Notes |
 | --- | --- | --- |
-| Masthead and desk bar | `App.tsx` | Date, title and studio above, five sections and Next week below. On a phone, one dock at the thumb |
-| `Section`, `.panel`, `.rows` | `components/ui.tsx` | The ruled section, a page, a list on it |
+| Masthead and desk bar | `App.tsx` | Date, wordmark and studio against the sky, five sections and Next week on the floor below. On a phone, one dock at the thumb |
+| `Section`, `.panel`, `.rows` | `components/ui.tsx` | The headline on its line, a panel, a list on it |
 | `Table` | `components/ui.tsx` | Sorts from its headings, hides what a phone has no room for, scrolls inside itself |
 | `.ledger` | `styles.css` | A label, a line, a figure. For accounts and terms |
-| `.contract` | `film/Offers.tsx` | A contract on the desk: two rules, terms, the answer at the foot |
+| `.contract` | `film/Offers.tsx` | A contract on the desk: a line, terms, the answer at the foot |
 | Desk | `Studio.tsx` | The studio's home: what needs an answer, every film in work with its stage and next step, this week's results, the cash and what is committed. No stories |
+| `.slates` | `components/Slate.tsx` | Films in work, in one set of columns. Rows keep their places while weeks go by, and new films go at the end |
 | Inbox | `components/Inbox.tsx`, `Attention.tsx` | One list, newest first. An exclamation mark with the words Action required or Important. Nothing else carries that mark |
 | Week control | `components/Advance.tsx` | Next week, and a menu beside it for 2, 4 and 8 weeks and the jumps to a date or a decision |
 | Result strip | `components/Recap.tsx` | What the weeks just played settled, in lines above the page. It goes when the player moves on |
@@ -56,7 +67,8 @@ Dark is chosen, not inverted. The three rating services keep looks of their own 
 | `Tour` | `components/Tour.tsx` | The guide. A strip with room of its own under the desk bar, never over the page. Inside a sheet it takes a row above the buttons |
 | `.ways` | `film/Ways.tsx` | Three cards: streaming, a distributor, your own release. The same few terms in the same order, one action each, or the reason there is none. No forecast and no favorite |
 | `.wall` | `projects/Wall.tsx` | A year on one axis. Solid is committed, outlined is a plan. Under 900px it is a list by month |
-| `Halftone` | `components/Halftone.tsx` | Dots behind an opening's figure on the film's page. The only texture in the game |
+| `Scene`, `Wordmark` | `components/Wordmark.tsx` | The title page with its floor and shadows, and the flat mark for the masthead |
+| `OpeningSheet` | `components/Opening.tsx` | The week's figure stands on the floor beside the poster. The lamp is lit for a record |
 | `.records`, `.feat` | `styles.css` | A first or a record, said once |
 
 ## Motion

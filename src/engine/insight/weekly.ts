@@ -1,4 +1,4 @@
-import { usd } from '../usd';
+import { usd, versus } from '../usd';
 import { bottomLine } from './money';
 import { REGIONS } from '../config/regions';
 import { isOut, sum } from '../core';
@@ -178,7 +178,7 @@ export function sinceOpening(f: Film): Turn[] {
     if (ga < 1e5 && gb < 1e5) continue;
     const c = gb / Math.max(1, ga) - 1;
     if (sb > sa * 1.25 && sb - sa >= 40) out.push({ week: b.week, good: true, text: `Grew from ${Math.round(sa).toLocaleString('en-US')} to ${Math.round(sb).toLocaleString('en-US')} screens in week ${i + 1}.` });
-    else if (c > 0.05) out.push({ week: b.week, good: true, text: `Took ${pct(c)} more in week ${i + 1} than the week before.` });
+    else if (c > 0.05) out.push({ week: b.week, good: true, text: c >= 9 ? `Took ${usd(gb)} in week ${i + 1}, ${versus(gb, ga)}.` : `Took ${pct(c)} more in week ${i + 1} than the week before.` });
     else if (i === 1 && c > -0.25) out.push({ week: b.week, good: true, text: `Held in its second week, down only ${pct(c)}.` });
     else if (i <= 3 && c < -0.62) out.push({ week: b.week, good: false, text: `Fell ${pct(c)} in week ${i + 1}.` });
     else if (i <= 5 && sb < sa * 0.45 && sa > 200) out.push({ week: b.week, good: false, text: `Lost more than half its screens in week ${i + 1}.` });

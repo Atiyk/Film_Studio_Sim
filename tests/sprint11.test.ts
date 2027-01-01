@@ -14,6 +14,7 @@ import { planBrief } from '../src/engine/systems/brief';
 import { bidsFor } from '../src/engine/systems/distribution';
 import { castStep } from '../src/engine/systems/ai';
 import { hold } from '../src/engine/systems/inbox';
+import { askDispute } from '../src/engine/systems/production';
 import { nextStep } from '../src/ui/steps';
 import { heardOf, lookout, roleFit } from '../src/engine/systems/casting';
 import { teamSkill } from '../src/engine/systems/departments';
@@ -118,8 +119,12 @@ describe('one inbox', () => {
     const f = begin(s, ALL);
     until(s, () => f.stage === 'shooting');
     must(cmd.setDelegation(s, f.id, { ...NONE }));
-    for (let i = 0; i < 100 && !s.decisions.length; i++) advanceWeek(s);
-    const d = s.decisions[0]!;
+    // A question of its own, so that the story does not wait for a shoot that happens to have trouble.
+    const [a, b] = f.characters.filter((c) => c.actorId !== null).map((c) => s.talent[c.actorId!]!);
+    s.decisions = [];
+    askDispute(s, f, a!, b!);
+    advanceWeek(s);
+    const d = s.decisions.find((x) => x.kind === 'onset')!;
     d.expires = s.week;
     advanceWeek(s);
     expect(s.decisions.some((x) => x.id === d.id)).toBe(false);

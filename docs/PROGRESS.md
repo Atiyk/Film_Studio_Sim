@@ -17,7 +17,7 @@ Version 0.12.0. The full loop is playable, from concept to library, with no plac
 - **Industry:** a front page every week made from real events, people, studios and series to follow, rivalries that come from real meetings, rivals that rest a tired series, cultural moments, trending and anticipated films, awards predictions, a weekly recap with your films and every studio, charts, calendar, rankings by genre, theme and kind of story, and a yearbook every year that says what stood out. Trade stories about runs in progress, read from the public record. Rivals plan a year of films against what they can afford and release, grow and shrink with their results, and follow public hits. A record book that keeps who held each record before.
 - **Library:** your films by year, every film with filters, franchises and awards, and a page for every studio, person, film and franchise.
 - **Saves:** autosave that never stops the game, several slots, export and import, checksum, a previous copy of each slot, migrations that keep the original.
-- **Interface:** the look of a trade paper, described in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). A guided start or an unrestricted one. Phone and desktop layouts, light and dark themes, keyboard and screen reader names on controls, offline play.
+- **Interface:** the Long Shadow look, a midnight sky, a blue floor and one warm lamp, described in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). A guided start or an unrestricted one. Phone and desktop layouts, light and dark themes, keyboard and screen reader names on controls, offline play.
 
 ## Known limitations
 

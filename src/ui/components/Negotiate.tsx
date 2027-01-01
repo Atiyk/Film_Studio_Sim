@@ -97,7 +97,7 @@ export function Negotiate({ t, job, onClose, onSigned, onProfile, back }: { t: T
         )}
         {open && (
           <div className="stack">
-            <div className="row between base"><span className="dim">{n.attempts ? 'Now asking' : 'Asking'}</span><b style={{ font: '700 30px/1 var(--head)' }} className="num">{usd(n.ask)}</b></div>
+            <div className="row between base"><span className="dim">{n.attempts ? 'Now asking' : 'Asking'}</span><b style={{ font: '600 25px/1.1 var(--head)' }} className="num">{usd(n.ask)}</b></div>
             {n.log.length > 0 && <ul className="small stack s4">{n.log.map((x, i) => <li key={i} className="row between"><span className="dim">You offered {usd(x.offer)}</span><span className="bad">Refused, asking {usd(n.log[i + 1]?.ask ?? n.ask)}</span></li>)}</ul>}
             {n.attempts > 0 && <p>{refusal(s, t, n.attempts, n.ask)}</p>}
             <Slider label="Your offer" value={amount} min={Math.max(1000, neat(n.ask * 0.5))} max={Math.max(n.ask, amount)} step={Math.max(1000, neat(n.ask / 120))} onChange={(x) => setBid(Math.min(n.ask, x))} show={usd} />

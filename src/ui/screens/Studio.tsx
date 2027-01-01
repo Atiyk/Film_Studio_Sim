@@ -9,7 +9,7 @@ import { MessageItem, useAttention } from '../components/Attention';
 import { Icon } from '../components/Icon';
 import { Recap } from '../components/Recap';
 import { Quiet } from '../components/Skip';
-import { SlateList, slateRows, Stretched } from '../components/Slate';
+import { SlateList, slateRows, Stretched, useKept } from '../components/Slate';
 import type { Film } from '../../engine/types';
 import { identityOf } from '../../engine/systems/brand';
 import { cx, LinkButton, Meter, Note, Section, SubTabs } from '../components/ui';
@@ -101,10 +101,7 @@ function Errands({ first }: { first: boolean }) {
     <nav className="errands" aria-label="Start something">
       <LinkButton kind={first ? 'primary' : ''} tour="new-film" to={href('new')}>Create a film</LinkButton>
       <LinkButton to={href('projects', 'incoming')}>Browse scripts{scripts > 0 && ` (${scripts})`}</LinkButton>
-      <LinkButton to={href('talent')}>Work with talent</LinkButton>
       <LinkButton to={href('projects', 'schedule')}>Schedule</LinkButton>
-      <LinkButton to={href('library')}>Library</LinkButton>
-      <LinkButton to={href('industry')}>Industry news</LinkButton>
     </nav>
   );
 }
@@ -129,7 +126,7 @@ function Known() {
 /** Every film in work: where it is, how far along, and the one thing to do about it. */
 function Pipeline({ films }: { films: Film[] }) {
   const { s } = useGame();
-  const rows = slateRows(s, films);
+  const rows = useKept(slateRows(s, films));
   if (!rows.length) return <Section title="Films in work"><div className="panel pad"><p className="dim">No film in work. Start from an idea of your own, a script an agent has sent, or somebody you want to work with. Nothing is paid until you hire.</p></div></Section>;
   // A long slate shows what is pressing here. The rest is one press away.
   const top = rows.length > 6 ? rows.slice(0, 6) : rows;
@@ -155,7 +152,7 @@ function Ahead() {
   if (!rows.length) return null;
   return (
     <Section title="Coming up" action={<a className="link small" href={href('projects', 'schedule')}>Schedule</a>}>
-      <ul className="panel rows">{rows.slice(0, 6).map((r, i) => <li key={i}><a className="item" style={{ minHeight: 44 }} href={r.to}><span className="num dim" style={{ width: 50 }}>{dateShort(s, r.week).replace(/, .+$/, '')}</span><span className="grow">{r.text}</span></a></li>)}</ul>
+      <ul className="panel rows">{rows.slice(0, 6).map((r, i) => <li key={i}><a className="item" style={{ minHeight: 44 }} href={r.to}><span className="num dim" style={{ width: 58 }}>{dateShort(s, r.week).replace(/, .+$/, '')}</span><span className="grow">{r.text}</span></a></li>)}</ul>
     </Section>
   );
 }

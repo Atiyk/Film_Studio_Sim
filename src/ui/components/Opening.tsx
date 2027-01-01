@@ -7,7 +7,6 @@ import { date, dateShort, num, plural, usd } from '../format';
 import { href } from '../router';
 import { useGame } from '../store';
 import { BottomLine } from './BottomLine';
-import { Halftone } from './Halftone';
 import { Icon } from './Icon';
 import { Poster } from './Poster';
 import { Button, cx, Sheet } from './ui';
@@ -22,15 +21,16 @@ export function OpeningSheet({ film, onClose }: { film: Film; onClose: () => voi
   return (
     <Sheet title={r.days ? 'Opening weekend' : 'Opening week'} wide onClose={onClose} footer={<div className="actions"><Button kind="primary" onClick={onClose}>Done</Button><a className="btn quiet" href={href('industry', 'boxoffice')} onClick={onClose}>Box office chart</a><a className="btn quiet" href={href('film', film.id, 'money')} onClick={onClose}>Profit and loss</a></div>}>
       <div className={cx('opening', r.feats.length > 0 && 'bright')}>
-        <Halftone />
+        <span className="opening-lamp" />
         <div className="opening-top">
           <Poster f={film} width={148} />
           <div className="stack s8">
             <h1>{film.title}</h1>
             <p>Opened {date(s, r.week)}{r.screens > 0 && ` on ${num(r.screens)} screens`}</p>
-            <div className="opening-hero"><b className="num">{usd(r.worldwide)}</b><span>{r.days ? 'worldwide' : 'outside North America'}, in its first seven days</span></div>
+            <b className="opening-hero num">{usd(r.worldwide)}</b>
           </div>
         </div>
+        <div className="opening-floor"><span>{r.days ? 'Worldwide' : 'Outside North America'}, in its first seven days</span></div>
       </div>
       <div className="stack s28" style={{ marginTop: 20 }}>
         {r.feats.length + r.marks.length > 0 && <ul className="records">{[...r.feats, ...r.marks].map((m) => <li key={m}><Icon name="award" size={18} /><span className="strong">{m}</span></li>)}</ul>}

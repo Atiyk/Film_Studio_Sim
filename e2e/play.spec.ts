@@ -62,7 +62,7 @@ test('A: a first romantic comedy, from a blank page to the last week of its run,
     await expect(page.getByRole('dialog')).toHaveCount(0);
     return name;
   });
-  const lead = await test.step('cast every role, starting with a skilled unknown', async () => {
+  let lead = await test.step('cast every role, starting with a skilled unknown', async () => {
     await g.button('Cast').first().click();
     await g.dialog.getByLabel('Sort by').selectOption({ label: 'Best fit' }).catch(() => undefined);
     await page.keyboard.press('Escape');
@@ -80,7 +80,15 @@ test('A: a first romantic comedy, from a blank page to the last week of its run,
   });
   await test.step('production through to reviews', async () => {
     await g.tab('Overview');
-    const seen = await g.until('reviews', async () => (await g.text()).includes('CriticWire'), 80);
+    const seen = await g.until('reviews', async () => {
+      // Somebody signed may still leave before cameras roll. Then the part is cast again, as a player would.
+      if (await g.button('Recast').count()) {
+        await g.button('Recast').first().click();
+        lead = await g.sign(g.button('Cast').first());
+        await g.tab('Overview');
+      }
+      return (await g.text()).includes('CriticWire');
+    }, 80);
     expect(seen.some((x) => /critics/.test(x))).toBe(true);
   });
   await test.step('compare what distributors offer, then choose', async () => {

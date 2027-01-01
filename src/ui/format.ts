@@ -1,8 +1,8 @@
 import { fridayLabel, weekOfYear, yearIndex } from '../engine/config/calendar';
 import type { GameState, Stage } from '../engine/types';
-import { usd } from '../engine/usd';
+import { shift, usd, versus } from '../engine/usd';
 
-export { usd };
+export { shift, usd, versus };
 
 const trim = (x: number, d: number) => x.toFixed(d).replace(/\.0+$/, '');
 /** Every digit, for budgets and contracts. */

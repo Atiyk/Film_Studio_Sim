@@ -286,7 +286,8 @@ export function autoRelease(s: GameState, st: Studio, f: Film, rng: Rng, theatre
     if (st.ai && st.home !== 0 && f.releaseType !== 'event' && f.budget.physical < 60e6 && f.reception!.critics >= 66 && rng.chance(0.5)) f.release!.wait[0] = rng.int(4, 8);
   } else {
     // Offers already on the player's desk stand. A delegate works from those before looking for new ones.
-    const standing = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final'));
+    // A plan that waits for the owner is read next week, so an offer in its last week is no use to it.
+    const standing = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final') && (!s.settings.signoff || o.expires > s.week));
     const bids = standing.length ? standing : bidsFor(s, f, rng);
     const mine = st.ai ? bidAsOffer(s, f) : null;
     if (mine) bids.push(mine);

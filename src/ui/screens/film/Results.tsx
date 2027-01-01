@@ -7,7 +7,7 @@ import { FORECAST_LABEL, finalForecast, forecastRange } from '../../../engine/sy
 import type { Film, WeekResult } from '../../../engine/types';
 import { Bars, Columns, LineChart } from '../../components/charts';
 import { Button, Facts, Section, Segmented, Table } from '../../components/ui';
-import { dateShort, num, pct, usd } from '../../format';
+import { dateShort, num, pct, shift, usd } from '../../format';
 import { isMine, worldwide } from '../../lib';
 import { act, useGame } from '../../store';
 import { useState } from 'react';
@@ -63,7 +63,7 @@ export function RunTab({ f }: { f: Film }) {
             { id: 'd', label: 'From', left: true, hide: true, show: (x) => dateShort(s, x.week) },
             { id: 'r', label: 'Rank', show: (x) => x.rank || '-' },
             { id: 'g', label: 'Worldwide', show: (x) => usd(sum(x.gross)) },
-            { id: 'c', label: 'Change', show: (x) => { const c = drop(x.i); return c === null ? '' : <span className={c > 0 ? 'good' : c < -0.6 ? 'bad' : undefined}>{c > 0 ? '+' : ''}{pct(c)}</span>; } },
+            { id: 'c', label: 'Change', show: (x) => { const c = drop(x.i); return c === null ? '' : <span className={c > 0 ? 'good' : c < -0.6 ? 'bad' : undefined}>{shift(sum(x.gross), sum(w[x.i - 1]!.gross))}</span>; } },
             { id: 'h', label: 'Domestic', show: (x) => usd(x.gross[0]!) },
             { id: 't', label: 'So far', hide: true, show: (x) => usd(sum(w.slice(0, x.i + 1).map((y) => sum(y.gross)))) },
             { id: 's', label: 'Screens', show: (x) => num(sum(x.screens)) },

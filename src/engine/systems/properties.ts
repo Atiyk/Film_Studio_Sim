@@ -90,6 +90,8 @@ export function stepProperties(s: GameState, target: number): void {
   const me = s.studios[s.playerId];
   if (!me) return;
   stepBidding(s);
+  // An offer nobody answered goes at the end of its last week, once any other studio after the same script has had its turn.
+  s.propertyOffers = s.propertyOffers.filter((o) => (o.status !== 'open' && o.status !== 'final') || o.expires > s.week);
   const inbox = s.propertyOffers.filter((o) => o.status === 'open').length;
   // Two steady sources: what reaches the studio because of its name, and what its own Development people go out and find.
   if (inbox < 6 && rng.chance(clamp(0.1 + me.prestige / 360 + me.commercial / 460, 0, 0.5))) incoming(s, rng, me, 0);
