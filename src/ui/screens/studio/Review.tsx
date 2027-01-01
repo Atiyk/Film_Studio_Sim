@@ -3,7 +3,6 @@ import { showName } from '../../../engine/systems/awards';
 import { recordLabel } from '../../../engine/systems/records';
 import type { Film, Yearbook } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
-import { Poster } from '../../components/Poster';
 import { Empty, Facts, Section, Select } from '../../components/ui';
 import { pct, plural, usd, yearText } from '../../format';
 import { FilmLink, TalentLink, worldwide } from '../../lib';
@@ -36,7 +35,6 @@ export function YearInReview({ year }: { year: number }) {
       <div className="stack s20">
         {best && (
           <a className="cover panel" href={href('film', best.id)}>
-            <Poster f={best} width={96} />
             <div className="stack s8"><span className="small dim">Your biggest release of {yearText(b.year)}</span><span className="cover-title">{best.title}</span><span>{usd(worldwide(best))} worldwide{best.reception && `, ${best.reception.critics}% with critics`}</span></div>
           </a>
         )}

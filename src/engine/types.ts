@@ -606,6 +606,10 @@ export interface Film {
   /** What its writer and its director saw in it, and what the studio said. */
   readings?: Reading[];
   askHome?: true;
+  /** What it became, long after its run. Absent for the many films that became nothing in particular. */
+  legacy?: Legacy[];
+  /** Commercial standing, prestige and recognition its studio has already been given while it is still playing. Taken off what the end of the run brings. */
+  credited?: [number, number, number];
   /** Film predates the simulated record; its box office is a summary. */
   archival?: boolean;
   castStrategy: CastStrategy;
@@ -897,6 +901,15 @@ export interface Agreement {
 }
 
 /** Something the player's studio did, kept because it happened. It changes nothing else. */
+/** A word a film earned after its run, with the two figures it was given for: `a` is the film's own and `b` is what it is set against. */
+export interface Legacy {
+  kind: 'favorite' | 'cult' | 'breakthrough' | 'awards' | 'defining';
+  week: number;
+  a: number;
+  b: number;
+  /** The film it is set against, when there is one. */
+  filmId: number | null;
+}
 export interface Feat {
   /** What it is about, such as `gross:100000000` or `star:41`. No key is ever kept twice. */
   key: string;

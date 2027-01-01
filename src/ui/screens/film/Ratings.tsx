@@ -1,11 +1,13 @@
+import { received } from '../../../engine/insight/received';
 import { spread } from '../../../engine/insight/ratings';
 import { receptionNote } from '../../../engine/systems/audience';
 import { unsettled } from '../../../engine/systems/reception';
-import type { Film, Reception } from '../../../engine/types';
+import type { Film, GameState, Reception } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { LineChart } from '../../components/charts';
 import { Section } from '../../components/ui';
-import { dateShort, num, pct } from '../../format';
+import { dateShort, num, pct, yearOf, yearText } from '../../format';
+import { href } from '../../router';
 import { criticQuotes, publicQuotes, reasonLabel } from '../../reviews';
 import { useGame } from '../../store';
 
@@ -15,17 +17,23 @@ export function RatingsTab({ f }: { f: Film }) {
   const r = f.reception!;
   const open = r.votes > 0;
   const note = receptionNote(f);
+  const said = received(s, f);
   const moving = open && f.stage === 'released' && unsettled(f, s.week) > 0;
   return (
     <div className="stack s28">
       <div className="platforms">
         <CriticWire f={f} r={r} />
-        <FilmIndex r={r} />
+        <FilmIndex f={f} r={r} />
         <Framebook f={f} r={r} />
       </div>
-      {open && r.critics >= 65 && r.audience < 6 && <p className="prose dim">Critics liked it far more than the public did.</p>}
-      {open && r.critics < 50 && r.audience >= 7 && <p className="prose dim">The public liked it far more than critics did.</p>}
-      {note && <p className="prose row s6"><span className={note.good ? 'good' : 'warn'}><Icon name={note.good ? 'up' : 'down'} size={16} /></span>{note.text}</p>}
+      {(said.length > 0 || note) && (
+        <Section title="How it was received">
+          <dl className="panel said">
+            {said.map((x) => <div key={x.text}><dt>{x.who}</dt><dd>{x.text}</dd></div>)}
+            {note && <div><dt>Audiences</dt><dd>{note.text}</dd></div>}
+          </dl>
+        </Section>
+      )}
       {r.reasons.length > 0 && (
         <Section title="What people point to">
           <div className="chips">{[...r.reasons].sort((a, b) => b.weight - a.weight).map((x, i) => <span key={i} className={`tag ${x.good ? 'good' : 'bad'}`}><Icon name={x.good ? 'up' : 'down'} size={13} />{reasonLabel(s, x)}</span>)}</div>
@@ -62,7 +70,18 @@ function CriticWire({ f, r }: { f: Film; r: Reception }) {
     </section>
   );
 }
-function FilmIndex({ r }: { r: Reception }) {
+/** Where the public's mark puts a film among everything that opened in its year. Null until there are enough to compare. */
+function placeOf(s: GameState, f: Film): { place: number; of: number } | null {
+  if (!f.release || !f.reception?.votes) return null;
+  const y = yearOf(s, f.release.week);
+  const all = Object.values(s.films).filter((x) => x.release?.weeks.length && x.reception?.votes && !x.archival && yearOf(s, x.release.week) === y);
+  return all.length < 10 ? null : { place: all.filter((x) => x.reception!.audience > f.reception!.audience).length + 1, of: all.length };
+}
+function FilmIndex({ f, r }: { f: Film; r: Reception }) {
+  const { s } = useGame();
+  const at = placeOf(s, f);
+  const director = f.directorId !== null ? s.talent[f.directorId] : undefined;
+  const leads = f.characters.filter((c) => c.importance === 'lead' && c.actorId !== null).map((c) => s.talent[c.actorId!]!);
   const rows = r.votes ? spread(r.audience, 1, 10, 1).reverse() : [];
   const top = Math.max(...rows.map((x) => x.share), 0.01);
   return (
@@ -74,6 +93,11 @@ function FilmIndex({ r }: { r: Reception }) {
           <table className="votes"><caption className="sr">Votes by mark</caption><tbody>
             {rows.map((x) => <tr key={x.mark}><th scope="row">{x.mark}</th><td className="fillcell"><span className="fill" style={{ width: `${(x.share / top) * 100}%` }} /></td><td className="num">{pct(x.share)}</td></tr>)}
           </tbody></table>
+          <dl className="record">
+            {at && <div><dt>Films of {yearText(yearOf(s, f.release!.week))}</dt><dd>{num(at.place)} of {num(at.of)}</dd></div>}
+            {director && <div><dt>Director</dt><dd><a className="link" href={href('person', director.id)}>{director.name}</a></dd></div>}
+            {leads.length > 0 && <div><dt>{leads.length > 1 ? 'Leads' : 'Lead'}</dt><dd>{leads.map((t, i) => <span key={t.id}>{i > 0 && ', '}<a className="link" href={href('person', t.id)}>{t.name}</a></span>)}</dd></div>}
+          </dl>
         </>
       ) : <p className="dim">The public votes once the film opens.</p>}
     </section>

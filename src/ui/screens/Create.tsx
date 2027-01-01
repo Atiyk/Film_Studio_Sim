@@ -17,7 +17,6 @@ import { freeText } from '../components/Purse';
 import { Back } from '../components/Back';
 import { MarketBrief } from '../components/MarketBrief';
 import { Portrait } from '../components/Portrait';
-import { Poster } from '../components/Poster';
 import { MODE_LABEL } from './studio/Delegation';
 import { Priority } from '../components/Priority';
 import { Button, Fold, KV, MoneyInput, Note, Section, Segmented, Select, Slider, Text } from '../components/ui';
@@ -201,7 +200,7 @@ function Editor({ c, partner, budget, chapter, onChange, onReset }: { c: Concept
             </div>
           </Section>
           <Section title="What audiences want"><div className="panel pad"><MarketBrief genre={c.genre} theme={c.theme} earliest={earliestNew(s, c, parts)} /></div></Section>
-          <Section title="The idea"><div className="row top" style={{ gap: 16 }}><Poster f={{ id: c.characters[0]?.id ?? 1, title: c.title || 'Untitled', genre: c.genre, theme: c.theme }} width={96} /><div className="grow"><Notes list={shapeNotes(c)} /></div></div></Section>
+          <Section title="The idea"><Notes list={shapeNotes(c)} /></Section>
           <div className="stack s8">
             <div className="pinned"><Button kind="primary" full tour="approve" onClick={create}>Add to the slate</Button></div>
             <Button full onClick={onReset}>{series ? 'Back to the franchise' : 'Start over'}</Button>

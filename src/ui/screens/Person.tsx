@@ -23,7 +23,6 @@ import { Bars } from '../components/charts';
 import { FollowButton } from '../components/Follow';
 import { Icon } from '../components/Icon';
 import { Portrait } from '../components/Portrait';
-import { Poster } from '../components/Poster';
 import { Button, Empty, Facts, LinkButton, KV, Meter, Note, Section, Select, Table } from '../components/ui';
 import { date, dateShort, short, usd, yearAt, yearText } from '../format';
 import { FilmLink, isPublic, Mark, relationWord, reviewsOf, StudioLink, TalentItem, waitingFilms, worldwide } from '../lib';
@@ -150,7 +149,7 @@ function Films({ t, h }: { t: Talent; h: History }) {
     <>
       {h.ahead.length > 0 && (
         <Section title="Coming up"><ul className="panel rows">{h.ahead.map(({ film: f, from, to }) => (
-          <li key={f.id} className="item"><Poster f={f} width={34} /><span className="grow"><FilmLink f={f} /><span className="small dim" style={{ display: 'block' }}>{roleIn(f)}{roleIn(f) && ', '}{s.studios[f.studioId]!.name}</span></span><span className="small dim" style={{ textAlign: 'right' }}>{f.release && f.release.week >= s.week ? `Opens ${dateShort(s, f.release.week)}` : from !== null && to !== null ? `${dateShort(s, from)} to ${dateShort(s, to)}` : 'No date yet'}</span></li>
+          <li key={f.id} className="item"><span className="grow"><FilmLink f={f} /><span className="small dim" style={{ display: 'block' }}>{roleIn(f)}{roleIn(f) && ', '}{s.studios[f.studioId]!.name}</span></span><span className="small dim" style={{ textAlign: 'right' }}>{f.release && f.release.week >= s.week ? `Opens ${dateShort(s, f.release.week)}` : from !== null && to !== null ? `${dateShort(s, from)} to ${dateShort(s, to)}` : 'No date yet'}</span></li>
         ))}</ul></Section>
       )}
       <Section title="Filmography" action={h.genres.length > 1 && h.done.length > 5 ? <div style={{ width: 170 }}><Select label="Genre" hideLabel value={genre} onChange={setGenre} options={[{ id: 'any' as const, label: 'Any genre' }, ...h.genres.map((x) => ({ id: x.genre, label: `${GENRE_DEFS[x.genre].label} (${x.films})` }))]} /></div> : undefined}>

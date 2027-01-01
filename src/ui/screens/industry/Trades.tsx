@@ -3,7 +3,6 @@ import { anticipated, ownWeek, predictions, recap, standings, trending } from '.
 import { nextDates, SHOWS } from '../../../engine/systems/awards';
 import type { Film } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
-import { Poster } from '../../components/Poster';
 import { Empty, Section, Segmented, Table } from '../../components/ui';
 import { dateShort, num, shift, usd, versus, yearText } from '../../format';
 import { FilmLink, genreName, isMine, StudioLink, TalentLink } from '../../lib';
@@ -14,7 +13,6 @@ const Row = ({ f, line, right }: { f: Film; line: React.ReactNode; right?: React
   const { s } = useGame();
   return (
     <li><a className="item" href={href('film', f.id)}>
-      <Poster f={f} width={40} />
       <span className="grow"><span className="strong clip" style={{ display: 'block' }}>{f.title}{isMine(s, f) && <span className="tag accent" style={{ marginLeft: 6 }}>Yours</span>}</span><span className="small dim" style={{ display: 'block' }}>{line}</span></span>
       {right}
     </a></li>

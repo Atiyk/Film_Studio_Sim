@@ -37,6 +37,7 @@ import { announce, bidsFor, isTentpole, refreshOffer, reviewRuns } from './syste
 import { genreIdx, memoWeek } from './systems/filmmath';
 import { stepWorldEvents } from './systems/events';
 import { noteFirsts, stepFeats } from './systems/feats';
+import { stepLegacy } from './systems/legacy';
 import { spendHunger, stepFranchises } from './systems/franchise';
 import { recordNews, stepResponse } from './systems/response';
 import { stepCoverage } from './systems/coverage';
@@ -50,7 +51,7 @@ import { ANSWER } from './systems/bidding';
 import { stepProposals } from './systems/proposals';
 import { stepProperties } from './systems/properties';
 import { audienceVerdict, criticsScreening } from './systems/reception';
-import { catalogueLift, closeRun, libraryValue, openingNews, stepLibrary } from './systems/results';
+import { catalogueLift, closeRun, creditRun, libraryValue, openingNews, stepLibrary } from './systems/results';
 import { reviewCapacity, screensIn } from './systems/screens';
 import { stepBuild } from './systems/platform';
 import { adaptRivals, distribute, weeklyOverhead } from './systems/rivals';
@@ -179,6 +180,7 @@ function runWeek(s: GameState): TickReport {
     } else acceptLate(s, f, late, s.week + 1);
   }
   for (const f of running) if (f.release!.build) stepBuild(s, f);
+  for (const f of running) creditRun(s, f);
   const done = reviewRuns(s, running, (f, r, screens, weeks) => extensionAsk(s, f, r, screens, weeks));
   for (const f of done) {
     closeRun(s, f);
@@ -207,6 +209,7 @@ function runWeek(s: GameState): TickReport {
     const rec = w === D.nominations ? nominate(s, show) : w === D.ceremony ? ceremony(s, show) : null;
     if (rec && me && rec.categories.some((c) => c.nominees.some((n) => s.films[n.filmId]!.studioId === me.id))) stop({ kind: 'awards', text: w === D.ceremony ? `The ${D.name} have been handed out.` : `You have ${D.name} nominations.` });
   }
+  stepLegacy(s);
   // Several milestones reached by one film in one week are one piece of news.
   for (const x of stepFeats(s)) stop({ kind: 'milestone', text: x.text, ...(x.filmId !== null ? { filmId: x.filmId } : {}) });
   for (const f of paidOff(s)) {

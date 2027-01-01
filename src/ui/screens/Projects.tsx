@@ -8,7 +8,6 @@ import { SCOPE_DEFS, TONE_DEFS } from '../../engine/config/story';
 import type { Film, GameState, Property, PropertyOffer } from '../../engine/types';
 import { liveProposals } from '../../engine/systems/proposals';
 import { Icon } from '../components/Icon';
-import { Poster } from '../components/Poster';
 import { Proposals } from '../components/Proposals';
 import { HandOver, SlateList, slateRows, Stretched } from '../components/Slate';
 import { Button, Confirm, Empty, LinkButton, Meter, MoneyInput, Note, Section, Sheet, SubTabs } from '../components/ui';
@@ -105,7 +104,6 @@ function Incoming({ offers }: { offers: PropertyOffer[] }) {
             const p = s.properties[x.propertyId]!;
             return (
               <button key={x.id} type="button" className="item" onClick={() => setOpen(x.id)}>
-                <Poster f={{ id: p.id, title: p.title, genre: p.genre, theme: p.theme }} width={44} />
                 <div className="grow">
                   <div className="strong clip">{p.title}</div>
                   <div className="small dim">{KIND_LABEL[p.kind]}, {genreName(p).toLowerCase()}</div>
@@ -131,7 +129,6 @@ function Options({ held }: { held: Property[] }) {
       <div className="panel rows">
         {held.map((p) => (
           <div key={p.id} className="item">
-            <Poster f={{ id: p.id, title: p.title, genre: p.genre, theme: p.theme }} width={44} />
             <div className="grow"><div className="strong clip">{p.title}</div><div className="small dim">{KIND_LABEL[p.kind]}. Yours to buy until {dateShort(s, p.optionUntil!)}</div></div>
             <Button small onClick={() => { const r = act((g) => exerciseOption(g, p.id), `${p.title} is yours.`); if (r && 'stage' in r.value) go('film', r.value.id); }}>Buy for {usd(Math.max(0, p.ask - p.optionPaid))}</Button>
           </div>
@@ -163,7 +160,6 @@ function OfferSheet({ o, onClose }: { o: PropertyOffer; onClose: () => void }) {
     ) : <Button onClick={onClose}>Close</Button>}>
       <div className="stack s20">
         <div className="hero" style={{ marginBottom: 0 }}>
-          <Poster f={{ id: p.id, title: p.title, genre: p.genre, theme: p.theme }} />
           <div className="stack s8">
             <div className="strong">{KIND_LABEL[p.kind]}</div>
             <div className="dim">{genreName(p)}. {themeName(p)}. {TONE_DEFS[p.tone].label}, {SCOPE_DEFS[p.scope].label.toLowerCase()} scale.</div>

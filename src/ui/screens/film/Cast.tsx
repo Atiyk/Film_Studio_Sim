@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { callPromised, dismiss, promisedTo } from '../../../engine/commands';
 import { shootWindow, talentCommitments } from '../../../engine/systems/casting';
+import { HEARTS, heartOf } from '../../../engine/systems/weights';
 import { fitLabel } from '../../../engine/insight/fit';
 import { partContext, returning } from '../../../engine/insight/lineage';
 import type { Character, Film, Talent } from '../../../engine/types';
@@ -99,6 +100,7 @@ export function CastTab({ f }: { f: Film }) {
   const [a, b] = shootWindow(f);
   const left = f.people.director + f.people.cast - talentCommitments(f);
   const promised = promisedTo(s, f);
+  const heart = heartOf(f);
   // Returning parts say so, with who is known for them.
   const past = (c: Character) => { const x = partContext(s, f, c); if (!x) return ''; const own = c.actorId !== null ? returning(s, f, c, s.talent[c.actorId]!) : null; return `. ${x.word}${own ? `. ${own}` : x.faces[0] ? `, last played by ${x.faces[0].who.name}` : ''}`; };
   const seat = (key: string | number, t: Talent | null, title: string, line: string, fee: number, onCast: () => void, id: number | null, minor = false) => (
@@ -128,6 +130,7 @@ export function CastTab({ f }: { f: Film }) {
             ))}
           </div>
         )}
+        {f.characters.length > 1 && <p className="small" style={{ marginBottom: 10 }}><span className="strong">{HEARTS[heart].label}.</span> <span className="dim">{HEARTS[heart].note}</span></p>}
         <div className="panel rows">
           {seat('d', director, 'Director', director ? '' : 'Not hired', f.directorFee, () => setJob({ film: f, kind: 'director', role: null }), null)}
           {f.characters.map((c) => seat(c.id, c.actorId !== null ? s.talent[c.actorId]! : null, c.name, c.actorId === null && c.importance === 'minor' ? `${roleLine(c)}. Filled by a day player if left open` : `${roleLine(c)}${past(c)}`, c.salary, () => setJob({ film: f, kind: 'actor', role: c }), c.id, c.importance === 'minor'))}

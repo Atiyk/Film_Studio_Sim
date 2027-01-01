@@ -8,7 +8,6 @@ import type { Film, GameState, Stage, Studio, Talent } from '../engine/types';
 import { Icon } from './components/Icon';
 import { StudioMark } from './components/Logo';
 import { Portrait } from './components/Portrait';
-import { Poster } from './components/Poster';
 import { STAGE_LABEL } from './format';
 import { href } from './router';
 import { nextStep, progressOf } from './steps';
@@ -26,13 +25,11 @@ export { isOut, isPublic };
 export const FilmLink = ({ f, children }: { f: Film; children?: ReactNode }) => <a className="strong" href={href('film', f.id)}>{children ?? f.title}</a>;
 export const TalentLink = ({ t }: { t: Talent }) => <a className="strong" href={href('person', t.id)}>{t.name}</a>;
 export const StudioLink = ({ st }: { st: Studio }) => <a href={st.isPlayer ? href('studio') : href('rival', st.id)}>{st.name}</a>;
-export const MiniPoster = ({ f, width = 34 }: { f: Film; width?: number }) => <Poster f={f} width={width} />;
 export const Mark = ({ st, size = 22 }: { st: Studio; size?: number }) => <StudioMark mark={st.mark} color={st.color} accent={st.accent} initials={st.initials} name={st.name} size={size} />;
 
 export function FilmItem({ f, sub, right }: { f: Film; sub: ReactNode; right?: ReactNode }) {
   return (
     <a className="item" href={href('film', f.id)}>
-      <MiniPoster f={f} />
       <div className="grow">
         <div className="strong clip">{f.title}</div>
         <div className="small dim clip">{sub}</div>
