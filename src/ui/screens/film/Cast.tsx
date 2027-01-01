@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { callPromised, dismiss, promisedTo } from '../../../engine/commands';
 import { shootWindow, talentCommitments } from '../../../engine/systems/casting';
+import { fitLabel } from '../../../engine/insight/fit';
 import { partContext, returning } from '../../../engine/insight/lineage';
 import type { Character, Film, Talent } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
@@ -42,7 +43,7 @@ export function Hire({ job, onClose: close }: { job: Job; onClose: () => void })
                   <button key={row.t.id} type="button" className="item" onClick={() => setWho(row.t)}>
                     <Portrait s={s} t={row.t} size={48} />
                     <span className="grow"><span className="strong clip" style={{ display: 'block' }}>{row.t.name}</span><span className="small dim">{(job.role && returning(s, job.film, job.role, row.t)) ?? why}</span><Why row={row} job={job} /><Fits row={row} job={job} /></span>
-                    <span style={{ textAlign: 'right' }} className="num"><span className="strong" style={{ display: 'block' }}>Fit {Math.round(row.fit!)}</span><span className="small dim">{usd(row.ask)}</span></span>
+                    <span style={{ textAlign: 'right' }} className="num"><span className="strong" style={{ display: 'block' }}>{fitLabel(row.fit)}</span><span className="small dim">{usd(row.ask)}</span></span>
                   </button>
                 ))}
               </div>

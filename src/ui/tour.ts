@@ -66,7 +66,7 @@ export function lessons(s: GameState): Lesson[] {
   const talks: Cue[] = [
     { mark: 'offer', say: no ? `They said no and now ask ${usd(no.ask)}. ${3 - no.attempts === 1 ? 'One offer is' : `${3 - no.attempts} offers are`} left before they walk away from this film. Raise yours, match the ask, or close this and talk to somebody else. Your team can do the hiring too.` : 'They are willing to talk, and this is the price they ask. You may offer less. You have three offers, and every refusal raises the price. Move the amount if you like, then press Offer.' },
     { mark: 'no-talks', say: 'This one will not work out. The reason is above. Close this and pick someone else.' },
-    { mark: 'pick', say: 'Press a name to open the talks. Fit is how well they suit this film, and the figure below it is what they ask. These are free and would talk. The full list is below, and it sorts by anything you care about.' },
+    { mark: 'pick', say: 'Press a name to open the talks. The words on the right say how well they suit this film, and the figure is what they ask. These are free and would talk. The full list is below, and it sorts by anything you care about.' },
     { mark: 'everyone', say: 'Nobody suitable is free and affordable just now. Look through everyone here, or close this and change the dates under Budget and dates.' },
   ];
   // What stands between this package and a greenlight, in the order it can be fixed.

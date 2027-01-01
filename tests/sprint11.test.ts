@@ -11,7 +11,7 @@ import { routes } from '../src/engine/insight/routes';
 import { wall } from '../src/engine/insight/wall';
 import { received, results, studioWeek } from '../src/engine/insight/weekly';
 import { planBrief } from '../src/engine/systems/brief';
-import { bidsFor } from '../src/engine/systems/distribution';
+import { bidsFor, isTentpole } from '../src/engine/systems/distribution';
 import { castStep } from '../src/engine/systems/ai';
 import { hold } from '../src/engine/systems/inbox';
 import { askDispute } from '../src/engine/systems/production';
@@ -437,7 +437,7 @@ describe('the schedule', () => {
     expect(count('none')).toBe(0);
     expect(count('near')).toBeLessThanOrEqual(6);
     expect(count('all')).toBeGreaterThan(count('near'));
-    expect(wall(s, 0, 'big').rivals.every((r) => r.why === 'tentpole')).toBe(true);
+    expect(wall(s, 0, 'big').rivals.every((r) => isTentpole(s, r.film))).toBe(true);
     expect(wall(s, 0, 'all').rivals.every((r) => r.film.stage === 'scheduled' && r.film.studioId !== s.playerId)).toBe(true);
   });
 });

@@ -1,4 +1,6 @@
 import { hands } from '../systems/authority';
+import { fridayLabel } from '../config/calendar';
+import { earliestOpening } from './ready';
 import { greenlightProblems } from '../commands';
 import { activeFilms } from '../core';
 import { shootPeople } from '../systems/casting';
@@ -13,7 +15,7 @@ import type { Film, GameState } from '../types';
  */
 export interface Watch {
   filmId: number;
-  key: 'role' | 'people' | 'clash' | 'offer' | 'stalled' | 'budget' | 'series';
+  key: 'pencil' | 'role' | 'people' | 'clash' | 'offer' | 'stalled' | 'budget' | 'series';
   tone: 'bad' | 'warn';
   text: string;
   /** When it matters, for sorting and for the date beside it. */
@@ -49,6 +51,10 @@ export function watchesFor(s: GameState, f: Film, slate: Film[]): Watch[] {
       const same = like(worst);
       if (gap === 0 || same) add('clash', same ? 'bad' : 'warn', `Opens ${gap === 0 ? 'the same week as' : gap === 1 ? 'a week from' : 'two weeks from'} your own ${worst.title}${same ? ', for much the same audience' : ''}`, f.release.week, 'release');
     }
+  }
+  if (!f.release && f.pencil !== undefined && !f.digitalOnly) {
+    const first = earliestOpening(s, f);
+    if (first > f.pencil) add('pencil', 'warn', `It can no longer be ready for ${fridayLabel(f.pencil)}. Plan a later week`, f.pencil, 'release');
   }
   if (f.stage === 'finished' && f.screened !== null) {
     const offers = s.distributionOffers.filter((o) => o.filmId === f.id && live(o));

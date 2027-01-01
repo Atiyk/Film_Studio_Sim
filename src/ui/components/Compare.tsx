@@ -3,6 +3,7 @@ import { toggleShortlist } from '../../engine/commands';
 import { GENRE_DEFS, GENRES, genreIndex } from '../../engine/config/genres';
 import { TRAITS } from '../../engine/config/story';
 import { careerPhase } from '../../engine/insight/careers';
+import { fitLabel, fitRank } from '../../engine/insight/fit';
 import { career } from '../../engine/insight/people';
 import { partnersOf } from '../../engine/systems/partners';
 import { relOf } from '../../engine/core';
@@ -35,7 +36,7 @@ export function CompareSheet({ rows, job, onPick, onClose }: { rows: Row[]; job:
   const teams = new Map(rows.map((r) => [r.t.id, partnersOf(s, r.t.id).filter((p) => s.talent[p.id] && (!crew || crew.includes(p.id))).slice(0, 2).map((p) => s.talent[p.id]!.name)]));
   const lines: Line[] = [
     { label: 'Career', show: (r) => careerPhase(s, r.t).label },
-    ...(job ? [{ label: 'Fit', ...n((r) => r.fit ?? 0) }] : []),
+    ...(job ? [{ label: 'Fit', show: (r: Row) => fitLabel(r.fit), best: (r: Row) => -fitRank(r.fit) }] : []),
     { label: 'Commercial appeal', ...n((r) => r.t.fame) },
     { label: job ? 'Asking' : 'Usual fee', show: (r) => usd(r.ask), best: (r) => -r.ask },
     { label: 'Available', show: (r) => (r.free ? (job ? 'For the shoot' : 'Now') : dateShort(s, r.freeFrom)), best: (r) => -r.freeFrom },

@@ -14,7 +14,10 @@ import { linkNames, relink } from './gen/synopsis';
 import { clamp, noise01 } from './rng';
 import { openLate, unsold } from './systems/late';
 import { cancelFilm, goDigital } from './systems/ai';
-import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistribution, counterExhibition, passedOver, pickReleaseWeek, rebooking, refreshOffer } from './systems/distribution';
+import { fridayLabel } from './config/calendar';
+import { earliestOpening } from './insight/ready';
+import { tell } from './systems/inbox';
+import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistribution, counterExhibition, passedOver, pickReleaseWeek, rebooking, refreshOffer, settleWeek } from './systems/distribution';
 import { beatState, runBeat } from './systems/beats';
 import { type Aimed, planBrief } from './systems/brief';
 import { loanTerms, repay, takeLoan } from './systems/loans';
@@ -634,7 +637,11 @@ export function takeDistribution(s: GameState, offerId: number): Result {
   if (f.release) f.release.selfReleased = f.release.selfReleased.filter((r) => !dealFor(f, r));
   if (f.campaign) f.campaign = null;
   const boss = f.deals.find((x) => x.timing === 'distributor');
-  if (boss) announce(s, f, pickReleaseWeek(s, f, s.week + leadWeeks(boss.marketing) + 2, 20, 0.95, rngFor(s, 'ai')));
+  const aim = f.pencil;
+  if (boss) {
+    announce(s, f, boss.week !== undefined ? settleWeek(s, f, boss) : pickReleaseWeek(s, f, s.week + leadWeeks(boss.marketing) + 2, 20, 0.95, rngFor(s, 'ai')));
+    if (aim !== undefined && aim !== f.release!.week) tell(s, f, `${d.name} will open ${f.title} on ${fridayLabel(f.release!.week)}, not ${fridayLabel(aim)} as you had planned.`);
+  } else if (!f.release && aim === undefined && o.terms.week !== undefined) f.pencil = o.terms.week;
   return fine;
 }
 export function haggleDistribution(s: GameState, offerId: number, ask: { feePct: number; marketing: number; minimumGuarantee: number }): Result<string> {
@@ -727,6 +734,22 @@ export function rescheduleCost(s: GameState, f: Film): number {
   const near = f.release.week - s.week;
   return roundMoney((f.campaign?.spent ?? 0) * 0.25 + (near < 6 ? 60_000 : 15_000) + sum(f.release.bookings.map((b) => b.openingScreens)) * 25);
 }
+/** Pencils in an opening. It is the studio's own note: nobody is told, nothing is booked and it can be changed or dropped for nothing. */
+export function setAim(s: GameState, filmId: number, week: number | null): Result {
+  const f = mine(s, filmId);
+  if (week === null) {
+    delete f.pencil;
+    return fine;
+  }
+  if (!AIMS.includes(f.stage) || f.release) return no('This film already has a date.');
+  if (!Number.isInteger(week)) return no('Pick a week.');
+  const first = earliestOpening(s, f);
+  if (week < first) return no(`It cannot be ready before ${fridayLabel(first)}.`);
+  if (week > s.week + 156) return no('Pick a date within three years.');
+  f.pencil = week;
+  return fine;
+}
+const AIMS: readonly Film['stage'][] = ['concept', 'writing', 'packaging', 'preproduction', 'shooting', 'post', 'finished'];
 export function setReleaseDate(s: GameState, filmId: number, week: number): Result {
   const f = mine(s, filmId);
   if (f.stage !== 'finished' && f.stage !== 'scheduled') return no('Finish the film first.');

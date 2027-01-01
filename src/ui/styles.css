@@ -285,7 +285,7 @@ tr.me td { background: var(--accent-soft); }
 .strip.est { background: transparent !important; color: var(--ink) !important; border: 1px dashed var(--line-strong); }
 .wall .strip.est { line-height: 26px; } .wall-film:has(.opens) .strip { top: 38%; } .wall-film .opens { position: absolute; bottom: 3px; font-size: 12px; font-weight: 650; white-space: nowrap; } .wall-film:has(.opens) { min-height: 66px; }
 .wall-note { position: absolute; top: 50%; translate: 0 -50%; left: 8px; }
-.wall-slide input { position: absolute; top: 50%; translate: 0 -50%; left: calc(50% / 52 - 14px); width: calc(100% - 100% / 52 + 28px); margin: 0; height: 32px; appearance: none; background: none; cursor: grab; z-index: 1; }
+.wall-slide input { position: absolute; top: 50%; translate: 0 -50%; left: calc(50% / var(--span, 52) - 14px); width: calc(100% - 100% / var(--span, 52) + 28px); margin: 0; height: 32px; appearance: none; background: none; cursor: grab; z-index: 1; }
 .wall-slide input::-webkit-slider-runnable-track { height: 2px; background: var(--line-strong); } .wall-slide input::-moz-range-track { height: 2px; background: var(--line-strong); }
 .wall-slide input::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; margin-top: -13px; border: 3px solid var(--bg); border-radius: 50%; background: var(--accent); } .wall-slide input::-moz-range-thumb { width: 22px; height: 22px; border: 3px solid var(--bg); border-radius: 50%; background: var(--accent); }
 .wall-slide .flagged { position: absolute; bottom: 1px; font-size: 13px; line-height: 1.2; white-space: nowrap; pointer-events: none; } .wall-slide { min-height: 72px; }

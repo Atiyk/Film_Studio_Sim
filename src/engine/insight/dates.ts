@@ -22,6 +22,22 @@ export interface DateLook extends WeekScore {
   /** North American screens no contract has claimed yet. */
   screens: number;
 }
+/** Why a film opening nearby matters. `audience`: it is after the same people. `screens`: it takes theatres this one will want. One film can be both. */
+export type Rivalry = 'audience' | 'screens' | 'limited';
+export const RIVALRY: Record<Rivalry, string> = { audience: 'Same audience', screens: 'Wants the same theatres', limited: 'Little overlap' };
+/** Places a film is known to open in. Empty until anything is settled. */
+const places = (f: Film): number[] => [...new Set([...f.deals.flatMap((d) => d.regions), ...(f.release?.selfReleased ?? [])])];
+/** North American theatres already promised to a film, as a part of all of them. */
+const held = (f: Film): number => { const r = f.release; if (!r) return 0; const n = sum(r.bookings.filter((b) => b.region === 0 && !b.closed).map((b) => b.openingScreens)); return n / REGIONS[0]!.screens; };
+/** Read from the calendar, the kind of film and the bookings anyone in the trade can see. It is a kind, never a figure, and says nothing about money. */
+export function rivalry(s: GameState, mine: Film, g: Film): Rivalry[] {
+  const [a, b] = [places(mine), places(g)];
+  if (a.length && b.length && !a.some((r) => b.includes(r))) return ['limited'];
+  const out: Rivalry[] = [];
+  if (g.budget.physical >= mine.budget.physical * 0.12 && overlap(tag(mine), tag(g)) >= 0.62) out.push('audience');
+  if (isTentpole(s, g) || held(g) >= 0.07) out.push('screens');
+  return out.length ? out : ['limited'];
+}
 export type Verdict = 'recommended' | 'favorable' | 'mixed' | 'difficult';
 export const VERDICT = { recommended: 'Recommended', favorable: 'Favorable', mixed: 'Mixed', difficult: 'Difficult' } as const;
 export interface DateAdvice {

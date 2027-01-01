@@ -3,6 +3,7 @@ import { ageOf, player, relOf, relValue } from '../engine/core';
 import { spendable } from '../engine/core';
 import { ARCHETYPES, RELATION_TYPES } from '../engine/config/story';
 import { careerPhase } from '../engine/insight/careers';
+import { type FitBand, fitRank, FIT_BANDS } from '../engine/insight/fit';
 import { career } from '../engine/insight/people';
 import { lastTogether } from '../engine/insight/performances';
 import { teamSkill } from '../engine/systems/departments';
@@ -30,7 +31,7 @@ export interface Row {
   t: Talent;
   age: number;
   rel: number;
-  /** Expected ability in this job, 0-100. Null without a job. */
+  /** The exact figure the game uses, 0-100, or 0 for somebody who cannot play the part. Null without a job. Never shown: screens go through `insight/fit.ts`. */
   fit: number | null;
   ask: number;
   free: boolean;
@@ -103,14 +104,14 @@ export function shortlist(s: GameState, job: Job): { row: Row; why: string }[] {
   const fits = (by: number) => near.filter((r) => r.fit! > (rows[0]?.fit ?? 0) - by);
   add(rows.find((r) => r.returning), 'Played this part before');
   add(rows[0], 'Suits the film and its budget');
-  add([...near].sort((a, b) => b.fit! - a.fit!)[0], 'Suits the job most, of those they know');
+  add([...near].sort((a, b) => b.fit! - a.fit!)[0], 'One of the best suited they know');
   if (job.kind !== 'writer') add(fits(14).sort((a, b) => b.t.fame - a.t.fame)[0], 'The biggest name of these');
   add(fits(10).sort((a, b) => a.ask - b.ask)[0], 'Asks the least of these');
   const max = 4 + s.departments.casting.level;
   const team = [job.film.directorId, ...job.film.characters.map((c) => c.actorId)].filter((id): id is number => id !== null).map((id) => s.talent[id]!);
   for (const o of team) { const r = near.find((x) => relOf(s, x.t.id, o.id)?.n); if (r && out.length < max) add(r, `Has worked with ${o.name}`); }
   for (const r of near) if (out.length < max) add(r, 'Free, and would talk');
-  return out.slice(0, max);
+  return shown(out.slice(0, max));
 }
 
 /** Ways of looking for someone. Each answers a different question about the same people. */
@@ -121,6 +122,8 @@ const acclaim = (s: GameState, t: Talent) => {
   const c = career(s, t);
   return { c, score: t.reputation * 0.6 + (c.critics ?? 50) * 0.4 + c.wins * 6 + c.nominations * 2 };
 };
+/** Best band first, and inside a band the lowest asking price. The exact figure chooses who is brought up and never the order they stand in. */
+const shown = <T extends { row: Row }>(list: T[]): T[] => list.sort((a, b) => fitRank(a.row.fit) - fitRank(b.row.fit) || a.row.ask - b.row.ask || a.row.t.name.localeCompare(b.row.t.name));
 export function through(s: GameState, job: Job, lens: Lens, max = 6 + s.departments.casting.level): { row: Row; why: string }[] {
   if (lens === 'all') return shortlist(s, job);
   const rows = rowsFor(s, job.kind, job).filter((r) => r.fit! > 0 && !r.dead);
@@ -131,19 +134,19 @@ export function through(s: GameState, job: Job, lens: Lens, max = 6 + s.departme
   if (lens === 'affordable') {
     const f = job.film;
     const plan = job.kind === 'writer' ? f.people.development : job.kind === 'director' ? f.people.director : f.people.cast * (job.role!.importance === 'lead' ? 0.5 : 0.2);
-    return top(good.filter((r) => r.ask <= plan), (r) => r.fit!).map((row) => ({ row, why: 'Inside the plan for this job' }));
+    return shown(top(good.filter((r) => r.ask <= plan), (r) => r.fit!).map((row) => ({ row, why: 'Inside the plan for this job' })));
   }
   if (lens === 'stars') return top(good, (r) => r.t.fame).map((row) => ({ row, why: `Fame ${Math.round(row.t.fame)}, ${careerPhase(s, row.t).label.toLowerCase()}` }));
-  if (lens === 'critics') return top(good.filter((r) => { const { c } = acclaim(s, r.t); return c.wins > 0 || c.nominations > 0 || r.t.reputation >= 60 || (c.films.length > 1 && c.critics! >= 64); }), (r) => acclaim(s, r.t).score + r.fit! * 0.3).map((row) => {
+  if (lens === 'critics') return top(good.filter((r) => { const { c } = acclaim(s, r.t); return c.wins > 0 || c.nominations > 0 || r.t.reputation >= 60 || (c.films.length > 1 && c.critics! >= 64); }), (r) => acclaim(s, r.t).score - fitRank(r.fit) * 4).map((row) => {
     const { c } = acclaim(s, row.t);
     return { row, why: c.wins ? `${c.wins} award${c.wins === 1 ? '' : 's'} won` : c.nominations ? `${c.nominations} award nomination${c.nominations === 1 ? '' : 's'}` : c.critics !== null && c.critics >= 64 ? `Films average ${Math.round(c.critics)}% with critics` : `Reputation ${Math.round(row.t.reputation)}` };
   });
-  if (lens === 'emerging') return top(good.map((row) => ({ row, p: careerPhase(s, row.t) })).filter((x) => x.p.phase === 'emerging' || x.p.phase === 'breakout'), (x) => x.row.fit!).map(({ row, p }) => ({ row, why: p.phase === 'breakout' ? p.why : `${p.label}, ${row.age}` }));
-  if (lens === 'free') return top(rows.filter((r) => r.free), (r) => r.fit!).map((row) => ({ row, why: row.willing ? 'Free for the shoot and will talk' : 'Free for the shoot, not keen yet' }));
+  if (lens === 'emerging') return shown(top(good.map((row) => ({ row, p: careerPhase(s, row.t) })).filter((x) => x.p.phase === 'emerging' || x.p.phase === 'breakout'), (x) => x.row.fit!).map(({ row, p }) => ({ row, why: p.phase === 'breakout' ? p.why : `${p.label}, ${row.age}` })));
+  if (lens === 'free') return shown(top(rows.filter((r) => r.free), (r) => r.fit!).map((row) => ({ row, why: row.willing ? 'Free for the shoot and will talk' : 'Free for the shoot, not keen yet' })));
   if (job.film.directorId === null) return [];
   const d = s.talent[job.film.directorId]!;
   const met = (r: Row) => isPartnership(s, d.id, r.t.id) || (relOf(s, d.id, r.t.id)?.n ?? 0) > 0;
-  return top(can.filter(met), (r) => r.fit!).map((row) => ({ row, why: isPartnership(s, d.id, row.t.id) ? `A regular team with ${d.name}` : `Has worked with ${d.name}` }));
+  return shown(top(can.filter(met), (r) => r.fit!).map((row) => ({ row, why: isPartnership(s, d.id, row.t.id) ? `A regular team with ${d.name}` : `Has worked with ${d.name}` })));
 }
 
 /** What a reading showed: one afternoon in a room, which is an impression and not the film. Somebody can read well and play it badly, or the other way round. */
@@ -208,27 +211,28 @@ export interface Filters {
   rep: number;
   followers: number;
   ask: number;
-  fit: number;
+  /** The weakest band to show. */
+  fit: FitBand | '';
   rel: number;
   free: boolean;
   willing: boolean;
   listed: boolean;
 }
-export const NO_FILTERS: Filters = { q: '', gender: '', ageMin: 16, ageMax: 90, skill: 0, second: 0, genre: '', prof: 0, fameMin: 0, fameMax: 100, rep: 0, followers: 0, ask: 0, fit: 0, rel: -100, free: false, willing: false, listed: false };
+export const NO_FILTERS: Filters = { q: '', gender: '', ageMin: 16, ageMax: 90, skill: 0, second: 0, genre: '', prof: 0, fameMin: 0, fameMax: 100, rep: 0, followers: 0, ask: 0, fit: '', rel: -100, free: false, willing: false, listed: false };
 export function applyFilters(rows: Row[], f: Filters, shortlisted: readonly number[]): Row[] {
   const q = f.q.trim().toLowerCase();
   const g = f.genre ? genreIndex[f.genre] : -1;
   return rows.filter((r) => {
     const t = r.t;
-    return (!f.listed || shortlisted.includes(t.id)) && (!q || t.name.toLowerCase().includes(q)) && (!f.gender || t.gender === f.gender) && r.age >= f.ageMin && r.age <= f.ageMax && t.skills[0] >= f.skill && t.skills[1] >= f.second && (g < 0 || t.prof[g]! >= f.prof) && t.fame >= f.fameMin && t.fame <= f.fameMax && t.reputation >= f.rep && t.followers >= f.followers && (!f.ask || r.ask <= f.ask) && (r.fit === null || r.fit >= f.fit) && r.rel >= f.rel && (!f.free || r.free) && (!f.willing || r.willing !== false);
+    return (!f.listed || shortlisted.includes(t.id)) && (!q || t.name.toLowerCase().includes(q)) && (!f.gender || t.gender === f.gender) && r.age >= f.ageMin && r.age <= f.ageMax && t.skills[0] >= f.skill && t.skills[1] >= f.second && (g < 0 || t.prof[g]! >= f.prof) && t.fame >= f.fameMin && t.fame <= f.fameMax && t.reputation >= f.rep && t.followers >= f.followers && (!f.ask || r.ask <= f.ask) && (r.fit === null || !f.fit || fitRank(r.fit) <= FIT_BANDS.findIndex((b) => b.id === f.fit)) && r.rel >= f.rel && (!f.free || r.free) && (!f.willing || r.willing !== false);
   });
 }
 export type SortId = 'fit' | 'skill' | 'second' | 'prof' | 'fame' | 'rep' | 'followers' | 'ask' | 'age' | 'rel' | 'free' | 'willing' | 'name';
 export function sortRows(rows: Row[], by: SortId, genre: Genre | ''): Row[] {
   const g = genre ? genreIndex[genre] : -1;
   const key: Record<SortId, (r: Row) => number | string> = {
-    fit: (r) => -(r.fit ?? 0), skill: (r) => -r.t.skills[0], second: (r) => -r.t.skills[1], prof: (r) => -(g < 0 ? Math.max(...r.t.prof) : r.t.prof[g]!), fame: (r) => -r.t.fame, rep: (r) => -r.t.reputation, followers: (r) => -r.t.followers, ask: (r) => r.ask, age: (r) => r.age, rel: (r) => -r.rel, free: (r) => r.freeFrom, willing: (r) => (r.willing ? 0 : 1) * 1000 - (r.fit ?? 0), name: (r) => r.t.name,
+    fit: (r) => fitRank(r.fit), skill: (r) => -r.t.skills[0], second: (r) => -r.t.skills[1], prof: (r) => -(g < 0 ? Math.max(...r.t.prof) : r.t.prof[g]!), fame: (r) => -r.t.fame, rep: (r) => -r.t.reputation, followers: (r) => -r.t.followers, ask: (r) => r.ask, age: (r) => r.age, rel: (r) => -r.rel, free: (r) => r.freeFrom, willing: (r) => (r.willing ? 0 : 1) * 10 + fitRank(r.fit), name: (r) => r.t.name,
   };
   const k = key[by];
-  return rows.map((r) => [k(r), r] as const).sort(([a], [b]) => (typeof a === 'string' ? a.localeCompare(b as string) : a - (b as number))).map((x) => x[1]);
+  return rows.map((r) => [k(r), r] as const).sort(([a, x], [b, y]) => (typeof a === 'string' ? a.localeCompare(b as string) : a - (b as number)) || ((by === 'fit' || by === 'willing') && x.ask - y.ask) || x.t.name.localeCompare(y.t.name) || x.t.id - y.t.id).map((x) => x[1]);
 }

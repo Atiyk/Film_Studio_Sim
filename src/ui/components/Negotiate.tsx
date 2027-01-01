@@ -3,6 +3,7 @@ import { approach, holdAudition, offer, setBackend, setShootDate } from '../../e
 import { backendShare, player, relOf, relValue, spendable } from '../../engine/core';
 import { pactFee } from '../../engine/systems/agreements';
 import { returning } from '../../engine/insight/lineage';
+import { fitLabel } from '../../engine/insight/fit';
 import { refusal } from '../../engine/insight/desk';
 import { careerPhase } from '../../engine/insight/careers';
 import { lastTogether } from '../../engine/insight/performances';
@@ -64,7 +65,7 @@ export function Negotiate({ t, job, onClose, onSigned, onProfile, back }: { t: T
         <div className="row" style={{ gap: 14 }}>
           <Portrait s={s} t={t} size={72} />
           <div className="grow">
-            <Facts items={[['Fit', row.fit ? Math.round(row.fit) : 'None'], ['Fame', Math.round(t.fame)], ['Age', row.age]]} />
+            <Facts items={[[role ? 'For this part' : 'For this film', fitLabel(row.fit)], ['Fame', Math.round(t.fame)], ['Age', row.age]]} />
             <p className="small dim">{phase.label}. {phase.why}</p>
             {role && returning(s, f, role, t) && <p className="small strong">{returning(s, f, role, t)}.</p>}
             <a className="link small" href={href('person', t.id)} onClick={onProfile}>Full profile</a>

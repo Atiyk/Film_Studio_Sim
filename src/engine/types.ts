@@ -310,6 +310,8 @@ export interface DealTerms {
   rightsYears: number;
   /** A larger guarantee the film can earn: the gross in these territories that brings it, and what the guarantee becomes. */
   raise: { gross: number; to: number } | null;
+  /** The week the company means to open it, as things stand. A plan until the date is set, and missing from contracts older than this field. */
+  week?: number;
 }
 export interface Deal extends DealTerms {
   distributorId: number;
@@ -597,6 +599,8 @@ export interface Film {
   /** When the player last told the team not to start it yet. */
   startPassed?: number;
   /** Carried over from before Delegate could sell a film straight to a service. The team asks first on this one. */
+/** The week the player would like it to open. It books nothing, costs nothing and goes when a real date is set. */
+  pencil?: number;
   askHome?: true;
   /** Film predates the simulated record; its box office is a summary. */
   archival?: boolean;

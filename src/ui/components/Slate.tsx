@@ -68,7 +68,7 @@ export function useKept(rows: SlateRow[], pick = ''): SlateRow[] {
 const SHOW = { all: 'Everything', mine: 'Needs you', watch: 'Watch' } as const;
 type Order = 'urgent' | 'release' | 'stage' | 'title';
 /** Where a film's release stands, in a few words. */
-const opens = (s: GameState, f: Film) => (f.stage === 'released' ? 'In theatres' : f.release ? dateShort(s, f.release.week) : 'No date yet');
+const opens = (s: GameState, f: Film) => (f.stage === 'released' ? 'In theatres' : f.release ? dateShort(s, f.release.week) : f.pencil !== undefined ? `Hoped for ${dateShort(s, f.pencil)}` : 'No date yet');
 
 /** Who is making it, for how much, and what the team is handling. */
 function packageOf(s: GameState, f: Film): string {

@@ -149,6 +149,7 @@ function Ahead() {
   const rows: { week: number; text: string; to: string }[] = [];
   for (const f of myFilms(s)) {
     if (f.release && f.release.week >= s.week) rows.push({ week: f.release.week, text: `${f.title} opens`, to: href('film', f.id, 'release') });
+    if (!f.release && f.pencil !== undefined && f.pencil >= s.week) rows.push({ week: f.pencil, text: `${f.title}, hoped for`, to: href('film', f.id, 'release') });
     if (f.stage === 'preproduction') rows.push({ week: f.plan.start, text: `${f.title} starts shooting`, to: href('film', f.id, 'budget') });
     else if (['writing', 'shooting', 'post'].includes(f.stage)) rows.push({ week: s.week + Math.max(1, f.weeksLeft), text: `${f.title}: ${f.stage === 'writing' ? 'script due' : f.stage === 'shooting' ? 'shoot wraps' : 'finished film'}`, to: href('film', f.id) });
   }
