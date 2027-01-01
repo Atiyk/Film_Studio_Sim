@@ -9,7 +9,7 @@ import { BAL } from './config/balance';
 import { fridayLabel, weekOfYear } from './config/calendar';
 import { GENRE_DEFS, NG } from './config/genres';
 import { INDIE_SEEDS, STUDIO_SEEDS } from './config/studios';
-import { activeFilms, book, calendarYear, creditLimit, filmProfit, filmsOf, isOut, news, newId, rngFor, spendable, sum, vec, yearName } from './core';
+import { activeFilms, book, calendarYear, creditLimit, filmProfit, filmsOf, isOut, news, newId, player, rngFor, spendable, sum, vec, yearName } from './core';
 import { adviseStart, stepAdvice, weakDraft } from './systems/advice';
 import { raise, stepStuck } from './systems/impasse';
 import { autoBeats } from './systems/beats';
@@ -46,7 +46,7 @@ import { stepMoments } from './systems/moments';
 import { stepResearch } from './systems/research';
 import { noteSupply, noteTickets, stepMarket } from './systems/market';
 import { refreshInterest, stepCampaign } from './systems/marketing';
-import { shootPeople } from './systems/casting';
+import { interest, isFree, roleFit, shootPeople, shootWindow } from './systems/casting';
 import { ask, missingRoles, money, nextShoot, startRevision, stepProduction } from './systems/production';
 import { ANSWER } from './systems/bidding';
 import { stepProposals } from './systems/proposals';
@@ -338,6 +338,15 @@ const refused = (s: GameState, f: Film): boolean => {
 };
 /** Weeks a team looks before it says that it is not getting anywhere. */
 const PATIENCE = 8;
+/** Whether there are people free and suited to the first part still open who would do it for the right money. */
+const openTo = (s: GameState, f: Film): boolean => {
+  const c = missingRoles(f)[0];
+  if (!c) return true;
+  const [a, b] = shootWindow(f);
+  let n = 0;
+  for (const t of Object.values(s.talent)) if (t.kind === 'actor' && isFree(t, a, b) && roleFit(s, t, c, f) > 0 && interest(s, t, f, player(s), c).willing && ++n >= 6) return true;
+  return false;
+};
 /**
  * The package is the team's to finish. With the right to greenlight it starts the shoot once everything is in place and paid for out of the budget
  * the player approved. It never raises that budget, and never spends money the studio would have to borrow.
@@ -345,7 +354,7 @@ const PATIENCE = 8;
 function packaged(s: GameState, f: Film): void {
   const open = missingRoles(f).length > 0 || f.directorId === null;
   if (open) {
-    if (hands(s, f, 'casting') && s.week - f.created >= PATIENCE * 4) hold(s, f, 'people', `Your team has not filled every job on ${f.title}. What is left of the budget for people may be too little for them.`);
+    if (hands(s, f, 'casting') && s.week - f.created >= PATIENCE * 4) hold(s, f, 'people', `Your team has not filled every job on ${f.title}. ${openTo(s, f) ? 'What is left of the budget for people may be too little for them.' : 'Hardly anybody who suits the parts that are left wants to do this script.'}`);
     return;
   }
   if (modeOf(s, f, 'greenlight') === 'manual') return;

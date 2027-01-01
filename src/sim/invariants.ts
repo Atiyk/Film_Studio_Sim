@@ -98,7 +98,7 @@ export function checkInvariants(s: GameState): string[] {
 function scan(x: unknown, path: string, bad: string[]): void {
   if (bad.length > 20) return;
   if (typeof x === 'number') {
-    if (!Number.isFinite(x)) bad.push(`${path} is ${x}`);
+    if (!Number.isFinite(x) || Object.is(x, -0)) bad.push(`${path} is ${Object.is(x, -0) ? '-0' : x}`);
   } else if (x === undefined) bad.push(`${path} is undefined`);
   else if (x && typeof x === 'object') for (const k in x) if (k !== 'lateFrom') scan((x as Record<string, unknown>)[k], `${path}.${k}`, bad);
 }

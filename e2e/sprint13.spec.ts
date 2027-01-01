@@ -53,6 +53,8 @@ test('B. an idea is given new words, put on the slate, and scrapped without trac
   const g = new Game(page);
   await g.import(s);
   await g.open('new');
+  await g.button('Comedy').click();
+  await g.button('Generate a concept').click();
   const title = page.getByLabel('Title', { exact: true });
   const first = await title.inputValue();
   await g.button('New title').click();
@@ -60,7 +62,7 @@ test('B. an idea is given new words, put on the slate, and scrapped without trac
   await g.button('New premise').click();
   await g.fits();
   await g.open('projects/development');
-  await expect(g.main).toContainText('In development');
+  await expect(g.main).toContainText('Development (2)');
   await g.main.getByRole('link', { name: /Old Ropes/ }).first().click();
   await g.button('Scrap project').click();
   await expect(g.dialog).toContainText('cannot be undone');
@@ -95,7 +97,7 @@ test('C. a film nobody will open asks once, with real ways out, and waiting mean
   await g.settled();
   if (await page.getByRole('dialog').count()) await g.dialog.getByRole('button', { name: 'Done' }).click();
   // Several weeks pass and nobody is asked the same thing again.
-  for (let i = 0; i < 4; i++) { await g.button('Next week').first().click(); await g.settled(); expect(await g.news.innerText().catch(() => '')).not.toContain('No Vacancy has nowhere'); await g.clear(); }
+  for (let i = 0; i < 4; i++) { await g.button('Next week').first().click(); await g.settled(); await expect(g.news.filter({ hasText: 'No Vacancy has nowhere' })).toHaveCount(0); await g.clear(); }
   await g.open(`film/${f.id}`);
   await expect(page.locator('.hero')).toContainText('No Vacancy');
   expect(g.errors).toEqual([]);
@@ -103,12 +105,14 @@ test('C. a film nobody will open asks once, with real ways out, and waiting mean
 
 test('D. no advertising means none, and a figure is split until it adds up', async ({ page }) => {
   const s = studio('ads');
-  const f = finished(s, 'Quiet Launch', 78);
+  const f = lab(s, { marketing: 0, week: s.week + 16, quality: 78, prefs: { title: 'Quiet Launch', genre: 'drama', theme: 'family', scope: 'contained' } });
+  f.campaign = null;
+  f.brief.budget = null;
+  f.modes = allModes('manual');
+  player(s).cash = 60e6;
   const g = new Game(page);
   await g.import(s);
   await g.open(`film/${f.id}/release`);
-  await g.button('Plan it').click();
-  await g.settled();
   await expect(g.main).toContainText('Nothing is spent until you approve a figure');
   await g.money('Approved for advertising', '3,000,000');
   const shares = g.main.locator('[data-part=shares] input[type=range]');

@@ -424,8 +424,9 @@ export function autoHire(
   }
   scored.sort((x, y) => y.v - x.v);
   let talks = 0;
-  for (const { t } of scored.slice(0, 26)) {
-    if (talks >= 6) break;
+  for (const [i, { t }] of scored.entries()) {
+    // Nobody at the top of the list will even talk about a small film by a studio they have not heard of. Then it asks further down until somebody will.
+    if (talks >= 6 || (i >= 26 && talks > 0)) break;
     if ((kind !== 'writer' && !shareFits(s, f, t, c)) || !interest(s, t, f, studio, c).willing) continue;
     talks++;
     const n = openNegotiation(s, f, t, c);
