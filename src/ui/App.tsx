@@ -4,6 +4,7 @@ import { player } from '../engine/core';
 import { Icon } from './components/Icon';
 import { SearchSheet } from './components/Search';
 import { Advance } from './components/Advance';
+import { deskRows } from './deskRows';
 import { useAttention } from './components/Attention';
 import { Inbox, unread } from './components/Inbox';
 import { Since } from './components/Recap';
@@ -20,6 +21,7 @@ import { cue } from './sound';
 import { ask, dismissToast, openInbox, useApp, useGame } from './store';
 import { Start } from './screens/Start';
 import { TITLE } from './title';
+import { DESK, useWide } from './wide';
 import { StudioScreen } from './screens/Studio';
 import { SettingsScreen } from './screens/Settings';
 import { Projects } from './screens/Projects';
@@ -76,6 +78,8 @@ function Game() {
     if (digest.stops.some((x) => x.kind === 'release')) cue('opening');
     else if (digest.stops.some((x) => x.kind === 'reviews')) cue('reviews');
   }, [digest]);
+  const atHome = page === 'studio' && !['cash', 'team', 'identity', 'relationships', 'history'].includes(arg);
+  const wide = useWide(DESK);
   const st = player(s);
   const f = page === 'film' ? s.films[Number(arg)] : undefined;
   const tab = page === 'film' ? (f?.studioId === s.playerId && f.stage !== 'library' ? 'projects' : 'library') : (TABS.find((t) => t.id === page || t.also.includes(page))?.id ?? 'studio');
@@ -107,7 +111,7 @@ function Game() {
         </div>
       </div>
       <Tour />
-      {fresh && !s.gameOver && <Since digest={fresh} full={!(page === 'studio' && !['cash', 'team', 'identity', 'relationships', 'history'].includes(arg))} onClose={() => setSeen(digest)} />}
+      {fresh && !s.gameOver && <Since digest={fresh} full={!atHome} onClose={() => setSeen(digest)} />}
       <main className="main" key={page + arg} inert={busy !== null}>
         <Screen page={page} arg={arg} sub={sub} />
       </main>
@@ -123,7 +127,7 @@ function Game() {
         </nav>
       </div>
       {s.gameOver && fresh && <Closed onClose={() => setSeen(digest)} />}
-      {asking !== false && !s.gameOver && <DecisionsSheet first={asking} onClose={() => ask(false)} />}
+      {asking !== false && !s.gameOver && !(wide && atHome) && <DecisionsSheet first={asking} onClose={() => ask(false)} />}
       {find && <SearchSheet onClose={() => setFind(false)} />}
       {inbox && <Inbox only={inbox === 'marked'} onClose={() => openInbox(null)} />}
     </div>
@@ -154,9 +158,8 @@ function Screen({ page, arg, sub }: { page: string; arg: string; sub: string }) 
     case 'person': return s.talent[Number(arg)] ? <Person t={s.talent[Number(arg)]!} /> : <Lost />;
     case 'industry': return <Industry tab={arg} sub={sub} />;
     case 'rival': return s.studios[Number(arg)] ? <Rival st={s.studios[Number(arg)]!} /> : <Lost />;
-    case 'library': return arg === 'rankings' ? <Industry tab="rankings" sub={sub} /> : <Library tab={arg} />;
+    case 'library': return <Library tab={arg} />;
     case 'series': return s.franchises[Number(arg)] ? <FranchiseScreen fr={s.franchises[Number(arg)]!} /> : <Lost />;
-    case 'finances': return <StudioScreen tab="cash" />;
     case 'settings': return <SettingsScreen />;
     case 'help': return <Help />;
     default: return <StudioScreen tab={arg} sub={sub} />;
@@ -173,7 +176,7 @@ function When() {
 }
 function Needs({ onInbox }: { onInbox: () => void }) {
   const { s } = useGame();
-  const list = useAttention();
+  const list = deskRows(s, useAttention());
   const now = list.filter((m) => m.level === 'action').length;
   const soon = list.length - now;
   const w = waitingFilms(s).length;

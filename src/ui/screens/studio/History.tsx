@@ -44,7 +44,7 @@ export function History({ year }: { year: number }) {
               {awards.slice(0, 8).map(({ a, f }, i) => <div key={i} className="item" style={{ minHeight: 44 }}><span className={a.won ? 'warn' : 'dimmer'}><Icon name="award" size={18} /></span><span className="grow"><FilmLink f={f} /><span className="small dim" style={{ display: 'block' }}>{a.category}, {showName(a.show)}</span></span><span className="small dim nowrap">{a.won ? 'Won' : 'Nominated'}, {yearText(a.year)}</span></div>)}
               {!awards.length && <Empty title="No nominations yet">Awards honor the best films of the year before.</Empty>}
             </div>
-            {sum(awards.map((x) => Number(x.a.won))) > 0 && <p className="small dim" style={{ marginTop: 8 }}>{sum(awards.map((x) => Number(x.a.won)))} won from {awards.length} nominations. {awards.length > 8 && <a className="link" href={href('library', 'awards')}>All ceremonies</a>}</p>}
+            {sum(awards.map((x) => Number(x.a.won))) > 0 && <p className="small dim" style={{ marginTop: 8 }}>{sum(awards.map((x) => Number(x.a.won)))} won from {awards.length} nominations. {awards.length > 8 && <a className="link" href={href('industry', 'awards', 'ceremonies')}>All ceremonies</a>}</p>}
           </Section>
         </div>
       </div>

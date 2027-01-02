@@ -224,7 +224,7 @@ function DatePicker({ f, onClose }: { f: Film; onClose: () => void }) {
           return (
             <div key={w.week} className={cx('week', `week-${w.verdict}`, open === w.week && 'on item-open')}>
               <button type="button" className="item" aria-expanded={open === w.week} onClick={() => setOpen(open === w.week ? null : w.week)}>
-                <span style={{ width: 58 }} className="strong num">{dateShort(s, w.week).replace(/, .+$/, '')}</span>
+                <span style={{ width: 66 }} className="strong num">{dateShort(s, w.week)}</span>
                 <span className="grow">
                   <span className="row s6 wrap">{HOLIDAYS[woy] && <span className="strong">{HOLIDAYS[woy]}</span>}{now && <span className="tag accent">Current</span>}{w.event && <span className="tag warn">Tentpole</span>}</span>
                   <span className="small dim">{w.reasons[0]?.text}</span>

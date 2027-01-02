@@ -2,7 +2,13 @@ import { useSyncExternalStore } from 'react';
 import { href } from './href';
 
 /** Hash routes keep the game playable from any static host or from disk. */
-const read = () => (window.location.hash.replace(/^#\/?/, '') || 'studio').split('/').map(decodeURIComponent);
+const read = () => moved((window.location.hash.replace(/^#\/?/, '') || 'studio').split('/').map(decodeURIComponent));
+/** Pages that said the same thing twice were joined, and links to the one that went still lead somewhere. */
+const MOVED: Record<string, string[]> = { 'talent/relationships': ['studio', 'relationships'], 'library/awards': ['industry', 'awards', 'ceremonies'], 'library/rankings': ['industry', 'rankings'], 'projects/releases': ['projects', 'active'], finances: ['studio', 'cash'] };
+function moved(at: string[]): string[] {
+  const to = MOVED[at.slice(0, 2).join('/')] ?? MOVED[at[0]!];
+  return to ? [...to, ...at.slice(to === MOVED[at[0]!] ? 3 : 2)] : at;
+}
 let path = read();
 const subs = new Set<() => void>();
 /** Scroll offsets per route, so Back returns to the same place in a list. */

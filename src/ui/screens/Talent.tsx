@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import { careerPhase } from '../../engine/insight/careers';
-import { relOf } from '../../engine/core';
-import { partnersOf } from '../../engine/systems/partners';
 import { cancelAgreement } from '../../engine/commands';
 import { PACT_DEFS, pactPenalty } from '../../engine/systems/agreements';
 import type { Agreement, GameState, TalentKind } from '../../engine/types';
@@ -10,7 +8,7 @@ import { Portrait } from '../components/Portrait';
 import { TalentBrowser } from '../components/TalentBrowser';
 import { Button, Confirm, Empty, Facts, KV, Section, Segmented, SubTabs, Table } from '../components/ui';
 import { dateShort, pct, plural, usd } from '../format';
-import { relationWord, TalentLink } from '../lib';
+import { TalentLink } from '../lib';
 import { go, href, swap } from '../router';
 import { useGame } from '../store';
 import { act } from '../store';
@@ -20,15 +18,14 @@ let last: TalentKind = 'actor';
 export function TalentScreen({ tab }: { tab: string }) {
   const { s } = useGame();
   const mine = Object.values(s.agreements).filter((a) => a.studioId === s.playerId && a.status === 'active');
-  const at = ['shortlist', 'agreements', 'relationships'].includes(tab) ? tab : 'all';
+  const at = ['shortlist', 'agreements'].includes(tab) ? tab : 'all';
   return (
     <>
-      <header className="pagehead"><h1 className="grow">Talent</h1></header>
-      <SubTabs label="Talent" value={at} onChange={(x) => swap('talent', x)} tabs={[{ id: 'all', label: 'Everyone' }, { id: 'shortlist', label: `Shortlist${s.shortlist.length ? ` (${s.shortlist.length})` : ''}` }, { id: 'agreements', label: `Contracted${mine.length ? ` (${mine.length})` : ''}` }, { id: 'relationships', label: 'Relationships' }]} />
+      <header className="pagehead"><h1 className="grow">Talent</h1><a className="link small" href={href('studio', 'relationships')}>Who you have worked with</a></header>
+      <SubTabs label="Talent" value={at} onChange={(x) => swap('talent', x)} tabs={[{ id: 'all', label: 'Everyone' }, { id: 'shortlist', label: `Shortlist${s.shortlist.length ? ` (${s.shortlist.length})` : ''}` }, { id: 'agreements', label: `Contracted${mine.length ? ` (${mine.length})` : ''}` }]} />
       {at === 'all' && <Everyone />}
       {at === 'shortlist' && <Shortlist />}
       {at === 'agreements' && <Agreements mine={mine} />}
-      {at === 'relationships' && <Relations />}
     </>
   );
 }
@@ -60,34 +57,6 @@ function Shortlist() {
 function wanted(s: GameState, id: number) {
   const n = Object.values(s.negotiations).find((x) => x.talentId === id && x.rival && s.films[x.filmId]?.studioId === s.playerId);
   return n ? <span className="small warn" style={{ display: 'block' }}>{s.studios[n.rival!.studioId]!.name} wants them too. Choosing by {dateShort(s, n.rival!.until)}</span> : null;
-}
-/** Who the studio has history with, and which people have become a team of their own. */
-function Relations() {
-  const { s } = useGame();
-  const people = Object.values(s.talent).filter((t) => t.retired === null).flatMap((t) => { const r = relOf(s, t.id, s.playerId); return r && (r.n > 0 || Math.abs(r.v) >= 8) ? [{ t, r }] : []; });
-  const close = new Set(partnersOf(s, s.playerId).map((p) => p.id));
-  const mine = new Set(people.filter((x) => x.r.n > 0).map((x) => x.t.id));
-  const pairs = [...mine].flatMap((id) => partnersOf(s, id).filter((p) => s.talent[p.id]?.retired === null && (!mine.has(p.id) || p.id > id)).map((p) => ({ a: s.talent[id]!, b: s.talent[p.id]!, p }))).sort((x, y) => y.p.bond - x.p.bond);
-  return (
-    <div className="stack s28">
-      <Section title="With your studio">
-        <div className="panel">
-          {people.length ? <Table label="Relationships with your studio" rows={people} sort="v" id={(x) => x.t.id} go={(x) => href('person', x.t.id)} columns={[
-            { id: 'n', label: 'Name', left: true, main: true, up: true, key: (x) => x.t.name, show: (x) => <span className="row"><Portrait s={s} t={x.t} size={36} /><span><TalentLink t={x.t} /><span className="small dim" style={{ display: 'block' }}>{KIND_NAME[x.t.kind][0]}{close.has(x.t.id) && <span className="good">, regular partner</span>}</span></span></span> },
-            { id: 'v', label: 'Feeling', key: (x) => x.r.v, show: (x) => <span className={x.r.v >= 10 ? 'good' : x.r.v <= -10 ? 'bad' : 'dim'}>{relationWord(x.r.v)}</span> },
-            { id: 'f', label: 'Films', key: (x) => x.r.n, show: (x) => x.r.n },
-            { id: 'p', label: 'Fame', hide: true, key: (x) => x.t.fame, show: (x) => Math.round(x.t.fame) },
-          ]} /> : <Empty title="No history with anyone">People remember how they were paid, how the shoot went, and how the film did. Two good films together make a partnership: they say yes more easily and the set runs better.</Empty>}
-        </div>
-      </Section>
-      {pairs.length > 0 && (
-        <Section title="Regular teams">
-          <div className="panel rows">{pairs.slice(0, 20).map(({ a, b, p }) => <div key={`${a.id}-${b.id}`} className="item"><Icon name="talent" size={18} /><span className="grow"><TalentLink t={a} /> and <TalentLink t={b} /><span className="small dim" style={{ display: 'block' }}>{KIND_NAME[a.kind][0]} and {KIND_NAME[b.kind][0].toLowerCase()}, {plural(p.films, 'film')} together</span></span><span className="good">{relationWord(p.bond)}</span></div>)}</div>
-          <p className="small dim" style={{ marginTop: 8 }}>Each finds it easier to say yes when the other is on the film.</p>
-        </Section>
-      )}
-    </div>
-  );
 }
 function Agreements({ mine }: { mine: Agreement[] }) {
   const { s } = useGame();
