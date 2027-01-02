@@ -76,14 +76,15 @@ test('2. two people with the same word are told apart by skill, price and time, 
   const g = new Game(page);
   await g.import(s);
   await g.open(`film/${f.id}/cast`);
-  await g.main.getByRole('button', { name: /^(Find|Cast|Look)/ }).first().click();
+  await g.directorSeat.click();
   await g.settled();
-  const list = await g.dialog.innerText();
+  const people = await g.candidates();
+  const list = await people.innerText();
   const words = list.match(/(Excellent|Good|Reasonable|Questionable|Poor) fit/g) ?? [];
   expect(words.length).toBeGreaterThan(2);
   expect(words.length, 'some share a word').toBeGreaterThan(new Set(words).size);
   expect(list).not.toMatch(/fit\s*[:,]?\s*\d|\d+\s*fit|\d+% (fit|match)/i);
-  await g.dialog.locator('.item').first().click();
+  await people.locator('button.item').first().click();
   expect(await g.dialog.innerText()).not.toMatch(/predicted|expected performance|will score/i);
   await g.fits();
   expect(g.errors).toEqual([]);
@@ -198,8 +199,9 @@ test('6. the desk grows with the slate: every film that needs an answer is on it
   await g.main.getByText(`sees ${asking[0]!.title} another way`).first().click();
   await g.settled();
   // The one that was pressed comes first, and the others wait below it.
-  await expect(g.dialog.getByText(/another way/).first()).toContainText(asking[0]!.title);
-  await g.dialog.locator('.pick').filter({ hasText: 'Keep to the brief' }).first().click();
+  const page1 = await g.question();
+  await expect(page1.getByText(/another way/).first()).toContainText(asking[0]!.title);
+  await page1.locator('.pick').filter({ hasText: 'Keep to the brief' }).first().click();
   await g.settled();
   while (await page.getByRole('dialog').count()) await g.dialog.getByRole('button', { name: /^(Done|Close)$/ }).first().click();
   await g.open('studio');

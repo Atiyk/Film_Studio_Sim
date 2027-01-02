@@ -52,6 +52,8 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - A hoped-for week (`f.pencil`) books, costs and tells nothing. Only `f.release` is a date.
 - A word for what a film became is given once in `systems/legacy.ts`, with its figures, and changes nothing else. `insight/received.ts` only reads what is settled.
 - What a run earns a studio's standing before it ends is kept in `f.credited` and taken out of the final result, so a film counts once.
+- A film is one page without tabs. Its parts are listed in `film/Parts.tsx`, in the order the work happens, and a page that is joined or moved keeps its old address in `MOVED` in `router.ts`.
+- Messages alike share a row on the desk (`ui/deskRows.ts`), and a question that stops time never does.
 - Films have no pictures. Do not bring back generated posters.
 - The player's team may use only what the player could know. What it misses is set by `teamSkill()`, never by a penalty on the film.
 - The player's advertising money is spent only through `payAds()` in `systems/approval.ts`, and never beyond `f.brief.budget`. `null` is undecided and zero is none. Nobody but the player raises it.

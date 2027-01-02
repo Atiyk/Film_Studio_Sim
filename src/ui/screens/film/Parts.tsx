@@ -8,7 +8,7 @@ import { Icon } from '../../components/Icon';
 import { cx } from '../../components/ui';
 import { dateShort, inWeeks, plural, signed, usd } from '../../format';
 import { isMine, isOut, primaryStep, reviewsOf, worldwide } from '../../lib';
-import { swap } from '../../router';
+import { href, swap } from '../../router';
 
 export type PartId = 'overview' | 'script' | 'cast' | 'budget' | 'release' | 'ratings' | 'results' | 'money';
 const EARLY: Film['stage'][] = ['concept', 'writing', 'packaging'];
@@ -85,7 +85,7 @@ export function useParts(s: GameState, f: Film, tab: string) {
   useEffect(() => {
     const landed = first.current;
     first.current = false;
-    if (stage.current !== f.stage) { stage.current = f.stage; if (tab) swap('film', f.id); return; }
+    if (stage.current !== f.stage) { stage.current = f.stage; if (tab && location.hash.startsWith(`${href('film', f.id)}/`)) swap('film', f.id); return; }
     if (own.current) { own.current = false; return; }
     if (!tab) return;
     // After the page has been put back to its top, which a new address always does.

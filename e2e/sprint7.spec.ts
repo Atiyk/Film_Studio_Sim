@@ -158,7 +158,7 @@ test('a script is rewritten on purpose, put away and taken up again', async ({ p
   await g.fits();
   await pic(page, 'revision');
   await g.dialog.getByRole('button', { name: /^Pay/ }).click();
-  await g.until('the new draft', async () => (await g.button('Commission a revision').count()) > 0, 20);
+  await g.until('the new draft', async () => { await g.tab('Script'); return (await g.button('Commission a revision').count()) > 0; }, 20);
   await expect(g.main).toContainText(`${REVISIONS.broaden.label}.`);
   await g.button('Put on hold').click();
   await g.dialog.getByRole('button', { name: /hold/i }).last().click();
