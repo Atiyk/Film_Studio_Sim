@@ -1,6 +1,6 @@
 # Progress
 
-Version 0.16.0. The full loop is playable, from concept to library, with no placeholder screens. [SPRINT_14.md](SPRINT_14.md) lists what the last sprint changed and replaced, and [SPRINT_9.md](SPRINT_9.md) maps the last production brief to the code.
+Version 0.17.0. The full loop is playable, from concept to library, with no placeholder screens. [SPRINT_15.md](SPRINT_15.md) lists what the last sprint changed and replaced, and [SPRINT_9.md](SPRINT_9.md) maps the last production brief to the code.
 
 ## Done
 
@@ -18,6 +18,8 @@ Version 0.16.0. The full loop is playable, from concept to library, with no plac
 - **Library:** your films in any order with search and filters, what each of them became, every film, franchises and awards, and a page for every studio, person, film and franchise.
 - **Saves:** autosave that never stops the game, several slots, export and import, checksum, a previous copy of each slot, migrations that keep the original.
 - **Interface:** the Long Shadow look, a midnight sky, a blue floor and one warm lamp, described in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). A guided start, a standard one, or no guidance. Phone and desktop layouts, light and dark themes, keyboard and screen reader names on controls, offline play.
+
+- **Choices that matter, new in 0.17:** access to people, companies and theatres earned for one kind of film by finishing films of that kind. Parts that ask for different things, so nobody is the best for everything, and a casting call with reasons for and against each name. Six ways to divide a campaign that reach different people. Distributors with a specialty. A view that the whole trade shares and can be wrong, beside the studio's own research. A budget the studio cannot fund can be planned but never approved. Difficulty that changes how rivals compete and what poor work costs. Rivals of recognizable kinds. Stories whose title, premise, characters and place come from one idea. A closing account of each film made only of facts.
 
 ## Known limitations
 

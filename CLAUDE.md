@@ -17,6 +17,7 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - `npx tsx scripts/package.ts casting 30` casts small films with the first suggestions and with the strongest people, and compares price and quality. `npx tsx scripts/package.ts shoots 1000` counts shoots that never ask the player anything
 - `npx tsx scripts/casting.ts 210` casts the same film by nine modeled rules, from lowest fee to a team at each level, and compares cost, quality and result. `WORKERS=2 JSON=out.json` in the environment
 - `npx tsx scripts/access.ts 3` shows the same film at four budgets to every distributor, for a new and a proven studio. `npx tsx scripts/sources.ts 24` makes one film from each way of starting. `npx tsx scripts/campaigns.ts 3` divides and sells the same campaign differently. `npx tsx scripts/partners.ts` gives the same films to every kind of distributor. `npx tsx scripts/pitches.ts 24` prints new ideas to read
+- `npx tsx scripts/difficulty.ts 12` makes poor to excellent films on each difficulty (`ONLY=mistakes` leaves out everything but what poor work costs). `npx tsx scripts/rivals.ts 10 a,b hard` shows what kinds of company rivals turn out to be and what they release
 - `npx tsx scripts/series.ts` puts one film into healthy, tired and burned series. `npx tsx scripts/routes.ts` sells or opens the same film every way out
 
 ## Layout
