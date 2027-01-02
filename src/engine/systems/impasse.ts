@@ -164,8 +164,8 @@ export function raise(s: GameState, f: Film, why: Why, asked = false): Decision 
 
 /** Does what was chosen, and only if it can still be done on the terms shown. Otherwise nothing is signed and the question is put again with today's answers. */
 export function answerImpasse(s: GameState, f: Film, d: Decision, choice: string): void {
-  // Something the player did elsewhere has settled it.
-  if (f.stage !== 'finished' || f.release?.bookings.length) return;
+  // Something the player did elsewhere has settled it. A film back in the edit has no cut to book.
+  if (f.stage !== 'finished' || f.screened === null || f.release?.bookings.length) return;
   const why = (['paid', 'unwanted', 'unbooked'] as const)[d.data.why ?? 1]!;
   const again = (text: string) => {
     news(s, { kind: 'release', text, filmId: f.id, studioId: f.studioId, weight: 2 });

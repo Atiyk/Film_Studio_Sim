@@ -35,6 +35,10 @@ The largest companies offered every film about $2M of advertising, whatever it w
 
 This is the only number changed for the sake of growth. Fees, prices, audiences and the quality curves are as they were.
 
+## What was wrong with campaigns
+
+How convincing a campaign was came from the split on paper. A channel that had already reached everybody it could went on convincing people it never met, so money for critics and previews was the best use of any large budget, whatever the film. It now counts the people each channel reached. Keeping money for critics or for word of mouth still pays when people like the film, and it costs a little when they do not, which nobody knows for certain when the split is chosen.
+
 ## What was wrong with books
 
 A book or an old film is sold with a built-in audience, and the price follows it. After the purchase the number was thrown away: every adaptation got the same small push, whether ninety people in a hundred loved the book or nobody had read it. The number now stays with the film. Its readers have heard of the film and are curious, in proportion to how many there are. They also compare. A good film pleases them a little more than others, and a poor one a good deal less. Films already begun keep what they had. The rights to a loved book also cost more when the film is large, because its readers are worth more there: about twice as much as before for a mid-sized film and about three times for an epic.
@@ -63,7 +67,8 @@ A book or an old film is sold with a built-in audience, and the price follows it
 | An introduction is worth 8 points of willingness for ten weeks, at most two for a film | About what a good meeting is worth. It decides close calls and no others | `INTRO` |
 | A suggested budget may count on investors, and says so | Most films above $10M are paid for that way | `planCheck()` |
 | Market research was left as it is | The highest level was measured and is right every time, and each level is better than the one below | Nothing |
-| Casting, campaigns and the value of each way to start were measured, not changed | See [BALANCE.md](BALANCE.md) | Nothing |
+| Casting was measured, not changed | See [BALANCE.md](BALANCE.md) | Nothing |
+| The value of a split was left to depend on the film | Money kept until people have seen it is a bet on them liking it | `PRIORITIES` |
 | Following somebody has no effect in the world | It used to make news about them reach teams earlier, which made a bookmark into a tactic | Nothing |
 
 ## How the design guide was used
@@ -78,3 +83,16 @@ A book or an old film is sold with a built-in audience, and the price follows it
 ## What stayed as it was
 
 The starting world, difficulty, ticket prices, fees, production costs, box office, the quality curves, series appetite, screens and the layout. No facilities, takeovers, objectives, ranks, posters, new navigation or windows that take over the screen.
+
+## What the tests found
+
+- **A crash from 0.13.** A film with nowhere to open could be sent back to the edit while the question about it was still on the desk. Answering the question then booked a cut that did not exist, and the week it was due to open the game stopped. The edit now takes the question away, and a career saved with one left over is safe. Two thousand random presses a career found it, and `tests/sprint14-recut.test.ts` holds it.
+- **Names cut short at 320 pixels.** The new star left "Cesa..." where a name should be. Names now wrap.
+
+## Limits
+
+- Automated players follow fixed plans. They show whether an idea can work and what it risks. They do not show what is fun, and they say nothing about how often a person would find the same path.
+- With 20 long careers and 48 short ones in each version, a plan's middle result can move by half through luck alone. Only differences measured on the same film, with the same luck, are claimed as effects.
+- The comparison of ways to start a film puts books ahead at $15M and behind a finished script at $3M. The ranges overlap. Which kind of start earns most is not settled, and no fix was made to force an answer.
+- Story ideas are assembled from written parts. There are far more of them than before, and somebody who reads hundreds will still meet a turn twice.
+- Nobody but the developer's own tools has played this version. Safari, Firefox, real phones and screen readers were not tried.

@@ -996,6 +996,11 @@ export function releaseProblems(s: GameState, f: Film): string[] {
   if (rel.week < s.week + 1) out.push('The release date has passed. Pick another.');
   return out;
 }
+/** Where it should go has been answered some other way, so nobody asks any more. */
+function settled(s: GameState, f: Film): void {
+  s.decisions = s.decisions.filter((d) => !((d.kind === 'digital' || d.kind === 'impasse') && d.filmId === f.id));
+  delete f.stuck;
+}
 export function confirmRelease(s: GameState, filmId: number): Result {
   const f = mine(s, filmId);
   if (f.stage !== 'finished') return no('This film already has a release plan.');
@@ -1006,8 +1011,7 @@ export function confirmRelease(s: GameState, filmId: number): Result {
   f.stage = 'scheduled';
   noteForecast(s, f, rel.bookings.length ? 'booked' : 'plan');
   for (const o of s.distributionOffers) if (o.filmId === f.id && (o.status === 'open' || o.status === 'final')) o.status = 'declined';
-  s.decisions = s.decisions.filter((d) => !((d.kind === 'digital' || d.kind === 'impasse') && d.filmId === f.id));
-  delete f.stuck;
+  settled(s, f);
   news(s, { kind: 'release', text: `${player(s).name} dates ${f.title}.`, filmId: f.id, studioId: s.playerId, weight: 1 });
   return fine;
 }
@@ -1086,6 +1090,7 @@ export function recut(s: GameState, filmId: number): Result {
   c.crowd = Math.round(clamp(c.crowd + d + rng.normal(0.6, 1.2), 4, 99) * 10) / 10;
   c.post = Math.round(clamp(c.post + d * 1.5, 4, 97) * 10) / 10;
   f.recut = true;
+  settled(s, f);
   f.screened = null;
   f.reception = null;
   f.release = null;
@@ -1103,6 +1108,7 @@ export function shelve(s: GameState, filmId: number): Result {
   const away = pending(f);
   if (away) away.status = 'withdrawn';
   f.stage = 'shelved';
+  settled(s, f);
   f.release = null;
   f.campaign = null;
   s.active = s.active.filter((x) => x !== f.id);
