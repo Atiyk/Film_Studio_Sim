@@ -16,6 +16,8 @@ const KINDS: Record<string, Omit<Lab, 'week'> & { known?: boolean; promises: Ang
   romcom: { prefs: { genre: 'comedy', theme: 'romance', tone: 'feelgood', scope: 'moderate' }, quality: 66, crowd: 74, critics: 58, marketing: 12e6, promises: ['romance', 'humor', 'star', 'action'] },
   starvehicle: { prefs: { genre: 'comedy', theme: 'romance', tone: 'feelgood', scope: 'moderate' }, quality: 66, crowd: 74, critics: 58, marketing: 12e6, known: true, promises: ['romance', 'humor', 'star', 'action'] },
   prestige: { prefs: { genre: 'drama', theme: 'family', scope: 'contained' }, quality: 82, crowd: 72, critics: 92, marketing: 3e6, promises: ['emotion', 'acclaim', 'star', 'action'] },
+  letdown: { prefs: { genre: 'comedy', theme: 'romance', tone: 'feelgood', scope: 'moderate' }, quality: 56, crowd: 50, critics: 30, marketing: 12e6, promises: ['romance', 'humor'] },
+  emptyevent: { prefs: { genre: 'action', theme: 'revenge', scope: 'epic' }, quality: 58, crowd: 50, critics: 32, marketing: 45e6, known: true, promises: ['action', 'star'] },
   event: { prefs: { genre: 'action', theme: 'revenge', scope: 'epic' }, quality: 72, crowd: 82, critics: 62, marketing: 45e6, known: true, promises: ['action', 'spectacle', 'star', 'romance'] },
 };
 const DRAWS = 3;
