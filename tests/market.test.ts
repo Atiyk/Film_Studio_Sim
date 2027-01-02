@@ -139,17 +139,20 @@ describe('competition and seasons', () => {
 describe('theatres respond', () => {
   it('circuits add screens to a film that outsells its booking and take them from one that does not', () => {
     const s = world('lab2');
-    const f = lab(s, { quality: 88, crowd: 90, marketing: 25e6, week: s.week + 12, stars: byFame(s, -1).slice(0, 5) });
+    const f = lab(s, { quality: 88, crowd: 90, marketing: 25e6, week: s.week + 12, stars: byFame(s, -1).slice(0, 5), ordinary: true });
     // Force a cautious opening.
     f.release!.bookings.forEach((b) => (b.openingScreens = b.base = Math.round(b.base * 0.12)));
     f.release!.promised = f.release!.promised.map((x) => Math.round(x * 0.12));
     play(s, f);
     const w = f.release!.weeks;
     expect(Math.max(...w.map((x) => x.screens[0]!))).toBeGreaterThan(w[0]!.screens[0]! * 1.2);
-    const t = world('lab2');
-    const g = play(t, lab(t, { quality: 42, crowd: 40, marketing: 40e6, week: t.week + 12 }));
-    const v = g.release!.weeks;
-    expect(v[v.length - 1]!.screens[0]!).toBeLessThan(v[0]!.screens[0]! * 0.7);
+    // What is left at the end, over several poor films: now and then one leaves all its theatres at once.
+    const left = ['lab1', 'lab2', 'lab3', 'lab4', 'lab5'].map((seed) => {
+      const t = world(seed);
+      const v = play(t, lab(t, { quality: 42, crowd: 40, marketing: 40e6, week: t.week + 12 })).release!.weeks;
+      return v[v.length - 1]!.screens[0]! / v[0]!.screens[0]!;
+    }).sort((a, b) => a - b);
+    expect(left[2]).toBeLessThan(0.7);
   });
   it('never sells more than 250 tickets per screen per day', () => {
     const s = world('lab3');

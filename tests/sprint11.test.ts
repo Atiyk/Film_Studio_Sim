@@ -160,7 +160,9 @@ describe('the recap', () => {
     // Tickets sold are not money received.
     const w = studioWeek(s, from, to);
     expect(w.gross).toBeCloseTo(sum(films.map((f) => sum(f.gross))), -1);
-    expect(received(s, from, to)).toBeLessThan(w.gross!);
+    // A small film can earn more at home than in theatres, so this looks at the weeks when only theatres have paid.
+    const early = films[0]!.release!.week + 1;
+    expect(received(s, from, early)).toBeLessThan(studioWeek(s, from, early).gross!);
   });
   it('tells the end of a run and the first week in profit once each', () => {
     const s = world('ends');

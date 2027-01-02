@@ -151,13 +151,19 @@ describe('digital services', () => {
     const tops = new Set(['dig', 'dig2', 'dig3'].flatMap((seed) => { const w = world(seed); const h = lab(w, { quality: 66, marketing: 1e6, week: w.week + 20, prefs: { genre: 'horror', theme: 'supernatural' } }); return GENRES.map((genre) => premiereOffers(w, { ...h, genre })[0]?.buyer); }));
     expect(tops.size).toBeGreaterThan(1);
   });
+  /** Services buy films that did well in theatres and that suit them, and only while they have room. This plays loved films until one is wanted. */
+  const wanted = (s: GameState) => {
+    for (let i = 0; i < 12; i++) {
+      const f = play(s, lab(s, { quality: 84, critics: 90, marketing: 40e6, week: s.week + 6, ordinary: true }));
+      if (!s.digitalOffers.some((o) => o.filmId === f.id)) offerWindow(s, f);
+      const offers = s.digitalOffers.filter((o) => o.filmId === f.id);
+      if (offers.length) return { f, offers };
+    }
+    throw new Error('no service wanted any of twelve loved films');
+  };
   it('buy one window after a run, out of the library rather than on top of it', () => {
     const s = world('dig');
-    // Services buy films that did well in theatres. One loved film can fall short of that, so it plays them until one has.
-    let f = play(s, lab(s, { quality: 84, critics: 90, marketing: 25e6, week: s.week + 6 }));
-    for (let i = 0; i < 15 && gross(f) < BAL.ancillary.window.gross; i++) f = play(s, lab(s, { quality: 84, critics: 90, marketing: 25e6, week: s.week + 6 }));
-    let offers = s.digitalOffers.filter((o) => o.filmId === f.id);
-    if (!offers.length) { offerWindow(s, f); offers = s.digitalOffers.filter((o) => o.filmId === f.id); }
+    const { f, offers } = wanted(s);
     expect(offers.length).toBeGreaterThan(0);
     const o = offers[0]!;
     const [lib, cash] = [f.library!.total, player(s).cash];
@@ -175,9 +181,7 @@ describe('digital services', () => {
     // Two keen services can push one price well past the middle, so one world says little.
     const ratio = Array.from({ length: 16 }, (_, k) => {
       const s = world(`dig${k}`, 1);
-      let f = play(s, lab(s, { quality: 84, critics: 90, marketing: 25e6, week: s.week + 6 }));
-      for (let i = 0; i < 15 && gross(f) < BAL.ancillary.window.gross; i++) f = play(s, lab(s, { quality: 84, critics: 90, marketing: 25e6, week: s.week + 6 }));
-      if (!s.digitalOffers.some((o) => o.filmId === f.id)) offerWindow(s, f);
+      const { f } = wanted(s);
       const lib = f.library!.total;
       const price = must(cmd.takeWindow(s, s.digitalOffers.find((o) => o.filmId === f.id)!.id));
       return price / (lib - f.library!.total);
