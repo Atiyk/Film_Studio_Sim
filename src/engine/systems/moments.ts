@@ -72,7 +72,7 @@ function chance(s: GameState, f: Film, age: number): Moment | null {
 function spread(s: GameState, f: Film, m: Moment): void {
   const rel = f.release!;
   // A moment is where the talk often starts. Whether it grows from there is up to the film.
-  if (m.week === s.week) rel.swell = rel.swell.map((x, r) => (m.region === null || m.region === r ? Math.round((x + m.strength * 1.6) * 1000) / 1000 : x)) as typeof rel.swell;
+  if (m.week === s.week) rel.swell = rel.swell.map((x, r) => (m.region === null || m.region === r ? Math.round((x + m.strength * 1.6) * 1000) / 1000 || 0 : x)) as typeof rel.swell;
   const fade = 1 - (s.week - m.week) / (m.until - m.week + 2);
   for (let r = 0; r < f.awareness.length; r++) {
     if (!rel.pool[r] || !rel.bookings.some((b) => b.region === r && !b.closed) || (m.region !== null && m.region !== r)) continue;

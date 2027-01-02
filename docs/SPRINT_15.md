@@ -52,6 +52,7 @@ In the review a studio with $9.97M bought a script for $33K that came with a pla
 - A studio with no Casting department knew the same third of the business for a film forever. If nobody in that third would do the part, the film waited for good. After four months or so a script has been passed around and more people hear of it.
 - Undo put back an old premise and not who the characters had been in it.
 - The studio page could say "No question or offer is open" beside a list of offers.
+- The comparison runs found a fault 0.16 already had. Good word that exactly undid bad word about a film was stored as minus zero, which a save does not keep.
 - A release that opened in some places later never told its later openings. Each now has a line in its own week.
 
 ## Rulings
