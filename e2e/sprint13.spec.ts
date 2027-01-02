@@ -113,7 +113,7 @@ test('D. no advertising means none, and a figure is split until it adds up', asy
   const g = new Game(page);
   await g.import(s);
   await g.open(`film/${f.id}/release`);
-  await expect(g.main).toContainText('Nothing is spent until you approve a figure');
+  await expect(g.main).toContainText('Advertising is not decided.');
   await g.money('Approved for advertising', '3,000,000');
   const shares = g.main.locator('[data-part=shares] input[type=range]');
   await expect(shares).toHaveCount(5);

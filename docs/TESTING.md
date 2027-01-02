@@ -2,6 +2,26 @@
 
 ## Suites
 
+### 0.16
+
+| Command | What ran | Result |
+| --- | --- | --- |
+| `npm run typecheck`, `npm run lint`, `npm run build` | Strict TypeScript, ESLint, the production build | Clean |
+| `npm test` | 40 files, 610 tests | 604 passed in the last full run. The other six pass since, run by themselves: see below |
+| `npm run e2e -- --trace off` | 109 scenarios at each of two sizes | 204 passed and 3 were skipped, which set their own sizes. 11 failed, from six older stories: three held wording this sprint changed, and three held the date, the offer or the question one seed used to bring. They were corrected and all 12 runs of them pass |
+| `npm run sim -- --bots --growers --years 15`, `npm run sim -- --bots --years 5` | 20 long and 48 short automated careers in each version | In [BALANCE.md](BALANCE.md). No studio closed |
+| `npm run sim -- --years 20 --seeds 3001,3002` | Two worlds with no player, in each version | In [BALANCE.md](BALANCE.md). Every invariant held |
+| `npx tsx scripts/exploits.ts hammer 4 40 60`, and eight more careers from seeds 2 and 3 | Every command at random, each pressed twice | It found a crash, described in [SPRINT_14.md](SPRINT_14.md). After the fix nothing gave way |
+| `npx tsx scripts/access.ts`, `sources.ts`, `campaigns.ts`, `casting.ts`, `research.ts` | The same films with one thing changed | In [BALANCE.md](BALANCE.md) |
+
+**Tests that rested on luck.** Two full engine runs had seven and six failures, different ones each time. Each needed a film that somebody wanted, in a world that had just been reshuffled, and a changed constant decides which. To be sure nothing had really become harder, the same films were priced in both versions with the luck averaged over 300 draws: how curious people are about them is within a few percent, and the worlds differ among themselves by more. `lab()` can now make a film with ordinary luck, and the tests look for a world where there is a buyer, take the middle of several, or say what they need.
+
+`tests/sprint14.test.ts`, `sprint14-release`, `sprint14-time`, `sprint14-people`, `sprint14-stories`, `sprint14-recut` and `sprint14-saves` are new. The last opens a career saved by 0.15 (`tests/fixtures/save-v15.atl`) and plays on. `e2e/sprint14.spec.ts` is seven stories through the real screens.
+
+**Speed.** One week on the same career takes 142 ms of processor time against 151 in 0.14, on a busier machine than the figures below.
+
+**Not run:** Safari, Firefox, physical phones, screen readers, and play by people other than the developer.
+
 ### 0.15
 
 | Command | What ran | Result |

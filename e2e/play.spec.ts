@@ -402,7 +402,7 @@ test('second route: delegated casting, a negotiated distribution deal, and a ful
     const pick = g.button('Pick a date');
     if (await pick.count()) {
       await pick.click();
-      await g.dialog.locator('button.item').filter({ hasText: /Recommended|Favorable/ }).first().click();
+      await g.dialog.locator('button.item').filter({ hasText: /Recommended|Favorable/ }).filter({ hasNotText: 'Current' }).first().click();
       await g.dialog.getByRole('button', { name: /^Open / }).click();
       await g.button('Confirm the release').click();
     }

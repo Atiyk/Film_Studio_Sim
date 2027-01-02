@@ -121,7 +121,7 @@ test('offers are read side by side for the places they cover', async ({ page }) 
   const sign = g.main.getByRole('button', { name: /^(Accept|Sign)/ }).first();
   await sign.click();
   if (await page.getByRole('dialog').count()) await g.dialog.getByRole('button', { name: /^(Accept|Sign)/ }).click();
-  await expect(g.main).toContainText(/Sold, not dated|Set the release date/);
+  await expect(g.main).toContainText(/Sold, not dated|Set the release date|Some territories are still unsold/);
   expect(g.errors).toEqual([]);
 });
 

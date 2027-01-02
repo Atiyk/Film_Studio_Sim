@@ -105,7 +105,7 @@ test('two openings on one Friday are two results, and eight weeks in one press s
   await g.open('studio');
   const recap = g.main.locator('.recap');
   for (const x of ['The Loud One', 'The Quiet One']) await expect(recap).toContainText(x);
-  await expect(recap).toContainText('in tickets worldwide');
+  await expect(recap).toContainText('Tickets sold, worldwide');
   await g.fits();
   expect(g.errors).toEqual([]);
 });

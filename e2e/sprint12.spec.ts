@@ -110,15 +110,16 @@ test('3. manual, recommend and delegate each do what they say, and taking a job 
   await g.fits();
   await g.dialog.locator('.pick').filter({ hasText: /^Hire/ }).click();
   await g.settled();
-  if (await page.getByRole('dialog').count()) await g.dialog.getByRole('button', { name: 'Done' }).click();
-  await expect(g.main).toContainText('being written');
+  // The writer may come with a question of their own.
+  if (await page.getByRole('dialog').count()) await g.dialog.getByRole('button', { name: /^(Done|Close)$/ }).first().click();
+  await expect(g.main).toContainText(/being written|delivers in/);
   await g.who();
   await g.button('Who decides what on this film').click();
   await g.dialog.getByRole('group', { name: 'Everything' }).getByRole('button', { name: 'Manual' }).click();
   await g.dialog.getByRole('button', { name: 'Done' }).click();
-  await expect(g.main).toContainText('being written');
+  await expect(g.main).toContainText(/being written|delivers in/);
   await g.reopen();
-  await expect(g.main).toContainText('being written');
+  await expect(g.main).toContainText(/being written|delivers in/);
   expect(g.errors).toEqual([]);
 });
 
