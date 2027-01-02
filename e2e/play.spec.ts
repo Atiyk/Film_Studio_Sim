@@ -50,8 +50,8 @@ test('A: a first romantic comedy, from a blank page to the last week of its run,
   await g.fits();
 
   const director = await test.step('negotiate with a director: a low offer is refused and costs more', async () => {
-    await g.button('Hire').click();
-    await g.dialog.locator('.item').first().click();
+    await g.directorSeat.click();
+    await (await g.candidates()).locator('button.item').first().click();
     const name = await g.dialog.getByRole('heading').first().innerText();
     await g.money('Or type an amount', '2,000', g.dialog);
     await g.dialog.getByRole('button', { name: /^Offer/ }).click();
@@ -63,12 +63,11 @@ test('A: a first romantic comedy, from a blank page to the last week of its run,
     return name;
   });
   let lead = await test.step('cast every role, starting with a skilled unknown', async () => {
-    await g.button('Cast').first().click();
-    await g.dialog.getByLabel('Sort by').selectOption({ label: 'Best fit' }).catch(() => undefined);
+    await g.roles.first().click();
     await page.keyboard.press('Escape');
-    const name = await g.sign(g.button('Cast').first());
-    for (let i = 0; i < 9 && (await g.button('Cast').count()); i++) await g.sign(g.button('Cast').first());
-    await expect(g.button('Cast')).toHaveCount(0);
+    const name = await g.sign(g.roles.first());
+    for (let i = 0; i < 9 && (await g.roles.count()); i++) await g.sign(g.roles.first());
+    await expect(g.roles).toHaveCount(0);
     return name;
   });
   await test.step('budget and greenlight', async () => {
@@ -84,10 +83,10 @@ test('A: a first romantic comedy, from a blank page to the last week of its run,
       // Somebody signed may still leave before cameras roll. Then the part is cast again, as a player would.
       if (await g.button('Recast').count()) {
         await g.button('Recast').first().click();
-        lead = await g.sign(g.button('Cast').first());
+        lead = await g.sign(g.roles.first());
         await g.tab('Overview');
       }
-      return (await g.text()).includes('CriticWire');
+      return (await g.part('Ratings').count()) > 0;
     }, 80);
     expect(seen.some((x) => /critics/.test(x))).toBe(true);
   });
@@ -129,7 +128,7 @@ test('A: a first romantic comedy, from a blank page to the last week of its run,
     await expect(g.main).toContainText('Domestic opening weekend');
     await g.fits();
     // The game gives the figures and leaves the reasons to the player.
-    await expect(page.getByRole('tab', { name: 'Analysis' })).toHaveCount(0);
+    await expect(g.part('Analysis')).toHaveCount(0);
     await expect(g.main).not.toContainText('Why it did what it did');
     await g.tab('Profit and loss');
     await expect(g.main).toContainText('Costs paid by the studio');
@@ -247,7 +246,7 @@ test('C: a series: start it, plan it, and bring the characters and their actors 
   const g = new Game(page);
   await g.import(s);
   await g.open(`film/${f.id}`);
-  await page.getByRole('tab', { name: 'Overview' }).click();
+  await g.tab('Overview');
   await g.button('Create a sequel').click();
   await g.dialog.getByRole('button', { name: /Start/ }).last().click();
   // Straight to the next film. The franchise page is where the longer plan lives.
@@ -274,13 +273,14 @@ test('C: a series: start it, plan it, and bring the characters and their actors 
   await g.sign(g.button('Find a writer').first());
   await g.until('a finished screenplay', g.stage('Casting'), 25);
   await g.tab('Cast');
-  await g.button('Cast').first().click();
+  await g.roles.first().click();
+  const list = await g.everyone();
   // Whoever made the part famous is suggested first, if they are free and willing, and always findable.
-  await g.dialog.getByRole('button', { name: /^Filter/ }).click();
+  await list.getByRole('button', { name: /^Filter/ }).click();
   await g.dialog.getByRole('button', { name: /Clear|Reset/ }).click();
   await g.dialog.getByRole('button', { name: /^Show \d/ }).click();
-  await g.dialog.getByLabel('Search by name').fill(star.name);
-  await expect(g.dialog.locator('.item').filter({ hasText: star.name }).last()).toBeVisible();
+  await list.getByLabel('Search by name').fill(star.name);
+  await expect(list.locator('.item').filter({ hasText: star.name }).last()).toBeVisible();
   await page.keyboard.press('Escape');
   await g.open('library/series');
   await page.getByRole('link', { name: /Lantern House/ }).first().click();
@@ -383,7 +383,7 @@ test('second route: delegated casting, a negotiated distribution deal, and a ful
   });
   await g.greenlight();
   await g.tab('Overview');
-  await g.until('reviews', async () => (await g.text()).includes('CriticWire'), 90);
+  await g.until('reviews', async () => (await g.part('Ratings').count()) > 0, 90);
 
   await test.step('compare offers, counter one, sign one', async () => {
     await g.tab('Release');
@@ -428,13 +428,14 @@ test('a star with a clash can be waited for by moving the shoot', async ({ page 
   await g.tab('Cast');
   const shooting = async () => /Shooting (.+) to/.exec(await g.text())![1];
   const before = await shooting();
-  await g.button('Cast').first().click();
+  await g.roles.first().click();
+  const list = await g.everyone();
   // The list opens on people who are free and willing. Clear that to see everyone.
-  await g.dialog.getByRole('button', { name: /^Filter/ }).click();
+  await list.getByRole('button', { name: /^Filter/ }).click();
   await g.dialog.getByRole('button', { name: /Clear|Reset/ }).click();
   await g.dialog.getByRole('button', { name: /^Show \d/ }).click();
-  await g.dialog.getByLabel('Sort by').selectOption('fame');
-  const busy = g.dialog.locator('.item').filter({ hasText: 'Busy until' });
+  await list.getByLabel('Sort by').selectOption('fame');
+  const busy = list.locator('.item').filter({ hasText: 'Busy until' });
   await busy.first().click();
   await expect(g.dialog).toContainText('They are next free for that long from');
   await expect(g.dialog.getByRole('button', { name: /^Offer/ })).toHaveCount(0);
@@ -458,13 +459,14 @@ test('circuits ask to extend a hit, and the player bargains for more', async ({ 
   // It can be left alone, so it waits in the inbox and never stops the week.
   await g.button(/^\d+ important/).first().click();
   await g.dialog.getByRole('button', { name: /wants? more|more of|longer/i }).first().click();
-  await expect(g.dialog).toContainText('North America wants more of');
-  await g.dialog.getByRole('button', { name: 'Make a counteroffer' }).click();
-  await g.dialog.getByLabel('Your share of the gross').focus();
+  const asked = await g.question();
+  await expect(asked).toContainText('North America wants more of');
+  await asked.getByRole('button', { name: 'Make a counteroffer' }).click();
+  await asked.getByLabel('Your share of the gross').focus();
   await page.keyboard.press('ArrowLeft');
-  await g.dialog.getByRole('button', { name: 'Send counteroffer' }).click();
+  await asked.getByRole('button', { name: 'Send counteroffer' }).click();
   await g.fits();
-  if (await g.dialog.locator('.pick').count()) await g.dialog.locator('.pick').first().click();
+  if (await asked.locator('.pick').count()) await asked.locator('.pick').first().click();
   await g.clear();
   await g.button('Next week').first().click();
   await g.clear();

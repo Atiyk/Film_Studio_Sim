@@ -40,11 +40,10 @@ test('weeks are chosen from the keyboard, and a question stops the jump until it
   await page.getByRole('menuitem', { name: /^8 weeks/ }).click();
   await g.settled();
   // Nothing moved. The question is in front of the player instead, and answering it is enough to go on.
-  const d = page.getByRole('dialog');
-  if (!(await d.count())) await page.getByRole('button', { name: /Action required|action required|Answer/ }).filter({ visible: true }).first().click();
+  if (!(await (await g.question()).count())) await page.getByRole('button', { name: /Action required|action required|Answer/ }).filter({ visible: true }).first().click();
   expect(await page.locator('.when:visible').first().innerText()).toBe(date);
-  await g.dialog.locator('.pick').first().click();
-  await g.dialog.getByRole('button', { name: 'Done' }).click();
+  await (await g.question()).locator('.pick').first().click();
+  if (await page.getByRole('dialog').count()) await g.dialog.getByRole('button', { name: 'Done' }).click();
   await g.settled();
   await expect(g.main).not.toContainText('Action required');
   await g.button('How many weeks').first().click();

@@ -133,7 +133,7 @@ function Next() {
   if (!soon.length) return null;
   return (
     <Section title="Opening next" action={<a className="link small" href={href('industry', 'calendar')}>Calendar</a>}>
-      <ul className="lines">{soon.map((f) => <li key={f.id}><span className="num dim">{dateShort(s, f.release!.week).replace(/, .+$/, '')}</span><span className="grow"><FilmLink f={f} /><span className="small dim" style={{ display: 'block' }}>{genreName(f)}, {s.studios[f.studioId]!.name}</span></span></li>)}</ul>
+      <ul className="lines">{soon.map((f) => <li key={f.id}><span className="num dim">{dateShort(s, f.release!.week)}</span><span className="grow"><FilmLink f={f} /><span className="small dim" style={{ display: 'block' }}>{genreName(f)}, {s.studios[f.studioId]!.name}</span></span></li>)}</ul>
     </Section>
   );
 }

@@ -108,7 +108,7 @@ export function commitments(s: GameState): Commitment[] {
       key: `pact:${a.id}`, kind: 'pact', who: t.name,
       text: a.kind === 'multi' ? `${left ? `${left} promised film${left === 1 ? '' : 's'} left to make` : 'Every promised film is made or under way'}${fr ? `, for ${fr.name}${part ? ` as ${part}` : ''}` : ''}` : a.kind === 'exclusive' ? 'Works only for you' : 'You see their next project first',
       amount: pactPenalty(a) + Math.round(a.retainer * Math.max(0, Math.ceil((a.end - s.week) / 4))),
-      until: a.end, soon: (left > 0 && a.end - s.week < 78) || a.end - s.week < 13, to: ['person', t.id],
+      until: a.end, soon: (left > 0 && a.end - s.week < 52) || a.end - s.week < 13, to: ['person', t.id],
     });
   }
   for (const p of Object.values(s.properties)) {

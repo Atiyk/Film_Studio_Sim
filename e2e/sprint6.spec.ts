@@ -99,9 +99,9 @@ test('3. offers are compared term by term, one is countered, one signed, and onl
   const g = new Game(page);
   await g.import(s);
   await g.open(`film/${id}`);
-  // The page opens on the offers, because that is what is waiting. From anywhere else in it, one button goes back to them.
+  // The page opens on the offers, because that is what is waiting. Once they are folded away, one button goes back to them.
   await expect(g.main).toContainText('reach people?');
-  await g.tab('Overview');
+  await g.part('Release').click();
   await g.main.getByRole('region', { name: 'Next' }).getByRole('button', { name: 'Compare offers' }).click();
   await g.settled();
   await g.button(/^Compare \d+ contracts$/).click();
@@ -168,9 +168,9 @@ test('4. a sequel remembers who played whom, a new generation starts over, and t
     await g.sign(g.button('Find a writer').first());
     await g.until('casting', g.stage('Casting'), 30);
     await g.tab('Cast');
-    await g.button('Cast').first().click();
-    await expect(g.dialog).toContainText(/Audiences know .+ as/);
-    await g.dialog.getByRole('button', { name: 'Close' }).first().click();
+    await g.roles.first().click();
+    await expect(await g.candidates()).toContainText(/Audiences know .+ as/);
+    if (await page.getByRole('dialog').count()) await g.dialog.getByRole('button', { name: 'Close' }).first().click();
   });
   await test.step('a new generation and a crossover are real drafts', async () => {
     await g.open(`series/${a}`);

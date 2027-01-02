@@ -58,7 +58,10 @@ Dark is chosen, not inverted. The three rating services keep looks of their own 
 | `Table` | `components/ui.tsx` | Sorts from its headings, hides what a phone has no room for, scrolls inside itself |
 | `.ledger` | `styles.css` | A label, a line, a figure. For accounts and terms |
 | `.contract` | `film/Offers.tsx` | A contract on the desk: a line, terms, the answer at the foot |
-| Desk | `Studio.tsx` | The studio's home: what needs an answer, every film in work with its stage and next step, this week's results and what is committed. The cash is in the masthead. No stories |
+| Desk | `DeskBoard.tsx`, `Studio.tsx` | The studio's home: what needs an answer as a list, with the one picked read and answered beside it, then every film in work with its stage and next step, this week's results and what is committed. Alike messages share a row. The cash is in the masthead. No stories |
+| `.part` | `film/Parts.tsx` | One stage of a film's page. Folded, it is a name and one line on what came of it, with a check once it is done. The part the film is at stands open. The address `film/<id>/<part>` opens one |
+| `.rail`, `.pager` | `components/Rail.tsx` | The other films in work. A column beside the page from 1120px, one line under the title below that |
+| `.casting` | `film/Cast.tsx` | Parts, people and money side by side from 1000px. Below that a list of parts and a sheet |
 | `.slates` | `components/Slate.tsx` | Films in work, in one set of columns. Rows keep their places while weeks go by, and new films go at the end |
 | Inbox | `components/Inbox.tsx`, `Attention.tsx` | One list, newest first. An exclamation mark with the words Action required or Important. Nothing else carries that mark |
 | Week control | `components/Advance.tsx` | Next week, and a menu beside it for 2, 4 and 8 weeks and the jumps to a date or a decision |

@@ -30,9 +30,8 @@ export function Projects({ tab }: { tab: string }) {
   const parked = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage === 'held').length;
   const offers = s.propertyOffers.filter((o) => o.status === 'open' || o.status === 'final');
   const plans = liveProposals(s).length;
-  const bids = s.distributionOffers.filter((o) => (o.status === 'open' || o.status === 'final') && s.films[o.filmId]?.studioId === s.playerId).length;
   const count = (label: string, n: number) => (n ? `${label} (${n})` : label);
-  const tabs = [{ id: 'active', label: count('Active', active.length) }, { id: 'development', label: count('Development', early.length) }, { id: 'incoming', label: count('Incoming', offers.length + plans) }, { id: 'schedule', label: 'Schedule' }, { id: 'releases', label: count('Releases', bids) }];
+  const tabs = [{ id: 'active', label: count('Active', active.length) }, { id: 'development', label: count('Development', early.length) }, { id: 'incoming', label: count('Incoming', offers.length + plans) }, { id: 'schedule', label: 'Schedule' }];
   const t = tabs.some((x) => x.id === tab) ? tab : active.length || !(early.length + parked) ? 'active' : 'development';
   return (
     <>
@@ -42,7 +41,6 @@ export function Projects({ tab }: { tab: string }) {
       {t === 'development' && <Development films={early} />}
       {t === 'incoming' && <Incoming offers={offers} />}
       {t === 'schedule' && <Schedule plans={seriesPlans(s)} />}
-      {t === 'releases' && <Releases />}
     </>
   );
 }
@@ -59,13 +57,11 @@ function Development({ films }: { films: Film[] }) {
   const ready = films.filter((f) => f.stage === 'packaging' && !greenlightProblems(s, f).length);
   const rest = films.filter((f) => !ready.includes(f));
   const plans = seriesPlans(s);
-  const held = optionsHeld(s);
   return (
     <div className="stack s28">
       {films.length ? <div className="stack s28">{ready.length > 0 && <Section title="Ready to greenlight"><SlateList rows={slateRows(s, ready)} tools={false} /></Section>}{rest.length > 0 && (ready.length > 0 ? <Section title="In development"><SlateList rows={slateRows(s, rest)} /></Section> : <SlateList rows={slateRows(s, rest)} />)}<div><HandOver films={films} /></div></div> : <div className="panel">
         <Empty title="No films in development" action={<LinkButton kind="primary" to={href('new')}>Create a film</LinkButton>}>Developing a script is cheap. Greenlighting is where the money goes.</Empty>
       </div>}
-      {held.length > 0 && <Options held={held} />}
       {plans.length > 0 && <Section title="Planned franchise films"><div className="panel rows">{plans.map((p) => <a key={p.id} className="item" href={href('series', p.franchiseId)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{p.title}</span><span className="small dim">{s.franchises[p.franchiseId]!.name}</span></span><span className="small dim nowrap">Aiming for {dateShort(s, p.target)}</span><Icon name="right" size={16} /></a>)}</div></Section>}
       {waiting.length > 0 && <Section title="On hold"><SlateList rows={slateRows(s, waiting)} tools={false} /></Section>}
       {scrapped.length > 0 && <Fold title="Projects you gave up on" note={`${scrapped.length}, ${usd(scrapped.reduce((a, f) => a + filmCost(f), 0))} spent`}><div className="panel rows">{scrapped.slice(0, 20).map((f) => <a key={f.id} className="item" href={href('film', f.id)}><span className="grow"><span className="strong" style={{ display: 'block' }}>{f.title}</span><span className="small dim">{genreName(f)}</span></span><span className="num dim">{filmCost(f) > 0 ? usd(filmCost(f)) : 'Nothing spent'}</span></a>)}</div></Fold>}
@@ -74,27 +70,6 @@ function Development({ films }: { films: Film[] }) {
   );
 }
 const seriesPlans = (s: GameState) => s.roadmap.filter((i) => i.status === 'planned' && s.franchises[i.franchiseId]?.ownerId === s.playerId).sort((a, b) => a.target - b.target);
-/** Everything between a finished film and a full theatre: bids to compare, dates to keep, runs to watch. */
-function Releases() {
-  const { s } = useGame();
-  const films = myFilms(s);
-  const ready = films.filter((f) => f.stage === 'finished');
-  const dated = films.filter((f) => f.stage === 'scheduled').sort((a, b) => a.release!.week - b.release!.week);
-  const running = films.filter((f) => f.stage === 'released');
-  return (
-    <div className="stack s28">
-      {ready.length > 0 && (
-        <Section title="Ready to release">
-          <SlateList rows={slateRows(s, ready)} tools={false} />
-        </Section>
-      )}
-      {dated.length > 0 && <Section title="Dated"><SlateList rows={slateRows(s, dated)} tools={false} /></Section>}
-      {running.length > 0 && <Section title="In theatres"><SlateList rows={slateRows(s, running)} tools={false} /></Section>}
-      {!ready.length && !dated.length && !running.length && <div className="panel"><Empty title="No releases coming up">Distributors make offers once a film is finished and critics have seen it.</Empty></div>}
-      <p className="small dim">Everyone's dates are on the <a className="link" href={href('industry', 'calendar')}>release calendar</a>.</p>
-    </div>
-  );
-}
 
 function Incoming({ offers }: { offers: PropertyOffer[] }) {
   const { s } = useGame();

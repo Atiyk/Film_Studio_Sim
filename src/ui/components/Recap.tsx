@@ -56,7 +56,7 @@ export function Since({ digest, full, onClose }: { digest: Digest; full: boolean
   const other = digest.stops.filter((x) => (['offers', 'talent', 'offer', 'expiring', 'milestone', 'reviews', 'release'] as string[]).includes(x.kind) && !(x.filmId !== undefined && list.some((r) => r.filmId === x.filmId && x.kind !== 'offers')) || x.draft);
   const lines: { key: string; text: string; to: string | null }[] = full ? [
     ...list.map((x) => ({ key: x.key, text: `${s.films[x.filmId]!.title}: ${x.text}`, to: href('film', x.filmId, TAB[x.kind]) })),
-    ...(awards ? [{ key: 'awards', text: awards.text, to: href('industry', 'awards') }] : []),
+    ...(awards ? [{ key: 'awards', text: awards.text, to: href('industry', 'awards', 'ceremonies') }] : []),
     ...other.map((x, i) => ({ key: `s${i}`, text: x.text, to: x.filmId !== undefined ? href('film', x.filmId, x.kind === 'offers' ? (['finished', 'scheduled'].includes(s.films[x.filmId]!.stage) ? 'release' : 'results') : x.draft ? 'script' : '') : x.kind === 'offer' || x.kind === 'expiring' ? href('projects', 'incoming') : null })),
   ] : [];
   if (!lines.length && !open.length && !money && !early) return null;

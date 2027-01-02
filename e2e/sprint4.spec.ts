@@ -124,7 +124,7 @@ test('a film can go straight to a digital service, once, for one price', async (
   await g.dialog.getByRole('button', { name: /^Take \$/ }).click();
   await g.settled();
   await g.clear();
-  await g.until('the film to be out', async () => !(await page.getByRole('dialog').count()) && (await page.getByRole('tab', { name: 'Release' }).count()) === 0, 20);
+  await g.until('the film to be out', async () => !(await page.getByRole('dialog').count()) && (await g.part('Release').count()) === 0, 20);
   await g.open(`film/${f.id}/money`);
   await expect(g.main).toContainText('Streaming, licensing and other income');
   await g.fits();

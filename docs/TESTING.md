@@ -2,6 +2,16 @@
 
 ## Suites
 
+### 0.15
+
+| Command | What ran | Result |
+| --- | --- | --- |
+| `npm run typecheck`, `npm run lint`, `npm run build` | Strict TypeScript, ESLint, the production build | Clean |
+| `npm test` | The 32 files from 0.14, 554 tests, and `tests/layout.test.ts`, 4 tests | All pass |
+| `npm run e2e -- --trace off` | 102 scenarios at each of two sizes | All 102 pass on desktop. On a phone 99 passed in the full run and two are skipped because they set their own sizes. The other, a new one, pressed a button behind an open window. It was corrected and passes |
+
+`e2e/layout.spec.ts` covers old addresses, a film as one page, moving between films, the casting table, and widths from 320 to 1120. `tests/layout.test.ts` covers which messages share a row and that a date outside this year says its year. No simulation was run for balance, because nothing in the simulation changed.
+
 ### 0.14
 
 | Command | What ran | Result |
