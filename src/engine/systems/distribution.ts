@@ -520,6 +520,9 @@ export function bookingLeverage(s: GameState, f: Film, r: number, d: Distributor
 /** Most screens the circuits of a region could still commit to this film. The same sum used when a booking is made. */
 export const screensOpen = (s: GameState, f: Film, r: number, week: number, weeks: number) => sum(splitAcrossCircuits(s, f, r, Infinity, week, weeks));
 
+/** Theatres there have already shown the film. Terms for an opening can no longer be agreed, only for a longer run. */
+export const alreadyOpen = (s: GameState, f: Film, r: number) => !!f.release?.bookings.some((b) => b.region === r) && s.week > opensAt(f.release, r);
+
 /** Books a region outright. Used for distributors and AI studios, and to execute an accepted offer. */
 export function bookRegion(s: GameState, f: Film, r: number, screens: number, share: number, weeks: number, floor = Math.floor(screens * BAL.exhibition.guaranteeFloor)): number {
   const rel = f.release!;
@@ -587,7 +590,7 @@ export function circuitOffers(s: GameState, f: Film): ExhibitionOffer[] {
   const fc = forecast(s, f, rel.week);
   const out: ExhibitionOffer[] = [];
   for (const r of rel.selfReleased) {
-    if (dealFor(f, r) || s.exhibitionOffers.some((o) => o.filmId === f.id && o.region === r && o.kind === 'opening')) continue;
+    if (dealFor(f, r) || alreadyOpen(s, f, r) || s.exhibitionOffers.some((o) => o.filmId === f.id && o.region === r && o.kind === 'opening')) continue;
     const o = opening(s, f, r, fc.opening[r]!);
     const base = { id: newId(s), filmId: f.id, region: r, kind: 'opening' as const, countered: false, expires: rel.week, note: '' };
     if (o) out.push({ ...base, ...o, status: 'open' });

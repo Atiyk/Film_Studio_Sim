@@ -1,6 +1,157 @@
 # Balance
 
-What 0.16 changed comes first, then 0.14, 0.13, 0.12 and 0.11. The 0.10 and 0.9 tables below still describe what audiences do.
+What 0.17 changed comes first, then 0.16, 0.14, 0.13, 0.12 and 0.11. The 0.10 and 0.9 tables below still describe what audiences do.
+
+# 0.17 beside 0.16
+
+The version before is commit `afd0d77`. What changed by design: what a studio has earned with its films opens doors for that kind of film, what a part asks follows from the part, how campaign money is divided decides who comes, distributors are good at different things, rivals follow habits, and poor work costs more on Hard and less on Easy. Ticket prices, production costs, fees and the size of audiences are as they were.
+
+**In short.** The industry is the same size and as profitable as before. Small studios still grow and none closed. Climbing to the largest films now takes much longer, because that has to be earned film by film. No way of dividing a campaign is best for every film any more.
+
+## The same campaign money, divided differently
+
+`npx tsx scripts/campaigns.ts 3`, the same films with the same luck. Gross against a balanced split.
+
+| | Wide | Its own crowd | Critics and awards | Abroad | Word of mouth |
+| --- | --- | --- | --- | --- | --- |
+| Small horror | 0.96 | **1.09** | 0.98 | 0.95 | 0.95 |
+| Romantic comedy | 0.96 | 1.11 | **1.12** | 0.94 | 1.04 |
+| Film with a star | 0.97 | 1.11 | **1.16** | 0.96 | 1.08 |
+| Small prestige drama | 0.91 | **1.23** | **1.23** | 0.96 | 1.08 |
+| Family musical | **1.00** | 0.95 | 0.90 | 0.96 | 0.96 |
+| Event film | 0.98 | 1.01 | **1.03** | 1.01 | 0.99 |
+| Comedy people did not like | 0.99 | **1.06** | 0.92 | 0.95 | 0.88 |
+| Event film people did not like | 0.99 | 1.00 | 1.02 | 1.01 | 0.94 |
+
+In 0.16 critics and word of mouth were the best use of money for every good film, horror included. Now horror belongs to its own crowd, a drama to its crowd and the critics, a family film to everybody at once, and holding money back for word of mouth costs a film people do not like. On an event film the differences are within the noise. **Money spent abroad is never the best choice for these films.** They open at home first, and it is only worth choosing for a film that has its audience elsewhere.
+
+A promise that is not true of the film brings 0.54 to 0.69 of what a true one brings, and the score people give it falls with it: a horror film sold as a comedy drops from 6.9 to 5.7.
+
+## Poor work and sound work on each difficulty
+
+`npx tsx scripts/difficulty.ts 12`, 12 films in each box.
+
+| | Work: Easy, Normal, Hard | Audience score | Gross against Normal: Easy, Hard |
+| --- | --- | --- | --- |
+| Weak film | 37.6, 34.5, 30.1 | 4.05, 3.52, 3.03 | 1.01, 0.99 |
+| Middling | 55.2, 54.9, 54.5 | 5.62, 5.35, 5.11 | 1.03, 1.02 |
+| Sound | 65.6, 65.6, 65.5 | 6.96, 6.82, 6.65 | 1.14, 0.97 |
+| Strong | 78.8, 78.8, 78.8 | 8.34, 8.23, 8.09 | 1.36, 1.00 |
+
+The work itself moves only where it was poor. The small differences in the scores of sound films, and the gross on Easy, come from rivals, whose own films compete for the same people and are better on Hard. With everything but the cost of poor work left out (`ONLY=mistakes`), sound and strong work are the same on all three. A weak film had already lost nearly all its audience on Normal, so what Hard takes from it is reviews and standing and not box office.
+
+## Studios that put what they earn into larger films
+
+`npm run sim -- --bots --growers --years 15 --seeds 5101,5102`, five plans, 10 careers in each version.
+
+| | 0.16 | 0.17 |
+| --- | --- | --- |
+| Closed | 0 | 0 |
+| Reached a $15M film, $40M, $100M, $200M | 8, 7, 7, 3 | 8, 7, 5, 1 |
+| Under $5M: films, lost money | 259, 29% | 311, 30% |
+| $5M to $15M | 172, 21% | 127, 20% |
+| $15M to $40M | 271, 22% | 129, 23% |
+| $40M to $100M | 142, 27% | 34, 44% |
+| Over $100M | 117, 43% | 16, 31% |
+| Worth after 15 years, middle career of each plan | $3M to $17.2B | $55M to $7.1B |
+
+About as many studios reach each size up to $40M, and they arrive later: the first $40M film came around year 7 to 13 before and year 10 to 14 now. There are far fewer films above $40M. The plan that makes only prestige films, which used to stay worth almost nothing, now grows a little, because its record opens doors of its own.
+
+## Small studios, five years
+
+`npm run sim -- --bots --years 5`, seeds 2101 to 2106, eight fixed plans, 48 careers in each version.
+
+| | 0.16 | 0.17 |
+| --- | --- | --- |
+| Closed | 0 | 0 |
+| Under $5M: films, lost money | 505, 30% | 546, 31% |
+| $5M to $15M | 25, 44% | 30, 40% |
+| $15M to $40M | 8, 25% | 17, 18% |
+
+On three worlds each, the plans were worth between $21M and $385M in the middle on Normal, $1M to $124M on Hard and $3M to $399M on Easy. None closed on any of them. One plan moves a great deal from world to world, so read these as a range and not as a ranking.
+
+## Ways to start a film
+
+`npx tsx scripts/sources.ts 24`, 12 films for each way and budget.
+
+| Started from | Script, $3M and $15M | Film | Critics | Mean profit at $15M: 0.16, 0.17 |
+| --- | --- | --- | --- | --- |
+| An original built with its writer | 69, 76 | 69, 72 | 61, 73 | $28.6M ± 16.3, $36.3M ± 15.1 |
+| An original planned around the market | 65, 75 | 68, 71 | 55, 73 | $37.2M ± 18.5, $31.5M ± 12.0 |
+| The first idea | 69, 72 | 71, 70 | 67, 60 | $22.2M ± 13.0, $16.6M ± 11.5 |
+| A finished script | 73, 71 | 69, 72 | 64, 65 | $18.8M ± 7.3, $38.3M ± 19.7 |
+| A script that comes with people | 71, 68 | 69, 71 | 58, 69 | $4.5M ± 3.7, $22.0M ± 16.9 |
+| A book | 66, 72 | 66, 71 | 54, 66 | $40.3M ± 30.1, $35.5M ± 14.6 |
+
+The margins overlap, so no way in is shown to be better than another. At $15M, working on an original makes a better script than taking the first idea.
+
+## Who will take a film
+
+`npx tsx scripts/access.ts 3`, 18 films in each box, seen by every distributor. The films have no history behind them, so this shows doors that are not open yet.
+
+| | Some offer: 0.16, 0.17 | Companies: 0.16, 0.17 |
+| --- | --- | --- |
+| $3M, ordinary film, new studio | 12, 9 | 2.4, 1.8 |
+| $3M, excellent film, new studio | 18, 17 | 5.5, 4.7 |
+| $10M, good film, new studio | 18, 16 | 5.6, 4.3 |
+| $60M, ordinary film, new studio | 13, 7 | 4.2, 2.1 |
+| $60M, good film, new studio | 17, 10 | 5.9, 3.1 |
+| $60M, excellent film, new studio | 18, 16 | 7.5, 4.6 |
+
+A good small film still finds somebody nearly every time. A new studio with an expensive ordinary film often finds nobody, and that is the intended change.
+
+`npx tsx scripts/partners.ts 2` gives the same film and the same money to each company. The horror label opens a small horror film on 157 screens against 115 to 126 elsewhere and takes $1.74M at home against $1.00M to $1.35M. The comedy house takes $7.6M with a romantic comedy against $6.0M to $6.8M. For a prestige drama the two companies known for it take $17.6M and $17.9M against $12.5M to $15.8M. The majors open an event film on 2,170 to 2,190 screens against 1,680 to 2,110, and take the most with it.
+
+## Casting, 45 films
+
+`npx tsx scripts/casting.ts 45`, 15 films for each size of studio.
+
+| | Small: quality | Mean profit | Loss | Middle: quality | Mean profit | Loss | Large: quality | Mean profit | Loss |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Lowest fee | 30.9 | -$1.4M | 100% | 29.2 | -$10M | 80% | 30.2 | -$56M | 100% |
+| Best fit, then cheapest | 70.8 | $1.7M | 47% | 71.4 | $49M | 27% | 72.8 | $48M | 47% |
+| Most famous in reach | 58.3 | -$0.7M | 80% | 58.3 | $22M | 47% | 61.0 | $38M | 47% |
+| First idea | 66.4 | $0.7M | 67% | 67.5 | $29M | 33% | 69.9 | $31M | 40% |
+| A name in the lead, a careful search for the rest | 69.4 | $1.4M | 53% | 69.8 | $53M | 7% | 71.1 | $63M | 40% |
+| Team, no department | 63.9 | -$0.4M | 73% | 64.2 | $40M | 33% | 66.3 | $59M | 47% |
+| Team, level 2 | 67.0 | $0.0M | 60% | 66.8 | $50M | 27% | 69.1 | $59M | 40% |
+| Team, level 5 | 69.8 | $1.3M | 40% | 69.1 | $60M | 13% | 70.3 | $91M | 33% |
+
+The trade-offs hold and careless hiring costs more than it did: the lowest fee made films of 37 to 39 before and makes 29 to 31 now. Quality is the steady column. Fifteen films leave wide margins on money, and small films earned less than in the last check while middle ones earned more.
+
+## Rivals by the kind of company they are
+
+`npx tsx scripts/rivals.ts 10 a,b`, two worlds.
+
+| | Films | Middle cost | Over $60M | In a series | In two favorite genres | Opening in the busiest weeks | Straight home |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Franchise-minded | 580 | $76.3M | 59% | 25% | 78% | 66% | 1% |
+| Broad | 429 | $35.3M | 38% | 17% | 52% | 33% | 3% |
+| Prestige | 366 | $12.8M | 20% | 7% | 98% | 43% | 31% |
+| Genre specialists | 480 | $2.8M | 15% | 9% | 96% | 43% | 31% |
+| Climbers | 376 | $2.0M | 6% | 7% | 60% | 34% | 45% |
+| Strongest abroad | 344 | $2.1M | 0% | 3% | 80% | 32% | 47% |
+
+On Hard the same companies keep the same habits.
+
+## The industry with no player
+
+| | 0.16, 20 years | 0.17, 20 years | 0.16, 8 years | 0.17, 8 years |
+| --- | --- | --- | --- | --- |
+| Seeds | 3001, 3002 | the same | 3101 to 3104 | the same |
+| Worldwide a year, mean | $30.7B | $31.2B | $28.7B | $27.9B |
+| Hits, losses | 34%, 33% | 27%, 42% | 31%, 40% | 30%, 38% |
+| Median return | 51% | 21% | 30% | 32% |
+| Critics, audience | 60, 6.97 | 60, 7.11 | 59, 6.86 | 59, 6.98 |
+| Work in the first, middle and last year | 67.6, 69.8, 70.7 | 67.7, 70.5, 70.9 | 67.5, 69.3, 69.5 | 67.6, 69.6, 69.9 |
+| Exceptional films that broke out | 71% | 49% | 71% | 59% |
+| Thrillers a year | 13.3 | 5.8 | 11.1 | 9.7 |
+
+On two worlds over 20 years the median return looked much lower. Four other worlds show no difference, and the same two worlds have given 28%, 38%, 46% and 51% in earlier versions, so two worlds cannot settle it. Nothing was tuned in answer. Two things do point the same way in both: **exceptional films break out a little less often**, and fewer thrillers are made. Every invariant held.
+
+## Market research
+
+`npx tsx scripts/research.ts 10 3`, 20 new worlds in each version. Across all questions the right word comes up as often as before at every level, and the highest level is always right. What the whole trade believes is right about a genre's demand 74% of the time, about a region 53%, and about the competition for a theme 46%, so it is worth reading and worth doubting.
 
 # 0.16 beside 0.14
 

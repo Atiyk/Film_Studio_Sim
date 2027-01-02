@@ -23,7 +23,7 @@ for (const seed of seeds.split(',')) {
   for (const x of Object.values(s.studios)) {
     const plan = was.get(x.id);
     if (!plan) continue;
-    const films = Object.values(s.films).filter((f) => f.studioId === x.id && f.created > 52 && f.release && f.stage === 'library');
+    const films = Object.values(s.films).filter((f) => f.studioId === x.id && f.created > 52 && f.stage === 'library');
     const row: Row = got.get(plan) ?? { companies: 0, films: [], top: [] };
     got.set(plan, row);
     row.companies++;
@@ -45,10 +45,10 @@ const line = (r: Row) => {
     'over $60M': part((f) => productionCost(f) > 60e6),
     'in a series': part((f) => f.franchiseId !== null),
     'top two': pct(mid(r.top)),
-    peak: part(busy),
+    peak: pct(r.films.filter((f) => f.release && busy(f)).length / Math.max(1, r.films.filter((f) => f.release).length)),
     'straight home': part((f) => !!f.digitalOnly),
     critics: mid(r.films.map((f) => f.reception?.critics ?? 0)),
-    'gross for $1': mid(r.films.filter((f) => !f.digitalOnly).map((f) => gross(f) / Math.max(1, productionCost(f)))).toFixed(1),
+    'gross for $1': mid(r.films.filter((f) => f.release && !f.digitalOnly).map((f) => gross(f) / Math.max(1, productionCost(f)))).toFixed(1),
   };
 };
 console.table(Object.fromEntries((Object.keys(PLANS) as Plan[]).filter((p) => got.has(p)).map((p) => [p, line(got.get(p)!)])));

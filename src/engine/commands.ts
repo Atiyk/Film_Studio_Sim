@@ -22,7 +22,7 @@ import { fridayLabel } from './config/calendar';
 import { earliestOpening } from './insight/ready';
 import { tell } from './systems/inbox';
 import { briefChanged } from './systems/vision';
-import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistribution, counterExhibition, passedOver, pickReleaseWeek, rebooking, refreshOffer, settleWeek } from './systems/distribution';
+import { acceptDistribution, announce, alreadyOpen, bookRegion, circuitOffers, counterDistribution, counterExhibition, passedOver, pickReleaseWeek, rebooking, refreshOffer, settleWeek } from './systems/distribution';
 import { beatState, runBeat } from './systems/beats';
 import { agreePlan, approveAds, planned, unplanned } from './systems/approval';
 import { type Aimed, campaignRoom, planBrief, redirect, splitProblem } from './systems/brief';
@@ -920,6 +920,7 @@ export function takeExhibition(s: GameState, offerId: number): Result<number> {
     return ok(o.screens);
   }
   if (!f.release) return no('Pick a release date first.');
+  if (alreadyOpen(s, f, o.region)) return no(`${f.title} has already opened there.`);
   const cost = bookingFee(s, o.screens);
   if (!affordable(s, cost)) return broke(s, cost);
   const got = bookRegion(s, f, o.region, o.screens, o.share, o.weeks, o.floor);
