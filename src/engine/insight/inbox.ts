@@ -3,6 +3,7 @@ import type { DecisionKind, Decision, Film, GameState, NewsItem, Note } from '..
 import { followedIn } from './frontpage';
 import { deadlines, type Deadline } from './deadlines';
 import type { Stuck } from '../systems/inbox';
+import { waits } from './readiness';
 import { missingRoles } from '../systems/production';
 
 /**
@@ -51,6 +52,7 @@ function held(s: GameState, n: Note): boolean {
   const f = mine(s, n.filmId);
   const job = n.ref!.split('/')[1] as Stuck;
   if (!f) return false;
+  if (job === 'plan') return waits(s, f);
   if (job === 'writer') return f.stage === 'concept' && hands(s, f, 'writing');
   const open = f.directorId === null || missingRoles(f).length > 0;
   return f.stage === 'packaging' && (job === 'people' ? open && hands(s, f, 'casting') : !open && hands(s, f, 'greenlight'));

@@ -36,6 +36,7 @@ export function partNow(s: GameState, f: Film): PartId {
   const has = partsOf(s, f);
   const tab = f.stage === 'library' || f.stage === 'abandoned' ? null : primaryStep(s, f).tab;
   const by = f.stage === 'concept' || f.stage === 'writing' ? 'script' : f.stage === 'packaging' ? (f.directorId === null || missingRoles(f).length ? 'cast' : 'budget') : ['preproduction', 'shooting', 'post'].includes(f.stage) ? 'budget' : ['finished', 'scheduled', 'shelved'].includes(f.stage) ? 'release' : f.stage === 'released' ? 'results' : 'overview';
+  if (tab === 'plan') return 'script';
   return has.find((x) => x.id === tab)?.id ?? has.find((x) => x.id === by)?.id ?? 'overview';
 }
 const WORK: PartId[] = ['script', 'cast', 'budget', 'release'];

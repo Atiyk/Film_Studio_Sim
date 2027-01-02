@@ -34,6 +34,7 @@ const money = (d: Dice, near: number) => d.pick([near, near * 0.5, near * 1.01, 
 const BUTTONS: Record<string, (s: GameState, d: Dice, f: Film | undefined) => Press | null> = {
   createProject: (s, d) => { const c = cmd.draftConcept(s, { genre: d.pick(GENRES), scope: d.pick(['contained', 'moderate', 'epic'] as const) }); const total = d.chance(0.5) ? undefined : money(d, 8e6); return Object.values(s.films).filter((f) => f.studioId === s.playerId && s.active.includes(f.id)).length > 14 ? null : () => cmd.createProject(s, c, total); },
   setBudgetTotal: (s, d, f) => f ? ((x) => () => cmd.setBudgetTotal(s, f.id, x))(money(d, 1.5e7)) : null,
+  keepBudget: (s, _d, f) => f ? () => cmd.keepBudget(s, f.id) : null,
   setBudget: (s, d, f) => { if (!f) return null; const b = Object.fromEntries(BUDGET_KEYS.map((k) => [k, money(d, 2e6)])) as unknown as FullBudget; return () => cmd.setBudget(s, f.id, b); },
   raiseBudget: (s, d, f) => f ? ((x) => () => cmd.raiseBudget(s, f.id, x))(money(d, 1e6)) : null,
   offer: (s, d, f) => { if (!f) return null; const t = d.pick(Object.values(s.talent)); const c = d.pick(f.characters); if (!t) return null; const x = money(d, 1e6); return () => cmd.offer(s, f.id, t.id, t.kind === 'actor' ? c?.id ?? null : null, x); },

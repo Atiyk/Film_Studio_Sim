@@ -33,6 +33,7 @@ import { AUDITION_FAME, auditionCost, backendDiscount, interest, isFree, makeOff
 import { answerCounter, close as closeProposal } from './systems/proposals';
 import { endPact, heldElsewhere, pactFee, pactInterest, type PactExtras, type PactKind, pactOf, pactTerms, type PactTerms, signPact } from './systems/agreements';
 import { addMoney } from './systems/buzz';
+import { planCheck } from './insight/readiness';
 import { allocate, applyBudget, approveMore, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, budgetTotal, exposure, type FullBudget, MIN_BUDGET, usualBudget } from './systems/budget';
 import { acceptExtension, applyDecision, declineExtension, extensionAsk } from './systems/decisions';
 import { canAcquire, valuation } from './systems/filmMarket';
@@ -334,6 +335,8 @@ export function offer(s: GameState, filmId: number, talentId: number, characterI
   if (amount > room) return no(`Only ${usd(room)} is left in the approved budget. Raise the budget or offer less.`);
   const accepted = makeOffer(s, n, amount);
   if (accepted) {
+    // Hiring against a plan that fits is the player's yes to it.
+    if (f.unset && !planCheck(s, f)) delete f.unset;
     if (t.kind === 'writer') startWriting(s, f, t, amount);
     else {
       sign(s, f, t, characterId === null ? null : f.characters.find((x) => x.id === characterId)!, amount);
@@ -629,6 +632,7 @@ export function greenlight(s: GameState, filmId: number): Result {
   if (f.stage !== 'packaging') return no('This film is not ready to greenlight.');
   const p = greenlightProblems(s, f);
   if (p.length) return no(p[0]!);
+  delete f.unset;
   if (f.equityFraction) {
     f.equity.amount = investorCash(f);
     book(s, player(s), f.equity.amount, 'Investor money', 'equity', f);

@@ -457,6 +457,15 @@ const STEPS: Record<number, (s: Raw) => void> = {
       }
     }
   },
+  // 15 -> 16: a script for sale keeps the format and length it was written at. Older offers never said, and every price shown for them assumed a live-action
+  // film of 110 minutes, so that is what they are. Films already bought are left exactly as they are, with the budget they have.
+  15: (s) => {
+    type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    for (const p of Object.values((s.properties ?? {}) as Record<string, Any>)) {
+      p.format ??= 'live';
+      p.runtime ??= 110;
+    }
+  },
 };
 
 export class SaveError extends Error {}

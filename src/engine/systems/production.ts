@@ -18,6 +18,7 @@ import { developFromFilm } from './talent';
 import { isPartnership, partnerSpirit } from './partners';
 import { effect, strain } from './departments';
 import { marketHeat } from './boxoffice';
+import { roughCost } from '../insight/scale';
 import { stepClash } from './clash';
 import { directionLean } from './direction';
 import { stepScreening } from './screening';
@@ -109,6 +110,8 @@ function reshape(s: GameState, f: Film, id: Focus, ability: number): { quality: 
   }
   return { quality: 0, text: 'Every scene looked at again.' };
 }
+/** Drafts that change what a film costs to make. */
+const STAGED_OR_SCOPED: Partial<Record<Focus, 1>> = { smaller: 1, bigger: 1, places: 1, people: 1 };
 function finishDraft(s: GameState, f: Film): void {
   const rng = rngFor(s, 'production');
   const w = s.talent[f.script.writerId!]!;
@@ -130,6 +133,11 @@ function finishDraft(s: GameState, f: Film): void {
     f.script.originality = clamp(f.script.originality + F.fresh + rng.range(-1.25, 1.25), 5, 98);
     f.script.log.push({ week: s.week, focus: id, text });
     f.focus = null;
+    // The approved budget is the player's. When the story has outgrown or shrunk away from it, that is put in front of them and nothing is changed.
+    if (f.studioId === s.playerId && f.authorized !== null && id in STAGED_OR_SCOPED) {
+      const [low, high] = roughCost(f);
+      if (f.authorized < low || f.authorized > high) f.unset = 'resized';
+    }
   }
   f.script.quality = Math.round(f.script.quality * 10) / 10;
   f.script.originality = Math.round(f.script.originality);

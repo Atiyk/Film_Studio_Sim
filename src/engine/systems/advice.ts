@@ -1,5 +1,6 @@
 import { fridayLabel } from '../config/calendar';
 import { fitLabel } from '../insight/fit';
+import { waits } from '../insight/readiness';
 import { usd } from '../usd';
 import type { Decision, Film, GameState, Job, Talent } from '../types';
 import { advises, jobCode, jobOf, modeOf, setModes } from './authority';
@@ -38,6 +39,7 @@ const AGAIN = { id: 'again', label: 'Look for someone else', detail: 'Nobody her
 export function stepAdvice(s: GameState, f: Film): void {
   const old = s.decisions.filter((d) => d.filmId === f.id && d.data.soft === 1);
   for (const d of old) if (!stands(s, f, d)) s.decisions = s.decisions.filter((x) => x !== d);
+  if (waits(s, f)) return;
   if (f.stage === 'concept' && advises(s, f, 'writing') && !pending(s, f, 'writing')) adviseWriter(s, f);
   if (f.stage === 'packaging' && advises(s, f, 'writing') && !pending(s, f, 'writing') && weakDraft(s, f) && !f.noted) adviseDraft(s, f);
   const open = f.directorId === null || missingRoles(f).length > 0;

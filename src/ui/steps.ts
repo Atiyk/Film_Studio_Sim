@@ -2,6 +2,7 @@ import { advises, hands } from '../engine/systems/authority';
 import type { Goal } from '../engine/advance';
 import { greenlightProblems, teamCannotStart, uncovered } from '../engine/commands';
 import { filmCost, sum } from '../engine/core';
+import { planCheck } from '../engine/insight/readiness';
 import { canFound } from '../engine/systems/franchise';
 import { missingRoles } from '../engine/systems/production';
 import { blocks } from '../engine/insight/inbox';
@@ -29,14 +30,19 @@ export function nextStep(s: GameState, f: Film): Step {
   const writer = f.script.writerId !== null ? s.talent[f.script.writerId]! : null;
   // With casting in the team's hands, the next thing to look at is the finished package.
   const script = hands(s, f, 'casting') ? (hands(s, f, 'greenlight') ? 'Advance to the next news' : 'Advance until it is ready to greenlight') : f.revision ? 'Advance to the new draft' : 'Advance to the finished script';
+  // A budget nobody has chosen comes before anybody is hired against it.
+  const look = planCheck(s, f);
+  const unsure = look && go(look.kind === 'beyond' ? 'Settle the budget first' : 'The budget is from before the story changed', look.kind === 'beyond' ? `It came with a plan of ${usd(look.plan)}, which is more than you can find today. Set your own, make the story smaller, or hold it.` : `${usd(look.plan)} is approved. The story as it is now usually costs ${usd(look.low)} to ${usd(look.high)}.`, 'plan', 'Review the budget');
   switch (f.stage) {
     case 'concept':
+      if (unsure) return unsure;
       if (hands(s, f, 'writing')) return wait('Your team is hiring a writer', 'They keep trying each week.', 'script', script);
       if (coming('writing', 'writer')) return wait('Your team is looking for a writer', 'They bring you a name and a price before anybody signs. You can still choose one yourself.', 'script', 'Advance to their proposal');
       return go('Hire a writer', 'Shape the idea and its characters first. They are fixed once writing begins.', 'script', 'Find a writer');
     case 'writing':
       return wait(f.revision ? 'The screenplay is being revised' : 'The screenplay is being written', `${writer?.name ?? 'The writer'} delivers ${inWeeks(f.weeksLeft)}.`, 'script', script);
     case 'packaging': {
+      if (unsure) return unsure;
       const roles = missingRoles(f);
       if (hands(s, f, 'casting') && (roles.length || f.directorId === null)) return wait('Your casting team is working', `${f.directorId === null ? 'A director and ' : ''}${roles.length} role${roles.length === 1 ? '' : 's'} still to fill. They keep trying each week.`, 'cast', script);
       if (coming('casting', 'people') && (roles.length || f.directorId === null)) return wait(f.directorId === null ? 'Your team is looking for a director' : 'Your team is putting a cast together', 'They bring you names and prices before anybody signs. You can still choose people yourself.', 'cast', 'Advance to their proposal');
