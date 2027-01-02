@@ -35,7 +35,8 @@ import { answerCounter, close as closeProposal } from './systems/proposals';
 import { endPact, heldElsewhere, pactFee, pactInterest, type PactExtras, type PactKind, pactOf, pactTerms, type PactTerms, signPact } from './systems/agreements';
 import { addMoney } from './systems/buzz';
 import { planCheck } from './insight/readiness';
-import { allocate, applyBudget, approveMore, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, budgetTotal, exposure, type FullBudget, MIN_BUDGET, usualBudget } from './systems/budget';
+import { availableToStart, fundingProblem, availableFor, ownPart } from './systems/funding';
+import { allocate, applyBudget, approveMore, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, budgetTotal, exposure, type FullBudget, fullBudget, MIN_BUDGET, usualBudget } from './systems/budget';
 import { acceptExtension, applyDecision, declineExtension, extensionAsk } from './systems/decisions';
 import { canAcquire, valuation } from './systems/filmMarket';
 import { franchisePrice, haggleSeries, list, listingOf, seriesValue, transfer } from './systems/rights';
@@ -117,18 +118,27 @@ function retell(s: GameState, f: Film, x: Pick<Concept, 'title' | 'synopsis' | '
   f.idea = x.idea ? { idea: x.idea.idea, place: x.idea.place, own } : null;
 }
 
-/** `total`: the exact production budget. Left out, the film gets what its story calls for. */
-export function createProject(s: GameState, c: Concept, total?: number, preset: BudgetPreset = 'balanced'): Result<Film> {
+/**
+ * `total`: the exact production budget. Left out, the film starts from what its story calls for. A figure the studio cannot fund is refused, unless the
+ * player asks to start without approving one (`approve` false). Then it stands on the film as a plan, and is approved later or not at all.
+ */
+export function createProject(s: GameState, c: Concept, total?: number, preset: BudgetPreset = 'balanced', approve = true): Result<Film> {
   if (!c.title.trim()) return no('Give the film a title.');
   if (!c.characters.length) return no('Add at least one character.');
   if (!c.characters.some((x) => x.importance === 'lead')) return no('At least one character must be a lead.');
   if (total !== undefined && !(total >= MIN_BUDGET && total <= MAX_BUDGET)) return no(`Enter a budget between ${usd(MIN_BUDGET)} and ${usd(MAX_BUDGET)}.`);
   const cross = crossBlock(s, { mode: c.mode ?? null, characters: c.characters, franchiseId: c.franchiseId ?? null, crossId: c.crossId ?? null }, s.playerId);
   if (cross) return no(cross);
+  if (total !== undefined && approve) {
+    const short = fundingProblem(s, null, allocate(total, c, preset));
+    if (short) return no(short);
+  }
   const f = createFilm(s, s.playerId, { ...c, title: c.title.trim() });
   s.usedTitles[f.title] = 1;
   if (c.characters[0]) f.art = c.characters[0].id;
-  applyBudget(f, allocate(total ?? usualBudget(s, f), f, preset));
+  const b = allocate(total ?? usualBudget(s, f), f, preset);
+  applyBudget(f, b);
+  if (!approve || fundingProblem(s, f, b)) f.unset = 'proposed';
   recalcPlan(s, f);
   if (s.settings.tour.state === 'on' && s.settings.tour.filmId === null) s.settings.tour.filmId = f.id;
   return ok(f);
@@ -321,6 +331,9 @@ export function courtDirector(s: GameState, filmId: number, talentId: number): R
   }
   return ok({ keen: i.willing, reasons: i.reasons });
 }
+/** A budget nobody approved and the studio could not pay. People can be met and a script can be written, but nobody is signed against it. */
+const unfunded = (s: GameState, f: Film): boolean => !!f.unset && planCheck(s, f)?.kind === 'beyond';
+const UNFUNDED = 'Settle the budget first. The plan on this film is more than you can fund.';
 export function offer(s: GameState, filmId: number, talentId: number, characterId: number | null, amount: number): Result<{ accepted: boolean; negotiation: Negotiation }> {
   if (!Number.isFinite(amount) || amount <= 0) return no('Enter an offer.');
   const talks = approach(s, filmId, talentId, characterId);
@@ -331,6 +344,7 @@ export function offer(s: GameState, filmId: number, talentId: number, characterI
   const f = mine(s, filmId);
   const t = s.talent[talentId]!;
   if (t.kind === 'writer' && !affordable(s, amount)) return broke(s, amount);
+  if (t.kind !== 'writer' && unfunded(s, f)) return no(UNFUNDED);
   if (t.kind !== 'writer' && !shareFits(s, f, t, characterId === null ? null : f.characters.find((x) => x.id === characterId))) return no(`All profit shares together can be at most ${MAX_BACKEND * 100}%. Offer a smaller one.`);
   const room = t.kind !== 'writer' && f.stage === 'preproduction' ? exposure(f).room : Infinity;
   if (amount > room) return no(`Only ${usd(room)} is left in the approved budget. Raise the budget or offer less.`);
@@ -498,6 +512,8 @@ export function resumeProject(s: GameState, filmId: number): Result {
   f.plan.start = Math.max(f.plan.start, s.week + f.plan.preWeeks + 4);
   s.active.push(f.id);
   recalcPlan(s, f);
+  // The money may have gone to something else in the meantime. Then the old figure is only a plan again.
+  if (!f.unset && f.authorized !== null && fundingProblem(s, f, fullBudget(f))) f.unset = 'proposed';
   return fine;
 }
 
@@ -522,15 +538,20 @@ export function setBudget(s: GameState, filmId: number, b: FullBudget): Result {
   if (b.physical < 20_000 || b.post < 5_000) return no('Production and post-production both need some money.');
   const total = sum(BUDGET_KEYS.map((k) => Math.round(b[k])));
   if (total > MAX_BUDGET) return no(`No film can cost more than ${usd(MAX_BUDGET)}.`);
+  const short = fundingProblem(s, f, b);
+  if (short) return no(short);
   applyBudget(f, b);
   delete f.unset;
   recalcPlan(s, f);
   return fine;
 }
-/** The player has looked at the budget that came with a script, or at one from before the story changed size, and wants it as it is. */
+/** The player has looked at the budget that came with a script, or at one from before the story changed size, and approves it as it is. */
 export function keepBudget(s: GameState, filmId: number): Result {
   const f = mine(s, filmId);
   if (!f.unset) return no('This budget is already yours.');
+  if (!['concept', 'writing', 'packaging'].includes(f.stage)) return no('Pick the project up again before you approve its budget.');
+  const short = fundingProblem(s, f, fullBudget(f));
+  if (short) return no(short);
   delete f.unset;
   return fine;
 }
@@ -547,8 +568,9 @@ export function raiseBudget(s: GameState, filmId: number, amount: number): Resul
   if (!(amount > 0)) return no('Enter an amount.');
   if (budgetTotal(f) + amount > MAX_BUDGET) return no(`No film can cost more than ${usd(MAX_BUDGET)}.`);
   // What was promised before and not yet spent still has to be found as well.
-  const promised = amount + Math.max(0, f.budget.contingency - f.costs.overrun);
-  if (!affordable(s, promised)) return broke(s, promised);
+  const promised = amount + exposure(f).committed + Math.max(0, f.budget.contingency - f.costs.overrun);
+  const have = availableFor(s, f);
+  if (promised > have) return no(`Finishing this film would need ${usd(promised)} from you, and you can put ${usd(have)} into it.`);
   if (f.authorized === null) f.authorized = exposure(f).projected;
   approveMore(f, amount);
   return fine;
@@ -600,6 +622,12 @@ export function setInvestors(s: GameState, filmId: number, fraction: number): Re
   const f = mine(s, filmId);
   if (f.stage !== 'packaging') return no('Investors come in once there is a script and before the greenlight.');
   const t = investorTerms(s, f);
+  if (!Number.isFinite(fraction)) return no('Enter a share.');
+  // Less of their money means more of the studio's, and an approved budget has to stay one the studio can pay.
+  if (!f.unset && fraction < (f.equityFraction ?? 0) && f.authorized !== null) {
+    const need = ownPart({ costs: f.costs, equityFraction: fraction }, fullBudget(f));
+    if (need > availableFor(s, f) && need > ownPart(f, fullBudget(f))) return no(`Without that money the budget needs ${usd(need)} from you, and you can put ${usd(availableFor(s, f))} into it. Lower the budget first.`);
+  }
   if (fraction < 0 || fraction > t.maxShare + 0.001) return no(`Investors will cover at most ${Math.round(t.maxShare * 100)}% of this film.`);
   f.equity = fraction > 0 ? { share: Math.round(Math.min(0.9, fraction * t.premium) * 1000) / 1000, amount: 0 } : { share: 0, amount: 0 };
   f.equityFraction = fraction;
@@ -622,7 +650,9 @@ export function greenlightProblems(s: GameState, f: Film): string[] {
   const over = overBudget(f);
   if (over > 0) out.push(`The package costs ${usd(over)} more than the ${usd(f.authorized!)} you approved. Raise the budget or trim it.`);
   const cost = greenlightCost(f) - investorCash(f);
-  if (!affordable(s, cost)) out.push(`You need ${usd(cost)} and can reach ${usd(Math.max(0, spendable(s, player(s))))}, credit included.`);
+  const have = availableToStart(s, f);
+  if (unfunded(s, f)) out.push('Its budget is not approved. It is more than you can fund.');
+  else if (cost > have) out.push(`You need ${usd(cost)} and can put ${usd(have)} into it. That counts your cash, your credit and what films in production still need.`);
   return out;
 }
 /** Why the player's team may not start a finished package by itself. It follows the same rules, and never spends money the studio would have to borrow. */
@@ -1293,10 +1323,10 @@ export function draftChapter(s: GameState, id: number): Result<Concept> {
   if (!modesFor(s, fr).includes(i.mode)) return no('The story so far no longer allows that. Change the type of film first.');
   return ok({ ...franchiseConcept(s, rngFor(s, 'names'), fr, i.mode), title: i.title });
 }
-export function createFromChapter(s: GameState, id: number, c: Concept, total?: number, preset?: BudgetPreset): Result<Film> {
+export function createFromChapter(s: GameState, id: number, c: Concept, total?: number, preset?: BudgetPreset, approve = true): Result<Film> {
   const i = chapter(s, id);
   if (i.status !== 'planned') return no('This chapter is already under way.');
-  const r = createProject(s, c, total, preset);
+  const r = createProject(s, c, total, preset, approve);
   if (r.ok) linkChapter(i, r.value);
   return r;
 }
@@ -1343,6 +1373,7 @@ export function acceptProposal(s: GameState, id: number): Result<Film | null> {
   story.optionUntil = null;
   const f = developProperty(s, rngFor(s, 'names'), story, s.playerId, 0);
   applyBudget(f, allocate(usualBudget(s, f), f));
+  f.unset = 'bought';
   recalcPlan(s, f);
   honour(s, f, story);
   return ok(f);

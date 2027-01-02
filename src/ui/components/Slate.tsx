@@ -76,7 +76,7 @@ const opens = (s: GameState, f: Film) => (f.stage === 'released' ? 'In theatres'
 function packageOf(s: GameState, f: Film): string {
   const director = f.directorId !== null ? s.talent[f.directorId]?.name : undefined;
   const star = f.characters.filter((c) => c.importance === 'lead' && c.actorId !== null).map((c) => s.talent[c.actorId!]!).sort((a, b) => b.fame - a.fame)[0]?.name;
-  const money = f.stage === 'released' ? null : f.authorized !== null ? `${usd(f.authorized)} approved` : `${usd(budgetTotal(f))} planned`;
+  const money = f.stage === 'released' ? null : f.authorized !== null && (!f.unset || f.unset === 'resized') ? `${usd(f.authorized)} approved` : `${usd(budgetTotal(f))} planned`;
   const run = JOBS.filter((k) => hands(s, f, k)).length;
   return [money, [director, star].filter(Boolean).join(' and ') || null, run >= 5 ? 'Run by your team' : null].filter(Boolean).join('. ');
 }

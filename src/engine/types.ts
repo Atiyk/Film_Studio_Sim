@@ -646,7 +646,7 @@ export interface Film {
    * The budget is a figure nobody has looked at since the film became what it is: `bought` is the default that came with a script, `resized` is a plan from before a
    * draft changed the size of the story. Gone as soon as the player sets a budget or says to keep this one. See `insight/readiness.ts`.
    */
-  unset?: 'bought' | 'resized';
+  unset?: 'bought' | 'resized' | 'proposed';
   forecasts: Forecast[];
   tracking: Tracking[];
   /** Auditions held or booked for this film. */

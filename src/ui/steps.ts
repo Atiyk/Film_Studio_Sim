@@ -32,7 +32,7 @@ export function nextStep(s: GameState, f: Film): Step {
   const script = hands(s, f, 'casting') ? (hands(s, f, 'greenlight') ? 'Advance to the next news' : 'Advance until it is ready to greenlight') : f.revision ? 'Advance to the new draft' : 'Advance to the finished script';
   // A budget nobody has chosen comes before anybody is hired against it.
   const look = planCheck(s, f);
-  const unsure = look && go(look.kind === 'beyond' ? 'Settle the budget first' : 'The budget is from before the story changed', look.kind === 'beyond' ? `It came with a plan of ${usd(look.plan)}, which is more than you can find today. Set your own, make the story smaller, or hold it.` : `${usd(look.plan)} is approved. The story as it is now usually costs ${usd(look.low)} to ${usd(look.high)}.`, 'plan', 'Review the budget');
+  const unsure = look && go(look.kind === 'beyond' ? 'Settle the budget first' : 'The budget is from before the story changed', look.kind === 'beyond' ? `${f.unset === 'bought' ? `It came with a plan of ${usd(look.plan)}` : f.unset ? `The plan is ${usd(look.plan)}` : `${usd(look.plan)} was approved`}, and you can put ${usd(look.reach)} into it today. Set a figure you can fund, make the story smaller, or hold it.` : `${usd(look.plan)} is approved. The story as it is now usually costs ${usd(look.low)} to ${usd(look.high)}.`, 'plan', 'Review the budget');
   switch (f.stage) {
     case 'concept':
       if (unsure) return unsure;

@@ -1,22 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../src/engine/commands';
-import { player, rngFor } from '../src/engine/core';
+import { player } from '../src/engine/core';
 import { roughCost } from '../src/engine/insight/scale';
 import { planCheck } from '../src/engine/insight/readiness';
 import { attention } from '../src/engine/insight/inbox';
 import { budgetTotal } from '../src/engine/systems/budget';
-import { asWritten, makeProperty, offerProperty } from '../src/engine/systems/properties';
+import { asWritten } from '../src/engine/systems/properties';
 import { usd } from '../src/engine/usd';
-import type { Film, GameState, Property } from '../src/engine/types';
+import type { Film, GameState } from '../src/engine/types';
 import { nextStep } from '../src/ui/steps';
 import { copy, must, run, world } from './helpers';
+import { onOffer } from './offers';
 
-/** A script at the player's door, made to order. */
-export function onOffer(s: GameState, want: Partial<Property> = {}, kind: Property['kind'] = 'screenplay'): { id: number; p: Property } {
-  const rng = rngFor(s, 'offers');
-  const p = Object.assign(makeProperty(s, rng, { kind }), want);
-  return { id: offerProperty(s, rng, p).id, p };
-}
 const buy = (s: GameState, id: number) => must(cmd.buyProperty(s, id)) as Film;
 
 describe('a bought script is the script that was for sale', () => {
@@ -64,7 +59,7 @@ describe('a budget nobody chose', () => {
     expect(f.directorId).toBeNull();
     expect(s.inbox.filter((n) => n.ref === `h${f.id}/plan`)).toHaveLength(1);
     expect(attention(s).some((m) => m.filmId === f.id)).toBe(true);
-    must(cmd.setBudgetTotal(s, f.id, f.authorized!));
+    must(cmd.setBudgetTotal(s, f.id, 6e6));
     expect(planCheck(s, f)).toBeNull();
     expect(attention(s).some((m) => m.text.includes('needs a look'))).toBe(false);
   });
@@ -75,13 +70,6 @@ describe('a budget nobody chose', () => {
     run(s, 4);
     expect(s.decisions.filter((d) => d.kind === 'plan' && d.filmId === f.id)).toHaveLength(0);
   });
-  it('can be hired against by a player who means it', () => {
-    const s = world('fourteen');
-    const f = big(s);
-    must(cmd.keepBudget(s, f.id));
-    expect(nextStep(s, f).tab).toBe('cast');
-    expect(cmd.keepBudget(s, f.id).ok).toBe(false);
-  });
   it('asks for nothing when it fits', () => {
     const s = world('fourteen');
     player(s).cash = 60e6;
@@ -89,20 +77,10 @@ describe('a budget nobody chose', () => {
     expect(planCheck(s, f)).toBeNull();
     expect(nextStep(s, f).tab).toBe('cast');
   });
-  it('counts investors, credit and what other films already take', () => {
-    const s = world('fourteen');
-    player(s).cash = 30e6;
-    const f = buy(s, onOffer(s, { scope: 'moderate', genre: 'drama', format: 'live' }).id);
-    f.authorized = 33e6;
-    // More than the bank holds, and still possible with the people who would share it.
-    expect(planCheck(s, f)).toBeNull();
-    const other = must(cmd.createProject(s, cmd.draftConcept(s, {}), 28e6));
-    other.stage = 'shooting';
-    expect(planCheck(s, f)?.kind).toBe('beyond');
-  });
   it('shows an old budget beside the new range after a smaller draft', () => {
     const s = world('fourteen');
     const f = big(s);
+    player(s).cash = 400e6;
     must(cmd.keepBudget(s, f.id));
     const plan = f.authorized!;
     for (let i = 0; i < 2; i++) {

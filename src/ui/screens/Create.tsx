@@ -12,6 +12,7 @@ import { linkNames, synopsisText } from '../../engine/gen/synopsis';
 import { FILM_PRESETS, FIRST_FILMS } from '../../engine/config/presets';
 import { budgetNote, shapeNotes } from '../../engine/insight/script';
 import { allocate, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, MIN_BUDGET, PRESETS, usualBudget } from '../../engine/systems/budget';
+import { availableFor, fundingProblem } from '../../engine/systems/funding';
 import type { FranchiseMode, Talent } from '../../engine/types';
 import { freeText } from '../components/Purse';
 import { Back } from '../components/Back';
@@ -136,14 +137,14 @@ function Editor({ c, partner, budget, chapter, onChange, onReset }: { c: Concept
   const usual = usualBudget(s, c);
   const total = typed ?? usual;
   const parts = allocate(total, c, preset);
-  const cash = player(s).cash;
+  const short = fundingProblem(s, null, parts);
   // What the last button replaced, until something is typed over it.
   const [was, setWas] = useState<Concept | null>(null);
   const change = (next: Concept) => { setWas(c); onChange(next); };
   const again = () => change(redraftConcept(s, c));
   const kept = [c.own.includes('title') && c.title && 'title', c.own.includes('synopsis') && c.synopsis && 'premise', c.own.includes('characters') && 'characters'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1');
-  const create = () => {
-    const r = act((g) => (chapter !== null ? createFromChapter(g, chapter, c, total, preset) : createProject(g, c, total, preset)), 'Added to your slate.');
+  const create = (approve = true) => {
+    const r = act((g) => (chapter !== null ? createFromChapter(g, chapter, c, total, preset, approve) : createProject(g, c, total, preset, approve)), approve ? 'Added to your slate.' : 'Added to your slate. Its budget is not approved yet.');
     if (!r) return;
     // Only what was changed here. The studio's own settings already apply to a new film.
     const own = { ...(hire !== studioMode(s, 'writing') ? { writing: hire } : {}), ...(hire !== studioMode(s, 'casting') ? { casting: hire } : {}) };
@@ -191,7 +192,7 @@ function Editor({ c, partner, budget, chapter, onChange, onReset }: { c: Concept
               <MoneyInput label="Production budget" value={total} min={MIN_BUDGET} max={MAX_BUDGET} onChange={setTyped} hint={typed !== null && typed !== usual ? 'What it costs to make. Marketing is separate.' : 'What a film like this usually costs to make. Marketing is separate.'} />
               <Notes list={[budgetNote(c, total)]} />
               <p className="small dim">The release is paid for later, by a distributor or by you. If you mean to do it yourself, keep money back.</p>
-              {total > cash && <Note tone="warn">That is more than the {usd(cash)} you have ({freeText(s).toLowerCase()}). Investors can cover part of it once there is a script.</Note>}
+              {short ? <Note tone="warn">That is more than you can fund. You can put {usd(availableFor(s, null))} into a new film today, credit included. Set a lower figure, or start it without a budget and settle that later.</Note> : total > player(s).cash && <Note>That is more than the {usd(player(s).cash)} you have ({freeText(s).toLowerCase()}). The rest would be credit.</Note>}
             </div>
             <Fold title="Where the money goes" note={PRESETS[preset].label}>
               <Select label="How to divide it" value={preset} onChange={setPreset} options={(Object.keys(PRESETS) as BudgetPreset[]).map((p) => ({ id: p, label: PRESETS[p].label }))} hint={PRESETS[preset].note} />
@@ -208,7 +209,8 @@ function Editor({ c, partner, budget, chapter, onChange, onReset }: { c: Concept
           <Section title="What audiences want"><div className="panel pad"><MarketBrief genre={c.genre} theme={c.theme} earliest={earliestNew(s, c, parts)} /></div></Section>
           <Section title="The idea"><Notes list={shapeNotes(c)} /></Section>
           <div className="stack s8">
-            <div className="pinned"><Button kind="primary" full tour="approve" onClick={create}>Add to the slate</Button></div>
+            <div className="pinned"><Button kind="primary" full tour="approve" disabled={!!short} why="More than you can fund" onClick={() => create()}>Add to the slate</Button></div>
+            {short && <Button full onClick={() => create(false)}>Start without approving a budget</Button>}
             <Button full onClick={onReset}>{series ? 'Back to the franchise' : 'Start over'}</Button>
             <p className="small dim">Nothing is spent yet. You can change all of this until a writer starts, and the budget until you greenlight.</p>
           </div>
