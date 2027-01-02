@@ -652,7 +652,7 @@ body:has(.sheet) .coach:not(.inside) { visibility: hidden; }
   .lead.pictured { grid-template-columns: minmax(0, 1fr) auto; }
 }
 @media (min-width: 1000px) {
-  .desktop { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 0; } .desktop > :first-child { padding-right: 30px; } .desktop > :last-child { padding-left: 30px; border-left: 1px solid var(--line-strong); }
+  .desktop { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 0; } .desktop > :first-child { padding-right: 30px; } .desktop > :last-child { padding-left: 30px; border-left: 1px solid var(--line-strong); } .desktop:has(> :last-child:empty) { grid-template-columns: minmax(0, 1fr); } .desktop > :first-child:has(+ :empty) { padding-right: 0; } .desktop > :last-child:empty { display: none; }
   .front { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 0; } .front > * { padding-right: 28px; min-width: 0; } .front > * + * { padding: 0 0 0 28px; border-left: 1px solid var(--line-strong); }
   .front > :only-child { grid-column: 1 / -1; padding: 0; border: 0; }
 }
