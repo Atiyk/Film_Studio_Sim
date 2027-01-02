@@ -18,7 +18,7 @@ import { act, toast, useGame } from '../../store';
 import { DESK, useWide } from '../../wide';
 import { type Called, callers, castingCall, lineFor } from '../../castingCall';
 import { type Job, ensemble, planFor, KIND_NAME } from '../../talentTools';
-import { roleLine } from './Script';
+import { partLine } from './Script';
 
 /** One hire under way: whose list is open, and who is being talked to. */
 function useHire(job: Job, onDone: () => void) {
@@ -39,7 +39,7 @@ function Brief({ job }: { job: Job }) {
   const line = lineFor(job);
   return (
     <p className="small dim">
-      {job.role ? roleLine(job.role) : `${genreName(f)}${f.format === 'animation' ? ', animated' : ''}, ${usd(f.budget.physical)} to make`}.{' '}
+      {job.role ? partLine(job.role) : `${genreName(f)}${f.format === 'animation' ? ', animated' : ''}, ${usd(f.budget.physical)} to make`}.{' '}
       {job.role && job.role.importance !== 'minor' && partAsks(job.role, f) ? `It asks most for ${partAsks(job.role, f)}. ` : ''}{usd(left)} left in the plan for {job.kind === 'writer' ? 'the script' : job.kind === 'director' ? 'the director' : 'the cast'}{job.role && left > 0 && line < left * 0.97 ? `. A part like this usually takes about ${usd(line)} of it` : ''}.
     </p>
   );
@@ -157,7 +157,7 @@ export function CastTab({ f }: { f: Film }) {
         {heartLine && <div style={{ marginBottom: 10 }}>{heartLine}</div>}
         <div className="panel rows">
           {seat('d', director, 'Director', director ? '' : 'Not hired', f.directorFee, () => setJob({ film: f, kind: 'director', role: null }), null)}
-          {f.characters.map((c) => seat(c.id, c.actorId !== null ? s.talent[c.actorId]! : null, c.name, c.actorId === null && c.importance === 'minor' ? `${roleLine(c)}. Filled by a day player if left open` : `${roleLine(c)}${past(c)}`, c.salary, () => setJob({ film: f, kind: 'actor', role: c }), c.id, c.importance === 'minor'))}
+          {f.characters.map((c) => seat(c.id, c.actorId !== null ? s.talent[c.actorId]! : null, c.name, c.actorId === null && c.importance === 'minor' ? `${partLine(c)}. Filled by a day player if left open` : `${partLine(c)}${past(c)}`, c.salary, () => setJob({ film: f, kind: 'actor', role: c }), c.id, c.importance === 'minor'))}
         </div>
       </Section>
       <div className="stack s28">
@@ -177,7 +177,7 @@ function CastingTable({ f, job, setJob, past, onDrop, top, fees, dates }: TableP
   interface Seat { id: number | null; title: string; line: string; t: Talent | null; fee: number; c: Character | null; minor: boolean }
   const seats: Seat[] = [
     { id: null, title: 'Director', line: '', t: f.directorId !== null ? s.talent[f.directorId]! : null, fee: f.directorFee, c: null, minor: false },
-    ...f.characters.map((c) => ({ id: c.id, title: c.name, line: `${roleLine(c)}${past(c)}`, t: c.actorId !== null ? s.talent[c.actorId]! : null, fee: c.salary, c, minor: c.importance === 'minor' })),
+    ...f.characters.map((c) => ({ id: c.id, title: c.name, line: `${partLine(c)}${past(c)}`, t: c.actorId !== null ? s.talent[c.actorId]! : null, fee: c.salary, c, minor: c.importance === 'minor' })),
   ];
   const jobOf = (x: Seat): Job => ({ film: f, kind: x.c ? 'actor' : 'director', role: x.c });
   const at = (job && seats.find((x) => x.id === (job.role?.id ?? null))) ?? seats.find((x) => !x.t && !x.minor) ?? null;

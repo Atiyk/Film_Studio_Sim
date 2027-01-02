@@ -36,6 +36,9 @@ export interface CastActions {
 const GENDER = { f: 'Woman', m: 'Man', any: 'Any gender' } as const;
 export const roleLine = (c: Character) => `${IMPORTANCE[c.importance].label} ${ARCHETYPES[c.archetype].label.toLowerCase()}, ${GENDER[c.gender].toLowerCase()}, ${c.ageMin} to ${c.ageMax}`;
 
+/** The part, after who they are in the story when the story says. */
+export const partLine = (c: Character) => `${c.who ? `${c.who}. ` : ''}${roleLine(c)}`;
+
 /** Editor for a concept that is not on the slate yet. */
 export function CastEditor({ characters, relations, doc, onChange }: { characters: Character[]; relations: CharRelation[]; doc: boolean; onChange: (c: Character[], r: CharRelation[]) => void }) {
   const { s } = useGame();
@@ -59,7 +62,7 @@ function Characters({ characters, relations, doc, actions, shapeOpen }: { charac
       <div className="panel rows">
         {characters.map((x) => (
           <button key={x.id} type="button" className="item" onClick={() => setOpen(x.id)}>
-            <span className="grow"><span className="strong" style={{ display: 'block' }}>{x.name}</span><span className="small dim">{roleLine(x)}</span></span>
+            <span className="grow"><span className="strong" style={{ display: 'block' }}>{x.name}</span><span className="small dim">{partLine(x)}</span></span>
             <Icon name="edit" size={18} />
           </button>
         ))}
@@ -127,7 +130,7 @@ function Title({ f }: { f: Film }) {
   const [text, setText] = useState<string | null>(null);
   return <div onBlur={() => setText(null)}><Text label="Title" value={text ?? f.title} onChange={(title) => { setText(title); if (title.trim()) act((g) => editProject(g, f.id, { title })); }} /></div>;
 }
-const CastRows = ({ f }: { f: Film }) => <div className="panel rows">{f.characters.map((c) => <div key={c.id} className="item"><span className="grow"><span className="strong">{c.name}</span><span className="small dim" style={{ display: 'block' }}>{roleLine(c)}</span></span></div>)}</div>;
+const CastRows = ({ f }: { f: Film }) => <div className="panel rows">{f.characters.map((c) => <div key={c.id} className="item"><span className="grow"><span className="strong">{c.name}</span><span className="small dim" style={{ display: 'block' }}>{partLine(c)}</span></span></div>)}</div>;
 /** What the studio asks of everyone who joins. A choice of kind, with no better or worse on its own. */
 function DirectionPick({ f }: { f: Film }) {
   const { s } = useGame();

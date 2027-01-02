@@ -14,7 +14,7 @@ import { studioName } from './names';
 
 export const SCHEMA = 17;
 /** Raise this whenever the shared starting world changes, then run `npm run world`. */
-export const WORLD_VERSION = 6;
+export const WORLD_VERSION = 7;
 
 export interface NewGameOptions {
   seed: string;

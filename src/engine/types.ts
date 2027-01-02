@@ -78,6 +78,8 @@ export interface Character {
   /** Shooting around an actor who arrives late. */
   lateFrom?: number;
   perf?: number;
+  /** Who they are in the story, when the story was generated: "A cab driver new to the city". Gone once somebody writes their own. */
+  who?: string;
 }
 export interface CharRelation {
   a: number;
@@ -504,7 +506,7 @@ export interface Film {
   /** Mentions characters by id. Show it with synopsisText(). */
   synopsis: string;
   /** The idea the title and premise came from, and what the player wrote or chose. Null for other studios and older films. */
-  idea: { idea: number; place: number; own: string[] } | null;
+  idea: { idea: number; place: number; kind?: 'subject'; own: string[] } | null;
   studioId: number;
   stage: Stage;
   created: number;
@@ -788,6 +790,8 @@ export interface FranchiseCharacter {
   id: number;
   name: string;
   archetype: Archetype;
+  /** Who they were in the first film, so that later chapters do not give them a new past. */
+  who?: string;
   gender: Gender | 'any';
   actorId: number | null;
   status: 'alive' | 'dead' | 'unresolved';

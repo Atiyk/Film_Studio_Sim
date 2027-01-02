@@ -331,15 +331,19 @@ describe('a concept', () => {
   it('tells one story: the premise names its own lead', () => {
     const s = world();
     const rng = rngFor(s, 'names');
-    let named = 0;
+    let [named, fiction] = [0, 0];
     for (let i = 0; i < 400; i++) {
       const c = generateConcept(s, rng, {});
       const read = c.synopsis.replace(TOKENS, (_, id: string) => c.characters.find((x) => x.id === Number(id))?.name ?? 'undefined');
       expect(read).not.toMatch(/undefined|\{|\}|\bnull\b/);
       expect(c.title.length).toBeGreaterThan(1);
+      // An investigation is not about its narrator. Everything else says who it is about.
+      if (c.structure === 'investigation') continue;
+      fiction++;
       if (c.synopsis.includes(mention(c.characters[0]!.id))) named++;
     }
-    expect(named / 400).toBeGreaterThan(0.95);
+    expect(fiction).toBeGreaterThan(340);
+    expect(named).toBe(fiction);
   });
   it('comes from a catalogue wide enough not to repeat itself', () => {
     const s = world();

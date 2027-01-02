@@ -1,12 +1,11 @@
 import { GENRES, GENRE_LIST, type Genre } from '../config/genres';
 import { GENRE_THEMES } from '../config/themes';
-
-
 import { newId, player, rngFor, spend, sum } from '../core';
 import { type Concept, generateConcept } from '../gen/concept';
 import { personName } from '../gen/names';
+import { mention, TOKENS } from '../gen/synopsis';
 import { clamp, type Rng } from '../rng';
-import type { Film, GameState, Property, PropertyOffer, Studio } from '../types';
+import type { Character, Film, GameState, Property, PropertyOffer, Studio } from '../types';
 import { nice } from './casting';
 import { createFilm } from './film';
 import { effect } from './departments';
@@ -28,6 +27,12 @@ const sizePrice = (scope: Film['scope'], following: number): number => {
   const [work, name] = scope === 'epic' ? [1.8, 6] : scope === 'moderate' ? [1.25, 2.4] : [0.8, 0.8];
   return work + (name - work) * clamp(following / 70, 0, 1);
 };
+/** What a remake is made from: the old film's own premise and people, as new parts that nobody has been cast in. */
+function sameStory(s: GameState, f: Film): Pick<Concept, 'synopsis'> & { cast: Pick<Concept, 'characters' | 'relations'> } {
+  const ids = new Map(f.characters.map((c) => [c.id, newId(s)]));
+  const characters: Character[] = f.characters.map((c) => ({ id: ids.get(c.id)!, name: c.name, archetype: c.archetype, importance: c.importance, gender: c.gender, ageMin: c.ageMin, ageMax: c.ageMax, actorId: null, salary: 0, originId: null, fate: c.fate, ...(c.who ? { who: c.who } : {}) }));
+  return { synopsis: f.synopsis.replace(TOKENS, (all, id: string) => (ids.has(Number(id)) ? mention(ids.get(Number(id))!) : all)), cast: { characters, relations: f.relations.flatMap((r) => (ids.has(r.a) && ids.has(r.b) ? [{ a: ids.get(r.a)!, b: ids.get(r.b)!, type: r.type }] : [])) } };
+}
 export function makeProperty(s: GameState, rng: Rng, want: { genre?: Genre; quality?: number; kind?: Property['kind']; scope?: Film['scope'] } = {}): Property {
   let kind = want.kind ?? rng.weighted(KINDS, (k) => ({ screenplay: 5, pitch: 3, book: 3, graphic: 1.6, remake: 1.2, turnaround: 1.6, franchise: 0 })[k]);
   let source: Film | null = null;
@@ -38,7 +43,7 @@ export function makeProperty(s: GameState, rng: Rng, want: { genre?: Genre; qual
     else kind = 'screenplay';
   }
   const genre = source?.genre ?? want.genre ?? rng.pick(kind === 'graphic' ? (['action', 'scifi', 'horror', 'thriller', 'comedy'] as const) : GENRES);
-  const c = generateConcept(s, rng, source ? { genre, genre2: source.genre2, theme: source.theme, theme2: source.theme2, title: source.title, format: source.format } : { genre, blend: true, ...(want.scope ? { scope: want.scope } : {}) });
+  const c = generateConcept(s, rng, source ? { genre, genre2: source.genre2, theme: source.theme, theme2: source.theme2, title: source.title, format: source.format, tone: source.tone, structure: source.structure, scope: source.scope, ...(source.characters.length ? sameStory(s, source) : {}) } : { genre, blend: true, ...(want.scope ? { scope: want.scope } : {}) });
   const title = c.title;
   const ready = kind === 'screenplay' || kind === 'turnaround';
   const quality = clamp(rng.normal(want.quality ?? 57, 10), 22, 94);

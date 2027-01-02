@@ -25,7 +25,7 @@ import { usd } from '../format';
 import { holdHiring } from '../hiring';
 import { go, href } from '../router';
 import { act, useGame } from '../store';
-import { CastEditor, roleLine } from './film/Script';
+import { CastEditor, partLine } from './film/Script';
 import { Notes } from './film/Notes';
 
 export const themeOptions = (genre: string) => {
@@ -179,7 +179,7 @@ function Editor({ c, partner, budget, chapter, onChange, onReset }: { c: Concept
           </div>
           <Section title="The film"><Basics c={c} set={set} restructure={(x) => onChange(reshapeDraft(s, c, x))} locked={series} /></Section>
           <Section title="Who is in it">
-            <ul className="panel rows">{c.characters.filter((x) => x.importance !== 'minor').map((x) => <li key={x.id} className="item" style={{ minHeight: 44 }}><span className="grow"><span className="strong">{x.name}</span><span className="small dim" style={{ display: 'block' }}>{roleLine(x)}</span></span></li>)}</ul>
+            <ul className="panel rows">{c.characters.filter((x) => x.importance !== 'minor').map((x) => <li key={x.id} className="item" style={{ minHeight: 44 }}><span className="grow"><span className="strong">{x.name}</span><span className="small dim" style={{ display: 'block' }}>{partLine(x)}</span></span></li>)}</ul>
           </Section>
           <div>
             <Fold title="Story details" note={detailLine(c)}><Details c={c} set={set} restructure={(x) => onChange(reshapeDraft(s, c, x))} locked={series} /></Fold>

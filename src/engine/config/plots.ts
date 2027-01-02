@@ -268,11 +268,15 @@ L|a subtitler of foreign love films|a visiting director falls for lines that wer
   friendship: `
 .|a piano mover with a bad back|the partner of twenty years books one last job without saying it is the last|carry a grand piano up nine floors without letting go|Piano/Staircase/Moving Van|Mind the Corner/Ninth Floor, No Elevator|Somewhere around the sixth floor, one of them is going to have to talk about it.
 L|the worst player on a pub quiz team|the other three win the lottery with a ticket bought together|ask for a quarter of it without losing all of them|Ticket/Quiz/Jackpot|Name Three Friends/A Quarter Each|Nobody can find the ticket, and everybody remembers a different person holding it.
-.|a retired detective with one friend left|the friend confesses to a crime nobody has reported|decide how much a confession is worth between friends|Confession/Porch/Favor|Between You and Me/Nobody Asked You|Two years of retirement have not made it any easier to leave things alone.`,
+.|a retired detective with one friend left|the friend confesses to a crime nobody has reported|decide how much a confession is worth between friends|Confession/Porch/Favor|Between You and Me/Nobody Asked You|Two years of retirement have not made it any easier to leave things alone.
+G|the one who stayed home from the trip|four friends come back a day early and walk in step|find out what they left behind in the woods|Trip/Fifth Friend/Woods|They Came Back Early/The One Who Stayed Home|They remember everything about the friendship, and get one small thing wrong.
+G|a night nurse with an old school friend on the ward|the friend begins to write letters in a dead classmate’s hand|read the last one before it is finished|Letter/Classmate/Handwriting|In Her Hand/The Last Letter Home|There were four of them in that class, and the letters have reached the fourth.`,
   family: `
 .|a real estate agent from a large family|a stubborn father puts the family home on the market with a rival agent|sell it before he does, or stop him|For Sale Sign/Open House/Key|Three Bedrooms, One Regret/Sold by Owner|He will not say why, and the first couple through the door seem to know him.
 L|the black sheep of a family of undertakers|the whole family goes down with food poisoning on the busiest day of the year|run four funerals without mixing them up|Funeral/Hearse/Lily|Four Funerals Before Lunch/Dearly Departed, Nearly|The dead are on time, and two of the widows turn out to be the same woman.
-G|a judge in a small county|a younger brother walks into court under another name|decide whether to recognize him|Brother/Verdict/Alias|No Relation/The Younger Brother|Everyone who knew him as a boy is sitting in the gallery.`,
+G|a judge in a small county|a younger brother walks into court under another name|decide whether to recognize him|Brother/Verdict/Alias|No Relation/The Younger Brother|Everyone who knew him as a boy is sitting in the gallery.
+G|a foster parent with one rule about the attic|the youngest child starts leaving a place at the table for somebody|find out who has been eating the food|Attic/Empty Place/Third Child|Set Another Place/The Rule About the Attic|The plate is always clean in the morning, and the house has no mice.
+G|a daughter home to sell her mother’s house|every clock in it has been stopped at the same minute|get the last box out before dark|Clock/Mother’s Room/Last Box|Seven Minutes Past/What Mother Kept|The neighbors stopped their clocks as well, and have not said why.`,
   comingofage: `
 .|a caddy at a club that does not let caddies in|a member bets a fortune on a shot only the caddy thinks can be made|decide whose game to play|Caddy/Fairway/Wager|Carry Your Own Bag/The Summer I Kept Score|Saying so out loud would cost the job, and a place at college.
 .|the youngest driver on a demolition derby circuit|the car that made the family famous is found in a river|find out who was at the wheel|Derby/River/Engine|What We Pulled Out/Seventeen and Dented|The license number matches a story every adult in town has told a little differently.
@@ -288,7 +292,8 @@ L|an exit interviewer who has never been asked a question|the same employee resi
   school: `
 L|a driving instructor at a school for the very rich|the students bet on who can make the instructor quit|outlast them until graduation|Lesson Plan/Wager/Diploma|Stop Signs/The Long Parking Lesson|One of them has put real money on the instructor staying.
 .|a night guard at a boarding school|the roll call comes out one name too long|find the extra student before the parents arrive|Roll Call/Dormitory/Lantern|One Too Many/Lights Out at St. Brannock’s|Every child can describe the new one, and no two of them agree.
-.|a debate champion who wakes up without a voice|the final is moved to this weekend|win an argument without saying a word|Debate/Rebuttal/Podium|The Silent Rebuttal/Opposed|The only person willing to do the talking has been on the other side for three years.`,
+.|a debate champion who wakes up without a voice|the final is moved to this weekend|win an argument without saying a word|Debate/Rebuttal/Podium|The Silent Rebuttal/Opposed|The only person willing to do the talking has been on the other side for three years.
+G|a new music teacher at a remote school|the children sing a verse that is not in any hymn book|learn what the last verse does|Hymn/Verse/Choir Loft|The Last Verse/Quiet in the Choir Loft|Each time they sing it, there is one desk fewer.`,
   sports: `
 .|a referee with a perfect reputation|a tape turns up of the one call that was wrong|decide who deserves to know before the final|Whistle/Replay/Final|The Wrong Call/Extra Time|The player it cost is playing on Saturday, for the last time.
 L|the mayor of a town too small for a team|a clerical error enters it in the national cup|find eleven people who can run|Cup/Cleats/Goalkeeper|Population Eleven/Somebody Has to Be in Goal|The first match is against the champions, and the goalkeeper is also the priest.
@@ -368,7 +373,8 @@ L|a retired dragon slayer with a fear of heights|the last dragon asks for help m
   medieval: `
 .|a hangman who wants to retire|the next name on the list is the queen’s|delay it until the king comes to his senses|Rope/Scaffold/Pardon|The Reluctant Hangman/Until the King Wakes|She has confessed, and has asked the hangman to believe it.
 .|a bell founder|the abbey orders a bell that must never be rung|find out what it is meant to warn of|Bell/Abbey/Bronze|The Silent Bell/Cast in Winter|The last one is at the bottom of the lake, with the village that rang it.
-L|a squire to the worst knight in the kingdom|the knight is accidentally challenged to a duel by a champion|win it from inside the same suit of armor|Duel/Squire/Gauntlet|Half a Knight/Visor Down|The champion has asked for a wrestling match to decide a tie.`,
+L|a squire to the worst knight in the kingdom|the knight is accidentally challenged to a duel by a champion|win it from inside the same suit of armor|Duel/Squire/Gauntlet|Half a Knight/Visor Down|The champion has asked for a wrestling match to decide a tie.
+G|a gravedigger in a plague year|one of the graves is empty every morning|sit up beside it for a single night|Grave/Plague/Spade|One Grave Too Many/The Spade and the Bell|The village has known since the first week, and has been paying somebody.`,
   western: `
 .|an undertaker in a town of gunfighters|two rivals order their coffins on the same morning|measure them both and keep them talking|Coffin/Noon/Measure|Two Pine Boxes/A Long Time Till Noon|One of them is paying for the other’s.
 .|a ferry owner with a shotgun|a posse and its prisoner arrive on opposite banks|decide who crosses first|Ferry/Posse/Crossing|High Water/Nobody Crosses Tonight|The river is rising, and the prisoner seems to know who is holding the rope.
@@ -380,7 +386,8 @@ G|a midwife accused of witchcraft|the judge’s own child is about to be born|na
   mythology: `
 .|a potter who makes offerings for the temple|the clay figures start walking out at night|follow them to whoever is calling|Clay/Kiln/Temple|Feet of Clay/The Kiln God|They are building something, and there is a space in it shaped like the potter.
 L|the messenger of the gods|a letter of complaint is addressed to all of them|get nine signatures before the world ends|Messenger/Sandal/Olive|Reply to All/Signed, Zeus|Nobody on the mountain has read anything since the flood.
-.|a ruler turned into a river|a drought brings the whole family down to the banks|be recognized before the water is gone|River/Crown/Drought|What the River Wanted/The River Remembers|The heir has come to dam it.`,
+.|a ruler turned into a river|a drought brings the whole family down to the banks|be recognized before the water is gone|River/Crown/Drought|What the River Wanted/The River Remembers|The heir has come to dam it.
+G|a shepherd who sleeps in a ruined temple|the altar is wet again after a thousand years|find out who has started to pray there|Altar/Temple/Offering|The Altar at Dusk/Something Older|Whatever answers has been hungry for a very long time.`,
   war: `
 .|a bomb disposal officer on a last week|the device is in the house the officer grew up in|sit down beside it and think|Fuse/Cellar/Blue Wire|The House on Canal Street/Last Week of April|Somebody has written a greeting inside the casing.
 .|the cook of a submarine|the captain stops giving orders|feed forty men and keep a secret|Submarine/Galley/Periscope|Eggs at Ninety Fathoms/Forty for Dinner|The crew has begun to follow the cook, and an enemy ship has begun to follow them.
@@ -404,7 +411,9 @@ L|a librarian who has never left town|a book is returned two hundred years late 
   animals: `
 L|a parrot rehomed for bad language|the new owner hears it repeat a murder confession|find out who used to own it|Parrot/Perch/Confession|Polly Saw It/Who’s a Guilty Boy|The parrot has been on television since, and somebody was watching.
 .|a wolf tracker hired to clear a valley|the pack leads the tracker to a lost child|decide what to tell the ranchers|Wolf/Valley/Collar|What the Wolves Kept/The Tracker’s Lie|The child does not want to leave them.
-L|a racing pigeon with no sense of direction|the owner bets the house on the longest race of the year|get home before he moves out|Pigeon/Loft/Long Way Home|As the Crow Flies, Roughly/Left at the Lighthouse|The bird has made friends in Portugal.`,
+L|a racing pigeon with no sense of direction|the owner bets the house on the longest race of the year|get home before he moves out|Pigeon/Loft/Long Way Home|As the Crow Flies, Roughly/Left at the Lighthouse|The bird has made friends in Portugal.
+G|a shepherd on a small island|the flock stops going near one field|keep the dogs away from it until morning|Flock/Field/Shepherd|Nothing Grazes There/The North Field|In the morning there is one sheep too many.
+G|a vet at a failing zoo|every animal turns to face the same empty cage|find out what the last owner kept there|Cage/Keeper/Zoo|The Empty Cage/They All Look East|The lock on it has been broken from the inside.`,
   disaster: `
 .|a lift operator in the tallest building in the city|the power fails with the lift full and the roof on fire|talk eight strangers down the shaft|Shaft/Cable/Eighth Passenger|Floor Ninety-One/Going Down|One of the eight lit it.
 G|a train dispatcher at the end of a shift|two freights are signed onto the same line|find eleven minutes that do not exist|Dispatcher/Signal Box/Freight|Eleven Minutes/Single Track|The town between them has one road out, and it crosses the rails.
@@ -420,7 +429,8 @@ L|a department-store window dresser|one of the mannequins moves between midnight
   summer: `
 L|a lemonade seller with a business plan|the town bans street trading for the sake of a royal visit|sell one glass to the queen|Lemonade/Parasol/Permit|Pulp Fiction Stand/By Royal Refreshment|The head of security is the older sister who ran the stand last year.
 .|a beach photographer|the same stranger is in the background of forty summers|find out why nobody ever noticed|Photograph/Deck Chair/Stranger|Somebody in the Background/Wish You Weren’t Here|He has not aged, and he is closer to the camera every year.
-.|a teenager who rows summer people to an island|one party of six comes back as five|row out again before the fog|Rowboat/Island/Sixth Oar|Five Came Back/The Sixth Passenger|All five insist there were never six.`,
+.|a teenager who rows summer people to an island|one party of six comes back as five|row out again before the fog|Rowboat/Island/Sixth Oar|Five Came Back/The Sixth Passenger|All five insist there were never six.
+G|a caretaker closing up a summer colony|lights come on in the houses already shut for the winter|check the last nine doors|Shutter/Ninth House/Season|After the Season/Nine Doors on Gull Lane|In every house the table has been laid, and the chairs are still warm.`,
   redemption: `
 .|a tow-truck driver|the wreck on the hook is the car that ruined everything|find out where it has been for ten years|Tow Truck/Wreck/Hook|Towed Away/The Same Car Twice|The woman who has been driving it lost somebody that night too.
 .|a fallen television preacher|one viewer writes every week as if nothing happened|deserve the letter|Pulpit/Letter/Collection Plate|Still Watching/A Congregation of One|She sent her savings, and has never asked for them back.

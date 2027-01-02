@@ -183,7 +183,7 @@ function Overview({ f }: { f: Film }) {
           <div className="panel rows">
             {writer && <Credit id={writer.id} job="Screenplay" />}
             {director && <Credit id={director.id} job="Director" />}
-            {cast.map((c) => <Credit key={c.id} id={c.actorId!} job={`${c.name}. ${roleLine(c).split(',')[0]}${seen(s, f) && c.importance !== 'minor' && partAsks(c, f) ? `. The part asked most for ${partAsks(c, f)}` : ''}`} perf={seen(s, f) ? c.perf : undefined} />)}
+            {cast.map((c) => <Credit key={c.id} id={c.actorId!} job={`${c.name}. ${c.who ? `${c.who}. ` : ''}${roleLine(c).split(',')[0]}${seen(s, f) && c.importance !== 'minor' && partAsks(c, f) ? `. The part asked most for ${partAsks(c, f)}` : ''}`} perf={seen(s, f) ? c.perf : undefined} />)}
             {!writer && !director && !cast.length && <p className="pad dim">Nobody is attached yet.</p>}
           </div>
           <Together f={f} />

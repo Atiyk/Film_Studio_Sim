@@ -5,7 +5,7 @@ import { newId } from '../core';
 import { clamp, type Rng } from '../rng';
 import type { CharRelation, Character, Direction, FranchiseMode, GameState, Gender, Source } from '../types';
 import { characterName, surnameOf } from './names';
-import { leadOf, relink, rollSeed, type Seed, synopsis } from './synopsis';
+import { castOf, ideaOf, inStory, leadOf, relink, rollSeed, type Seed, subjectOf, synopsis } from './synopsis';
 import { movieTitle, retitle } from './titles';
 
 export interface Concept {
@@ -104,6 +104,7 @@ export function makeCharacter(state: GameState, rng: Rng, archetype: Archetype, 
     salary: 0,
     originId: null,
     fate: opts.fate ?? 'lives',
+    ...(opts.who ? { who: opts.who } : {}),
   };
 }
 
@@ -146,27 +147,35 @@ export function castFromStructure(state: GameState, rng: Rng, structure: string,
   return { characters, relations };
 }
 
-export function pickStructure(rng: Rng, genre: Genre, theme: string): string {
+/** A shape for the story. One that has a place for the person opposite the lead is likelier. */
+export function pickStructure(rng: Rng, genre: Genre, theme: string, suits: readonly Archetype[] = []): string {
   if (genre === 'documentary') return rng.pick(['portrait', 'investigation']);
   return rng.weighted(
     STRUCTURE_IDS.filter((x) => !isDocStructure(x)),
-    (id) => 0.35 + (STRUCTURES[id]!.bias?.[genre] ?? 0) + (id === 'romance' && theme === 'romance' ? 6 : 0) + (id === 'coming' && (theme === 'comingofage' || theme === 'school') ? 5 : 0) + (id === 'mystery' && (theme === 'mystery' || theme === 'detective') ? 5 : 0) + (id === 'underdog' && theme === 'sports' ? 5 : 0),
+    (id) => (STRUCTURES[id]!.roles.some(([a, i], k) => k > 0 && i !== 'minor' && suits.slice(0, 2).includes(a)) ? 2 : 1) * (0.35 + (STRUCTURES[id]!.bias?.[genre] ?? 0) + (id === 'romance' && theme === 'romance' ? 6 : 0) + (id === 'coming' && (theme === 'comingofage' || theme === 'school') ? 5 : 0) + (id === 'mystery' && (theme === 'mystery' || theme === 'detective') ? 5 : 0) + (id === 'underdog' && theme === 'sports' ? 5 : 0)),
   );
 }
 
 type Told = Pick<Concept, 'title' | 'synopsis' | 'genre' | 'theme' | 'structure' | 'characters' | 'idea' | 'own'> & Partial<Pick<Concept, 'genre2' | 'relations' | 'scope'>> & { mode?: FranchiseMode | null; tone?: Tone };
-type Story = Pick<Concept, 'title' | 'synopsis' | 'idea'>;
+/** What is told again together. The people are the same people, with who they are in this story. */
+export type Story = Pick<Concept, 'title' | 'synopsis' | 'idea' | 'characters'>;
+/** Whose name a title may use. A narrator does not give a documentary its name. */
+const star = (genre: Genre, people: readonly Character[]): string | null | undefined => { const l = leadOf(people); return genre === 'documentary' && l?.archetype !== 'subject' ? null : l?.name; };
 const mine = (c: Pick<Concept, 'own'>, key: string) => c.own.includes(key);
 /** A different idea for the same people. Whatever the player wrote stays; a generated title changes with its premise, unless the title is to be left alone. */
 export function restory(rng: Rng, c: Told, used: Record<string, 1>, force = false, leave = false): Story {
-  const idea = rollSeed(rng, c, c.idea);
+  // The same people stay, so the story has to be one they could be in.
+  let idea = rollSeed(rng, c, c.idea);
+  for (let i = 0; i < 12 && !couldBe(c, idea); i++) idea = rollSeed(rng, c, c.idea);
   const keep = leave || mine(c, 'title') || !!c.mode;
-  const title = keep ? c.title : movieTitle(rng, { genre: c.genre, theme: c.theme, seed: idea, lead: leadOf(c.characters)?.name, partner: partnerOf(c.characters) }, used);
+  const title = keep ? c.title : movieTitle(rng, { genre: c.genre, theme: c.theme, seed: idea, lead: star(c.genre, c.characters), partner: partnerOf(c.characters), place: !mine(c, 'synopsis') || force }, used);
   const told = !force && mine(c, 'synopsis');
-  return { idea: told && keep ? null : idea, title, synopsis: told ? c.synopsis : synopsis(rng, { ...c, seed: idea }) };
+  return { idea: told && keep ? null : idea, title, synopsis: told ? c.synopsis : synopsis(rng, { ...c, title, seed: idea }), characters: inStory(c.characters, told ? null : castOf(c.characters, { ...c, seed: idea }).who) };
 }
 /** Another title for the film as it stands. It is drawn from the idea the premise was built on, and nothing else about the film moves. */
-export const newTitle = (rng: Rng, c: Told, used: Record<string, 1>): string => movieTitle(rng, { genre: c.genre, theme: c.theme, seed: c.idea ?? rollSeed(rng, c), lead: leadOf(c.characters)?.name, partner: partnerOf(c.characters), big: c.scope === 'epic' }, used);
+export const newTitle = (rng: Rng, c: Told, used: Record<string, 1>): string => movieTitle(rng, { genre: c.genre, theme: c.theme, seed: seedFor(rng, c), lead: star(c.genre, c.characters), partner: partnerOf(c.characters), big: c.scope === 'epic', place: false }, used);
+/** The idea a film came from. Documentaries begun before they had subjects of their own are given one. */
+const seedFor = (rng: Rng, c: Pick<Told, 'genre' | 'theme' | 'tone' | 'idea'>): Seed => (c.idea && (c.genre === 'documentary') === (c.idea.kind === 'subject') ? c.idea : rollSeed(rng, c));
 /** Other names for the same people. Parts, ages and ties stay. Anybody already cast, or known from an earlier film, keeps theirs, and families still share a surname. */
 export function newNames(rng: Rng, characters: readonly Character[], relations: readonly CharRelation[]): Character[] {
   const fixed = (c: Character) => c.originId !== null || c.actorId !== null;
@@ -188,10 +197,12 @@ export function newNames(rng: Rng, characters: readonly Character[], relations: 
 }
 /** Keeps generated words in step after the genre, theme or structure changes. Written ones are left alone. */
 export function followShape(rng: Rng, before: Told, c: Told, used: Record<string, 1>): Story {
-  if (!c.idea || (mine(c, 'title') && mine(c, 'synopsis'))) return { title: c.title, synopsis: c.synopsis, idea: c.idea };
+  const as = (x: Partial<Story> = {}): Story => ({ title: c.title, synopsis: c.synopsis, idea: c.idea, characters: mine(c, 'synopsis') ? inStory(c.characters, null) : c.characters, ...x });
+  if (!c.idea || (mine(c, 'title') && mine(c, 'synopsis'))) return as();
   if (before.genre !== c.genre || before.theme !== c.theme) return restory(rng, before.theme === c.theme ? c : { ...c, idea: null }, used);
-  if (before.structure === c.structure || mine(c, 'synopsis')) return { title: c.title, synopsis: c.synopsis, idea: c.idea };
-  return { title: c.title, synopsis: synopsis(rng, { ...c, seed: c.idea }), idea: c.idea };
+  if (before.structure === c.structure || mine(c, 'synopsis')) return as();
+  if (c.idea.kind !== 'subject' && c.genre === 'documentary') return restory(rng, c, used);
+  return as({ synopsis: synopsis(rng, { ...c, seed: c.idea }), characters: inStory(c.characters, castOf(c.characters, { ...c, seed: c.idea }).who) });
 }
 /** A generated title that carries the lead's name follows the lead. */
 export const followLead = (c: Pick<Concept, 'title' | 'own' | 'idea'>, before: readonly Character[], after: readonly Character[]): string => (!c.idea || mine(c, 'title') ? c.title : retitle(c.title, leadOf(before)?.name, leadOf(after)?.name));
@@ -204,10 +215,54 @@ export function reshape<T extends Pick<Concept, 'theme' | 'synopsis' | 'characte
 /** Fresh faces in the same story: same roles, new people. Franchise characters stay who they are. */
 export function newFaces<T extends Pick<Concept, 'theme' | 'synopsis' | 'characters' | 'relations' | 'structure'>>(state: GameState, rng: Rng, c: T): Pick<T, 'structure' | 'characters' | 'relations' | 'synopsis'> {
   const next = castFromStructure(state, rng, c.structure, c.theme, c.characters.filter((x) => x.originId !== null || x.actorId !== null));
-  return { structure: c.structure, ...next, synopsis: relink(c.synopsis, c.characters, next.characters) };
+  // Whoever takes a part over is the same person in the story.
+  const characters = next.characters.map((x) => { const old = c.characters.find((y) => y.archetype === x.archetype && y.who && !next.characters.some((z) => z.id === y.id)); return old && !x.who ? { ...x, who: old.who! } : x; });
+  return { structure: c.structure, ...next, characters, synopsis: relink(c.synopsis, c.characters, characters) };
 }
 /** The other half of a story about two people. */
 const partnerOf = (people: readonly Character[]) => people.find((c) => ['love', 'coprotagonist', 'bestfriend'].includes(c.archetype) && c.id !== leadOf(people)?.id)?.name;
+/** What a few words about somebody have already said: he or she, and young or old. */
+const saidOf = (who: string): { gender: 'm' | 'f' | null; age: 'old' | 'young' | null } => ({
+  gender: /\b(widower|priest|monk)\b/.test(who) ? 'm' : /\b(washerwoman|seamstress|midwife|goddess|daughter)\b/.test(who) ? 'f' : null,
+  age: /^(a|an|the) retired\b|widow|edge of retirement|forty years|elderly|months from a pension|wants to retire|grown children|empty nest/.test(who) ? 'old' : /\b(teenager|sixteen|student in|\w+ kid|youngest|apprentice|too young)\b/.test(who) ? 'young' : null,
+});
+/** Whether the lead as they stand could be the person an idea is about. */
+function couldBe(c: Pick<Told, 'genre' | 'theme' | 'characters'>, seed: Seed): boolean {
+  const lead = leadOf(c.characters);
+  if (!lead || lead.originId !== null || (c.genre === 'documentary' && lead.archetype !== 'subject')) return true;
+  const said = c.genre === 'documentary' ? { gender: subjectOf(c.theme, seed).gender, age: null } : saidOf(ideaOf(c.theme, seed).idea.who);
+  const mid = (lead.ageMin + lead.ageMax) / 2;
+  return (said.gender === null || lead.gender === 'any' || lead.gender === said.gender) && (said.age !== 'old' || mid >= 48) && (said.age !== 'young' || mid <= 32);
+}
+/** Ages and, where the story has said he or she, genders that agree with who people are. A retired sailor is not thirty and a teenager is not forty. */
+function suitPeople(rng: Rng, people: Character[], relations: readonly CharRelation[], genre: Genre, theme: string, seed: Seed): void {
+  const lead = leadOf(people);
+  const doc = genre === 'documentary';
+  const turned = (c: Character, g: 'm' | 'f') => { if (c.gender !== g) { c.gender = g; c.name = `${characterName(rng, g).split(' ')[0]} ${surnameOf(c.name)}`; } };
+  const aged = (c: Character, mid: number, span: number) => { c.ageMin = Math.max(16, mid - span); c.ageMax = mid + span; };
+  if (doc) { const s = people.find((c) => c.archetype === 'subject'); const d = subjectOf(theme, seed);
+    if (s && d.gender) turned(s, d.gender);
+    if (s && /\b(girl|class president|student)\b/.test(d.who)) aged(s, rng.int(20, 24), 5);
+    else if (s && /\b(last|retired|oldest|former)\b|(twenty|thirty|forty|fifty|sixty|seventy)(-\w+)? (years|summers|winters)|six generations|sixty|seventy|19[5-8]\d|two centuries|thousand|hundred/.test(d.who)) aged(s, rng.int(56, 70), 10);
+    return;
+  }
+  const { idea } = ideaOf(theme, seed);
+  if (!lead) return;
+  const { gender: fixed, age } = saidOf(idea.who);
+  if (fixed) turned(lead, fixed);
+  if (age === 'old') aged(lead, rng.int(56, 66), rng.int(8, 11));
+  else if (age === 'young') aged(lead, rng.int(19, 23), rng.int(5, 8));
+  const { other } = castOf(people.map((c) => ({ ...c, gender: 'any' as const })), { genre, theme, seed });
+  const them = other && people.find((c) => c.id === other.id);
+  if (!them) return;
+  if (/^(teenager|student|child|boy|twelve-year-old|pupil|grandchild)$/.test(idea.other!.key)) aged(them, rng.int(19, 22), 6);
+  else if (/^(old man|grandmother)$/.test(idea.other!.key)) aged(them, rng.int(66, 74), 9);
+  const g = idea.other!.gender;
+  if (!g || them.gender === g) return;
+  turned(them, g);
+  const couple = relations.some((r) => ['romanticInterest', 'romanticPartner', 'exPartner'].includes(r.type) && [r.a, r.b].includes(them.id) && [r.a, r.b].includes(lead.id));
+  if (couple && lead.gender === g && !fixed && !rng.chance(0.15)) turned(lead, g === 'f' ? 'm' : 'f');
+}
 export function generateConcept(state: GameState, rng: Rng, prefs: ConceptPrefs = {}): Concept {
   const genre = prefs.genre ?? rng.pick(GENRES);
   const genre2 = prefs.genre2 !== undefined ? prefs.genre2 : prefs.blend && SECOND[genre].length && rng.chance(0.4) ? rng.pick(SECOND[genre]) : null;
@@ -219,18 +274,22 @@ export function generateConcept(state: GameState, rng: Rng, prefs: ConceptPrefs 
   const scope = prefs.scope ?? rng.weighted(['contained', 'moderate', 'epic'] as const, (_, i) => [4, 4, genre === 'action' || genre === 'scifi' ? 3 : 0.8][i]!);
   const animP = genre === 'documentary' || genre === 'thriller' || genre === 'horror' ? 0.01 : ['animals', 'fantasy', 'family', 'adventure', 'christmas'].includes(theme) ? 0.42 : 0.06;
   const format = prefs.format ?? (scope !== 'contained' && rng.chance(animP) ? 'animation' : 'live');
-  const structure = prefs.structure ?? pickStructure(rng, genre, theme);
+  const idea = prefs.title !== undefined && prefs.synopsis !== undefined ? null : (prefs.idea ?? rollSeed(rng, { genre, theme, tone }));
+  const structure = prefs.structure ?? pickStructure(rng, genre, theme, idea && genre !== 'documentary' ? ideaOf(theme, idea).idea.other?.as : []);
   const runtime = prefs.runtime ?? Math.round(clamp(rng.normal(format === 'animation' ? 95 : genre === 'horror' || genre === 'comedy' ? 98 : genre === 'documentary' ? 92 : 112, 9) + (scope === 'epic' ? 18 : 0), 75, 190));
   const rating = prefs.rating ?? rollRating(rng, genre, theme, tone, format);
-  const { characters, relations } = prefs.cast ?? castFromStructure(state, rng, structure, theme);
-  const idea = prefs.title !== undefined && prefs.synopsis !== undefined ? null : (prefs.idea ?? rollSeed(rng, { genre, theme, tone }));
+  const made = prefs.cast ?? castFromStructure(state, rng, structure, theme);
+  const { relations } = made;
+  if (!prefs.cast && idea) suitPeople(rng, made.characters, relations, genre, theme, idea);
+  const characters = idea && prefs.synopsis === undefined ? inStory(made.characters, castOf(made.characters, { genre, theme, seed: idea }).who) : made.characters;
+  const title = prefs.title ?? movieTitle(rng, { genre, theme, seed: idea!, lead: star(genre, characters), partner: partnerOf(characters), big: scope === 'epic', place: prefs.synopsis === undefined }, state.usedTitles);
   if (!prefs.cast && (tone === 'dark' || genre === 'horror' || theme === 'war')) {
     const doomed = characters.slice(1).filter((c) => c.importance !== 'lead' || ARCHETYPES[c.archetype].tension === 1);
     if (doomed.length && rng.chance(0.6)) rng.pick(doomed).fate = 'dies';
   }
   return {
-    title: prefs.title ?? movieTitle(rng, { genre, theme, seed: idea!, lead: leadOf(characters)?.name, partner: partnerOf(characters), big: scope === 'epic' }, state.usedTitles),
-    synopsis: prefs.synopsis ?? synopsis(rng, { genre, genre2, theme, structure, characters, relations, seed: idea!, mode: prefs.mode ?? null }),
+    title,
+    synopsis: prefs.synopsis ?? synopsis(rng, { genre, theme, structure, characters, relations, seed: idea!, mode: prefs.mode ?? null, title }),
     genre,
     genre2,
     theme,

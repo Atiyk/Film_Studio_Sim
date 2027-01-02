@@ -12,8 +12,8 @@ import { ARCHETYPES, IMPORTANCE, isDocStructure, type RelationType, STRUCTURES, 
 import { backendShare, activeFilms, bumpRel, creditLimit, book, newId, news, player, receive, relValue, rngFor, spend, spendable, sum, vec, isPublic } from './core';
 import { GENRES } from './config/genres';
 import { MEASURES, placeOf, samePin, SPANS } from './insight/standing';
-import { type Concept, type ConceptPrefs, followLead, followShape, generateConcept, makeCharacter, newFaces, newNames, newTitle, reshape, restory } from './gen/concept';
-import { linkNames, relink } from './gen/synopsis';
+import { type Concept, type ConceptPrefs, followLead, followShape, generateConcept, makeCharacter, newFaces, newNames, newTitle, reshape, restory, type Story } from './gen/concept';
+import { inStory, linkNames, relink, type Seed } from './gen/synopsis';
 import { clamp, noise01 } from './rng';
 import { openLate, unsold } from './systems/late';
 import { cancelFilm, goDigital } from './systems/ai';
@@ -101,7 +101,7 @@ export const reshapeDraft = (s: GameState, c: Concept, structure: string): Conce
   const next = { ...c, ...reshape(s, rngFor(s, 'names'), c, structure), own: claim(c.own, ['structure']) };
   return { ...next, title: followLead(c, c.characters, next.characters), ...pick(followShape(rngFor(s, 'names'), c, next, s.usedTitles)) };
 };
-const pick = (x: Pick<Concept, 'title' | 'synopsis' | 'idea'>) => ({ synopsis: x.synopsis, idea: x.idea });
+const pick = (x: Story) => ({ synopsis: x.synopsis, idea: x.idea, characters: x.characters });
 export const recastDraft = (s: GameState, c: Concept): Concept => {
   const next = { ...c, ...newFaces(s, rngFor(s, 'names'), c), own: c.own.filter((k) => k !== 'characters') };
   return { ...next, title: followLead(c, c.characters, next.characters) };
@@ -109,14 +109,16 @@ export const recastDraft = (s: GameState, c: Concept): Concept => {
 export const repremiseDraft = (s: GameState, c: Concept): Concept => ({ ...c, own: c.own.filter((k) => k !== 'synopsis'), ...restory(rngFor(s, 'names'), c, s.usedTitles, true, true) });
 export const retitleDraft = (s: GameState, c: Concept): Concept => ({ ...c, title: newTitle(rngFor(s, 'names'), c, s.usedTitles), own: c.own.filter((k) => k !== 'title') });
 export const renameDraft = (s: GameState, c: Concept): Concept => { const characters = newNames(rngFor(s, 'names'), c.characters, c.relations); return { ...c, characters, title: followLead(c, c.characters, characters) }; };
-export const editDraftCast = (c: Concept, characters: Character[], relations: Concept['relations']): Concept => ({ ...c, characters, relations, own: claim(c.own, ['characters']), title: followLead(c, c.characters, characters), synopsis: relink(c.synopsis, c.characters, characters) });
+export const editDraftCast = (c: Concept, characters: Character[], relations: Concept['relations']): Concept => ({ ...c, characters: characters.map((x) => (x.who && c.characters.some((y) => y.id === x.id && y.archetype !== x.archetype) ? { ...x, who: undefined } : x)).map(({ who, ...x }) => (who ? { ...x, who } : x)), relations, own: claim(c.own, ['characters']), title: followLead(c, c.characters, characters), synopsis: relink(c.synopsis, c.characters, characters) });
 /** A project seen as a concept, so both follow the same rules. */
-const told = (f: Film) => ({ ...f, idea: f.idea ? { idea: f.idea.idea, place: f.idea.place } : null, own: f.idea?.own ?? ['title', 'synopsis'] });
-function retell(s: GameState, f: Film, x: Pick<Concept, 'title' | 'synopsis' | 'idea'>, own: string[]): void {
+const seedOf = (x: Seed): Seed => ({ idea: x.idea, place: x.place, ...(x.kind ? { kind: x.kind } : {}) });
+const told = (f: Film) => ({ ...f, idea: f.idea ? seedOf(f.idea) : null, own: f.idea?.own ?? ['title', 'synopsis'] });
+function retell(s: GameState, f: Film, x: Story, own: string[]): void {
   f.title = x.title;
   s.usedTitles[x.title] = 1;
   f.synopsis = x.synopsis;
-  f.idea = x.idea ? { idea: x.idea.idea, place: x.idea.place, own } : null;
+  f.characters = x.characters;
+  f.idea = x.idea ? { ...seedOf(x.idea), own } : null;
 }
 
 /**
@@ -153,7 +155,8 @@ export function editProject(s: GameState, id: number, patch: ProjectPatch): Resu
   if (patch.title !== undefined && !patch.title.trim()) return no('Give the film a title.');
   const before = told({ ...f });
   Object.assign(f, patch);
-  if (patch.synopsis !== undefined) f.synopsis = linkNames(patch.synopsis, f.characters);
+  // Somebody who writes the premise says who people are in it.
+  if (patch.synopsis !== undefined) Object.assign(f, { synopsis: linkNames(patch.synopsis, f.characters), characters: inStory(f.characters, null) });
   if (f.idea) f.idea.own = claim(f.idea.own, Object.keys(patch));
   if (f.stage === 'concept' && f.idea) retell(s, f, followShape(rngFor(s, 'names'), before, told(f), s.usedTitles), f.idea.own);
   if (f.genre2 === f.genre) f.genre2 = null;
@@ -170,7 +173,7 @@ export function restructure(s: GameState, id: number, structure: string): Result
   const before = told({ ...f });
   Object.assign(f, reshape(s, rngFor(s, 'names'), f, structure));
   f.title = followLead(before, before.characters, f.characters);
-  if (f.idea) f.synopsis = followShape(rngFor(s, 'names'), before, told(f), s.usedTitles).synopsis;
+  if (f.idea) { const x = followShape(rngFor(s, 'names'), before, told(f), s.usedTitles); Object.assign(f, { synopsis: x.synopsis, characters: x.characters }); if (x.idea) f.idea = { ...seedOf(x.idea), own: f.idea.own }; }
   return editProject(s, id, {});
 }
 /** New people in the same parts. The premise follows them. */
@@ -242,6 +245,8 @@ export function editCharacter(s: GameState, id: number, characterId: number, pat
   if (patch.archetype && !(patch.archetype in ARCHETYPES)) return no('Unknown role type.');
   if (patch.importance && patch.importance !== 'lead' && c.importance === 'lead' && f.characters.filter((x) => x.importance === 'lead').length === 1) return no('The film needs at least one lead.');
   const lead = f.characters.map((x) => ({ ...x }));
+  // Somebody given another part is no longer who the story said.
+  if (patch.archetype && patch.archetype !== c.archetype) delete c.who;
   Object.assign(c, patch);
   if (f.stage === 'concept' && patch.name) f.title = followLead(told(f), lead, f.characters);
   if (c.ageMin > c.ageMax) [c.ageMin, c.ageMax] = [c.ageMax, c.ageMin];
