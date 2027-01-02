@@ -224,7 +224,7 @@ function turningPoint(s: GameState, film: Film, t: Talent, weight: number, perf:
       t.fame = r1(clamp(t.fame + rng.range(12, 24) * (1 - t.fame / 95), 1, 78));
       t.followers = Math.max(t.followers, followersFor(t, rng.range(1, 1.8)));
       logTalent(s, t, `Broke out with ${film.title}.`, { kind: 'breakout', filmId: film.id });
-      return news(s, { kind: 'breakout', text: line(s, t.kind === 'director' ? 'breakoutDirector' : 'breakout', t.id, { name: t.name, film: film.title }), filmId: film.id, talentId: t.id, weight: 3 });
+      return news(s, { kind: 'breakout', text: line(s, t.kind === 'director' ? 'breakoutDirector' : 'breakout', t.id, { name: t.name, film: film.title }), filmId: film.id, talentId: t.id, weight: mine || t.fame >= 42 ? 3 : 2 });
     }
   }
   const fresh = t.prof[g]! < 74 && t.assoc[g]! < 42;

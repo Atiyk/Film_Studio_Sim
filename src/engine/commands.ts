@@ -2,6 +2,7 @@
  * Every action a player can take. Commands validate, change state and return a Result; they never throw
  * for an ordinary refusal, so the interface can show the reason. Nothing here advances time.
  */
+import { type Before, noteRun } from './insight/period';
 import { dropStale, hands, setModes } from './systems/authority';
 import { usd } from './usd';
 import { BAL } from './config/balance';
@@ -1521,6 +1522,12 @@ export function toggleFollow(s: GameState, kind: Follow['kind'], id: number): Re
   if ((kind === 'studio' ? id : kind === 'film' ? s.films[id]!.studioId : 0) === s.playerId) return no('You will hear about your own studio anyway.');
   if (s.follows.length >= 120) return no('You can follow 120 at once. Stop following something first.');
   s.follows.push({ kind, id, since: s.week });
+  return fine;
+}
+/** Writes down what the weeks just run brought. It changes nothing in the world. */
+export function closeRun(s: GameState, was: Before, of: number | null): Result {
+  if (s.week <= was.week) return no('No time has passed.');
+  s.lastRun = noteRun(s, was, of);
   return fine;
 }
 /** Keeps a table of studios in view, or lets it go. Nobody is told, and nothing depends on it. */

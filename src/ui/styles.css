@@ -516,7 +516,7 @@ body:has(.sheet) .coach:not(.inside) { visibility: hidden; }
 .big-fact { font-size: 18px; line-height: 1.4; }
 /* ---- the week, the pipeline, the workspace ---- */
 .recap { display: grid; gap: 6px; min-width: 0; } .recap .link { text-decoration: underline; text-decoration-thickness: 1px; }
-.recap-gross { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; } .recap-gross b { font: 600 37px/1 var(--head); letter-spacing: -0.01em; }
+.recap-sums { display: grid; margin: 4px 0; } .recap-sums > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; padding: 6px 0; border-top: 1px solid var(--line); } .recap-sums dt { color: var(--ink-2); font-size: 14px; } .recap-sums dd { display: flex; align-items: baseline; gap: 8px; } .recap-sums b { font-weight: 600; }
 .work { display: grid; gap: 12px; padding: 14px 16px; margin-bottom: 18px; background: var(--surface); border: 1px solid var(--line-strong); }
 .work.mine { border-color: var(--accent); }
 .handoff { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }

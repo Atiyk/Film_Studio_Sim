@@ -1395,6 +1395,17 @@ export interface Rivalry {
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
+/** The last stretch of weeks the player ran: the dates, the cash on each side, and what moved. Read through `insight/period.ts`. */
+export interface RunNote {
+  from: number;
+  to: number;
+  /** How many weeks were asked for, when it was a number of weeks. */
+  of: number | null;
+  cash: [number, number];
+  moves: { filmId: number; from: Stage; to: Stage }[];
+  offers: { filmId: number; n: number }[];
+  scripts: number;
+}
 export interface GameState {
   schema: number;
   seed: string;
@@ -1454,6 +1465,8 @@ export interface GameState {
   views: PastView[];
   /** People the player is keeping an eye on. */
   follows: Follow[];
+  /** Written when a jump ends, so that opening the game again still says what it brought. */
+  lastRun?: RunNote;
   pins?: Pin[];
   rivalries: Rivalry[];
   /** Version of the starting world. 0 marks games begun before there was a shared one. */

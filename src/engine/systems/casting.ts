@@ -2,13 +2,13 @@ import { usd } from '../usd';
 import { hearReading } from './vision';
 import { partWeights } from './weights';
 import { trustIn } from './trust';
-import { introPull } from './introductions';
+import { introOf, introPull } from './introductions';
 import { attachedPull } from './attached';
 import { line } from '../config/lines';
 import { BAL } from '../config/balance';
 import { GENRE_DEFS } from '../config/genres';
 import { ARCHETYPES, IMPORTANCE, RELATION_TYPES, TRAITS } from '../config/story';
-import { ageOf, backendShare, bumpRel, filmProfit, follows, libraryLeft, news, relValue, rngFor, sum } from '../core';
+import { ageOf, backendShare, bumpRel, filmProfit, libraryLeft, news, relValue, rngFor, sum } from '../core';
 import { clamp, noise01, noiseN } from '../rng';
 import type { Character, Film, GameState, Negotiation, PairResult, Studio, Talent, TalentKind } from '../types';
 import { dropPactUse, heldElsewhere, pactFee, pactOf, pactPull, pactRate, usePact } from './agreements';
@@ -378,7 +378,7 @@ export const traitNote = (t: Talent) => t.traits.map((x) => TRAITS[x].label).joi
  * Who that is differs by film, and a strong casting department misses few of them.
  */
 export const lookout = (skill: number): number => clamp(0.34 + (skill - 0.8) * 2.4, 0.34, 0.92);
-export const heardOf = (s: GameState, f: Film, t: Talent, reach: number): boolean => t.fame >= 45 || relValue(s, t.id, f.studioId) > 0 || follows(s, t.id) || noise01(s.seedNum, f.id, t.id, 1311) < reach;
+export const heardOf = (s: GameState, f: Film, t: Talent, reach: number): boolean => t.fame >= 45 || relValue(s, t.id, f.studioId) > 0 || noise01(s.seedNum, f.id, t.id, 1311) < reach;
 /** Everyone still in the business. A long game has thousands who are not, so a week's hiring looks them over once. */
 function working(s: GameState, kind: TalentKind): Talent[] {
   const kept = weekMemo.on ? weekMemo.working.get(kind) : undefined;
@@ -409,7 +409,7 @@ export function autoHire(
   const scored: { t: Talent; v: number }[] = [];
   // Rivals have their own judgement in `skill` and always look at everyone.
   const reach = studio.isPlayer && !opts.pool ? lookout(opts.skill) : 1;
-  const known = (t: Talent) => heardOf(s, f, t, reach);
+  const known = (t: Talent) => heardOf(s, f, t, reach) || !!introOf(s, f, t.id, c?.id ?? null);
   for (const t of opts.pool ?? working(s, kind)) {
     if (t.kind !== kind || t.retired !== null || opts.avoid?.has(t.id)) continue;
     // What anyone can see at a glance comes first: who is out of reach on price is never looked at twice.

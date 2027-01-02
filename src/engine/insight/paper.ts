@@ -192,6 +192,25 @@ function personPiece(s: GameState): Piece | null {
   return { id: 'person', title: `Spotlight: ${t.name}`, lines, more: { label: 'Profile', page: 'person', to: String(t.id) } };
 }
 /** A company that is among the best at something, whatever its size. Each gets its turn, and the reader's own studio waits like the others. */
+/**
+ * What three years of a studio's films say about it that a table does not: prizes, somebody who keeps coming back, and large films that did not earn their
+ * keep. Each needs more than one case, and is a count anybody could make.
+ */
+function known3(s: GameState, studioId: number): Piece['lines'] {
+  const films = Object.values(s.films).filter((f) => f.studioId === studioId && isOut(f) && !f.archival && f.reception && s.week - outWeek(f) <= 156);
+  if (films.length < 3) return [];
+  const out: Piece['lines'] = [];
+  const won = films.reduce((n, f) => n + f.awards.filter((a) => a.won).length, 0);
+  if (won >= 2) out.push({ film: null, studio: studioId, text: `Its films from the past three years have won ${won} awards.` });
+  const by = new Map<number, number>();
+  for (const f of films) for (const id of new Set([f.directorId, f.script.writerId, ...f.characters.filter((c) => c.importance === 'lead').map((c) => c.actorId)])) if (id !== null) by.set(id, (by.get(id) ?? 0) + 1);
+  const back = [...by].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+  if (back && back[1] >= 3 && s.talent[back[0]]) out.push({ film: null, person: back[0], text: `${s.talent[back[0]]!.name} has worked on ${back[1]} of its films in the past three years.` });
+  const big = films.filter((f) => !f.digitalOnly && f.stage === 'library' && reportedBudget(s, f) >= 40e6);
+  const short = big.filter((f) => gross(f) < reportedBudget(s, f) * 1.5);
+  if (big.length >= 3 && short.length * 2 > big.length) out.push({ film: short.sort((a, b) => reportedBudget(s, b) - reportedBudget(s, a))[0]!, text: `${short.length} of its last ${big.length} films reported to cost $40M or more sold less than one and a half times that in tickets worldwide.` });
+  return out;
+}
 function studioPiece(s: GameState): Piece | null {
   if (s.week - s.playerStart < 52) return null;
   const turn = Math.floor(s.week / ROTA);
@@ -199,12 +218,14 @@ function studioPiece(s: GameState): Piece | null {
   for (let i = 0; i < 3; i++) {
     const st = open[(turn + i * 5) % open.length]!;
     const good = strengths(s, st);
-    if (!good.length) continue;
+    const record = known3(s, st.id);
+    if (!good.length && !record.length) continue;
     const recent = Object.values(s.films).filter((f) => f.studioId === st.id && isOut(f) && f.reception && s.week - outWeek(f) <= 52);
     const top = [...recent].filter((f) => !f.digitalOnly).sort((a, b) => gross(b) - gross(a))[0];
     const known = identityOf(s, st).main;
-    const lines: Piece['lines'] = [{ film: null, studio: st.id, text: `${cap(good[0]!.text.toLowerCase())} over the past three years${good[1] ? `, and ${good[1].text.toLowerCase()}` : ''}.` }];
+    const lines: Piece['lines'] = !good.length ? [] : [{ film: null, studio: st.id, text: `${cap(good[0]!.text.toLowerCase())} over the past three years${good[1] ? `, and ${good[1].text.toLowerCase()}` : ''}.` }];
     if (top) lines.push({ film: top, text: `${cap(many(recent.length, 'film'))} in the past 12 months, led by ${top.title} with ${usd(gross(top))} worldwide.` });
+    lines.push(...record.slice(0, 2));
     return { id: 'studio', title: `${st.name}${known && !/studio$/.test(known) ? `, ${/specialist/.test(known) ? 'the ' : 'known for '}${known.toLowerCase()}` : ''}`, lines, more: st.isPlayer ? { label: 'Your identity', page: 'studio', to: 'identity' } : { label: 'Studio', page: 'rival', to: String(st.id) } };
   }
   return null;

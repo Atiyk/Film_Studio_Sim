@@ -1,5 +1,5 @@
 import { GENRE_DEFS, genreIndex, type Genre } from '../engine/config/genres';
-import { ageOf, player, relOf, relValue } from '../engine/core';
+import { ageOf, follows, player, relOf, relValue } from '../engine/core';
 import { spendable } from '../engine/core';
 import { ARCHETYPES, RELATION_TYPES } from '../engine/config/story';
 import { careerPhase } from '../engine/insight/careers';
@@ -98,7 +98,7 @@ export function fitParts(s: GameState, t: Talent, { film: f, role }: Job): { goo
  */
 export function shortlist(s: GameState, job: Job): { row: Row; why: string }[] {
   const reach = lookout(teamSkill(s, job.kind === 'writer' ? 'development' : 'casting'));
-  const rows = rowsFor(s, job.kind, job).filter((r) => r.suggested > -500 && (r.returning || introOf(s, job.film, r.t.id, job.role?.id ?? null) || heardOf(s, job.film, r.t, reach))).sort((a, b) => b.suggested - a.suggested);
+  const rows = rowsFor(s, job.kind, job).filter((r) => r.suggested > -500 && (r.returning || follows(s, r.t.id) || introOf(s, job.film, r.t.id, job.role?.id ?? null) || heardOf(s, job.film, r.t, reach))).sort((a, b) => b.suggested - a.suggested);
   const out: { row: Row; why: string }[] = [];
   const add = (r: Row | undefined, why: string) => r && !out.some((o) => o.row === r) && out.push({ row: r, why });
   const near = rows.slice(0, 40);

@@ -332,12 +332,12 @@ describe('how good the studio’s people are', () => {
     const n = [0, 1, 2, 3, 4, 5].map(known);
     expect(n.every((x, i) => !i || x >= n[i - 1]!)).toBe(true);
     expect(n[5]! / n[0]!).toBeGreaterThan(1.3);
-    // A name the player has put on the watchlist is known to everybody.
+    // Somebody the player follows is brought up when they suit the part. The team's own hiring is no better for it.
     s.departments.casting.level = 0;
     const r = lookout(teamSkill(s, 'casting'));
     const t = Object.values(s.talent).find((x) => x.kind === 'actor' && x.retired === null && !heardOf(s, f, x, r))!;
     s.follows.push({ kind: 'talent', id: t.id, since: s.week });
-    expect(heardOf(s, f, t, r)).toBe(true);
+    expect(heardOf(s, f, t, r)).toBe(false);
   });
   it('leaves somebody better for the job in the full list, which is in order of the five words', () => {
     let missed = 0;

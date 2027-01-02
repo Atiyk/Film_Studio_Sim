@@ -15,11 +15,12 @@ export interface Story {
   /** Stable for as long as the story is in the paper. */
   key: string;
 }
-type Beat = 'scripts' | 'parts';
+type Beat = 'scripts' | 'parts' | 'labels';
 /** Small announcements that say little one at a time. */
 function beatOf(s: GameState, n: NewsItem): Beat | null {
   if (n.studioId === s.playerId || n.weight > 1) return null;
   if (n.kind === 'career' && n.talentId !== undefined && n.franchiseId !== undefined && n.filmId === undefined) return 'parts';
+  if (n.kind === 'studio' && n.text.startsWith('The trade has a new label')) return 'labels';
   const f = n.filmId !== undefined ? s.films[n.filmId] : undefined;
   if (n.kind === 'franchise' && f && f.created >= n.week - 1 && (f.release === null || outWeek(f) > n.week)) return 'scripts';
   return null;
@@ -28,6 +29,7 @@ const NUMBER = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eigh
 const count = (n: number) => NUMBER[n] ?? String(n);
 function named(s: GameState, beat: Beat, list: NewsItem[]): string {
   if (beat === 'scripts') return `${count(list.length)} more chapters go into development.`;
+  if (beat === 'labels') return `${count(list.length)} studios are known for something new.`;
   return `${count(list.length)} actors have become their characters in ${s.franchises[list[0]!.franchiseId!]?.name ?? 'the series'}. Recasting any of them would be a risk.`;
 }
 /** Kinds that say how a run is going. Two of them about one film in neighboring weeks are one story. Awards, records and contracts never join it: each is news by itself. */
@@ -40,7 +42,7 @@ export function stories(s: GameState, items: NewsItem[]): Story[] {
   const order: string[] = [];
   for (const n of items) {
     const beat = beatOf(s, n);
-    let key = beat === 'scripts' ? `b${n.week}` : beat === 'parts' ? `p${n.week}:${n.franchiseId}` : n.filmId !== undefined ? `f${n.filmId}:${n.week}` : `n${n.id}`;
+    let key = beat === 'scripts' ? `b${n.week}` : beat === 'labels' ? `l${n.week}` : beat === 'parts' ? `p${n.week}:${n.franchiseId}` : n.filmId !== undefined ? `f${n.filmId}:${n.week}` : `n${n.id}`;
     if (!beat && n.filmId !== undefined && RUN.has(n.kind)) {
       const before = `f${n.filmId}:${n.week - 1}`;
       if (!open.has(key) && open.get(before)?.every((x) => RUN.has(x.kind) && x.week === n.week - 1)) key = before;
