@@ -169,7 +169,7 @@ export function CastTab({ f }: { f: Film }) {
     </div>
   );
   const ending = drop && <Confirm title={`Let ${drop.t.name} go?`} yes="Let them go" danger onClose={() => setDrop(null)} onYes={() => act((g) => dismiss(g, f.id, drop.id), `${drop.t.name} has left the film.`)}><p>You pay {usd(drop.fee * 0.1)}, a tenth of the fee. They will not come back to this film and will remember it.</p></Confirm>;
-  if (wide && open) return <><CastingTable f={f} job={job} setJob={setJob} past={past} onDrop={setDrop} top={<>{heartLine}{back}</>} fees={fees} dates={`${dateShort(s, a)} to ${dateShort(s, b)}`} />{ending}</>;
+  if (wide && open) return <><CastingTable f={f} job={job} setJob={setJob} past={past} onDrop={setDrop} top={<>{heartLine}{back}</>} fees={fees} dates={`Shooting ${dateShort(s, a)} to ${dateShort(s, b)}`} />{ending}</>;
   return (
     <div className="two">
       <Section title="Director and cast" action={open ? <span className="small dim">Shooting {dateShort(s, a)} to {dateShort(s, b)}</span> : undefined}>
@@ -237,7 +237,7 @@ function CastingTable({ f, job, setJob, past, onDrop, top, fees, dates }: TableP
         </div>
         <div className="stack s28">
           {fees}
-          <Section title="The shoot"><p className="small">{dates}</p></Section>
+          <Section title="Dates"><p className="small">{dates}</p></Section>
           <Ensemble f={f} />
         </div>
       </div>

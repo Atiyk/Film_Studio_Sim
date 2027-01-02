@@ -74,7 +74,7 @@ test('profit and loss opens line by line and adds up to what the studio kept', a
   // Other studios' books are closed.
   const other = Object.values(s.films).find((x) => x.studioId !== s.playerId && x.stage === 'library' && x.release)!;
   await g.open(`film/${other.id}`);
-  await expect(page.getByRole('tab', { name: 'Profit and loss' })).toHaveCount(0);
+  await expect(g.part('Profit and loss')).toHaveCount(0);
   expect(g.errors).toEqual([]);
 });
 

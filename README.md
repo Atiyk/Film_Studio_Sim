@@ -51,6 +51,7 @@ npm run sim -- --bots --stage emerging --runs 4 # the same from a richer start: 
 | [docs/SAVES.md](docs/SAVES.md) | The save format, and what changes for older games |
 | [docs/TESTING.md](docs/TESTING.md) | What is tested, and measured results |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | What is done, and known limitations |
+| [docs/LAYOUT.md](docs/LAYOUT.md) | The layout in 0.15: the desk, one page per film, casting on one table, and what was joined |
 | [docs/SPRINT_13.md](docs/SPRINT_13.md) | The latest sprint, 0.13 to 0.14: what changed, what was corrected, decisions |
 | [docs/SPRINT_12.md](docs/SPRINT_12.md) | 0.12 to 0.13 |
 | [docs/SPRINT_10.md](docs/SPRINT_10.md) | The sprint before, 0.10 to 0.11: findings, what changed, decisions |

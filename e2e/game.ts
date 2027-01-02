@@ -80,9 +80,27 @@ export class Game {
     if (await open.count()) await open.click();
   }
   async tab(name: string) {
-    await this.page.getByRole('tab', { name }).click();
+    const part = this.part(name);
+    if (await part.count()) {
+      if ((await part.getAttribute('aria-expanded')) === 'false') await part.click();
+    } else await this.page.getByRole('tab', { name }).click();
     await this.settled();
   }
+  /** The heading of one part of a film's page. Pressing it opens or folds that part. */
+  part = (name: string): Locator => this.page.locator(`.part button[data-name="${name}"]`);
+  /** Parts that still need somebody. They are rows of the casting table on a wide window and buttons beside each part on a narrow one. */
+  get roles(): Locator { return this.main.locator('[data-tour="role"]').filter({ visible: true }); }
+  get directorSeat(): Locator { return this.main.locator('[data-tour="director"]').filter({ visible: true }); }
+  /** The people who could be hired: in the middle of the casting table, or in the window that opens on a phone and for writers. */
+  async everyone(): Promise<Locator> {
+    const list = await this.candidates();
+    const all = list.getByRole('button', { name: 'Everyone', exact: true });
+    if (await all.count()) await all.click();
+    return list;
+  }
+  /** Where a question is being read: in a window, or beside the list on the studio's own page. */
+  async question(): Promise<Locator> { return (await this.page.getByRole('dialog').count()) ? this.dialog : this.page.locator('#desk-page'); }
+  async candidates(): Promise<Locator> { return (await this.page.getByRole('dialog').count()) ? this.dialog : this.page.locator('#cast-pick'); }
   /** Nothing may stick out sideways at any size. */
   async fits() {
     expect(await this.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `sideways scroll at ${this.page.url()}`).toBeLessThanOrEqual(0);
@@ -97,12 +115,14 @@ export class Game {
     if (await this.news.count()) seen.push(await this.news.innerText());
     for (let i = 0; i < 20; i++) {
       if (!(await this.page.getByRole('dialog').count())) {
-        if (!(await this.news.getByRole('button', { name: /^Answer/ }).count())) break;
-        await this.answer();
-        await this.settled();
-        if (!(await this.page.getByRole('dialog').count())) break;
+        if (await this.news.getByRole('button', { name: /^Answer/ }).count()) {
+          await this.answer();
+          await this.settled();
+        } else if (!(await this.page.locator('#desk-page').filter({ hasText: 'Time waits for your answer' }).count())) break;
       }
-      const d = this.dialog;
+      // On the studio's own page, with room, a question is answered on the desk and no window opens.
+      const d = await this.question();
+      if (!(await d.count())) break;
       seen.push(await d.innerText());
       const picks = d.locator('.pick');
       if (await picks.count()) {
@@ -138,9 +158,10 @@ export class Game {
   /** Signs the nth person on the recommended list at the asking price. */
   async sign(opener: Locator): Promise<string> {
     await opener.click();
-    const n = await this.dialog.locator('.item').count();
+    const list = await this.candidates();
+    const n = await list.locator('button.item').count();
     for (let k = 0; k < Math.min(n, 8); k++) {
-      await this.dialog.locator('.item').nth(k).click();
+      await list.locator('button.item').nth(k).click();
       const name = await this.dialog.getByRole('heading').first().innerText();
       const ask = this.dialog.getByRole('button', { name: 'Match the ask' });
       if (await ask.count()) {

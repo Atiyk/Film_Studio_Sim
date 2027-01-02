@@ -89,11 +89,11 @@ test('C. a film nobody will open asks once, with real ways out, and waiting mean
   const row = g.main.locator('.rows').filter({ hasText: 'Action required' }).first();
   await expect(row).toContainText('No Vacancy');
   await row.getByRole('button').first().click();
-  await expect(g.dialog).toContainText('Time waits for your answer');
-  const ways = await g.dialog.locator('.pick').allInnerTexts();
+  await expect(await g.question()).toContainText('Time waits for your answer');
+  const ways = await (await g.question()).locator('.pick').allInnerTexts();
   expect(ways.length).toBeGreaterThan(1);
   await g.fits();
-  await g.dialog.locator('.pick').last().click();
+  await (await g.question()).locator('.pick').last().click();
   await g.settled();
   if (await page.getByRole('dialog').count()) await g.dialog.getByRole('button', { name: 'Done' }).click();
   // Several weeks pass and nobody is asked the same thing again.
