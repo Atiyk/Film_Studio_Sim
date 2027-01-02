@@ -61,6 +61,8 @@ export interface Policy {
   adapts?: boolean;
   /** Makes the same film again whatever happens. */
   repeats?: boolean;
+  /** Puts what it earns into larger films while they work, and pulls back when they do not. `mix` keeps small films beside a large one. */
+  grows?: 'up' | 'mix';
 }
 export const POLICIES: Policy[] = [
   { name: 'Low-budget horror', genres: ['horror', 'horror', 'thriller'], scopes: ['contained', 'moderate'], strategy: 'discovery', level: 1, least: 0.8, preset: 'balanced', bet: 0.3, slate: 3, self: false, investors: 0.2, campaign: 'core', series: true, script: 62 },
@@ -83,6 +85,15 @@ export const LEARNERS: Policy[] = [
   { name: 'Same money, one genre', genres: ['horror'], scopes: ['contained'], strategy: 'thrift', level: 1, least: 0.8, preset: 'balanced', bet: 0.2, slate: 5, self: false, investors: 0.2, campaign: 'core', script: 60 },
   { name: 'Same money, five genres', genres: ['horror', 'comedy', 'drama', 'thriller', 'scifi'], scopes: ['contained'], strategy: 'thrift', level: 1, least: 0.8, preset: 'balanced', bet: 0.2, slate: 5, self: false, investors: 0.2, campaign: 'core', script: 60 },
 ];
+const ANY: Scope[] = ['contained', 'moderate', 'epic'];
+/** Five ways to build a studio out of what it earns. They know their own results, the market words and their own bank balance, as a player does. */
+export const GROWERS: Policy[] = [
+  { name: 'Grower, cautious indie', genres: ['drama', 'comedy', 'thriller', 'horror'], scopes: ANY, strategy: 'craft', level: 1.2, least: 0.9, preset: 'balanced', bet: 0.22, slate: 3, self: false, investors: 0.4, campaign: 'core', script: 70, writers: 1.3, series: true, grows: 'up' },
+  { name: 'Grower, commercial', genres: ['horror', 'thriller', 'comedy', 'action'], scopes: ANY, strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.36, slate: 3, self: true, investors: 0.45, campaign: 'core', script: 66, writers: 1.2, series: true, borrows: true, grows: 'up' },
+  { name: 'Grower, prestige', genres: ['drama', 'drama', 'thriller', 'documentary'], scopes: ANY, strategy: 'craft', level: 1.35, least: 0.95, preset: 'screen', bet: 0.32, slate: 2, self: false, investors: 0.45, campaign: 'prestige', script: 72, writers: 1.6, grows: 'up' },
+  { name: 'Grower, mixed slate', genres: ['thriller', 'comedy', 'scifi', 'drama', 'action', 'horror'], scopes: ANY, strategy: 'balanced', level: 1.1, least: 0.85, preset: 'balanced', bet: 0.3, slate: 4, self: true, investors: 0.45, campaign: 'core', script: 68, writers: 1.3, series: true, grows: 'mix' },
+  { name: 'Grower, mainstream', genres: ['action', 'scifi', 'comedy', 'thriller'], scopes: ANY, strategy: 'stars', level: 1.1, least: 0.8, preset: 'names', bet: 0.45, slate: 2, self: true, investors: 0.6, campaign: 'reach', script: 68, writers: 1.3, series: true, borrows: true, grows: 'up' },
+];
 /** One kind of film and nothing else, to find a recipe that beats every other. */
 export const STRESS: Policy[] = [
   { name: 'Only documentaries', genres: ['documentary'], scopes: ['contained', 'moderate'], strategy: 'balanced', level: 1, least: 0.8, preset: 'balanced', bet: 0.27, slate: 4, self: false, investors: 0.35, campaign: 'reach', script: 64 },
@@ -104,6 +115,17 @@ function learn(s: GameState, p: Policy): Policy {
   const lately = sum(mine.slice(-4).map(filmProfit));
   return { ...p, genres, scopes, bet: lately < 0 ? p.bet * 0.8 : p.bet, level: p.level + Math.min(0.35, cash / 200e6), writers: (p.writers ?? 1) + Math.min(1.5, cash / 40e6) };
 }
+/** The next plan of a studio that is building: a little bolder after films that paid, a good deal more careful after films that did not. */
+function build(s: GameState, p: Policy): Policy {
+  const mine = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage === 'library' && !f.archival).slice(-4);
+  const cash = player(s).cash;
+  const paid = mine.filter((f) => filmProfit(f) > 0).length;
+  const lately = sum(mine.map(filmProfit));
+  const bet = lately < 0 ? p.bet * 0.7 : mine.length >= 3 && paid >= mine.length * 0.6 ? Math.min(0.6, p.bet + 0.1) : p.bet;
+  // One larger film at a time, with small ones round it.
+  const big = activeFilms(s).some((f) => f.studioId === s.playerId && f.scope !== 'contained' && !['scheduled', 'released'].includes(f.stage));
+  return { ...p, bet, scopes: p.grows === 'mix' && big ? ['contained'] : p.scopes, writers: (p.writers ?? 1) + Math.min(1.5, cash / 50e6), level: p.level + Math.min(0.2, cash / 300e6) };
+}
 /** Money that no film already under way has a claim on. */
 export function freeMoney(s: GameState): number {
   const live = activeFilms(s).filter((f) => f.studioId === s.playerId);
@@ -115,7 +137,7 @@ export function freeMoney(s: GameState): number {
 
 /** Does everything a player with this plan would do this week. */
 export function act(s: GameState, plan: Policy): void {
-  const p = plan.adapts ? learn(s, plan) : plan;
+  const p = plan.grows ? build(s, plan) : plan.adapts ? learn(s, plan) : plan;
   const me = player(s);
   for (const d of s.decisions.slice()) answer(s, d);
   for (const f of activeFilms(s)) if (f.studioId === me.id) work(s, f, p);
@@ -129,6 +151,11 @@ export function act(s: GameState, plan: Policy): void {
     // Down to the last few million and with nothing in work, the only way back is one small film that takes a bigger part of the money.
     start(s, { ...p, scopes: ['contained'], bet: Math.max(0.6, p.bet), least: 0.6, preset: 'balanced', series: false }, free);
   }
+}
+/** Makes one film and nothing else, from wherever it stands today, the way `act` would. */
+export function carry(s: GameState, f: Film, p: Policy): void {
+  for (const d of s.decisions.slice()) answer(s, d);
+  work(s, f, p);
 }
 /** Reads each decision the way a careful producer would: spend a little to protect a lot. */
 function answer(s: GameState, d: Decision): void {
@@ -171,7 +198,7 @@ function manage(s: GameState, p: Policy, free: number): void {
     ['production', inProduction(s) >= capacity(s) - 1 || free > 40e6],
     ['development', true],
     ['distribution', out >= 3],
-    ['marketing', p.self || !!p.adapts || me.distributorId !== null],
+    ['marketing', p.self || !!p.adapts || !!p.grows || me.distributorId !== null],
     ['international', p.self && me.distributorId !== null],
   ];
   for (const [d, when] of wants) {
@@ -212,7 +239,7 @@ function start(s: GameState, p: Policy, free: number): boolean {
     for (let i = 0; i < 3; i++) {
       const x = cmd.draftConcept(s, { genre, scope, format: 'live', ...(themes?.length ? { theme: rng.pick(themes) } : {}), ...(p.tone ? { tone: p.tone } : {}) });
       // The fixed plans keep the shortcut they always had, so that versions can be compared. Players who learn read the same words a person would.
-      const heat = p.adapts ? (readMarket(s, x.genre, x.theme).tier ?? 3) + rng.next() * 0.5 : marketHeat(s, x);
+      const heat = p.adapts || p.grows ? (readMarket(s, x.genre, x.theme).tier ?? 3) + rng.next() * 0.5 : marketHeat(s, x);
       if (heat > best) [best, c] = [heat, x];
     }
     const want = suggestedTotal(c!, p.level);

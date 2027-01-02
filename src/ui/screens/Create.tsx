@@ -141,7 +141,7 @@ function Editor({ c, partner, budget, chapter, onChange, onReset }: { c: Concept
   const [was, setWas] = useState<Concept | null>(null);
   const change = (next: Concept) => { setWas(c); onChange(next); };
   const again = () => change(redraftConcept(s, c));
-  const kept = [c.own.includes('title') && c.title && 'title', c.own.includes('synopsis') && c.synopsis && 'premise', c.own.includes('characters') && 'characters'].filter(Boolean).join(', ');
+  const kept = [c.own.includes('title') && c.title && 'title', c.own.includes('synopsis') && c.synopsis && 'premise', c.own.includes('characters') && 'characters'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1');
   const create = () => {
     const r = act((g) => (chapter !== null ? createFromChapter(g, chapter, c, total, preset) : createProject(g, c, total, preset)), 'Added to your slate.');
     if (!r) return;
@@ -220,7 +220,7 @@ function Editor({ c, partner, budget, chapter, onChange, onReset }: { c: Concept
 type ShapeOf = Pick<Concept, 'genre' | 'genre2' | 'theme' | 'theme2' | 'tone' | 'structure' | 'runtime' | 'rating' | 'format' | 'scope'>;
 type Part = { c: ShapeOf; set: (p: Partial<ShapeOf>) => void; locked?: boolean };
 const isDocGenre = (g: Genre) => g === 'documentary';
-const detailLine = (c: ShapeOf) => [STRUCTURES[c.structure]?.label, c.genre2 && `with ${GENRE_DEFS[c.genre2].label.toLowerCase()}`, c.theme2 && THEME_DEFS[c.theme2]!.label.toLowerCase(), c.format === 'animation' && 'animated', `${c.runtime} minutes`, c.rating].filter(Boolean).join(', ');
+const detailLine = (c: ShapeOf) => [STRUCTURES[c.structure]?.label, c.genre2 && `with ${GENRE_DEFS[c.genre2].label.toLowerCase()}`, c.theme2 && THEME_DEFS[c.theme2]!.label.toLowerCase(), c.format === 'animation' && 'animated', `${c.runtime} minutes`, c.rating].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1');
 /** The choices every film needs. */
 function Basics({ c, set, locked, restructure }: Part & { restructure?: (id: string) => void }) {
   const setGenre = (genre: Genre) => {

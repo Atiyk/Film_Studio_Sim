@@ -47,7 +47,7 @@ export function PlanReview({ f }: { f: Film }) {
           ['You could put into it', usd(reachFor(s, f))],
         ]} />
         <div className="stack">
-          <MoneyInput label="Budget to make it" value={figure} min={MIN_BUDGET} max={MAX_BUDGET} onChange={setSum} hint={check ? (check.suggest !== null ? 'A figure to start from that the story fits and you could pay. Type any other.' : 'This story needs more than you can find today. A smaller version, or waiting, would change that.') : 'Advertising is separate. You can change this until the greenlight.'} />
+          <MoneyInput label="Budget to make it" value={figure} min={MIN_BUDGET} max={MAX_BUDGET} onChange={setSum} hint={check ? (check.suggest !== null ? `A figure to start from that the story fits and you could pay${check.suggest > check.reach ? ' with investors in it' : ''}. Type any other.` : 'This story needs more than you can find today. A smaller version, or waiting, would change that.') : 'Advertising is separate. You can change this until the greenlight.'} />
           <div className="actions">
             <Button kind={check ? 'primary' : ''} small={!check} tour="plan-approve" onClick={save}>Approve {usd(figure)}</Button>
             {canAdapt && <Button small={!check} onClick={() => setAdapt(true)}>Change the size of the story</Button>}

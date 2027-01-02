@@ -43,7 +43,7 @@ function Everyone() {
 function Followed() {
   const { s } = useGame();
   const rows = s.follows.flatMap(({ kind, id }) => (kind === 'talent' && s.talent[id] ? [describeRow(s, s.talent[id]!, null)] : []));
-  if (!rows.length) return <div className="panel"><Empty title="You are not following anybody" action={<Button onClick={() => swap('talent', 'all')}>Browse everyone</Button>}>Press the star beside anybody to keep an eye on them. What the papers print about them is marked, you hear when they are free again, and any talent list can show only them.</Empty></div>;
+  if (!rows.length) return <div className="panel"><Empty title="You are not following anybody" action={<Button onClick={() => swap('talent', 'all')}>Browse everyone</Button>}>Press the star beside anybody to keep an eye on them. Their news is marked, what they did is in the summary of each week, and any talent list can show only them.</Empty></div>;
   return (
     <div className="panel"><Table label="People you follow" rows={rows} sort="n" id={(r) => r.t.id} go={(r) => href('person', r.t.id)} columns={[
       { id: 'n', label: 'Name', left: true, main: true, up: true, key: (r) => r.t.name, show: (r) => <span className="row"><Portrait s={s} t={r.t} size={36} /><span><TalentLink t={r.t} /><span className="small dim" style={{ display: 'block' }}>{KIND_NAME[r.t.kind][0]}, {r.t.retired !== null ? 'retired' : `${r.age}, ${careerPhase(s, r.t).label.toLowerCase()}`}</span>{wanted(s, r.t.id)}</span></span> },
