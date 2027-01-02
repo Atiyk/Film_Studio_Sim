@@ -5,7 +5,7 @@ import { honoursOf } from '../../engine/insight/records';
 import { careerHistory, type History } from '../../engine/insight/histories';
 import { collaborations } from '../../engine/insight/partnerships';
 import { career } from '../../engine/insight/people';
-import { perfWord } from '../../engine/insight/performances';
+import { type Pattern, patternsOf, perfWord } from '../../engine/insight/performances';
 import { PACT_DEFS, pactOf } from '../../engine/systems/agreements';
 import { liveProposals } from '../../engine/systems/proposals';
 import { showName } from '../../engine/systems/awards';
@@ -14,7 +14,7 @@ import { tieOf } from '../../engine/systems/events';
 import { PactSheet } from '../components/PactSheet';
 import { GENRE_DEFS, GENRES, type Genre } from '../../engine/config/genres';
 import { REGIONS } from '../../engine/config/regions';
-import { IMPORTANCE, TRAITS } from '../../engine/config/story';
+import { ARCHETYPES, IMPORTANCE, TRAITS } from '../../engine/config/story';
 import { outWeek, ageOf, regionalScore, relOf, relValue } from '../../engine/core';
 import { earliestFree, marketRate } from '../../engine/systems/casting';
 import type { Film, Talent } from '../../engine/types';
@@ -45,6 +45,7 @@ export function Person({ t }: { t: Talent }) {
   const c = career(s, t);
   const history = careerHistory(s, t);
   const made = (g: Genre) => history.genres.find((x) => x.genre === g)?.films ?? 0;
+  const scored = (g: Genre) => { const list = history.done.flatMap((f) => (f.genre === g && reviewsOf(s, f) ? [reviewsOf(s, f)!.critics] : [])); return list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null; };
   const pact = pactOf(s, t);
   const tie = tieOf(s, t);
   const [deal, setDeal] = useState(false);
@@ -86,6 +87,7 @@ export function Person({ t }: { t: Talent }) {
             </Section>
           )}
           {best.length > 0 && <Section title="Highlights"><ul className="panel rows">{best.map((h) => <li key={h.text}><a className="item" style={{ minHeight: 44 }} href={h.film ? href('film', h.film.id) : href('person', h.other!)}><span className="grow">{h.text}</span><Icon name="right" size={16} /></a></li>)}</ul></Section>}
+          {t.kind === 'actor' && <Parts t={t} />}
           <Films t={t} h={history} />
           {history.chapters.length > 1 && <Section title="The career so far"><ol className="chapters">{history.chapters.map((x) => <li key={x.from}><span className="num dim small">{yearAt(s, x.from) === yearAt(s, x.to) ? yearAt(s, x.from) : `${yearAt(s, x.from)} to ${yearAt(s, x.to).replace('Year ', '')}`}</span><div><h3>{x.title}</h3><p className="small dim">{x.films.length} film{x.films.length === 1 ? '' : 's'}{x.gross >= 1e6 && `, ${usd(x.gross)} worldwide`}: {x.films.slice(0, 3).map((f, i) => <span key={f.id}>{i > 0 && ', '}<FilmLink f={f} /></span>)}{x.films.length > 3 && ` and ${x.films.length - 3} more`}.</p></div></li>)}</ol></Section>}
           <Partnerships t={t} />
@@ -123,11 +125,12 @@ export function Person({ t }: { t: Talent }) {
               <Table label="Genre ability, public image and preference" rows={GENRES.map((g, i) => ({ g, i }))} id={(x) => x.g} columns={[
                 { id: 'g', label: 'Genre', left: true, show: (x) => GENRE_DEFS[x.g].label },
                 { id: 'n', label: 'Films', key: (x) => made(x.g), show: (x) => made(x.g) || <span className="dimmer">0</span> },
+                { id: 'r', label: 'Critics', hide: true, key: (x) => scored(x.g) ?? -1, show: (x) => (scored(x.g) === null ? <span className="dimmer">None</span> : `${scored(x.g)}%`) },
                 { id: 'a', label: 'Ability', key: (x) => t.prof[x.i]!, show: (x) => Math.round(t.prof[x.i]!) },
                 { id: 'k', label: 'Known for', key: (x) => t.assoc[x.i]!, show: (x) => Math.round(t.assoc[x.i]!) },
                 { id: 'w', label: 'Interest', key: (x) => t.pref[x.i]!, show: (x) => (t.pref[x.i]! > 0.35 ? <span className="good">Keen</span> : t.pref[x.i]! < -0.35 ? <span className="bad">Reluctant</span> : <span className="dim">Open</span>) },
               ]} />
-              <p className="small dim pad" style={{ paddingTop: 6 }}>Ability is what they can do. Known for is what audiences expect from them.</p>
+              <p className="small dim pad" style={{ paddingTop: 6 }}>Critics is the average for their films in it. Ability is what they can do. Known for is what audiences expect from them.</p>
             </div>
           </Section>
           <Section title="Popularity by region"><div className="panel pad"><Bars max={100} show={(x) => String(Math.round(x))} items={REGIONS.map((r, i) => ({ key: r.id, label: r.name, value: regionalScore(t.fame, t.regional, i) }))} /></div></Section>
@@ -140,13 +143,28 @@ export function Person({ t }: { t: Talent }) {
   );
 }
 
+/** How they have done in the kinds of part and film they have played more than once. Only what was seen and written down. */
+function Parts({ t }: { t: Talent }) {
+  const { s } = useGame();
+  const x = patternsOf(s, t);
+  const list = [...x.parts.slice(0, 4).map((p) => ({ p, of: 'part' })), ...x.genres.slice(0, 3).map((p) => ({ p, of: 'genre' }))];
+  if (!list.length) return null;
+  const line = (p: Pattern) => (p.strong === p.films ? `Strong in ${p.films === 2 ? 'both' : `all ${p.films}`}` : p.strong ? `Strong in ${p.strong} of ${p.films}` : `${p.films} films, none of them strong`);
+  return (
+    <Section title="On screen so far">
+      <ul className="panel rows">{list.map(({ p, of }) => (
+        <li key={of + p.key} className="item" style={{ minHeight: 44 }}><span className="grow"><span className="strong">{p.label}</span>{of === 'part' && <span className="dim"> parts</span>}<span className="small dim" style={{ display: 'block' }}>{line(p)}</span></span><span className="small" style={{ textAlign: 'right' }}><FilmLink f={p.best.film} /><span className="dim" style={{ display: 'block' }}>{p.best.as}. {p.best.word}</span></span></li>
+      ))}</ul>
+    </Section>
+  );
+}
 /** Everything they are signed for, then everything released, with the part they played in it. */
 function Films({ t, h }: { t: Talent; h: History }) {
   const { s } = useGame();
   const [show, setShow] = useState('all');
   const [genre, setGenre] = useState<Genre | 'any'>('any');
   const part = (f: Film) => f.characters.find((x) => x.actorId === t.id);
-  const roleIn = (f: Film) => { const c = part(f); return c ? `${c.name}, ${IMPORTANCE[c.importance].label.toLowerCase()}` : f.directorId === t.id ? 'Director' : f.script.writerId === t.id ? 'Writer' : ''; };
+  const roleIn = (f: Film) => { const c = part(f); return c ? `${c.name}, ${IMPORTANCE[c.importance].label.toLowerCase()} ${ARCHETYPES[c.archetype].label.toLowerCase()}` : f.directorId === t.id ? 'Director' : f.script.writerId === t.id ? 'Writer' : ''; };
   const sets: [string, string, (f: Film) => boolean][] = [['all', 'All', () => true], ['lead', 'Leads', (f) => part(f)?.importance === 'lead'], ['won', 'Award winners', (f) => f.awards.some((a) => a.won)], ['mine', 'With you', (f) => f.studioId === s.playerId]];
   const some = sets.filter(([id, , test]) => { const n = h.done.filter(test).length; return id === 'all' || (n > 0 && n < h.done.length); });
   const test = some.find(([id]) => id === show)?.[2] ?? (() => true);

@@ -10,6 +10,30 @@ import { BottomLine } from './BottomLine';
 import { Icon } from './Icon';
 import { Button, cx, Sheet } from './ui';
 
+/** An opening in a few lines, where the studio reads about its week. The largest figure is the weekend, with its place and its days beside it. */
+export function OpeningCard({ film }: { film: Film }) {
+  const { s } = useGame();
+  const r = openingReport(s, film);
+  if (!r) return null;
+  const abroad = r.worldwide - r.domestic;
+  const place = r.chart?.rank;
+  const bright = r.feats.length > 0 || (place !== undefined && place <= 3);
+  const score = (label: string, v: string | null, wait: string) => <div><dt>{label}</dt><dd>{v ?? <span className="dimmer small">{wait}</span>}</dd></div>;
+  return (
+    <article className={cx('opened', bright && 'bright')} aria-label={`${film.title}, opening`}>
+      <p className="small">{r.days ? 'Opening weekend' : 'Opening week'}, {dateShort(s, r.week)}</p>
+      <h3><a href={href('film', film.id, 'results')}>{film.title}</a></h3>
+      {r.headline && <p className="opened-head">{r.headline}.</p>}
+      <p className="opened-sum"><b className="num">{usd(r.days ? r.weekend : r.worldwide)}</b> <span className="small">{r.days ? 'in North America, Friday to Sunday' : 'outside North America, first seven days'}</span></p>
+      <dl>
+        {place !== undefined ? <div><dt>Weekend chart</dt><dd>No. {place} <span className="small">of {r.chart!.field}</span></dd></div> : r.rank > 0 && <div><dt>Worldwide that week</dt><dd>No. {r.rank}</dd></div>}
+        {score('Critics', r.critics === null ? null : `${r.critics}%`, 'No reviews yet')}
+        {score('Audience', r.audience === null ? null : `${r.audience.toFixed(1)}/10`, 'Too few votes')}
+      </dl>
+      <p className="small">{r.days ? `${usd(r.worldwide)} worldwide in its first seven days${abroad > 0 ? `, ${usd(abroad)} of it abroad` : ''}.` : ''}{r.later.length > 0 && ` Still to open in ${r.later.length === 1 ? REGIONS[r.later[0]!.region]!.name : `${r.later.length} more territories`}.`}{r.feats[0] ?? r.marks[0] ? ` ${r.feats[0] ?? r.marks[0]}` : ''}</p>
+    </article>
+  );
+}
 /** One film's opening, for anyone who opens it. Every figure is the one the weekly chart is built from. */
 export function OpeningSheet({ film, onClose }: { film: Film; onClose: () => void }) {
   const { s } = useGame();
@@ -24,6 +48,7 @@ export function OpeningSheet({ film, onClose }: { film: Film; onClose: () => voi
         <div className="opening-top">
           <div className="stack s8">
             <h1>{film.title}</h1>
+            {r.headline && <p className="strong">{r.headline}.</p>}
             <p>Opened {date(s, r.week)}{r.screens > 0 && ` on ${num(r.screens)} screens`}</p>
             <b className="opening-hero num">{usd(r.worldwide)}</b>
           </div>

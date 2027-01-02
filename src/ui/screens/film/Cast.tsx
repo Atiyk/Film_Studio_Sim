@@ -2,6 +2,7 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { callPromised, dismiss, promisedTo } from '../../../engine/commands';
 import { shootWindow, talentCommitments } from '../../../engine/systems/casting';
 import { HEARTS, heartOf } from '../../../engine/systems/weights';
+import { partAsks } from '../../../engine/insight/performances';
 import { partContext, returning } from '../../../engine/insight/lineage';
 import type { Character, Film, Talent } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
@@ -39,7 +40,7 @@ function Brief({ job }: { job: Job }) {
   return (
     <p className="small dim">
       {job.role ? roleLine(job.role) : `${genreName(f)}${f.format === 'animation' ? ', animated' : ''}, ${usd(f.budget.physical)} to make`}.{' '}
-      {usd(left)} left in the plan for {job.kind === 'writer' ? 'the script' : job.kind === 'director' ? 'the director' : 'the cast'}{job.role && left > 0 && line < left * 0.97 ? `. A part like this usually takes about ${usd(line)} of it` : ''}.
+      {job.role && job.role.importance !== 'minor' && partAsks(job.role, f) ? `It asks most for ${partAsks(job.role, f)}. ` : ''}{usd(left)} left in the plan for {job.kind === 'writer' ? 'the script' : job.kind === 'director' ? 'the director' : 'the cast'}{job.role && left > 0 && line < left * 0.97 ? `. A part like this usually takes about ${usd(line)} of it` : ''}.
     </p>
   );
 }

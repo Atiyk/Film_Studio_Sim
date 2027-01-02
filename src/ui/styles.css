@@ -42,7 +42,7 @@
   --bars: 110px;
 }
 /* Night, by choice or from the device. The masthead, the title page and an opening are always set at night. */
-:root[data-theme='dark'], .masthead, .title-page, .opening {
+:root[data-theme='dark'], .masthead, .title-page, .opening, .opened {
   color-scheme: dark;
   --bg: #0a1d2e; --surface: #10283c; --sunken: #1b3a54; --line: #25465f; --line-strong: #6e96b1; --rule: #4c8fbf;
   --ink: #e6f2f8; --ink-2: #b9d2e1; --ink-3: #9ab8cc;
@@ -74,7 +74,7 @@
   --accent: #ffc36b; --accent-ink: #0a1d2e; --good: #c6f2dc; --bad: #ffd9cf; --warn: #ffe3b8;
   color: var(--ink);
 }
-.masthead, .title-page, .opening { color: var(--ink); background: var(--bg); }
+.masthead, .title-page, .opening, .opened { color: var(--ink); background: var(--bg); }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--line-strong) transparent; scrollbar-width: thin; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.45 var(--font); caret-color: var(--accent); overflow-wrap: break-word; }
@@ -525,6 +525,9 @@ body:has(.sheet) .coach:not(.inside) { visibility: hidden; }
 .big-fact { font-size: 18px; line-height: 1.4; }
 /* ---- the week, the pipeline, the workspace ---- */
 .recap { display: grid; gap: 6px; min-width: 0; } .recap .link { text-decoration: underline; text-decoration-thickness: 1px; }
+.opened { display: grid; gap: 4px; padding: 16px 18px; margin: 4px 0 8px; border-top: 3px solid var(--line-strong); } .opened.bright { border-top-color: var(--accent); }
+.opened h3 { font: 600 21px/1.18 var(--display); } .opened h3 a:hover { text-decoration: underline; } .opened .small, .opened dt { color: var(--ink-2); } .opened-head { font-weight: 600; } .opened.bright .opened-head { color: var(--accent); }
+.opened-sum b { font: 600 34px/1.1 var(--head); display: block; } .opened dl { display: flex; flex-wrap: wrap; gap: 6px 22px; padding-block: 6px; } .opened dt { font-size: 13px; } .opened dd { font-weight: 600; font-size: 17px; }
 .recap-sums { display: grid; margin: 4px 0; } .recap-sums > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; padding: 6px 0; border-top: 1px solid var(--line); } .recap-sums dt { color: var(--ink-2); font-size: 14px; } .recap-sums dd { display: flex; align-items: baseline; gap: 8px; } .recap-sums b { font-weight: 600; }
 .work { display: grid; gap: 12px; padding: 14px 16px; margin-bottom: 18px; background: var(--surface); border: 1px solid var(--line-strong); }
 .work.mine { border-color: var(--accent); }

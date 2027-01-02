@@ -435,6 +435,8 @@ export interface OpeningNote {
   against: { id: number; gross: number }[];
   /** The domestic chart for that Friday to Sunday, as it stood. Null for openings from before it was kept, and for films that did not open in North America. */
   weekend: WeekendChart | null;
+  /** One line on how it opened, against what had opened in the year before. Openings from before 0.17 have none. */
+  headline?: string;
 }
 export interface WeekendChart {
   /** The film's own place, and how many films had a domestic weekend. */

@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react';
 import { showName } from '../../../engine/systems/awards';
+import { player } from '../../../engine/core';
+import { standout } from '../../../engine/insight/performances';
+import { LEGACY } from '../../../engine/systems/legacy';
 import { recordLabel } from '../../../engine/systems/records';
 import type { Film, Yearbook } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { Empty, Facts, Section, Select } from '../../components/ui';
-import { pct, plural, usd, yearText } from '../../format';
+import { pct, plural, signed, usd, yearText } from '../../format';
 import { FilmLink, TalentLink, worldwide } from '../../lib';
 import { href, swap } from '../../router';
 import { useGame } from '../../store';
@@ -22,12 +25,25 @@ export function YearInReview({ year }: { year: number }) {
   const digital = y.digital.flatMap((id) => film(id) ?? []);
   const best = [...opened].sort((p, q) => worldwide(q) - worldwide(p))[0];
   const [up, down] = [film(y.breakout), film(y.letdown)];
+  // What critics and audiences made of the year, which for a small studio can be the whole story.
+  const judged = [...opened, ...digital].filter((f) => f.reception && f.reception.reviews > 0);
+  const praised = [...judged].sort((p, q) => q.reception!.critics - p.reception!.critics || p.id - q.id)[0];
+  const role = standout(s, [...opened, ...digital]);
+  const account = player(s).yearly.find((x) => x.year === b.year);
+  const then = player(s).yearly.find((x) => x.year === b.year - 1)?.standing;
+  const now = account?.standing;
+  const moved = now && then ? (['prestige', 'commercial', 'recognition'] as const).map((k) => ({ k, d: Math.round(now[k]) - Math.round(then[k]), from: Math.round(then[k]), to: Math.round(now[k]) })).filter((x) => Math.abs(x.d) >= 3).sort((p, q) => Math.abs(q.d) - Math.abs(p.d)) : [];
+  const meant = [...opened, ...digital].flatMap((f) => (f.legacy ?? []).map((x) => ({ f, label: LEGACY[x.kind] })));
   const feats = (s.feats ?? []).filter((x) => !x.old && y.feats.includes(x.key));
   const quiet = !opened.length && !digital.length;
   const lines: [string, ReactNode][] = [
+    ...(praised && praised.reception!.critics >= 60 && (praised !== best || judged.length > 1) ? [['Best reviewed', <><FilmLink key="p" f={praised} />, {praised.reception!.critics}% with critics{praised.reception!.votes > 0 && ` and ${praised.reception!.audience.toFixed(1)} out of 10 from audiences`}</>] as [string, ReactNode]] : []),
+    ...(role && s.talent[role.talentId] ? [['Performance of the year', <><TalentLink key="r" t={s.talent[role.talentId]!} /> as {role.as} in <FilmLink key="rf" f={role.film} />. {role.word}</>] as [string, ReactNode]] : []),
     ...(up ? [['Best return', <><FilmLink key="u" f={up} /> made back the most for what it cost</>] as [string, ReactNode]] : []),
     ...(down ? [['Biggest miss', <><FilmLink key="d" f={down} /> fell furthest short</>] as [string, ReactNode]] : []),
     ...(y.records.length ? [['Industry records', y.records.map((k) => recordLabel(k)).join('. ')] as [string, ReactNode]] : []),
+    ...(moved.length ? [['Reputation', moved.map((x) => `${x.k[0]!.toUpperCase()}${x.k.slice(1)} ${x.d > 0 ? 'up' : 'down'} from ${x.from} to ${x.to}`).join('. ')] as [string, ReactNode]] : []),
+    ...(meant.length ? [['Remembered since', <>{meant.slice(0, 4).map((x, i) => <span key={x.f.id + x.label}>{i > 0 && ', '}<FilmLink f={x.f} />, {x.label.toLowerCase()}</span>)}</>] as [string, ReactNode]] : []),
     ...y.teams.slice(0, 3).flatMap(([a, c]) => (s.talent[a] && s.talent[c] ? [['A new team', <><TalentLink key="a" t={s.talent[a]!} /> and <TalentLink key="c" t={s.talent[c]!} /></>] as [string, ReactNode]] : [])),
   ];
   return (
@@ -44,6 +60,7 @@ export function YearInReview({ year }: { year: number }) {
             ['In theatres that year', <>{usd(y.gross)}{was && was.gross > 0 && <span className="small dim"> from {usd(was.gross)}</span>}</>],
             ...(y.rank !== null ? [['Worldwide rank', <>{y.rank}<span className="small dim"> of {y.companies}{was?.rank ? `, from ${was.rank}` : ''}</span></>] as [string, ReactNode], ['Worldwide share', y.share >= 0.001 ? pct(y.share, 1) : 'Under 0.1%'] as [string, ReactNode]] : []),
             ['Releases', opened.length + digital.length],
+            ...(account ? [['Income less spending', signed(account.revenue - account.costs)] as [string, ReactNode]] : []),
             ['In the works at year end', y.making],
             ...(y.nominations ? [['Awards', `${y.wins.length} of ${y.nominations}`] as [string, ReactNode]] : []),
           ]} />
