@@ -119,6 +119,14 @@ export function dealings(s: GameState, d: Pick<Distributor, 'id'>, studioId: num
   out.trust = all > 0 ? (good / all) * out.known : 0;
   return out;
 }
+/**
+ * The most a company can put behind somebody else's film. A distribution arm keeps no money of its own: what it takes goes to the studio it belongs to every week,
+ * and so does what it needs. Until 0.16 that read as an empty account, and the largest companies in the industry offered every film a campaign of $2M.
+ */
+export function campaignPurse(s: GameState, d: Distributor): number {
+  const own = d.studioId === null ? d.cash * 0.35 : Math.max(0, s.studios[d.studioId]!.cash) * 0.05;
+  return Math.min(d.maxMarketing, Math.max(1e6, own + 2e6));
+}
 /** `late`: territories opening while the film already plays elsewhere, and how far it has beaten what was expected of it. */
 export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: number[]; proof: number }, seen?: { skip: Set<number>; surer: number }): DistributionOffer[] {
   const out: DistributionOffer[] = [];
@@ -150,7 +158,7 @@ export function bidsFor(s: GameState, f: Film, rng: Rng, late?: { regions: numbe
     const read = Math.exp(noiseN(s.seedNum, d.id, f.id, 7) * 0.3 * (1 - past.known * 0.45) * (1 - proven.proof * 0.25));
     const taste = 1 + d.genreBias[genreIdx(f.genre)]! * 0.25 + d.prestigeTaste * clamp((rec.critics - 60) / 40, -0.6, 1) * 0.5;
     const rel = relValue(s, d.id, studio.id);
-    const most = Math.min(d.maxMarketing, Math.max(1e6, d.cash * 0.35 + 2e6));
+    const most = campaignPurse(s, d);
     let format = f.deals.length ? own : plans.get(d.kind);
     if (!format) plans.set(d.kind, (format = d.kind === 'major' ? 'wide' : bestFormat(s, f, regions, most)));
     f.releaseType = format;
