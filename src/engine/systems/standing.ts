@@ -26,7 +26,7 @@ export function standingOf(s: GameState, studioId: number, genre?: Film['genre']
   for (const f of filmsOf(s, studioId)) {
     if (f.stage !== 'library' || !f.release || f.digitalOnly || s.week - f.release.week > 520) continue;
     // A record in one kind of film says something about another, and less than one of its own.
-    const w = Math.exp(-(s.week - f.release.week) / 200) * (genre && f.genre !== genre && f.genre2 !== genre ? 0.6 : 1);
+    const w = Math.exp(-(s.week - f.release.week) / 200) * (genre && f.genre !== genre && f.genre2 !== genre ? 0.5 : 1);
     out.films++;
     all += w;
     if (!paidOff(f)) continue;

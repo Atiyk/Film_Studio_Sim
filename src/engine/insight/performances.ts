@@ -1,5 +1,8 @@
 import { isOut, outWeek } from '../core';
-import type { Film, GameState } from '../types';
+import { GENRE_DEFS } from '../config/genres';
+import { ARCHETYPES } from '../config/story';
+import { demandOf, PLAIN } from '../systems/demands';
+import type { Character, Film, GameState, Talent } from '../types';
 
 /** What was on screen, told only once a film has been seen. Every figure was settled when the film was finished and is read back from its record. */
 
@@ -30,4 +33,37 @@ export function lastTogether(s: GameState, a: number, b: number): { film: Film; 
     if (p) return { film, word: p.word, tone: p.tone };
   }
   return { film: films[0], word: null, tone: '' };
+}
+
+/** What a part asks most of whoever plays it, in a few words. It comes from the kind of part, the story's tone and the people it is tied to, and says nothing about anybody. */
+export function partAsks(c: Character, f: Film): string | null {
+  if (f.genre === 'documentary') return null;
+  const d = demandOf(c, f);
+  const over = ([['serious acting', d.acting / PLAIN.acting], ['charm and presence', d.charisma / PLAIN.charisma], ['range', d.versatility / PLAIN.versatility]] as [string, number][]).sort((a, b) => b[1] - a[1]);
+  return over[0]![1] >= 1.1 && over[0]![1] - over[1]![1] >= 0.06 ? over[0]![0] : null;
+}
+/** How somebody has done in one kind of part, from films that have been seen and had it written down. */
+export interface Pattern { key: string; label: string; films: number; /** How many were strong or better. */ strong: number; best: { film: Film; word: string; tone: Tone; as: string } }
+/**
+ * What an actor's own credits say, by the kind of part and by genre, for kinds they have played at least twice. It is a record of what happened. Films from before
+ * performances were kept are not in it, and nothing is worked out for them.
+ */
+export function patternsOf(s: GameState, t: Talent): { parts: Pattern[]; genres: Pattern[]; seen: number } {
+  const credits = t.films.flatMap((id) => { const f = s.films[id]; const c = f && seen(s, f) && f.genre !== 'documentary' ? f.characters.find((x) => x.actorId === t.id && x.perf !== undefined) : undefined; return f && c && c.importance !== 'minor' ? [{ f, c, perf: c.perf! }] : []; });
+  const group = (key: (x: (typeof credits)[number]) => string, label: (k: string) => string): Pattern[] => {
+    const by = new Map<string, typeof credits>();
+    for (const x of credits) { const k = key(x); by.set(k, [...(by.get(k) ?? []), x]); }
+    return [...by].filter(([, l]) => l.length > 1).map(([k, l]) => {
+      const top = l.reduce((a, b) => (b.perf > a.perf ? b : a));
+      const [word, tone] = perfWord(top.perf);
+      return { key: k, label: label(k), films: l.length, strong: l.filter((x) => x.perf >= 68).length, best: { film: top.f, word, tone, as: top.c.name } };
+    }).sort((a, b) => b.films - a.films || b.strong - a.strong || a.label.localeCompare(b.label));
+  };
+  return { parts: group((x) => x.c.archetype, (k) => ARCHETYPES[k as Character['archetype']].label), genres: group((x) => x.f.genre, (k) => GENRE_DEFS[k as Film['genre']].label), seen: credits.length };
+}
+/** The performance people will remember from a set of films. Null when none was better than sound, or none was recorded. */
+export function standout(s: GameState, films: Film[]): { film: Film; talentId: number; as: string; word: string } | null {
+  let top: { film: Film; talentId: number; as: string; perf: number } | null = null;
+  for (const f of films) if (seen(s, f) && f.genre !== 'documentary') for (const c of f.characters) if (c.actorId !== null && c.perf !== undefined && c.perf >= 68 && c.perf > (top?.perf ?? 0)) top = { film: f, talentId: c.actorId, as: c.name, perf: c.perf };
+  return top && { film: top.film, talentId: top.talentId, as: top.as, word: perfWord(top.perf)[0] };
 }

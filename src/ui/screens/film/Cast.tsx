@@ -2,95 +2,91 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { callPromised, dismiss, promisedTo } from '../../../engine/commands';
 import { shootWindow, talentCommitments } from '../../../engine/systems/casting';
 import { HEARTS, heartOf } from '../../../engine/systems/weights';
-import { fitLabel } from '../../../engine/insight/fit';
+import { partAsks } from '../../../engine/insight/performances';
 import { partContext, returning } from '../../../engine/insight/lineage';
 import type { Character, Film, Talent } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { Negotiate } from '../../components/Negotiate';
 import { Portrait } from '../../components/Portrait';
-import { TalentBrowser } from '../../components/TalentBrowser';
+import { Candidate, TalentBrowser } from '../../components/TalentBrowser';
 import { Button, Confirm, cx, KV, Note, Section, Sheet } from '../../components/ui';
 import { dateShort, usd } from '../../format';
-import { TalentLink } from '../../lib';
+import { genreName, TalentLink } from '../../lib';
 import { href } from '../../router';
 import { doneHiring, holdHiring, resumeHiring } from '../../hiring';
 import { act, toast, useGame } from '../../store';
 import { DESK, useWide } from '../../wide';
-import { type Job, ensemble, fitParts, planFor, KIND_NAME, type Lens, lensesFor, type Row, through } from '../../talentTools';
-import { roleLine } from './Script';
+import { type Called, callers, castingCall, lineFor } from '../../castingCall';
+import { type Job, ensemble, planFor, KIND_NAME } from '../../talentTools';
+import { partLine } from './Script';
 
-/** One hire under way: how the list is being looked through, and who is being talked to. */
+/** One hire under way: whose list is open, and who is being talked to. */
 function useHire(job: Job, onDone: () => void) {
   const { s, v } = useGame();
   const [was] = useState(() => { const h = resumeHiring(job.film, job.kind === 'writer'); doneHiring(); return h && h.kind === job.kind && h.roleId === (job.role?.id ?? null) ? h : null; });
   const [who, setWho] = useState<Talent | null>(was?.who != null ? (s.talent[was.who] ?? null) : null);
-  const [lens, setLens] = useState<Lens>(was?.lens ?? 'all');
-  const keep = (id: number | null) => holdHiring({ filmId: job.film.id, kind: job.kind, roleId: job.role?.id ?? null, lens, who: id });
-  const best = useMemo(() => through(s, job, lens), [s, v, lens, job.film.id, job.role?.id, job.kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [every, setEvery] = useState(was?.every ?? false);
+  const keep = (id: number | null) => holdHiring({ filmId: job.film.id, kind: job.kind, roleId: job.role?.id ?? null, every, who: id });
+  const call = useMemo(() => castingCall(s, job), [s, v, job.film.id, job.role?.id, job.kind]); // eslint-disable-line react-hooks/exhaustive-deps
   const talks = who && <Negotiate back t={who} job={job} onProfile={() => keep(who.id)} onClose={() => setWho(null)} onSigned={() => { toast(job.kind === 'writer' ? `${who.name} starts writing.` : `${who.name} is on board.`, 'good'); setWho(null); doneHiring(); onDone(); }} />;
-  return { who, setWho, lens, setLens, best, talks };
+  return { who, setWho, every, setEvery, call, talks };
 }
 type Hiring = ReturnType<typeof useHire>;
-const FIRST = 'A few people your studio already knows of. Nobody has gone through the whole list, so look there too.';
-/** The people brought up first. `brief` leaves the reasons to the talks, where there is room for them. */
-function Ideas({ job, h, brief }: { job: Job; h: Hiring; brief?: boolean }) {
-  const { s } = useGame();
-  if (!h.best.length) return <Note tone="warn">{h.lens === 'all' ? 'Nobody suitable is free, willing and affordable right now. Move the shoot, change the role, or look through everyone.' : 'Nobody fits that and is free and willing right now.'}</Note>;
+/** What the job is and what there is to pay for it, in a sentence or two. */
+function Brief({ job }: { job: Job }) {
+  const f = job.film;
+  const left = planFor(job);
+  const line = lineFor(job);
   return (
-    <div className="panel rows" data-tour="pick">
-      {h.best.map(({ row, why }) => (
-        <button key={row.t.id} type="button" className="item" onClick={() => h.setWho(row.t)}>
-          <Portrait s={s} t={row.t} size={48} />
-          <span className="grow"><span className="strong clip" style={{ display: 'block' }}>{row.t.name}</span><span className="small dim">{(job.role && returning(s, job.film, job.role, row.t)) ?? why}</span>{!brief && <Why row={row} job={job} />}<Fits row={row} job={job} /></span>
-          <span style={{ textAlign: 'right' }} className="num"><span className="strong" style={{ display: 'block' }}>{fitLabel(row.fit)}</span><span className="small dim">{usd(row.ask)}</span></span>
-        </button>
-      ))}
+    <p className="small dim">
+      {job.role ? partLine(job.role) : `${genreName(f)}${f.format === 'animation' ? ', animated' : ''}, ${usd(f.budget.physical)} to make`}.{' '}
+      {job.role && job.role.importance !== 'minor' && partAsks(job.role, f) ? `It asks most for ${partAsks(job.role, f)}. ` : ''}{usd(left)} left in the plan for {job.kind === 'writer' ? 'the script' : job.kind === 'director' ? 'the director' : 'the cast'}{job.role && left > 0 && line < left * 0.97 ? `. A part like this usually takes about ${usd(line)} of it` : ''}.
+    </p>
+  );
+}
+/**
+ * Finding somebody for one job. The casting call is a short list from the studio's own people. Everyone is the whole business, exact, and opens on those within reach.
+ * Nobody on either list has agreed to anything.
+ */
+function Workspace({ job, h }: { job: Job; h: Hiring }) {
+  const { s } = useGame();
+  const sure = h.call.filter((x) => !x.stretch);
+  const reach = h.call.filter((x) => x.stretch);
+  const rows = (list: Called[], tour?: string) => <div className="panel rows hirelist" data-tour={tour}>{list.map((x) => <Candidate key={x.row.t.id} r={x.row} job={job} calm why={(job.role && returning(s, job.film, job.role, x.row.t)) ?? x.why} onPick={(r) => h.setWho(r.t)} />)}</div>;
+  return (
+    <div className="stack">
+      <Brief job={job} />
+      {job.role && <Heritage f={job.film} c={job.role} />}
+      <div className="seg" role="group" aria-label="Whose list">
+        <button type="button" aria-pressed={!h.every} onClick={() => h.setEvery(false)}>{job.kind === 'actor' ? 'Casting call' : 'Put forward'}</button>
+        <button type="button" aria-pressed={h.every} data-tour={sure.length ? undefined : 'everyone'} onClick={() => h.setEvery(true)}>Everyone</button>
+      </div>
+      {h.every ? <TalentBrowser kind={job.kind} job={job} onPick={(r) => h.setWho(r.t)} /> : (
+        <>
+          {sure.length > 0 ? rows(sure, 'pick') : <Note tone="warn">Nobody your people know of suits this and is free, willing and inside the plan. Look through everyone, move the shoot or change the plan.</Note>}
+          {reach.length > 0 && <div className="stack s8"><h3>Harder to get</h3>{rows(reach)}</div>}
+          <p className="small dim">{callers(s, job)}</p>
+        </>
+      )}
+      {h.talks}
     </div>
   );
 }
-/** Shortlist first, everyone second. Picking a person opens the talks. */
+/** The hire in a window of its own, for a phone and for writers. Picking a person opens the talks. */
 export function Hire({ job, onClose: close }: { job: Job; onClose: () => void }) {
   const h = useHire(job, close);
   return (
     <>
       <Sheet title={job.role ? `Cast ${job.role.name}` : `Hire a ${KIND_NAME[job.kind][0].toLowerCase()}`} wide hidden={h.who !== null} onClose={() => { doneHiring(); close(); }}>
-        <div className="stack s20">
-          {job.role && <p className="dim">{roleLine(job.role)}.</p>}
-          {job.role && <Heritage f={job.film} c={job.role} />}
-          <div className="stack s8">
-            <h3>{h.lens === 'all' ? 'First ideas' : 'From everyone'}</h3>
-            {h.lens === 'all' && <p className="small dim">{FIRST}</p>}
-            <div className="chips" role="group" aria-label="Look for">{lensesFor(job).map((l) => <button key={l.id} type="button" className="chip" aria-pressed={h.lens === l.id} onClick={() => h.setLens(l.id)}>{l.label}</button>)}</div>
-            <Ideas job={job} h={h} />
-          </div>
-          <div className="stack s8" data-tour={h.best.length ? undefined : 'everyone'}>
-            <h3>Everyone</h3>
-            <TalentBrowser kind={job.kind} job={job} onPick={(r) => h.setWho(r.t)} />
-          </div>
-        </div>
+        <Workspace job={job} h={{ ...h, talks: null }} />
       </Sheet>
       {h.talks}
     </>
   );
 }
-/** The same hire as the middle of the casting table: one list at a time, and the talks still open on their own. */
+/** The same hire as the middle of the casting table. */
 function Candidates({ job, onDone }: { job: Job; onDone: () => void }) {
-  const h = useHire(job, onDone);
-  const [every, setEvery] = useState(false);
-  return (
-    <div className="stack">
-      {job.role && <Heritage f={job.film} c={job.role} />}
-      <div className="chips" role="group" aria-label="Look for">
-        {lensesFor(job).map((l) => <button key={l.id} type="button" className="chip" aria-pressed={!every && h.lens === l.id} onClick={() => { setEvery(false); h.setLens(l.id); }}>{l.label}</button>)}
-        <button type="button" className="chip" aria-pressed={every} data-tour={h.best.length ? undefined : 'everyone'} onClick={() => setEvery(true)}>Everyone</button>
-      </div>
-      {every ? <TalentBrowser kind={job.kind} job={job} onPick={(r) => h.setWho(r.t)} /> : <>
-        {h.lens === 'all' && h.best.length > 0 && <p className="small dim">{FIRST}</p>}
-        <Ideas job={job} h={h} brief />
-      </>}
-      {h.talks}
-    </div>
-  );
+  return <Workspace job={job} h={useHire(job, onDone)} />;
 }
 /** Who has played this character before. Only for parts with a past. */
 function Heritage({ f, c }: { f: Film; c: Character }) {
@@ -103,23 +99,6 @@ function Heritage({ f, c }: { f: Film; c: Character }) {
       {x.faces.length > 0 ? <ul className="stack s4 small">{x.faces.map((p) => <li key={p.who.id}><TalentLink t={p.who} /> <span className="dim">{p.films === 0 ? 'in the part before records began' : p.films === 1 ? 'one film' : `${p.films} films`}{p.who.retired !== null && ', retired'}{x.known?.id === p.who.id && x.faces.length > 1 && ', the one audiences think of'}</span></li>)}</ul> : <p className="small dim">Nobody has played this part on screen.</p>}
     </div>
   );
-}
-/** What lifts them for this job and what holds them back. */
-export function Why({ row, job }: { row: Row; job: Job }) {
-  const { s } = useGame();
-  const list = fitParts(s, row.t, job);
-  return list.length ? <span className="why small">{list.map((x) => <span key={x.text} className={x.good ? 'good' : 'warn'}><Icon name={x.good ? 'up' : 'down'} size={13} />{x.text}</span>)}</span> : null;
-}
-/** Says plainly whether a suggestion fits the plan, the dates and their wishes. A good name is not the same as an affordable one. */
-function Fits({ row, job }: { row: Row; job: Job }) {
-  const { s } = useGame();
-  const over = row.ask - planFor(job);
-  const flags: [string, string][] = [
-    ...(!row.free ? [[`Busy until ${dateShort(s, row.freeFrom)}`, 'warn'] as [string, string]] : []),
-    ...(row.willing === false ? [['Not interested', 'warn'] as [string, string]] : []),
-    over > 0 ? [`${usd(over)} over what is left for this`, 'warn'] : ['Inside the budget', 'good'],
-  ];
-  return <span className="row s6 wrap" style={{ marginTop: 3 }}>{flags.map(([t, tone]) => <span key={t} className={`tag ${tone}`}>{t}</span>)}</span>;
 }
 export function CastTab({ f }: { f: Film }) {
   const { s } = useGame();
@@ -178,7 +157,7 @@ export function CastTab({ f }: { f: Film }) {
         {heartLine && <div style={{ marginBottom: 10 }}>{heartLine}</div>}
         <div className="panel rows">
           {seat('d', director, 'Director', director ? '' : 'Not hired', f.directorFee, () => setJob({ film: f, kind: 'director', role: null }), null)}
-          {f.characters.map((c) => seat(c.id, c.actorId !== null ? s.talent[c.actorId]! : null, c.name, c.actorId === null && c.importance === 'minor' ? `${roleLine(c)}. Filled by a day player if left open` : `${roleLine(c)}${past(c)}`, c.salary, () => setJob({ film: f, kind: 'actor', role: c }), c.id, c.importance === 'minor'))}
+          {f.characters.map((c) => seat(c.id, c.actorId !== null ? s.talent[c.actorId]! : null, c.name, c.actorId === null && c.importance === 'minor' ? `${partLine(c)}. Filled by a day player if left open` : `${partLine(c)}${past(c)}`, c.salary, () => setJob({ film: f, kind: 'actor', role: c }), c.id, c.importance === 'minor'))}
         </div>
       </Section>
       <div className="stack s28">
@@ -198,7 +177,7 @@ function CastingTable({ f, job, setJob, past, onDrop, top, fees, dates }: TableP
   interface Seat { id: number | null; title: string; line: string; t: Talent | null; fee: number; c: Character | null; minor: boolean }
   const seats: Seat[] = [
     { id: null, title: 'Director', line: '', t: f.directorId !== null ? s.talent[f.directorId]! : null, fee: f.directorFee, c: null, minor: false },
-    ...f.characters.map((c) => ({ id: c.id, title: c.name, line: `${roleLine(c)}${past(c)}`, t: c.actorId !== null ? s.talent[c.actorId]! : null, fee: c.salary, c, minor: c.importance === 'minor' })),
+    ...f.characters.map((c) => ({ id: c.id, title: c.name, line: `${partLine(c)}${past(c)}`, t: c.actorId !== null ? s.talent[c.actorId]! : null, fee: c.salary, c, minor: c.importance === 'minor' })),
   ];
   const jobOf = (x: Seat): Job => ({ film: f, kind: x.c ? 'actor' : 'director', role: x.c });
   const at = (job && seats.find((x) => x.id === (job.role?.id ?? null))) ?? seats.find((x) => !x.t && !x.minor) ?? null;
@@ -227,7 +206,7 @@ function CastingTable({ f, job, setJob, past, onDrop, top, fees, dates }: TableP
           {!at ? <Section title="Everybody is on board"><p className="dim">Every part that needs somebody has them. Pick a part to look at it again.</p></Section> : (
             <Section key={at.id ?? 'd'} title={at.t ? at.title : at.id === null ? 'Hire a director' : `Cast ${at.title}`}>
               <div className="stack">
-                {at.line && <p className="small dim">{at.line}.</p>}
+                {at.line && at.t && <p className="small dim">{at.line}.</p>}
                 {at.t ? (
                   <div className="panel item"><Portrait s={s} t={at.t} size={56} /><span className="grow"><TalentLink t={at.t} /><span className="small dim" style={{ display: 'block' }}>Signed for {usd(at.fee)}</span></span><button type="button" className="btn sm danger" aria-label={`Let ${at.t.name} go`} onClick={() => onDrop({ id: at.id, t: at.t!, fee: at.fee })}>Let them go</button></div>
                 ) : <Candidates job={jobOf(at)} onDone={() => setJob(null)} />}

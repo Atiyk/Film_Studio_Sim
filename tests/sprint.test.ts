@@ -71,6 +71,7 @@ describe('a premise follows its characters', () => {
 describe('budgets are exact', () => {
   it('to the dollar, at any size and split', () => {
     const s = world('test', 0);
+    s.studios[s.playerId]!.cash = 2e9;
     for (const total of [150_000, 850_000, 4_500_000, 27_750_000, 175_000_000, 1_234_567])
       for (const p of ['balanced', 'screen', 'names', 'lean'] as const) {
         const f = must(cmd.createProject(s, cmd.draftConcept(s, {}), total, p));

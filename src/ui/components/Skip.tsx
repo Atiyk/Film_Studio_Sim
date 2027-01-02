@@ -36,7 +36,7 @@ export function Quiet() {
   const { s } = useGame();
   const next = comingUp(s);
   const mine = waitingFilms(s).length;
-  if (!next || mine || s.gameOver) return <div className="panel pad"><p className="dim">No question or offer is open.{mine > 0 && !s.gameOver ? ` ${mine === 1 ? 'One film is' : `${mine} films are`} waiting for your next step.` : ''}</p></div>;
+  if (!next || mine || s.gameOver) return <div className="panel pad"><p className="dim">{mine > 0 && !s.gameOver ? `No question is open. ${mine === 1 ? 'One film is' : `${mine} films are`} waiting for your next step.` : 'Nothing needs you now.'}</p></div>;
   return (
     <div className="panel pad row between wrap quiet">
       <p className="grow" style={{ minWidth: 200 }}>Nothing needs you now. <span className="dim">Next, {next.text}.</span></p>

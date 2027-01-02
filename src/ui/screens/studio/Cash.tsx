@@ -4,6 +4,7 @@ import { player, sum } from '../../../engine/core';
 import { periods } from '../../../engine/insight/accounts';
 import { commitments } from '../../../engine/insight/slate';
 import { outlook } from '../../../engine/insight/finance';
+import { recordLine } from '../../../engine/systems/access';
 import { loanTerms } from '../../../engine/systems/loans';
 import type { LedgerEntry } from '../../../engine/types';
 import { LineChart } from '../../components/charts';
@@ -62,7 +63,7 @@ function Borrowing() {
       <div className="panel rows">
         {st.cash < 0 && <div className="item"><span className="grow"><span className="strong" style={{ display: 'block' }}>{usd(-st.cash)} on credit</span><span className="small dim">{(room.interest * 5200).toFixed(0)}% a year, up to {usd(room.limit)}</span></span></div>}
         {s.loans.map((l) => <div key={l.id} className="item"><span className="grow"><span className="strong" style={{ display: 'block' }}>{usd(l.balance)} left of {usd(l.principal)}</span><span className="small dim">{usd(l.payment)} a week at {(l.rate * 5200).toFixed(1)}% a year{l.kind === 'rescue' && ', rescue terms'}</span></span><Button small disabled={st.cash <= 0} why="You have no cash to pay with." onClick={() => act((g) => payOff(g, l.id, Math.min(l.balance, Math.max(0, st.cash))), 'Paid.')}>{st.cash >= l.balance ? 'Pay off' : 'Pay what you can'}</Button></div>)}
-        <div className="item"><span className="grow small dim">{t.most >= 100_000 ? `A bank would lend up to ${usd(t.most)} at ${(t.rate * 5200).toFixed(1)}% a year.` : 'Banks lend against a track record and home income under contract. Release something first.'}{s.loans.length === 0 && ' Investors, chosen on a film’s budget page, are the other way to share its cost.'}</span>{t.most >= 100_000 && s.loans.length < 4 && <Button small onClick={() => setOpen(true)}>Borrow</Button>}</div>
+        <div className="item"><span className="grow small dim">{t.most >= 100_000 ? `A bank would lend up to ${usd(t.most)} at ${(t.rate * 5200).toFixed(1)}% a year.` : 'Banks lend against a track record and home income under contract. Release something first.'}{t.most >= 100_000 && recordLine(s, s.playerId) && ` ${recordLine(s, s.playerId)}`}{s.loans.length === 0 && ' Investors, chosen on a film’s budget page, are the other way to share its cost.'}</span>{t.most >= 100_000 && s.loans.length < 4 && <Button small onClick={() => setOpen(true)}>Borrow</Button>}</div>
       </div>
       {open && <BorrowSheet onClose={() => setOpen(false)} />}
     </Section>

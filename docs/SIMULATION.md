@@ -27,6 +27,10 @@ Craft and crowd appeal are separate results. **Creative direction** moves a few 
 
 **Test screenings** happen in the edit, once, for a small fee. A few hundred people say what works, with some error. A recut can mend pace, a reshoot can mend story or performances, and changing what already worked is a coin toss. **Disagreements** between people on a film come up on about one in ten, at most once each. Whoever knows the work better is more often right.
 
+**What a part asks** (`systems/demands.ts`). Each part weighs acting, charisma, versatility and experience of the genre differently, by archetype, tone, genre and its strongest tie. `suited()` reads somebody's four strengths against it. A story also gains or loses a little in the script by whether its people carry what it is about (`carried()`): a romance without two people it is between, or a chase with nobody on the other side, costs up to four points, less with a fine writer. No mixture of genre and theme is judged.
+
+**What poor work costs.** Below about 50, a badly cast part and a director out of their depth cost more than in proportion. `BAL.consequence` scales these, and the other harm a film can do itself, by difficulty. It multiplies shortfalls only, and the same way for rivals.
+
 Critics respond to craft, originality and tone. Audiences respond to crowd appeal, how honest the campaign was, series fatigue and recasting. Both grade against a slowly moving average of recent films, so an improving industry does not end with every film acclaimed.
 
 ## Demand
@@ -133,7 +137,7 @@ Seventeen circuits share 50,000 domestic and 100,000 international screens. The 
 
 **Forecasts learn.** Rivals, distributors, circuits and the player's team all use one forecast. Each opening moves it slightly toward what really happened, inside fixed limits. It allows for the competition an ordinary week brings.
 
-**Offers from distributors.** A company bids on what it expects to earn, on its taste, and on what it has really done with films of that kind (`systems/houses.ts`). Only finished runs count, for ten years, and each one once. Companies after the same territories know about each other and open closer to their own limit (`compete()`). Nobody goes past it, so what competition wins is no longer there to be bargained for. A company knows its own trade better: a specialist's marketing finds the audience for that genre more cheaply.
+**Offers from distributors.** A company bids on what it expects to earn, on its taste, and on what it has really done with films of that kind (`systems/houses.ts`). Only finished runs count, for ten years, and each one once. Companies after the same territories know about each other and open closer to their own limit (`compete()`). Nobody goes past it, so what competition wins is no longer there to be bargained for. A company knows its own trade better (`systems/specialty.ts`). `clout()` is what its word is worth to theatres for this film: a major is strongest for a wide opening and loses some of that on a small or slow one, a specialist gains on its own genre, on films critics love and with a record in the genre, and a company abroad gains in its own part of the world. It moves screens, the share of a ticket and how long a film is kept, through the bargaining that was there already. `partnerEdge()` is what it gets out of a marketing dollar. A specialist also looks at smaller films of its own kind than it would of any other.
 
 ### Four ways to open
 
@@ -149,6 +153,8 @@ A studio releasing a film itself can hold any territory back by up to twelve wee
 ### Campaigns
 
 Six moments shape a campaign: announcement, first trailer, main campaign, final push, spending after opening, and an awards campaign. Each happens once, at a price shown before you choose. Rivals and distributors use the same moments at the same prices. A distributor that holds every territory pays for them out of the marketing it promised.
+
+**How the money is divided** decides who is met and what they are told. Each channel reaches some kinds of moviegoer more than others, and `metBy()` turns that into who is likely to be in the seats, without changing how many could come. `says()` is how much a channel can say for this film: reviews settle it for people who read them, television makes something feel big if it is for a great many people. Money kept until people have seen the film is worth what they thought of it. The audience score is that of the people who came, so a film sold to the wrong crowd is judged by the wrong crowd. A promise the film does not keep costs points of reaction and word of mouth.
 
 A brief gives the team a budget and an objective. They set channels, regions, message and how much to hold back with the same tools the player has, and answer campaign events themselves.
 
@@ -190,7 +196,7 @@ Setting up a level costs half of what it adds to the yearly cost. Shrinking take
 
 **Late territories.** A film that fills its rooms, or takes far more than anyone expected, draws bids for regions it has not opened in. The chance grows with how well it is doing and how much people like it. There are at most three rounds, between the second and fourteenth week, and the company that knows the region bids first. A sold right is never on the table twice.
 
-**Distributors remember.** Before bidding, a company reads its own contracts with the studio: how many films, of what kind, and what was left after it paid for the campaign. A good record makes it easier to get through the door, better at judging the next film and a little better on terms. Old results fade. Specialists also reach the audience of a small film more cheaply than a large company does. None of this multiplies a gross.
+**Distributors remember.** Before bidding, a company reads its own contracts with the studio: how many films, of what kind, and what was left after it paid for the campaign. A good record makes it easier to get through the door, better at judging the next film and a little better on terms. Old results fade. Specialists also reach the audience of a small film more cheaply than a large company does. None of this multiplies a gross. Companies that live on reviews count admired films by this studio as they count profitable ones (`systems/access.ts`).
 
 **Digital services.** Four companies want different films and judge them differently. Each has a number of places and an amount of money for the calendar year (`Services`), shared by everybody who sells to it. One that has spent its year buys nothing until January, and one ahead of its plan pays less. Services that value a good film nearly alike bid each other up by 14% for each serious rival, two at most. An ordinary film starts no contest, and a film nobody would watch has no buyer at all. Rivals keep apart the films they plan for a service, those they sell to save something, and those nobody wants, which stay unreleased. Before theatres, one can buy the film outright. After a run, one can buy a first window of two or three years. That price replaces part of what the library would have paid, so nothing is sold twice.
 
@@ -242,7 +248,9 @@ A company judges itself by its films and not by all its income, because income f
 
 **What rivals know about the player.** What anybody can read in the charts. `visible()` is the share of ticket sales the player's films took over the last year and a half. A studio everybody can see finds that a rival turns up in its talks with people more often. Nothing reads the player's cash, and a test checks that.
 
-**Difficulty** changes the player's starting money and how rivals compete (`BAL.rivalry`): how often they come for somebody the player is talking to, how much their own success emboldens them, how firmly they hold a release date, and how well they read the market. It never touches films, audiences, prices, chances, people or the world a game starts from.
+**What kind of company** a rival is (`systems/playbook.ts`) is read from its own figures, and nothing about it is stored: series and event films, something for everybody, prestige, a genre house, a climber, or a company that works for its own part of the world. It leans on choices that were weighed anyway, such as gaps in the market, casting, series, season and how readily it reaches for a larger film after good results. It gives no money and no skill. The studio's page says it in one line.
+
+**Difficulty** changes the player's starting money, how rivals compete (`BAL.rivalry`) and what poor work costs (`BAL.consequence`). Rivals come for somebody the player is talking to more or less often, are emboldened more or less by success, hold a date more or less firmly, read the calendar better or worse, compare more ideas, rewrite longer and judge people better. It never touches audiences, prices, chances, people, sound work or the world a game starts from.
 
 | | Easy | Normal | Hard |
 | --- | --- | --- | --- |

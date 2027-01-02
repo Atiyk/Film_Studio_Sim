@@ -33,7 +33,15 @@ src/sim          plays the engine with no interface: industry runs, bots, checks
 | Subject | Files |
 | --- | --- |
 | Departments: levels, cost, setup, effects | `config/departments.ts`, `systems/departments.ts` |
-| Market research: what a survey finds, and the words for it | `systems/research.ts`, `insight/intel.ts` |
+| Market research: what a survey finds, what the trade believes, and the words for both | `systems/research.ts`, `insight/intel.ts` |
+| What the studio can put into a film | `systems/funding.ts` |
+| What a studio's films have earned it with people, lenders and companies | `systems/access.ts`, `systems/standing.ts` |
+| What a part asks, and whether a story's people carry it | `systems/demands.ts` |
+| What a distributor is good at | `systems/specialty.ts` |
+| What kind of company a rival is | `systems/playbook.ts` |
+| What cannot wait, and what can be left alone | `insight/required.ts` |
+| Who the studio's people would put forward | `ui/castingCall.ts` |
+| Ideas, the people in them, and documentary subjects | `config/plots.ts`, `config/people.ts`, `config/subjects.ts` |
 | How rivals grow, shrink and get refinanced | `systems/rivals.ts` |
 | How many screens each region has | `systems/screens.ts` |
 | Advice on release dates | `insight/dates.ts` |
@@ -92,7 +100,7 @@ src/sim          plays the engine with no interface: industry runs, bots, checks
 ## How market research stays honest
 
 1. `truth()` reads the demand the simulation uses this week.
-2. `survey()` copies it, with an error whose size depends on the Marketing level. The error comes from the seed, the week and the kind of film, not from a random stream, so looking twice gives the same answer. The survey is stored in the save and grows old until the next one.
+2. `survey()` copies it, with an error whose size depends on the Marketing level. The error comes from the seed, the week and the kind of film, not from a random stream, so looking twice gives the same answer. The survey is stored in the save and grows old until the next one. What the trade believes is a survey of its own at level 0, kept beside it in `s.trade`, with errors that do not depend on the career.
 3. `classify()` turns either of them into one of five words, from Very weak to Very strong, with the same rules. At the top level the screen reads the truth directly.
 
 The survey keeps its numbers inside the save. No screen shows them, and tests check that the words carry no figures.
@@ -103,7 +111,7 @@ The survey keeps its numbers inside the save. No screen shows them, and tests ch
 - **One place for theatre money.** `settle()` in `systems/boxoffice.ts` splits a gross between circuits, distributor, investors and studio. Payments are cumulative against what the contract allows, so nothing is paid twice.
 - **One set of rules for everyone.** Rivals and delegated staff call the same functions as the player, at the same prices.
 - **Repeatable chance.** Nine named random streams live in the state. The same start and the same actions give the same game, across saves and reloads.
-- **Difficulty is money and nerve.** `BAL.difficulty` holds starting cash, credit, interest and investor terms. `BAL.rivalry` holds how often rivals go after the same people, how much a good run emboldens them, how readily they keep a date and how well they read the calendar. No film, audience, price, chance or starting fact reads either. A test builds the same world at all three settings and compares them.
+- **Difficulty is money, rivals and what mistakes cost.** `BAL.difficulty` holds starting cash, credit, interest and investor terms. `BAL.rivalry` holds how rivals compete. `BAL.consequence` scales what poor work takes from a film, for every studio alike, and sound work never reads it. No audience, price, chance or starting fact reads any of them. A test builds the same world at all three settings and compares them.
 - **Rivals see what is public.** Their confidence comes from their own results. What they notice about the player comes from the charts. A test gives the player $400M and finds every rival decision unchanged.
 
 ## Drawing the interface

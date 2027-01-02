@@ -7,12 +7,13 @@ import { dateShort, plural, usd, versus, weeks } from '../format';
 import { href } from '../router';
 import { ask, type Digest, useGame } from '../store';
 import { Icon } from './Icon';
+import { OpeningCard } from './Opening';
 import { Button, cx } from './ui';
 
 /** The weeks the page is talking about: those last run, or the last one when nothing was written down about them. */
 const spanOf = (s: GameState): { from: number; to: number } => (s.lastRun && s.lastRun.to === s.week ? s.lastRun : { from: s.week - 1, to: s.week });
-const WHAT = { opening: 'Opened', digital: 'Sold', end: 'End of the run', paid: 'Paid for itself', reviews: 'First reviews' } as const;
-const TAB = { opening: 'results', digital: 'money', end: 'money', paid: 'money', reviews: 'release' } as const;
+const WHAT = { opening: 'Opened', abroad: 'Opened abroad', digital: 'Sold', end: 'End of the run', paid: 'Paid for itself', reviews: 'First reviews' } as const;
+const TAB = { opening: 'results', abroad: 'results', digital: 'money', end: 'money', paid: 'money', reviews: 'release' } as const;
 
 const goTo = (x: Line): string | null =>
   x.to === 'incoming' ? href('projects', 'incoming') : x.to === 'person' ? href('person', x.talentId!) : x.to === 'studio' ? href('rival', x.studioId!) : x.filmId !== undefined ? href('film', x.filmId, x.to === 'offers' ? 'release' : '') : null;
@@ -28,15 +29,18 @@ export function Recap() {
   const many = n > 1;
   const change = r.gross !== null && r.before && !many ? r.gross / r.before - 1 : null;
   const net = run ? run.cash[1] - run.cash[0] : 0;
+  // An opening has a place of its own above the rest. With many at once the others are lines like everything else.
+  const openings = list.filter((y) => y.kind === 'opening').slice(0, 3);
   const rows = [
-    ...list.map((y) => ({ key: y.key, to: href('film', y.filmId, TAB[y.kind]) as string | null, name: s.films[y.filmId]!.title, tag: WHAT[y.kind] as string, text: y.text })),
+    ...list.filter((y) => !openings.includes(y)).map((y) => ({ key: y.key, to: href('film', y.filmId, TAB[y.kind]) as string | null, name: s.films[y.filmId]!.title, tag: WHAT[y.kind] as string, text: y.text })),
     ...moves.map((y) => ({ key: y.key, to: goTo(y), name: y.filmId !== undefined ? s.films[y.filmId]!.title : '', tag: '', text: y.text })),
   ];
-  const quiet = !rows.length && !others.length && r.gross === null && paid < 1000;
+  const quiet = !rows.length && !openings.length && !others.length && r.gross === null && paid < 1000;
   return (
     <section className="recap" aria-label={many ? 'The weeks just gone' : 'Last week'}>
       <h2>{dateShort(s, span.from)} to {dateShort(s, span.to)}</h2>
       <p className="small dim">{weeks(n)}{run?.of != null && run.of > n ? ` of the ${run.of} you asked for` : ''}</p>
+      {openings.map((y) => <OpeningCard key={y.key} film={s.films[y.filmId]!} />)}
       {run && <dl className="recap-sums">
         <div><dt>Cash</dt><dd><b className="num">{usd(run.cash[1])}</b>{Math.abs(net) >= 1000 && <span className={cx('small num', net > 0 ? 'good' : 'warn')}>{net > 0 ? 'up' : 'down'} {usd(Math.abs(net))}</span>}</dd></div>
         {paid >= 1000 && <div><dt>Paid in by your films</dt><dd><b className="num">{usd(paid)}</b></dd></div>}

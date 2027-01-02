@@ -3,7 +3,7 @@ import { BAL } from '../config/balance';
 import { WINDOWS, weekOfYear } from '../config/calendar';
 import { GENRE_DEFS, NS } from '../config/genres';
 import { NR, type RegionVec } from '../config/regions';
-import { IMPORTANCE, RATING_SEG, SCOPE_DEFS, STRUCTURES, TONE_DEFS } from '../config/story';
+import { IMPORTANCE, RATING_SEG, RELATION_TYPES, SCOPE_DEFS, STRUCTURES, TONE_DEFS } from '../config/story';
 import { THEME_DEFS } from '../config/themes';
 import { filmsMemo, vec } from '../core';
 import { clamp } from '../rng';
@@ -39,16 +39,29 @@ export function complexityEffect(cx: number, ability: number): number {
  * What a maker is better at than their own average decides which stories come easily: somebody good with people is at home with many parts, somebody with an eye is at
  * home on a big canvas, and somebody quick is at home in a few rooms. It says nothing about how good they are, and across all films it comes to nothing.
  */
-export function craftLean(t: Talent, f: Pick<FilmShape, 'scope' | 'characters'>): number {
+export function craftLean(t: Talent, f: Shaped): number {
   if (t.kind === 'actor') return 0;
   const mean = (t.skills[0] + t.skills[1] + t.skills[2] + t.skills[3]) / 4;
+  const { near, bold, big } = asks(f);
+  return clamp(((t.skills[2] - mean) * near + (t.skills[1] - mean) * bold - (t.skills[3] - mean) * big * 0.5) * 0.09, -3, 3);
+}
+type Shaped = Pick<FilmShape, 'scope' | 'characters'> & Partial<Pick<FilmShape, 'tone' | 'relations' | 'structure'>>;
+/** How a tone is told: with people, and with images. */
+const TOLD: Record<FilmShape['tone'], [near: number, bold: number]> = { feelgood: [0.3, -0.4], serious: [0.3, -0.1], dark: [-0.3, 0.45], satirical: [0.1, 0.35], suspenseful: [-0.35, 0.2], inspirational: [0.35, -0.3] };
+/** What a story asks of the people making it. `near`: working with people, for many parts or for closeness between a few. `bold`: an eye and a new idea. `big`: size. */
+function asks(f: Shaped): { near: number; bold: number; big: number } {
   const parts = f.characters.filter((c) => c.importance !== 'minor').length;
-  const many = clamp((parts - 3.5) / 3, -1, 1);
   const big = f.scope === 'epic' ? 1 : f.scope === 'contained' ? -1 : 0;
-  return clamp(((t.skills[2] - mean) * many + (t.skills[1] - mean) * big * 0.7 - (t.skills[3] - mean) * big * 0.5) * 0.06, -1.6, 1.6);
+  const [near, bold] = f.tone ? TOLD[f.tone] : [0, 0];
+  let close = 0;
+  if (f.relations?.length) {
+    for (const r of f.relations) close += RELATION_TYPES[r.type].spark;
+    close = clamp((close / f.relations.length - 0.48) * 1.2, -0.3, 0.4);
+  }
+  return { near: clamp(clamp((parts - 3.5) / 3, -1, 1) + near + close, -1, 1), bold: clamp(big * 0.7 + bold, -1, 1), big };
 }
 /** What wanting to make a kind of film, and being at home with a story of this shape, add to the work. Used for the work itself and by everybody who hires. */
-export const atHome = (t: Talent, f: Pick<FilmShape, 'genre' | 'scope' | 'characters'>): number => t.pref[genreIdx(f.genre)]! * 2.5 + craftLean(t, f);
+export const atHome = (t: Talent, f: Pick<FilmShape, 'genre'> & Shaped): number => t.pref[genreIdx(f.genre)]! * 2.5 + craftLean(t, f);
 export const genreProf = (t: Talent, f: Pick<FilmShape, 'genre' | 'genre2'>) => {
   const i = GENRE_DEFS[f.genre] && genreIdx(f.genre);
   const a = t.prof[i]!;
@@ -61,7 +74,7 @@ export const genreIdx = (g: string) => ORDER.indexOf(g);
  * Results that cannot change while a week is being processed are remembered for that week only.
  * The memo is off outside advanceWeek, so player commands and a reloaded save see identical numbers.
  */
-export const weekMemo = { on: false, seg: new Map<number, number[]>(), channel: new Map<string, number>(), room: new Map<string, number>(), served: null as unknown, recent: null as Film[] | null, echoes: null as unknown, working: new Map<string, Talent[]>(), ahead: null as number[] | null, houses: null as unknown, proven: new Map<string, unknown>(), trust: new Map<number, number>(), hits: null as unknown };
+export const weekMemo = { on: false, seg: new Map<number, number[]>(), channel: new Map<string, number>(), room: new Map<string, number>(), served: null as unknown, recent: null as Film[] | null, echoes: null as unknown, working: new Map<string, Talent[]>(), demand: new Map<Character, { tone: string | undefined; d: { acting: number; charisma: number; versatility: number; genre: number } }>(), ahead: null as number[] | null, houses: null as unknown, proven: new Map<string, unknown>(), trust: new Map<number, number>(), hits: null as unknown };
 export function memoWeek<T>(run: () => T): T {
   weekMemo.on = filmsMemo.on = true;
   filmsMemo.by = null;
@@ -70,6 +83,7 @@ export function memoWeek<T>(run: () => T): T {
   weekMemo.room.clear();
   weekMemo.proven.clear();
   weekMemo.trust.clear();
+  weekMemo.demand.clear();
   weekMemo.served = null;
   weekMemo.recent = null;
   weekMemo.echoes = null;

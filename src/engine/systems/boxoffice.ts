@@ -11,7 +11,7 @@ import { activeFilms, chainId, news, receive, relValue, rngFor, sum, vec } from 
 import { clamp } from '../rng';
 import type { Deal, Film, GameState, Release, WeekResult } from '../types';
 import { castFame, genreIdx, overlap, reachOf, seasonBoost, segmentAppeal, occasion } from './filmmath';
-import { dealFor, interestFor, plannedAwareness, eventPower, pitchTilt } from './marketing';
+import { baseAwareness, dealFor, interestFor, metBy, plannedAwareness, eventPower, pitchTilt } from './marketing';
 import { driftRatings } from './reception';
 import { admit, coreShare } from './audience';
 import { holdOf, pleasedBy, satisfaction, turnout } from './response';
@@ -254,11 +254,15 @@ export function openPools(s: GameState, f: Film): void {
   f.release!.pool = REGIONS.map((_, r) => openPool(s, f, r));
 }
 /** The people in one region who know the film and mean to go, by segment. How it was sold decides which of them. */
-export function openPool(s: GameState, f: Film, r: number): number[] {
+export function openPool(s: GameState, f: Film, r: number, sold = true): number[] {
   const seg = segmentAppeal(f);
-  const tilt = f.campaign ? pitchTilt(seg, f.campaign.angle) : null;
+  const c = sold ? f.campaign : null;
+  const tilt = c && c.budget > 0 ? pitchTilt(seg, c.angle) : null;
+  const met = c && c.spent > 0 ? metBy(f, c) : null;
+  // Only the part of what people know that was paid for depends on where the advertising ran.
+  const paid = met ? clamp(1 - baseAwareness(s, f, r) / Math.max(1e-6, f.awareness[r]!), 0, 1) * BAL.marketing.meets : 0;
   const came = turnout(s, f, r);
-  return audienceCeiling(s, f, r, seg).map((x, i) => Math.round(x * f.awareness[r]! * came * Math.min(0.85, f.interest[r]! * (tilt ? tilt[i]! : 1))));
+  return audienceCeiling(s, f, r, seg).map((x, i) => Math.round(x * Math.min(0.97, f.awareness[r]! * (met ? 1 + paid * (met[i]! - 1) : 1)) * came * Math.min(0.85, f.interest[r]! * (tilt ? tilt[i]! : 1))));
 }
 
 interface Entry {

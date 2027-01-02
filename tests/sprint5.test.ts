@@ -219,7 +219,7 @@ describe('distributors', () => {
     expect(good.trust).toBeGreaterThan(0);
     expect(bad.trust).toBeLessThan(good.trust);
     expect(good.trust).toBeLessThanOrEqual(1);
-    expect(JSON.stringify(pitchOf(d, f, good))).not.toBe(JSON.stringify(pitchOf(d, f)));
+    expect(JSON.stringify(pitchOf(s, d, f, good))).not.toBe(JSON.stringify(pitchOf(s, d, f)));
   });
 });
 

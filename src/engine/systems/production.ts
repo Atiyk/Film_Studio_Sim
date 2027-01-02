@@ -14,6 +14,7 @@ import { addBooking, castChemistry, chemistry, compatibility, earliestFree, isFr
 import { usePact } from './agreements';
 import { absorb, approveMore, exposure } from './budget';
 import { adequacy, ambitionOf, atHome, complexity, complexityEffect, crowding, genreProf, planDurations, productionNeeds, teamCapacity } from './filmmath';
+import { carries } from './demands';
 import { developFromFilm } from './talent';
 import { isPartnership, partnerSpirit } from './partners';
 import { effect, strain } from './departments';
@@ -119,7 +120,7 @@ function finishDraft(s: GameState, f: Film): void {
   if (!f.revision) {
     const steady = 1.15 - w.skills[3] / 250;
     const muse = w.traits.includes('creative') ? 1.25 : w.traits.includes('easygoing') ? 0.85 : 1;
-    const q = 10 + ability * 0.79 + complexityEffect(complexity(f), ability) - crowding(f) * 2.6 + atHome(w, f) + rng.normal(0, BAL.script.noise * steady * muse);
+    const q = 10 + ability * 0.79 + complexityEffect(complexity(f), ability) - crowding(f) * 2.6 + carries(f, ability) + atHome(w, f) + rng.normal(0, BAL.script.noise * steady * muse);
     f.script.quality = f.script.drafts > 0 ? clamp(f.script.quality * 0.45 + q * 0.55, 8, 98) : clamp(q, 8, 98);
     const novelty = 34 + w.skills[1] * 0.42 + (f.franchiseId ? -14 : 0) + (f.source === 'remake' ? -12 : 0) + rng.normal(0, 9);
     f.script.originality = clamp(f.script.drafts > 0 ? (f.script.originality + novelty) / 2 : novelty, 5, 98);
@@ -609,7 +610,10 @@ export function assembleCraft(s: GameState, f: Film): void {
   const w = f.script.writerId !== null ? relValue(s, d.id, f.script.writerId) : 0;
   // People who have made good films together know what the other one means. It makes a bad day less likely, not a good film better.
   const shorthand = (id: number | null) => (id !== null && isPartnership(s, d.id, id) ? 0.82 : 1);
-  const direction = clamp(5 + dAbility * 0.87 + complexityEffect(cx, dAbility) + env * 4 + spark + w / 25 + atHome(d, f) + (d.traits.includes('perfectionist') ? 1.5 : 0) + rng.normal(0, Q.directorNoise * wild * aim.swing * shorthand(f.script.writerId)) + f.adjust.direction + aim.direction + belief(s, f).direction, 5, 99);
+  // What is done badly costs more where the public is harder to please. What is done well is worth the same everywhere.
+  const H = BAL.consequence[s.difficulty];
+  const poor = (x: number) => (x < 0 ? x * H : x);
+  const direction = clamp(5 + dAbility * 0.87 - Math.max(0, 50 - dAbility) * Q.poor.director * H + poor(complexityEffect(cx, dAbility)) + env * 4 + spark + w / 25 + atHome(d, f) + (d.traits.includes('perfectionist') ? 1.5 : 0) + rng.normal(0, Q.directorNoise * wild * aim.swing * shorthand(f.script.writerId)) + poor(f.adjust.direction) + aim.direction + belief(s, f).direction, 5, 99);
   let cast = 0;
   let weight = 0;
   const share = partWeights(f);
@@ -622,7 +626,8 @@ export function assembleCraft(s: GameState, f: Film): void {
       const steady = 1.35 - t.skills[3] / 145;
       const guide = compatibility(s, d, t) * 4 + (d.skills[0] - 55) * 0.1;
       const page = (f.script.quality - 56) * 0.09;
-      p = roleFit(s, t, c, f) + guide + page + env * 3.5 + spark * 0.8 + (t.traits.includes('perfectionist') ? 1.5 : 0) + rng.normal(0, Q.castNoise * steady * shorthand(t.id));
+      const fit = roleFit(s, t, c, f);
+      p = fit - Math.max(0, 52 - fit) * Q.poor.part * H + guide + page + env * 3.5 + spark * 0.8 + (t.traits.includes('perfectionist') ? 1.5 : 0) + rng.normal(0, Q.castNoise * steady * shorthand(t.id));
     }
     c.perf = Math.round(clamp(p, 4, 99));
     cast += c.perf * k;
@@ -631,24 +636,26 @@ export function assembleCraft(s: GameState, f: Film): void {
   const chem = castChemistry(s, f);
   f.chem = chem.pairs;
   const romance = [f.theme, f.theme2].includes('romance') ? 1.5 : 1;
-  cast = clamp(cast / Math.max(0.1, weight) - 2.5 + chem.value * 6.5 * romance + f.adjust.cast + aim.cast, 4, 99);
+  cast = clamp(cast / Math.max(0.1, weight) - 2.5 + chem.value * 6.5 * romance + poor(f.adjust.cast) + aim.cast, 4, 99);
   const need = productionNeeds(f);
-  const production = clamp(adequacy(f.costs.physical * 0.86 + f.costs.overrun * 0.25, need.physical) + env * 3 + rng.normal(0, Q.productionNoise) + f.adjust.production + aim.production, 4, 97);
-  const post = clamp(adequacy(f.costs.post, need.post) * 0.8 + direction * 0.2 + rng.normal(0, Q.productionNoise) + f.adjust.post, 4, 97);
-  const script = clamp(f.script.quality + f.adjust.script + aim.script + belief(s, f).script - crowding(f) * 1.2, 4, 99);
+  const full = adequacy(1, 1);
+  const made = (x: number) => x - Math.max(0, full * 0.92 - x) * Q.poor.money * (H - 1);
+  const production = clamp(made(adequacy(f.costs.physical * 0.86 + f.costs.overrun * 0.25, need.physical)) + env * 3 + rng.normal(0, Q.productionNoise) + poor(f.adjust.production) + aim.production, 4, 97);
+  const post = clamp(made(adequacy(f.costs.post, need.post)) * 0.8 + direction * 0.2 + rng.normal(0, Q.productionNoise) + poor(f.adjust.post), 4, 97);
+  const script = clamp(f.script.quality + poor(f.adjust.script) + aim.script + belief(s, f).script - crowding(f) * 1.2, 4, 99);
   const lean = GENRE_DEFS[f.genre].craft;
   const parts = [script, direction, cast, production, post];
   let total = 0;
   parts.forEach((x, i) => (total += x * (Q.weights[i]! + lean[i]!)));
   // A film with one truly broken element cannot hide it.
   const weakest = Math.min(script, direction, cast);
-  total -= Math.max(0, 38 - weakest) * 0.25;
+  total -= Math.max(0, 42 - weakest) * 0.25 * H;
   const stars = castOf(s, f);
   const charm = stars.length ? sum(stars.map(({ c, t }) => t.skills[1] * share.get(c.id)!)) / sum(stars.map(({ c }) => share.get(c.id)!)) : 45;
   const scale = f.scope === 'epic' ? 1.35 : f.scope === 'moderate' ? 1 : 0.7;
   const crowd =
     script * 0.24 + direction * 0.17 + cast * 0.2 + charm * 0.13 + production * 0.13 * scale + post * 0.05 + 5.5 * (1.35 - scale) * 1.4 +
-    chem.value * 5 * romance + TONE_DEFS[f.tone].crowd - Math.max(0, cx - teamCapacity((dAbility + script) / 2)) * 1.4 + spark * 0.35 + rng.normal(0, Q.crowdNoise) + 4 + aim.crowd;
+    chem.value * 5 * romance + TONE_DEFS[f.tone].crowd - Math.max(0, cx - teamCapacity((dAbility + script) / 2)) * 1.4 * H + spark * 0.35 + rng.normal(0, Q.crowdNoise) + 4 + aim.crowd;
   f.craft = { script: r(script), direction: r(direction), cast: r(cast), production: r(production), post: r(post), total: r(total), crowd: r(clamp(crowd, 4, 99)) };
 }
 const r = (x: number) => Math.round(x * 10) / 10;

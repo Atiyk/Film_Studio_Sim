@@ -5,7 +5,7 @@ import { themeIndex } from '../config/themes';
 import { activeFilms, isPublic, news, newId, rngFor, sum } from '../core';
 import { type Concept, generateConcept, makeCharacter } from '../gen/concept';
 import { franchiseTitle } from '../gen/titles';
-import { rollSeed, synopsis } from '../gen/synopsis';
+import { castOf, inStory, rollSeed, seedOfWho, synopsis } from '../gen/synopsis';
 import { clamp, noiseN, type Rng } from '../rng';
 import { genreIdx } from './filmmath';
 import { bond, eraCast, favourite, inTheWorks, novelty, originOf, partOf, seriesOf } from './series';
@@ -69,7 +69,7 @@ function absorbCast(s: GameState, fr: Franchise, f: Film): void {
     let e = known && (known.generation === f.generation || !main) ? known : undefined;
     if (!e) {
       if (c.importance === 'minor') continue;
-      e = { id: newId(s), name: c.name, archetype: c.archetype, generation: f.generation, gender: c.gender === 'any' && c.actorId !== null ? s.talent[c.actorId]!.gender : c.gender, actorId: c.actorId, status: 'alive', firstFilm: f.id, popularity: 0, appearances: 0, faces: [] };
+      e = { id: newId(s), name: c.name, archetype: c.archetype, ...(c.who ? { who: c.who } : {}), generation: f.generation, gender: c.gender === 'any' && c.actorId !== null ? s.talent[c.actorId]!.gender : c.gender, actorId: c.actorId, status: 'alive', firstFilm: f.id, popularity: 0, appearances: 0, faces: [] };
       fr.characters.push(e);
       c.originId = e.id;
     }
@@ -264,7 +264,7 @@ export function franchiseConcept(s: GameState, rng: Rng, fr: Franchise, mode: Fr
     const actor = o.actorId !== null ? s.talent[o.actorId] : undefined;
     const age = actor ? Math.floor((s.week - actor.born) / 52) : 35;
     const mid = mode === 'prequel' ? Math.max(20, age - 6) : mode === 'reboot' ? rng.int(24, 36) : age;
-    const c = makeCharacter(s, rng, o.archetype, importance, { name: o.name, gender: o.gender, ageMin: Math.max(16, mid - 9), ageMax: mid + 11 });
+    const c = makeCharacter(s, rng, o.archetype, importance, { name: o.name, gender: o.gender, ageMin: Math.max(16, mid - 9), ageMax: mid + 11, ...(o.who ? { who: o.who } : {}) });
     c.originId = o.id;
     if (mode === 'finale' && rng.chance(0.3)) c.fate = 'dies';
     characters.push(c);
@@ -304,15 +304,19 @@ export function franchiseConcept(s: GameState, rng: Rng, fr: Franchise, mode: Fr
     ...base.relations.filter((r) => ids.has(r.a) && ids.has(r.b)),
   ];
   const lead = characters.find((c) => c.importance === 'lead' && c.originId === null && mode === 'generation') ?? characters.find((c) => c.importance === 'lead')!;
-  const seed = rollSeed(rng, base);
+  // A new start tells the first story again when it is known, and nobody in it has been given another past.
+  const again = mode === 'reboot' && lead.who ? seedOfWho(base.theme, base.genre, lead.who) : null;
+  const seed = again ?? rollSeed(rng, base);
+  if (mode === 'reboot' && !again) delete lead.who;
   for (const c of characters) if (c !== lead && !relations.some((r) => r.a === c.id || r.b === c.id)) relations.push({ a: lead.id, b: c.id, type: c.archetype === 'antagonist' ? 'enmity' : c.archetype === 'rival' ? 'rivalry' : 'alliance' });
+  const title = franchiseTitle(rng, fr.name, mode, fr.films.length, lead.name, s.usedTitles, base.genre, other?.name);
   return {
     ...base,
-    characters,
+    characters: inStory(characters, castOf(characters, { ...base, seed }).who),
     relations,
     ...(other ? { crossId: other.id } : {}),
-    title: franchiseTitle(rng, fr.name, mode, fr.films.length, lead.name, s.usedTitles, base.genre, other?.name),
-    synopsis: synopsis(rng, { ...base, characters, seed, mode }),
+    title,
+    synopsis: synopsis(rng, { ...base, characters, relations, seed, mode, title }),
     idea: seed,
   };
 }

@@ -78,6 +78,8 @@ export interface Character {
   /** Shooting around an actor who arrives late. */
   lateFrom?: number;
   perf?: number;
+  /** Who they are in the story, when the story was generated: "A cab driver new to the city". Gone once somebody writes their own. */
+  who?: string;
 }
 export interface CharRelation {
   a: number;
@@ -435,6 +437,8 @@ export interface OpeningNote {
   against: { id: number; gross: number }[];
   /** The domestic chart for that Friday to Sunday, as it stood. Null for openings from before it was kept, and for films that did not open in North America. */
   weekend: WeekendChart | null;
+  /** One line on how it opened, against what had opened in the year before. Openings from before 0.17 have none. */
+  headline?: string;
 }
 export interface WeekendChart {
   /** The film's own place, and how many films had a domestic weekend. */
@@ -502,7 +506,7 @@ export interface Film {
   /** Mentions characters by id. Show it with synopsisText(). */
   synopsis: string;
   /** The idea the title and premise came from, and what the player wrote or chose. Null for other studios and older films. */
-  idea: { idea: number; place: number; own: string[] } | null;
+  idea: { idea: number; place: number; kind?: 'subject'; own: string[] } | null;
   studioId: number;
   stage: Stage;
   created: number;
@@ -646,7 +650,7 @@ export interface Film {
    * The budget is a figure nobody has looked at since the film became what it is: `bought` is the default that came with a script, `resized` is a plan from before a
    * draft changed the size of the story. Gone as soon as the player sets a budget or says to keep this one. See `insight/readiness.ts`.
    */
-  unset?: 'bought' | 'resized';
+  unset?: 'bought' | 'resized' | 'proposed';
   forecasts: Forecast[];
   tracking: Tracking[];
   /** Auditions held or booked for this film. */
@@ -786,6 +790,8 @@ export interface FranchiseCharacter {
   id: number;
   name: string;
   archetype: Archetype;
+  /** Who they were in the first film, so that later chapters do not give them a new past. */
+  who?: string;
   gender: Gender | 'any';
   actorId: number | null;
   status: 'alive' | 'dead' | 'unresolved';
@@ -1456,6 +1462,8 @@ export interface GameState {
   departments: Departments;
   /** Last reading of the market, or null when nobody has looked yet. */
   research: Research | null;
+  /** What the trade believes: the same for every studio, printed every few months, and behind the times. Null before the first printing, when it is worked out as it is read. */
+  trade: Research | null;
   /** When the player was last told about a pair of release dates, so a film that keeps moving is not reported every week. */
   dateNotices: Record<string, number>;
   loans: Loan[];

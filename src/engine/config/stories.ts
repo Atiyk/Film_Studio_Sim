@@ -1,4 +1,7 @@
+import type { Archetype } from './story';
+import { PART, PEOPLE, SETTINGS } from './people';
 import { MORE, TURNS } from './plots';
+import { SUBJECTS } from './subjects';
 
 /**
  * The catalogue that titles and premises are drawn from. Everything here was written for the game.
@@ -8,8 +11,12 @@ import { MORE, TURNS } from './plots';
  * same place therefore describe the same film. Title words are single things you could put "the" or "a" in front of.
  */
 /** `turn` is what stands in the way: the second half of a pitch, about this idea and nothing else. */
-export interface Idea { who: string; event: string; want: string; nouns: string[]; titles: string[]; turn: string }
-export interface Place { prep: string; name: string }
+export interface Idea { who: string; event: string; want: string; nouns: string[]; titles: string[]; turn: string; other: Other | null }
+/** The person opposite the lead. `as`: the parts that suit them. `key`: what the story calls them. `gender` when it has said he or she. */
+export interface Other { as: Archetype[]; gender: 'm' | 'f' | null; key: string; note: string }
+/** What a documentary is about, from `subjects.ts`. */
+export interface Subject { who: string; gender: 'm' | 'f' | null; topic: string; question: string; material: string; expert: string; witness: string; nouns: string[]; titles: string[] }
+export interface Place { prep: string; name: string; /** Somewhere any story of the theme can happen. Only these are given to a new one. */ open: boolean }
 export interface StoryKit { adjectives: string[]; places: Place[]; ideas: Idea[] }
 
 const RAW: Record<string, [string, string, string]> = {
@@ -268,13 +275,20 @@ a window cleaner at a trading house|the desk inside starts betting on hand signa
 };
 
 const lines = (text: string) => text.trim().split('\n');
-const idea = (line: string, turn: string): Idea => { const [who, event, want, nouns, titles] = line.split('|'); return { who: who!, event: event!, want: want!, nouns: nouns!.split('/'), titles: titles!.split('/'), turn }; };
+const other = (line: string): Other | null => {
+  if (line === '-') return null;
+  const [who, key, more] = line.split('|');
+  const gender = /^[mf]/.test(who!) ? (who![0] as 'm' | 'f') : null;
+  return { as: [...who!.replace(/^[mf]/, '')].map((x) => PART[x as keyof typeof PART]), gender, key: key!, note: [/^(somebody|eldest child)$/.test(key!) ? (key === 'somebody' ? 'Somebody' : 'The eldest child') : `The ${key}`, more].filter(Boolean).join(' ') };
+};
+const idea = (line: string, turn: string, second: string): Idea => { const [who, event, want, nouns, titles] = line.split('|'); return { who: who!, event: event!, want: want!, nouns: nouns!.split('/'), titles: titles!.split('/'), turn, other: other(second) }; };
+const place = (p: string, open: boolean): Place => { const [prep, ...rest] = p.split(' '); return { prep: prep!, name: rest.join(' '), open }; };
 export const STORIES: Record<string, StoryKit> = Object.fromEntries(Object.entries(RAW).map(([theme, [adjectives, places, ideas]]) => [theme, {
   adjectives: adjectives.split('/'),
-  places: places.split('/').map((p) => { const [prep, ...rest] = p.split(' '); return { prep: prep!, name: rest.join(' ') }; }),
+  places: [...places.split('/').map((p, i) => place(p, SETTINGS[theme]!.split('|')[0]!.includes(String(i)))), ...SETTINGS[theme]!.split('|')[1]!.split('/').map((p) => place(p, true))],
   ideas: [
-    ...lines(ideas).map((line, i) => idea(line, lines(TURNS[theme]!)[i]!)),
-    ...lines(MORE[theme]!).map((line) => { const cut = line.lastIndexOf('|'); return idea(line.slice(line.indexOf('|') + 1, cut), line.slice(cut + 1)); }),
+    ...lines(ideas).map((line, i) => idea(line, lines(TURNS[theme]!)[i]!, lines(PEOPLE[theme]!)[i]!)),
+    ...lines(MORE[theme]!).map((line, i) => { const cut = line.lastIndexOf('|'); return idea(line.slice(line.indexOf('|') + 1, cut), line.slice(cut + 1), lines(PEOPLE[theme]!)[i + lines(ideas).length]!); }),
   ],
 }]));
 
@@ -292,3 +306,15 @@ const MOOD: Record<string, string> = {
   disaster: '..GG.', holiday: 'LL.L.', christmas: '..LL.', summer: 'L.LL.', redemption: 'GG...',
 };
 export const IDEA_MOOD: Record<string, string> = Object.fromEntries(Object.keys(RAW).map((theme) => [theme, (MOOD[theme] ?? '.....') + lines(MORE[theme]!).map((line) => line[0]).join('')]));
+
+export const DOCS: Record<string, Subject[]> = Object.fromEntries(Object.entries(SUBJECTS).map(([theme, text]) => [theme, lines(text).map((line) => {
+  const [who, topic, question, material, expert, witness, nouns, titles] = line.split('|') as [string, string, string, string, string, string, string, string];
+  const said = `${who} ${topic} ${material} ${/\b(he|him|his|she|her)\b/.exec(`${expert} ${witness}`)?.[0] ?? ''}`;
+  return { who, topic, question, material, expert, witness, nouns: nouns.split('/'), titles: titles.split('/'), gender: /\b(her|she|woman|mother|sister|daughter|girl|seamstress|midwife)\b/.test(said) ? 'f' : /\b(his|he|him|man|men|son|grandson|priest)\b/.test(said) ? 'm' : null };
+})]));
+
+/** The ideas with something to be afraid of in them, by position. A horror film keeps to these where its theme has any. */
+export const DREAD: Record<string, string> = {
+  supernatural: '0123457', survival: '01234567', family: '489', friendship: '189', school: '068', mythology: '1358', mystery: '0123456', medical: '0146', summer: '678',
+  animals: '1689', medieval: '468', space: '01234567', christmas: '0147', exploration: '023467', revenge: '01257', detective: '1245', timetravel: '1467', dystopia: '0124', holiday: '47', fantasy: '16', historical: '267', rebellion: '36', war: '456', marriage: '06', romance: '5', comingofage: '36', workplace: '167', music: '2', dance: '36', crime: '45', western: '136',
+};

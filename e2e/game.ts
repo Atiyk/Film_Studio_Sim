@@ -118,7 +118,12 @@ export class Game {
         if (await this.news.getByRole('button', { name: /^Answer/ }).count()) {
           await this.answer();
           await this.settled();
-        } else if (!(await this.page.locator('#desk-page').filter({ hasText: 'Time waits for your answer' }).count())) break;
+        } else if (!(await this.page.locator('#desk-page').count())) {
+          const waiting = this.main.getByRole('button', { name: /^Answer: / });
+          if (!(await waiting.count())) break;
+          await waiting.first().click();
+          await this.settled();
+        }
       }
       // On the studio's own page, with room, a question is answered on the desk and no window opens.
       const d = await this.question();

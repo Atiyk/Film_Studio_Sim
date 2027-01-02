@@ -9,7 +9,7 @@ import { FilmLink, isOut } from '../../lib';
 import { href } from '../../router';
 import { useGame } from '../../store';
 
-const show = (r: Pick<RecordRow, 'key' | 'money'>, x: number) => (r.money ? usd(x) : r.key === 'critics' ? `${Math.round(x)}%` : x.toFixed(1));
+export const showRecord = (r: Pick<RecordRow, 'key' | 'money'>, x: number) => (r.money ? usd(x) : r.key === 'critics' ? `${Math.round(x)}%` : x.toFixed(1));
 /** The industry's records beside the studio's own best, with everyone who held them before. */
 export function RecordBook() {
   const { s, v } = useGame();
@@ -29,10 +29,10 @@ export function RecordBook() {
           {rows.map((r) => (
             <div key={r.key} className="record">
               <div className="record-name">{r.label}</div>
-              <div><span className="small dimmer only-s">Industry </span>{r.industry && <><b className="num">{show(r, r.industry.value)}</b> <FilmLink f={r.industry.film} /><span className="small dim" style={{ display: 'block' }}>{s.studios[r.industry.film.studioId]!.name}, {yearAt(s, outWeek(r.industry.film))}</span></>}</div>
-              <div><span className="small dimmer only-s">Yours </span>{r.own ? r.own.film === r.industry?.film ? <span className="tag good"><Icon name="check" size={13} />You hold it</span> : <><b className="num">{show(r, r.own.value)}</b> <FilmLink f={r.own.film} /></> : <span className="small dimmer">None yet</span>}</div>
+              <div><span className="small dimmer only-s">Industry </span>{r.industry && <><b className="num">{showRecord(r, r.industry.value)}</b> <FilmLink f={r.industry.film} /><span className="small dim" style={{ display: 'block' }}>{s.studios[r.industry.film.studioId]!.name}, {yearAt(s, outWeek(r.industry.film))}</span></>}</div>
+              <div><span className="small dimmer only-s">Yours </span>{r.own ? r.own.film === r.industry?.film ? <span className="tag good"><Icon name="check" size={13} />You hold it</span> : <><b className="num">{showRecord(r, r.own.value)}</b> <FilmLink f={r.own.film} /></> : <span className="small dimmer">None yet</span>}</div>
               {r.before.length > 0 && <button type="button" className="link small" aria-expanded={open === r.key} onClick={() => setOpen(open === r.key ? null : r.key)}>{open === r.key ? 'Hide' : 'Held before'}</button>}
-              {open === r.key && <ol className="record-past small">{r.before.slice(0, 8).map((x) => { const f = x.filmId !== null ? s.films[x.filmId] : undefined; return f && <li key={x.week}><span className="num">{show(r, x.value)}</span> <FilmLink f={f} /> <span className="dim">{s.studios[f.studioId]!.name}, from {yearAt(s, x.week)}</span></li>; })}</ol>}
+              {open === r.key && <ol className="record-past small">{r.before.slice(0, 8).map((x) => { const f = x.filmId !== null ? s.films[x.filmId] : undefined; return f && <li key={x.week}><span className="num">{showRecord(r, x.value)}</span> <FilmLink f={f} /> <span className="dim">{s.studios[f.studioId]!.name}, from {yearAt(s, x.week)}</span></li>; })}</ol>}
             </div>
           ))}
         </div>

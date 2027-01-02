@@ -3,6 +3,7 @@ import { REGIONS } from '../../engine/config/regions';
 import { outWeek, regionalScore, relValue } from '../../engine/core';
 import type { Studio } from '../../engine/types';
 import { studioRecord } from '../../engine/insight/people';
+import { PLANS, planOf } from '../../engine/systems/playbook';
 import { STANCE_LABEL } from '../../engine/systems/rivals';
 import { releasedBy, shareTable } from '../../engine/systems/shares';
 import { Back } from '../components/Back';
@@ -53,7 +54,7 @@ export function Rival({ st }: { st: Studio }) {
         </div>
         <div className="stack s28">
           <Section title="Reputation"><div className="panel pad stack"><Meter label="Prestige" value={st.prestige} /><Meter label="Commercial" value={st.commercial} /><Meter label="Treatment of talent" value={st.talentStanding} /></div></Section>
-          {st.ai && <Section title="How they work"><div className="panel pad stack s8"><p>{st.ai.plan}</p><p className="small dim">Usually {st.ai.releases[0]} to {st.ai.releases[1]} films a year. The trade puts most of its budgets between {usd(st.ai.base.range[0])} and {usd(st.ai.base.range[1])}.</p>{st.ai.stance !== 'steady' && <p className="small"><span className="dim">Lately:</span> {STANCE_LABEL[st.ai.stance].toLowerCase()}.</p>}</div></Section>}
+          {st.ai && <Section title="How they work"><div className="panel pad stack s8"><p>{PLANS[planOf(st)!].note}</p>{st.ai.plan && <p className="small">{st.ai.plan}</p>}<p className="small dim">Usually {st.ai.releases[0]} to {st.ai.releases[1]} films a year. The trade puts most of its budgets between {usd(st.ai.base.range[0])} and {usd(st.ai.base.range[1])}.</p>{st.ai.stance !== 'steady' && <p className="small"><span className="dim">Lately:</span> {STANCE_LABEL[st.ai.stance].toLowerCase()}.</p>}</div></Section>}
           <StandsOut st={st} />
           <KnownFor id={st.id} />
           <Rivalries id={st.id} />

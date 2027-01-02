@@ -1,6 +1,7 @@
 import { BAL } from '../config/balance';
 import { book, creditLimit, newId, player } from '../core';
 import type { GameState, Loan } from '../types';
+import { standingOf } from './standing';
 
 export const debt = (s: GameState): number => Math.round(s.loans.reduce((a, l) => a + l.balance, 0) + Math.max(0, -player(s).cash));
 /** Level weekly payment that clears a loan in the usual time. */
@@ -9,7 +10,7 @@ const levelPayment = (amount: number, rate: number) => Math.ceil((amount * rate)
 /** What a bank would lend today, and at what price. Lenders look at standing, library income and what is already owed. */
 export function loanTerms(s: GameState): { most: number; rate: number; payment: (amount: number) => number } {
   const st = player(s);
-  const rate = BAL.difficulty[s.difficulty].interest * (1.25 - Math.min(60, st.commercial) / 200 - Math.min(60, st.reliability) / 600);
+  const rate = BAL.difficulty[s.difficulty].interest * (1.25 - Math.min(60, st.commercial) / 300 - standingOf(s, st.id).proof * 0.1 - Math.min(60, st.reliability) / 600);
   // Money already drawn on the credit line has used up the same trust.
   const most = Math.max(0, Math.floor((creditLimit(s, st) + Math.min(0, st.cash)) / 100_000) * 100_000);
   return { most, rate, payment: (x) => levelPayment(x, rate) };

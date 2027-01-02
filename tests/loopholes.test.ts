@@ -186,3 +186,19 @@ it('a territory that is left and taken up again can be booked again', () => {
   must(cmd.askCircuits(s, f.id));
   expect(s.exhibitionOffers.some((x) => x.filmId === f.id && x.region === 0 && x.status === 'open')).toBe(true);
 });
+
+it('a film that is already playing cannot agree new terms for its opening', () => {
+  const s = world('deals');
+  const f = lab(s, { quality: 74, marketing: 12e6, week: s.week + 3 });
+  const quote = () => s.exhibitionOffers.find((x) => x.filmId === f.id && x.region === 0 && x.kind === 'opening' && x.status === 'open');
+  must(cmd.askCircuits(s, f.id));
+  const o = { ...quote()! };
+  while (f.stage !== 'released') run(s, 1);
+  s.exhibitionOffers = [{ ...o, expires: s.week + 9 }];
+  const before = JSON.stringify(f.release!.bookings);
+  expect(cmd.takeExhibition(s, o.id).ok).toBe(false);
+  expect(JSON.stringify(f.release!.bookings)).toBe(before);
+  s.exhibitionOffers = [];
+  cmd.askCircuits(s, f.id);
+  expect(quote()).toBeUndefined();
+});

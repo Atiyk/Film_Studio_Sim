@@ -1,7 +1,7 @@
 import type { Genre } from '../config/genres';
 import { STORIES } from '../config/stories';
 import type { Rng } from '../rng';
-import { ideaOf, type Seed } from './synopsis';
+import { ideaOf, type Seed, subjectOf } from './synopsis';
 
 /**
  * Title shapes. {n} a title word from the story's own idea, {m} a second one, {a} an adjective, {p} the place, {P} the place
@@ -15,10 +15,10 @@ const BY_GENRE: Record<Genre, string[]> = {
   comedy: ['{n}!', 'Whose {n} Is It?', 'Sorry About the {n}', 'The {n} Situation', 'Technically a {n}', 'Nobody Tell {c}', 'The {n}', '{n} Trouble', 'The {a} {n}', '{c} and {l}', 'Meet the {s}s', 'The {s}s', 'Not My {n}', 'My {a} {n}', '{n} Season', 'The {n} Club', 'Who Invited {c}?', 'Ask {c}', 'Three {n}s', 'Bad {n}', 'Good {n}, Bad {n}', '{c} Can Explain', 'How to Lose a {n}', 'The {n} Exchange', '{P}', 'Plus One {n}', '{a} {n}s', 'The Other {s}', '{c} Moves In', 'Dear {c}', 'The {n} Plan', 'Just {c}', 'One {a} Weekend'],
   action: ['{n}', 'Nine Hours {at}', 'Cross the {n}', '{c} {s} Must Run', '{w} {n}', '{w} {n}', 'The {n}', '{s}', '{s}', '{c} {s}', '{s}\u2019s War', '{P}', '{P}', 'The {n} Job', '{n} Down', '{n} Run', 'Escape from {p}', 'The Raid on {p}', 'One Way to {p}', 'Out of {p}', 'Hold {p}', 'The {w} {n}', '{n} Zero', '{n} Protocol', 'Blood {at}', '{w} Hour', '{w} Ground', '{w} Exit', 'The Last {n}', 'Kill the {n}', '{a} and {a2}', '{n} Strike', 'Fall of {p}', '{s} Down'],
   scifi: ['The {n} Dreams', 'We Came from {p}', '{c} {s} Is Not Here', 'A Brief {n}', '{P}', '{P}', '{n}', 'The {n}', '{w} {n}', 'The {n} Protocol', 'The {n} Effect', 'The Second {n}', 'Beyond {p}', '{n} Rising', 'The {a} {n}', 'Project {n}', 'After {p}', 'Return to {p}', 'The {n} Equation', 'Signal from {p}', 'The {n} Paradox', 'Last {n}', '{s}', 'The {s} Experiment', '{w} Horizon', '{w} Machine', 'The Lost {n}', 'Day of the {n}', 'Children of {p}'],
-  thriller: ['{n}', 'Ask About the {n}', 'Every Other {n}', 'She Was Never {at}', 'The {n} Is Yours', 'The {n}', 'The {n}', 'The {n}', '{n}', 'Dead {n}', '{w} {n}', 'The {w} {n}', 'The {a} {n}', 'The {n} {at}', '{P}', 'What {c} Saw', 'No {n}', 'The {s} {n}', 'The {s} File', 'Without a {n}', 'The Second {n}', 'The Other {n}', 'Find {c} {s}', '{c} Is Missing', 'Behind the {n}', '{w} Hours', '{w} Witness', 'The Girl {at}', 'The Man {at}', '{a}', 'Trust {c}', 'Last Night {at}'],
+  thriller: ['{n}', 'Ask About the {n}', 'Every Other {n}', 'The {n} Is Yours', 'The {n}', 'The {n}', 'The {n}', '{n}', 'Dead {n}', '{w} {n}', 'The {w} {n}', 'The {a} {n}', 'The {n} {at}', '{P}', 'What {c} Saw', 'No {n}', 'The {s} {n}', 'The {s} File', 'Without a {n}', 'The Second {n}', 'The Other {n}', 'Find {c} {s}', '{c} Is Missing', 'Behind the {n}', '{w} Hours', '{w} Witness', 'The Girl {at}', 'The Man {at}', '{a}', 'Trust {c}', 'Last Night {at}'],
   horror: ['{n}', 'Feed the {n}', 'Who Is {at}?', 'The {n} Knows', 'The {n}', 'The {n}', '{n}', '{P}', '{P}', 'The {w} {n}', '{w} {n}', 'Below {p}', 'The {n} Below', 'It Came to {p}', 'The {s} House', 'Don\u2019t Touch the {n}', 'Nobody Leaves {p}', '{n} at Midnight', 'The {a} {n}', 'The Haunting of {p}', '{a}', 'Something {at}', 'The Thing {at}', 'Night {at}', 'We Buried the {n}', 'The {n} Man', 'Wake {c}', 'The {s} Curse', 'The Possession of {c} {s}', '{w} Night'],
   musical: ['Louder, {c}', 'The {n} Waltz', 'Hum It Again', 'All Together {at}', '{n}!', '{P}', '{c}!', 'Sing, {c}', 'The {n} Revue', '{c} and {l}', 'The {a} {n}s', 'Dancing {at}', 'A Song for {c}', 'The {n} Blues', '{c} in {k}', 'The {n} Song', 'Curtain Up {at}', '{P}: The Musical', '{n}: The Musical', 'The {s} Sisters', 'The {s} Family Band', 'Every {n} Has a Song', 'Saturday Night {at}', '{a} Hearts', 'Tap Twice for {c}', 'Encore, {c}', 'One More {n}'],
-  documentary: ['{n}: A History', 'The {n} Tapes', 'Inside {p}', 'Inside the {n}', 'The {n}', '{P}', '{c} {s}', '{c} {s}: In Their Own Words', '{c} {s}: A Life', 'The {n} Files', 'A Year {at}', 'The People of {p}', 'The Truth About {p}', 'Finding the {n}', 'Finding {c} {s}', 'Who Owns the {n}?', 'The Rise and Fall of {p}', 'The Last {n}', 'The {n} Problem', 'Being {c} {s}', '{p}: The Untold Story', 'Saving the {n}', 'The Trouble with {p}', 'Searching for {c} {s}', 'The {n} Business'],
+  documentary: ['{n}: A History', 'The {n} Tapes', 'Inside the {n}', 'The {n}', '{c} {s}', '{c} {s}: In Their Own Words', '{c} {s}: A Life', 'The {n} Files', 'Finding the {n}', 'Who Owns the {n}?', 'The Last {n}', 'The {n} Problem', 'Being {c} {s}', 'Saving the {n}', 'The {n} and the {m}', 'Beyond the {n}', 'What the {n} Left', 'The {n} Question', 'After the {n}', 'A {n} Remembered', '{n} and {m}', 'The Story of a {n}', '{c} {s} and the {n}', 'About the {n}', '{n}: The True Story'],
 };
 /** A handful any story can use, for variety. */
 const ANY = ['The {n} {at}', 'Three Days {at}', 'Two Nights {at}', '{c} and the {n}', 'The Road to {p}', 'The Long {n}', 'Goodbye, {p}', 'Back to {p}', 'The Life of {c} {s}'];
@@ -45,11 +45,14 @@ const KEYS = ['C', 'G', 'Blue', 'Summer', 'Rain'];
 const plural = (n: string) => (/sis$/.test(n) ? n.replace(/sis$/, 'ses') : /([^saeiou]s|[aeiou]gs)$/.test(n) && !/ss$/.test(n) ? n : /[^aeiou]y$/.test(n) ? n.replace(/y$/, 'ies') : /(s|x|ch|sh)$/.test(n) ? `${n}es` : `${n}s`);
 const article = (x: string) => `${/^([AEIO]|U[^sn]|Un[^i])/.test(x) ? 'An' : 'A'} ${x}`;
 /** What a title is about. The same idea, place and lead as the premise. */
-export interface TitleSubject { genre: Genre; theme: string; seed: Seed; lead?: string | undefined; partner?: string | undefined; big?: boolean | undefined }
+export interface TitleSubject { genre: Genre; theme: string; seed: Seed; /** Null when nobody in it gives the film its name, as in an investigation with a narrator. */ lead?: string | null | undefined; partner?: string | undefined; big?: boolean | undefined; /** False when the premise is already written and does not go anywhere by name. */ place?: boolean | undefined }
 /** Often a title written for the idea itself, and otherwise one shaped the way its genre does it. */
 export function movieTitle(rng: Rng, about: TitleSubject, used: Record<string, 1>): string {
   const kit = STORIES[about.theme]!;
-  const { idea, place } = ideaOf(about.theme, about.seed);
+  const doc = about.genre === 'documentary';
+  const { place } = ideaOf(about.theme, about.seed);
+  const idea = doc ? subjectOf(about.theme, about.seed) : ideaOf(about.theme, about.seed).idea;
+  const still = doc || about.place === false;
   let where = place;
   const [first, ...rest] = (about.lead ?? 'Marlo Finch').split(' ');
   const last = rest[rest.length - 1] ?? first!;
@@ -69,8 +72,10 @@ export function movieTitle(rng: Rng, about: TitleSubject, used: Record<string, 1
   }
   for (let i = 0; i < 80; i++) {
     // An idea that has been used up borrows another place before it falls back on a number.
-    if (i === 50) where = rng.pick(kit.places);
-    const shape = rng.pick(about.big && about.genre !== 'documentary' && rng.chance(0.6) ? EVENT : rng.chance(0.9) ? BY_GENRE[about.genre] : ANY);
+    if (i === 50) where = rng.pick(kit.places.filter((p) => p.open));
+    const shape = rng.pick(about.big && about.genre !== 'documentary' && rng.chance(0.6) ? EVENT : rng.chance(0.9) ? BY_GENRE[about.genre] : doc ? BY_GENRE.documentary : ANY);
+    if (still && /\{(p|P|at)\}/.test(shape)) continue;
+    if (about.lead === null && /\{[cs]\}/.test(shape)) continue;
     if (shape.includes('{l}') && !partner) continue;
     const ofPlace = /(of|Inside|Below|Hold|Beyond|from|to|After|with|About|Leaves) \{p\}/.test(shape);
     if (ofPlace && /\d|^(the )?(Hour|Second Term|Record|Leap|Bottom|Late Bus|Back Row)/.test(where.name)) continue;

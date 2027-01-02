@@ -75,6 +75,8 @@ export interface OpeningReport {
   share: number | null;
   /** Places it had not reached yet that weekend, with the week they get it. */
   later: { region: number; week: number }[];
+  /** One line on how it opened. Null for openings from before such a line was kept. */
+  headline: string | null;
   /** Things that are true and worth saying. */
   marks: string[];
   /** Studio firsts and records reached in the opening week. */
@@ -86,7 +88,30 @@ export interface OpeningReport {
 /** What would read differently later, written down as the first week closes. */
 export function noteOpening(s: GameState, f: Film, running: Film[]): OpeningNote {
   const r = openingReport(s, f)!;
-  return { critics: f.reception!.critics, audience: f.reception!.audience, votes: f.reception!.votes, marks: r.marks, against: r.against.map((a) => ({ id: a.film.id, gross: a.gross })), weekend: weekendChart(s, f, running) };
+  return { critics: f.reception!.critics, audience: f.reception!.audience, votes: f.reception!.votes, marks: r.marks, against: r.against.map((a) => ({ id: a.film.id, gross: a.gross })), weekend: weekendChart(s, f, running), headline: headlineOf(s, f, r) };
+}
+/**
+ * How an opening compares with what anybody could look up: the films that opened in the year before it. It says how large the opening was or how full the houses
+ * were, never why, and an ordinary one is called ordinary. It is written down once, so later years do not change it.
+ */
+export function headlineOf(s: GameState, f: Film, r: OpeningReport): string {
+  const year = Object.values(s.films).filter((g) => g.id !== f.id && g.release && g.release.week < f.release!.week && f.release!.week - g.release.week <= 52 && g.release.weeks.length > 0);
+  if (r.days === null) return r.rank > 0 && r.rank <= 5 ? `Number ${r.rank} in the world without North America` : 'Open abroad, and still to come in North America or not going there';
+  const home = year.filter((g) => g.release!.weeks[0]!.screens[0] > 0);
+  const screens = f.release!.weeks[0]!.screens[0];
+  const wide = screens >= 600;
+  const full = (g: Film) => g.release!.openingWeekend / g.release!.weeks[0]!.screens[0];
+  const part = (list: Film[], get: (g: Film) => number, me: number) => list.filter((g) => get(g) < me).length / list.length;
+  const size = home.filter((g) => (g.release!.weeks[0]!.screens[0] >= 600) === wide);
+  if (size.length < 8) return wide ? 'In theatres across the country' : 'In a small number of theatres';
+  const seats = part(size, full, r.perScreen!);
+  const gross = part(home, (g) => g.release!.openingWeekend, r.weekend);
+  if (!wide) return seats >= 0.85 ? 'Full houses in a small number of theatres' : seats >= 0.6 ? 'A good start in a small number of theatres' : seats >= 0.3 ? 'A modest start in a small number of theatres' : 'Few people came, in a small number of theatres';
+  if (gross >= 0.97) return 'One of the largest openings of the last twelve months';
+  if (seats >= 0.85) return 'Crowded theatres across the country';
+  if (seats >= 0.6) return 'A solid opening';
+  if (seats >= 0.35) return 'An ordinary opening';
+  return seats >= 0.15 ? 'A soft opening' : 'Mostly empty theatres';
 }
 /** What a film took in North America from Friday to Sunday of the week just played. Null when it was not playing there. */
 export const weekendOf = (f: Film): number | null => ((f.release?.weeks.at(-1)?.screens[0] ?? 0) > 0 && f.release!.daily.length >= 7 ? sum(f.release!.daily.slice(-7, -4)) : null);
@@ -142,6 +167,7 @@ export function openingReport(s: GameState, f: Film): OpeningReport | null {
     chart: note?.weekend ?? null,
     share: home && total > w.gross[0] ? w.gross[0] / total : null,
     later: Object.entries(rel.wait).filter(([r, n]) => n > 0 && !(w.screens[Number(r)]! > 0)).map(([r, n]) => ({ region: Number(r), week: rel.week + n })),
+    headline: note?.headline ?? null,
     marks: note ? note.marks : marks.slice(0, 3),
     feats: feats.map((x) => x.text),
     critics: note ? note.critics : (day?.critics ?? null),
@@ -186,8 +212,13 @@ export function sinceOpening(f: Film): Turn[] {
   return out.slice(0, 6);
 }
 
+/** Territories that joined after the first week, with the week each began and what it took there in its first seven days. */
+export function laterOpenings(f: Film): { region: number; week: number; gross: number }[] {
+  const weeks = f.release?.weeks ?? [];
+  return REGIONS.flatMap((_, r) => { const i = weeks.findIndex((w) => w.screens[r]! > 0); return i > 0 ? [{ region: r, week: weeks[i]!.week, gross: weeks[i]!.gross[r]! }] : []; });
+}
 /** One thing that happened to the studio's own work between two weeks, with the film it is about. */
-export interface Result { key: string; filmId: number; kind: 'opening' | 'digital' | 'end' | 'paid' | 'reviews'; text: string }
+export interface Result { key: string; filmId: number; kind: 'opening' | 'abroad' | 'digital' | 'end' | 'paid' | 'reviews'; text: string }
 /**
  * What a stretch of weeks settled. Each figure covers the days it says it does, and is read from the film's own weeks: nothing is added up twice, and nothing
  * is worked out for the occasion.
@@ -205,6 +236,8 @@ export function results(s: GameState, from: number, to: number): Result[] {
       const said = note ? [`${note.critics}% of critics`, note.votes ? `${note.audience.toFixed(1)} out of 10 from audiences` : null].filter(Boolean).join(', ') : '';
       add('opening', `${home ? `${usd(f.release!.openingWeekend)} in North America, Friday to Sunday. ` : ''}${usd(sum(first.gross))} worldwide in its first seven days.${said ? ` ${said}.` : ''}`);
     }
+    // A place that gets the film later has an opening of its own, in its own week.
+    for (const x of laterOpenings(f)) if (x.week >= from && x.week <= to) out.push({ key: `abroad${f.id}-${x.region}`, filmId: f.id, kind: 'abroad', text: `${usd(x.gross)} in ${REGIONS[x.region]!.name}, in its first seven days there.` });
     if (f.digitalOnly && f.window && f.window.from >= from && f.window.from <= to) add('digital', `Sold to a streaming service for ${usd(f.window.price)}. It will not open in theatres.`);
     if (f.stage === 'library' && last && last.week >= from && last.week <= to) {
       const net = bottomLine(s, f).net;
@@ -213,7 +246,7 @@ export function results(s: GameState, from: number, to: number): Result[] {
     if (f.paidOff !== undefined && f.paidOff >= from && f.paidOff <= to) add('paid', 'More has come in than went out.');
     if (f.screened !== null && f.screened >= from && f.screened <= to && f.reception && !first) add('reviews', `${f.reception.critics}% of critics recommend it.`);
   }
-  const order = { opening: 0, digital: 1, end: 2, paid: 3, reviews: 4 };
+  const order = { opening: 0, abroad: 1, digital: 2, end: 3, paid: 4, reviews: 5 };
   return out.sort((a, b) => order[a.kind] - order[b.kind] || a.filmId - b.filmId);
 }
 /** Money that reached the studio from its films between two weeks. It is the studio's own, unlike tickets. Loans and investors' money are not in it. */

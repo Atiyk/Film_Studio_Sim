@@ -74,5 +74,5 @@ export interface Making {
 export function making(f: Film): Making {
   const spent = Math.round(exposure(f).spent);
   const done = !['concept', 'writing', 'packaging', 'held', 'preproduction', 'shooting', 'post', 'abandoned'].includes(f.stage);
-  return { approved: f.authorized, spent, done, saved: done && f.authorized !== null ? Math.round(f.authorized) - spent : null };
+  return { approved: f.unset && f.unset !== 'resized' ? null : f.authorized, spent, done, saved: done && f.authorized !== null ? Math.round(f.authorized) - spent : null };
 }

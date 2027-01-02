@@ -41,6 +41,7 @@ import { appraise, forHome, season, type Sketch } from './slate';
 import { exposure } from './budget';
 import { pending, rivalSends } from './festivals';
 import { confidence } from './rivals';
+import { crowdedSlate, playOf } from './playbook';
 
 
 const ALL = REGIONS.map((_, r) => r);
@@ -49,12 +50,13 @@ const ALL = REGIONS.map((_, r) => r);
 
 function chooseGenre(s: GameState, st: Studio, rng: Rng): Genre {
   const ai = st.ai!;
+  const play = playOf(st);
   return rng.weighted(GENRES, (g) => {
     const i = genreIdx(g);
     // Identity first, then a noisy reading of the market. Chasing a trend is how trends get crowded.
     const read = s.market.genre[i]! + rng.normal(0, 0.12 * (1.3 - ai.skill) * BAL.rivalry[s.difficulty].read);
     // What it has done well with, and whether the calendar already has plenty of the same. Better-run companies look harder at both.
-    return ai.genreBias[i]! * Math.exp((read - 1) * 3.4 + supplyGap(s, i) * (0.25 + ai.skill * 0.35) + trackRecord(s, st, i) * (0.45 + confidence(s, st) * 0.35) + envy(s, st, g, null) * 0.45) * (0.75 + st.identity.genre[i]! * 0.6);
+    return ai.genreBias[i]! * Math.exp((read - 1) * 3.4 + supplyGap(s, i) * (0.25 + ai.skill * 0.35) * play.gap + trackRecord(s, st, i) * (0.45 + confidence(s, st) * 0.35) * play.record - crowdedSlate(s, st, g) * 1.6 + envy(s, st, g, null) * 0.45) * (0.75 + st.identity.genre[i]! * 0.6);
   });
 }
 function chooseTheme(s: GameState, g: Genre, st: Studio, rng: Rng): string {
@@ -68,8 +70,11 @@ export function originate(s: GameState, st: Studio): Film | null {
   // A run of films that paid makes a company willing to put more of its own money behind one idea. The money still has to be there.
   const sure = confidence(s, st);
   const stake = (0.14 + ai.risk * 0.22) * (1 + sure * 0.2);
-  let total = Math.exp(rng.normal(ai.budgetMu + sure * 0.08, ai.budgetSigma));
-  total = Math.min(clamp(total, ai.range[0], ai.range[1]), purse * stake);
+  const play = playOf(st);
+  // Results that paid earn a company one film well above its usual size now and then. How often it reaches for that is what kind of company it is.
+  const bold = rng.chance(play.reach * clamp(sure, 0, 1)) ? Math.log(1.7) : 0;
+  let total = Math.exp(rng.normal(ai.budgetMu + sure * 0.08 + bold, ai.budgetSigma));
+  total = Math.min(clamp(total, ai.range[0], ai.range[1] * (bold ? 1.5 : 1)), purse * stake);
   if (total < 0.6e6) return null;
   const year = season(s, st);
   let f: Film;
@@ -82,7 +87,7 @@ export function originate(s: GameState, st: Studio): Film | null {
   // A chapter already on a roadmap comes first; otherwise the series has to earn its next film.
   const planned = ripe.map((x) => nextChapter(s, x)).find((x) => x !== undefined) ?? null;
   const pick = planned ? s.franchises[planned.franchiseId]! : series;
-  if (pick && total > 2e6 && (planned || rng.chance(appetite * (0.75 + ai.series)))) {
+  if (pick && total > 2e6 && (planned || rng.chance(Math.min(0.95, appetite * (0.75 + ai.series) * play.series)))) {
     const series = pick;
     const options = modesFor(s, series);
     const mode = planned && options.includes(planned.mode) ? planned.mode : rng.weighted(options, (m) => ({ sequel: series.concluded ? 0.2 : 6, prequel: 0.8, spinoff: 1.4, crossover: series.popularity > 65 ? 0.8 : 0, generation: tiring(s, series) ? 1.6 : 0.15, reboot: series.fatigue > 55 || s.week - series.lastRelease > 52 * 6 ? 4 : 0.05, finale: series.fatigue > 45 ? 1.6 : 0.1, standalone: 0.4 })[m]);
@@ -95,10 +100,10 @@ export function originate(s: GameState, st: Studio): Film | null {
     if (series.popularity > 45) news(s, { kind: 'franchise', text: line(s, 'sequel', f.id, { film: f.title, studio: st.name }), filmId: f.id, studioId: st.id, franchiseId: series.id, weight: 1 });
   } else {
     // Several ideas are on the table at once. The company compares what each might bring back with what it would cost, and passes on all of them when none adds up.
-    const table: Sketch[] = Array.from({ length: (ai.skill > 0.8 ? 4 : 3) + (sure > 0.6 ? 1 : 0) }, () => {
+    const table: Sketch[] = Array.from({ length: (ai.skill > 0.8 ? 4 : 3) + (sure > 0.6 ? 1 : 0) + BAL.rivalry[s.difficulty].ideas }, () => {
       const genre = chooseGenre(s, st, rng);
       const size = genre === 'documentary' ? Math.max(0.4e6, total * 0.35) : Math.max(0.6e6, total * Math.exp(rng.normal(0, 0.3)));
-      return { genre, theme: chooseTheme(s, genre, st, rng), total: Math.min(size, purse * stake, ai.range[1]), scope: scopeFor(size / screenCost(genre), rng) };
+      return { genre, theme: chooseTheme(s, genre, st, rng), total: Math.min(size, purse * stake, ai.range[1] * (bold ? 1.5 : 1)), scope: scopeFor(size / screenCost(genre), rng) };
     });
     const seen = table.map((k) => appraise(s, st, k, rng));
     const best = Math.max(...seen);
@@ -109,7 +114,7 @@ export function originate(s: GameState, st: Studio): Film | null {
     const props = availableProperties(s).filter((p) => p.genre === g && p.ask < total * 0.12);
     if (props.length && rng.chance(0.1 + ai.adapt * 0.75)) f = developProperty(s, rng, rng.weighted(props, (p) => Math.exp((p.reader - 55) / 12 + p.following / 40)), st.id, props[0]!.ask);
     else f = createFilm(s, st.id, generateConcept(s, rng, { blend: true, genre: g, theme: chosen.theme, scope: chosen.scope, source: 'original', ...(DRAWN.includes(g) && total > 3e6 && rng.chance(ai.animation) ? { format: 'animation' as const } : {}) }));
-    f.homeFirst = f.scope === 'contained' && forHome(s, chosen);
+    f.homeFirst = f.scope === 'contained' && forHome(s, chosen, play.home);
     if (f.scope !== chosen.scope && f.script.drafts > 0) total = Math.max(total, productionNeeds(f).physical);
   }
   return outfit(s, st, f, total, rng);
@@ -147,7 +152,8 @@ function outfit(s: GameState, st: Studio, f: Film, total: number, rng: Rng): Fil
   const k = clamp((below < short ? Math.min(short, below * 1.3) : below) / (need.physical + need.post), 0.45, usable(f) / (need.physical + need.post));
   f.direction = pickDirection(st, f, rng);
   f.budget = { physical: roundMoney(need.physical * k), post: roundMoney(need.post * k), contingency: roundMoney((need.physical + need.post) * k * 0.08) };
-  f.castStrategy = rng.weighted(['balanced', 'craft', 'stars', 'discovery'] as const, (x) => ({ balanced: 4, craft: 1 + ai.taste * 4, stars: 3 * (1 - ai.taste) + (total > 60e6 ? 1.5 : 0), discovery: total < 12e6 ? 2 : 0.4 })[x]);
+  const lean = playOf(st).cast;
+  f.castStrategy = rng.weighted(['balanced', 'craft', 'stars', 'discovery'] as const, (x) => lean[x] * ({ balanced: 4, craft: 1 + ai.taste * 4, stars: 3 * (1 - ai.taste) + (total > 60e6 ? 1.5 : 0), discovery: total < 12e6 ? 2 : 0.4 })[x]);
   f.purse = total * starShare;
   recalcPlan(s, f);
   const from = Object.values(s.properties).find((p) => p.ownerId === st.id && p.id === f.art && p.attached.length > 0);
@@ -234,7 +240,7 @@ export function cancelFilm(s: GameState, f: Film): void {
 function packageAi(s: GameState, st: Studio, f: Film, rng: Rng): void {
   const age = s.week - f.created;
   // A producer living film to film cannot afford a weak script. A major with a slate to fill sometimes shoots one.
-  if (f.script.quality < (st.distributorId === null ? 62 : 54) && f.script.drafts < 3 && f.directorId === null && rng.chance(0.45) && f.script.writerId !== null && s.talent[f.script.writerId]!.retired === null) {
+  if (f.script.quality < (st.distributorId === null ? 62 : 54) + BAL.rivalry[s.difficulty].polish && f.script.drafts < 3 && f.directorId === null && rng.chance(0.45) && f.script.writerId !== null && s.talent[f.script.writerId]!.retired === null) {
     if (st.cash > revisionCost(f) * 4) return void startRevision(s, f);
   }
   if (f.plan.start < s.week + 3 || (shootPeople(s, f).length === 0 && f.plan.start < s.week + f.plan.preWeeks)) {
@@ -243,7 +249,7 @@ function packageAi(s: GameState, st: Studio, f: Film, rng: Rng): void {
     if (f.plan.start < start) moveShoot(s, f, start);
   }
   const purse = f.purse * (1 + Math.max(0, age - 24) * 0.015);
-  if (castStep(s, f, purse, st.ai!.skill)) {
+  if (castStep(s, f, purse, st.ai!.skill * BAL.rivalry[s.difficulty].judge)) {
     if (st.cash + creditLimit(s, st) * 0.5 < (f.budget.physical + f.budget.post) * 0.35) {
       if (age > 60) cancelFilm(s, f);
       return;

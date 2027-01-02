@@ -86,7 +86,7 @@ test('a slow release asks before it goes wider, with everything it costs on the 
   await g.import(s);
   const before = f.release!.build!.stage;
   expect(before).not.toBe('wider');
-  await g.button(/^\d+ important/).first().click();
+  await g.button(/^\d+ on offer/).first().click();
   await g.dialog.getByRole('button', { name: new RegExp(f.title) }).first().click();
   await g.settled();
   const asked = await g.question();

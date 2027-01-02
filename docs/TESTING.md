@@ -2,6 +2,28 @@
 
 ## Suites
 
+### 0.17
+
+| Command | What ran | Result |
+| --- | --- | --- |
+| `npm run typecheck`, `npm run lint`, `npm run build` | Strict TypeScript, ESLint, the production build | Clean, on the code that was merged |
+| `npm test` | 45 files, 660 tests | All 660 passed in one run |
+| `npm run e2e -- --trace off` | 117 scenarios at each of two sizes | 231 passed in one run. 3 were skipped, which set their own sizes |
+| `npm run sim -- --bots --years 5`, `--difficulty hard`, `--difficulty easy`, `--bots --growers --years 15` | 48 short careers on Normal and 10 long ones in each version, and 24 short ones each on Hard and Easy | In [BALANCE.md](BALANCE.md). No studio closed |
+| `npm run sim -- --years 20 --seeds 3001,3002`, `--years 8 --seeds 3101,3102,3103,3104` | Six worlds with no player, in each version | In [BALANCE.md](BALANCE.md). Every invariant held |
+| `npx tsx scripts/exploits.ts hammer 4 40 60`, and two more careers from seed 2 | Every command at random, each pressed twice | It found one fault, described in [SPRINT_15.md](SPRINT_15.md). After the fix nothing gave way in five careers |
+| `npx tsx scripts/campaigns.ts`, `difficulty.ts`, `access.ts`, `sources.ts`, `partners.ts`, `rivals.ts`, `casting.ts`, `research.ts` | The same films with one thing changed | In [BALANCE.md](BALANCE.md) |
+
+The measurements ran just before the last two small fixes, for a minus zero and for opening terms after an opening. Neither changes a number in them.
+
+**An earlier full pass** found one real fault, a premise that Undo put back without its characters, and ten failures from five older browser stories that held screens and wording this sprint replaced. All were corrected before the run above.
+
+`tests/sprint15-budget.test.ts`, `sprint15-hiring`, `sprint15-saves`, `sprint15-stories` and `sprint15-studio` are new. The saves file opens a real career saved by 0.16 and plays on. `e2e/sprint15.spec.ts` is eight stories through the real screens, opened at 320, 390, 820 and 1280 wide in both themes and checked for sideways scrolling. Contrast and controls without a name are checked on the main screens by `e2e/sprint12.spec.ts`.
+
+**Speed.** One week on the same six-year career takes 106 to 109 ms against 97 to 100 in 0.16, and the slowest of 40 took 165 against 185.
+
+**Not run:** Safari, Firefox, physical phones, screen readers, and play by people other than the developer.
+
 ### 0.16
 
 | Command | What ran | Result |

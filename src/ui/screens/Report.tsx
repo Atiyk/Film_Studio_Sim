@@ -63,7 +63,7 @@ export function Counsel({ d }: { d: Decision }) {
   const o = c && d.options.find((x) => x.id === c.pick);
   return o ? <p className="counsel small"><span className="strong">Your team would choose “{o.label}”.</span> {c.why}</p> : null;
 }
-/** `brief` is for one of several alike, whose shared words have been said once above them. */
+/** `brief` is for one of several alike, whose shared words have been said once above them. `here` is for one that opens under its own row, which has the title. */
 export function DecisionCard({ d, onLeave, brief, here }: { d: Decision; onLeave: () => void; brief?: boolean; here?: boolean }) {
   const { s } = useGame();
   const f = d.filmId !== null ? s.films[d.filmId] : undefined;
@@ -72,8 +72,8 @@ export function DecisionCard({ d, onLeave, brief, here }: { d: Decision; onLeave
   return (
     <article className="stack">
       <div>
-        {!brief && <Flag level={blocks(d) ? 'action' : 'important'} />}
-        <h3 className="ask-title">{d.title}</h3>
+        {!brief && !here && <Flag level={blocks(d) ? 'action' : 'important'} />}
+        {!here && <h3 className="ask-title">{d.title}</h3>}
         {f && !brief && <div className="small"><FilmLink f={f} /></div>}
       </div>
       {!brief && <p className="prose">{d.body}</p>}

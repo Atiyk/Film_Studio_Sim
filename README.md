@@ -37,6 +37,8 @@ npx tsx scripts/research.ts                     # how often market research is r
 npx tsx scripts/effects.ts pairs 6              # what one decision is worth, the same film twice
 npx tsx scripts/effects.ts years 10             # how often events happen when the industry runs itself
 npx tsx scripts/stories.ts 5                    # the unusual runs of one world, week by week
+npx tsx scripts/difficulty.ts 12                 # what poor and sound work brings on each difficulty
+npx tsx scripts/rivals.ts 10 a,b                # what kinds of company the rivals turn out to be
 npm run sim -- --bots --stage emerging --runs 4 # the same from a richer start: emerging, established or major
 ```
 
@@ -52,9 +54,10 @@ npm run sim -- --bots --stage emerging --runs 4 # the same from a richer start: 
 | [docs/TESTING.md](docs/TESTING.md) | What is tested, and measured results |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | What is done, and known limitations |
 | [docs/LAYOUT.md](docs/LAYOUT.md) | The layout in 0.15: the desk, one page per film, casting on one table, and what was joined |
-| [docs/SPRINT_14.md](docs/SPRINT_14.md) | The latest sprint, 0.15 to 0.16: what changed, what was corrected, decisions |
+| [docs/SPRINT_15.md](docs/SPRINT_15.md) | The latest sprint, 0.16 to 0.17: each choice in the brief, where it is in the code and the game, decisions |
+| [docs/SPRINT_14.md](docs/SPRINT_14.md) | 0.15 to 0.16: what changed, what was corrected, decisions |
 | [docs/SPRINT_12.md](docs/SPRINT_12.md) | 0.12 to 0.13 |
-| [docs/SPRINT_10.md](docs/SPRINT_10.md) | The sprint before, 0.10 to 0.11: findings, what changed, decisions |
+| [docs/SPRINT_10.md](docs/SPRINT_10.md) | 0.10 to 0.11: findings, what changed, decisions |
 | [docs/SPRINT_9.md](docs/SPRINT_9.md) | 0.9 to 0.10: brief to code, decisions, exploits tried, problems found |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | How the interface looks and why |
 | [docs/SPRINT_8.md](docs/SPRINT_8.md) | 0.8 to 0.9 |

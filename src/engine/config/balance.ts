@@ -15,15 +15,21 @@ export const BAL = {
     hard: { cash: 5e6, credit: 0.75, interest: 0.0023, investors: -0.04 },
   } satisfies Record<Difficulty, Record<string, number>>,
   /**
+   * What poor work costs a film. It scales only what is already wrong: a part nobody could play, a story no one on the film could hold together, a shoot without the money it needed, trouble left
+   * alone, a promise the film does not keep. Work that is sound meets the same public everywhere, and every studio answers to the same figure.
+   */
+  consequence: { easy: 0.7, normal: 1.1, hard: 1.6 } satisfies Record<Difficulty, number>,
+  /**
    * How hard other companies compete. It changes what they try and never what anything is worth: films, audiences, prices, odds and money are the same for everybody.
    * `court`: how often a rival casting over the same dates goes after somebody in open talks with the player. `drive`: how much of an earned good run a company turns into bolder
    * offers, scripts and plans. `hold`: how readily a company with the stronger film keeps its date. `read`: error in how it reads the calendar and an idea, against its usual one. `notice`: how
-   * much more often it goes after people in talks with a studio everybody can see is doing well.
+   * much more often it goes after people in talks with a studio everybody can see is doing well. `ideas`: how many more ideas it compares before it picks one. `polish`: how much better a script has
+   * to be before it stops rewriting. `judge`: how well it tells one candidate from another.
    */
   rivalry: {
-    easy: { court: 0.3, drive: 0.5, hold: 0.3, read: 1.15, notice: 0.08 },
-    normal: { court: 0.42, drive: 1, hold: 0.55, read: 1, notice: 0.2 },
-    hard: { court: 0.54, drive: 1.4, hold: 0.75, read: 0.8, notice: 0.3 },
+    easy: { court: 0.3, drive: 0.6, hold: 0.3, read: 1.2, notice: 0.08, ideas: 0, polish: -3, judge: 0.94 },
+    normal: { court: 0.45, drive: 1.15, hold: 0.6, read: 0.95, notice: 0.22, ideas: 0, polish: 0, judge: 1 },
+    hard: { court: 0.6, drive: 1.6, hold: 0.82, read: 0.65, notice: 0.34, ideas: 2, polish: 4, judge: 1.1 },
   } satisfies Record<Difficulty, Record<string, number>>,
 
   talent: {
@@ -106,6 +112,11 @@ export const BAL = {
     criticWidth: 11,
     criticNoise: 3.6,
     crowdNoise: 3.4,
+    /** Points of audience reaction lost to a pitch for another kind of film, and won or lost by how well the film keeps the promise it was sold on. */
+    /** What poor work costs before difficulty: points for each point a part is badly cast by, a director falls short by, or a shoot went without. */
+    poor: { part: 0.3, director: 0.2, money: 0.6 },
+    misled: 12,
+    promise: 4,
   },
 
   market: {
@@ -138,6 +149,13 @@ export const BAL = {
   slate: { back: 1.45, usual: 0.75, keen: 0.8, size: 0.86, least: 0.72, reason: 0.8 },
 
   marketing: {
+    /** How far paid advertising decides which of a film's possible audience have heard of it. */
+    meets: 0.85,
+    again: 1.7,
+    /** What the right channel for a film is worth in interest, in log-odds. */
+    says: 0.8,
+    /** Worth of advertising after opening, for a film people shrugged at, and what being loved adds to it. */
+    late: { base: 0.5, liked: 0.62 },
     /** Dollars (North American cost) for the awareness curve to bend: 1 - exp(-spend / k). */
     awarenessK: 64e6,
     awarenessPower: 0.72,
@@ -209,6 +227,16 @@ export const BAL = {
      */
     raise: { often: 0.4, at: 1.4, less: 0.25, more: 0.75 },
     /** Part of the campaign a distributor carries itself. `from`: how keen it has to be. `often`: how many companies work this way. `price`: how much of it they ask back in a larger fee. */
+    /**
+     * What a company's word is worth to theatres beyond its size, film by film. `slow` and `minor`: what a major loses on a film that does not open everywhere, and on a small one. `calling`
+     * and `acclaim`: what a specialist gains on its own kind of film and on one critics love. `epic`: what it loses on one built for everybody.
+     */
+    clout: { slow: 0.3, minor: 0.16, calling: 0.3, acclaim: 0.34, proof: 0.1, epic: 0.12, abroad: 0.22 },
+    /** What a company gets out of a marketing dollar that another would not, by the same reasons. */
+    edge: { proof: 0.09, calling: 0.18, acclaim: 0.18, minor: 0.14, epic: 0.08, abroad: 0.14, most: 0.45 },
+    /** `beyond`: how much less a specialist makes of an event that is not its kind of film. `small`: how far down it will look for one that is. */
+    beyond: 0.22,
+    small: 0.5,
     share: { from: 0.24, often: 0.45, most: 0.5, rate: 1.1, price: 0.55 },
   },
   /** Opening screens for smaller release plans, as shares of a region's screens. A limited release of a mid-size film is a few theatres in every city, not a few cities. */
@@ -267,7 +295,7 @@ export const BAL = {
    * crowds differ for no reason anyone could give. `core`: how close to the best fit counts as the people it was made for. `cross`: share of
    * the talk that reaches other kinds of moviegoer. They come only as far as the film has something for them.
    */
-  audience: { fit: 1.5, taste: 0.22, core: 0.78, cross: 0.3 },
+  audience: { fit: 1.9, taste: 0.22, core: 0.78, cross: 0.3 },
   boxOffice: {
     /** Log-odds that someone who knows about an ordinary film wants to see it, before anything about the film counts. */
     interest: -3.28,

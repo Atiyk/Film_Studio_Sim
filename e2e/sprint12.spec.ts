@@ -57,7 +57,7 @@ test('1. the three ways in open the same studio, and only the guided one points 
     await expect(page.getByRole('heading', { name: 'Same Start', level: 1 })).toBeVisible({ timeout: 40_000 });
     await expect(page.getByRole('region', { name: 'Tutorial' })).toHaveCount(guide);
     await expect(page.locator('.folio .num:visible, .when .num:visible').first()).toHaveText(/^\$10(,000,000|M)(?![0-9])/);
-    await expect(g.main).toContainText('No question or offer is open');
+    await expect(g.main).toContainText('Nothing needs you now');
     await expect(g.main.getByRole('button', { name: 'How the business works' }).or(g.main.getByRole('link', { name: 'How the business works' }))).toHaveCount(1);
     await g.concept('Comedy', 'First Steps');
     await g.button('Add to the slate').click();
@@ -192,7 +192,7 @@ test('6. the desk grows with the slate: every film that needs an answer is on it
   expect(asking.length).toBeGreaterThanOrEqual(3);
   await g.import(s);
   await g.open('studio');
-  const desk = g.main.getByRole('region').filter({ has: page.getByRole('heading', { name: /^On your desk/ }) }).first().or(g.main);
+  const desk = g.main.getByRole('region').filter({ has: page.getByRole('heading', { name: /^Needs you now/ }) }).first().or(g.main);
   for (const f of asking) await expect(desk.first()).toContainText(`sees ${f.title} another way`);
   await expect(g.main).toContainText(/Films in work \(1[012]\)/);
   await expect(g.main).not.toContainText(/this year|annual profit/i);

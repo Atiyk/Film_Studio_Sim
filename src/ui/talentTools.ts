@@ -1,16 +1,14 @@
 import { GENRE_DEFS, genreIndex, type Genre } from '../engine/config/genres';
-import { ageOf, follows, player, relOf, relValue } from '../engine/core';
-import { spendable } from '../engine/core';
+import { ageOf, player, relOf, relValue } from '../engine/core';
+import { BAL } from '../engine/config/balance';
 import { ARCHETYPES, RELATION_TYPES } from '../engine/config/story';
 import { careerPhase } from '../engine/insight/careers';
 import { type FitBand, fitRank, FIT_BANDS } from '../engine/insight/fit';
 import { career } from '../engine/insight/people';
 import { lastTogether } from '../engine/insight/performances';
-import { teamSkill } from '../engine/systems/departments';
 import { noiseN } from '../engine/rng';
-import { introLine, introOf } from '../engine/systems/introductions';
 import { isPartnership } from '../engine/systems/partners';
-import { auditioned, chemistry, earliestFree, heardOf, interest, isFree, isOriginalActor, lookout, marketRate, negotiationOf, openingAsk, roleFit, shootWindow, talentCommitments } from '../engine/systems/casting';
+import { auditioned, chemistry, earliestFree, interest, isFree, isOriginalActor, marketRate, negotiationOf, openingAsk, roleFit, shootWindow, talentCommitments } from '../engine/systems/casting';
 import { atHome, genreProf } from '../engine/systems/filmmath';
 import { writerAbility, writingWeeks } from '../engine/systems/production';
 import type { Character, Film, GameState, Talent, TalentKind } from '../engine/types';
@@ -38,9 +36,10 @@ export interface Row {
   free: boolean;
   freeFrom: number;
   willing: boolean | null;
+  /** How far from a yes they are, above zero when they would talk. Never shown. */
+  near: number;
   dead: boolean;
   returning: boolean;
-  suggested: number;
 }
 /** What the approved budget still has for this job. */
 export const planFor = ({ film: f, kind }: Pick<Job, 'film' | 'kind'>): number => Math.max(0, kind === 'writer' ? f.people.development - f.costs.development : kind === 'director' ? f.people.director : f.people.cast - (talentCommitments(f) - f.directorFee));
@@ -50,7 +49,7 @@ export function describeRow(s: GameState, t: Talent, job: Job | null): Row {
   const rel = relValue(s, t.id, s.playerId);
   if (!job) {
     const freeFrom = earliestFree(t, s.week, 6);
-    return { t, age, rel, fit: null, ask: marketRate(t), free: freeFrom <= s.week, freeFrom, willing: null, dead: false, returning: false, suggested: 0 };
+    return { t, age, rel, fit: null, ask: marketRate(t), free: freeFrom <= s.week, freeFrom, willing: null, near: 0, dead: false, returning: false };
   }
   const { film: f, role } = job;
   const fit = t.kind === 'actor' ? roleFit(s, t, role!, f) : t.kind === 'director' ? directorFit(t, f) : writerAbility(t, f) + atHome(t, f);
@@ -59,14 +58,10 @@ export function describeRow(s: GameState, t: Talent, job: Job | null): Row {
   const free = isFree(t, a, b, f.id);
   const n = negotiationOf(s, f.id, t.id);
   const dead = n?.status === 'dead';
-  const willing = !dead && (interest(s, t, f, player(s), role).willing || (n?.attempts ?? 0) > 0);
+  const view = interest(s, t, f, player(s), role);
+  const willing = !dead && (view.willing || (n?.attempts ?? 0) > 0);
   const ask = n && n.status === 'open' && n.characterId === (role?.id ?? null) ? n.ask : openingAsk(s, t, f, player(s), role).ask;
-  // Price is judged against what the film costs, so a contained film is not pointed at stars.
-  const budget = Math.max(4e5, f.budget.physical) * (role ? (role.importance === 'lead' ? 0.14 : role.importance === 'supporting' ? 0.05 : 0.015) : 0.1);
-  const inJob = f.characters.some((c) => c.actorId === t.id);
-  const ok = free && willing && fit > 0 && !inJob && ask <= Math.max(0, spendable(s, player(s)));
-  const suggested = ok ? fit + (t.kind === 'writer' ? 0 : t.fame * 0.12) - Math.log1p(ask / budget) * 11 + rel * 0.05 : -1000 + fit;
-  return { t, age, rel, fit, ask, free, freeFrom: free ? a : earliestFree(t, a, len, f.id), willing, dead, returning: !!role && isOriginalActor(s, t, role, f), suggested };
+  return { t, age, rel, fit, ask, free, freeFrom: free ? a : earliestFree(t, a, len, f.id), willing, near: willing ? Math.max(1, view.score - BAL.willingness.threshold) : view.score - BAL.willingness.threshold, dead, returning: !!role && isOriginalActor(s, t, role, f) };
 }
 export const rowsFor = (s: GameState, kind: TalentKind, job: Job | null): Row[] =>
   Object.values(s.talent).filter((t) => t.kind === kind && t.retired === null && !(job && kind === 'actor' && job.film.characters.some((c) => c.actorId === t.id))).map((t) => describeRow(s, t, job));
@@ -92,63 +87,30 @@ export function fitParts(s: GameState, t: Talent, { film: f, role }: Job): { goo
   }
   return out.filter((x) => Math.abs(x.by) >= 1.2).sort((x, y) => Math.abs(y.by) - Math.abs(x.by)).slice(0, 3).sort((x, y) => y.by - x.by).map((x) => ({ good: x.by > 0, text: x.text }));
 }
-/**
- * A few people the studio's own staff would bring up, each for a plain reason. They have looked at part of the field and not at everybody, so somebody
- * better or cheaper may well be in the full list. A stronger casting department looks at more people and brings more of them.
- */
-export function shortlist(s: GameState, job: Job): { row: Row; why: string }[] {
-  const reach = lookout(teamSkill(s, job.kind === 'writer' ? 'development' : 'casting'));
-  const rows = rowsFor(s, job.kind, job).filter((r) => r.suggested > -500 && (r.returning || follows(s, r.t.id) || introOf(s, job.film, r.t.id, job.role?.id ?? null) || heardOf(s, job.film, r.t, reach))).sort((a, b) => b.suggested - a.suggested);
-  const out: { row: Row; why: string }[] = [];
-  const add = (r: Row | undefined, why: string) => r && !out.some((o) => o.row === r) && out.push({ row: r, why });
-  const near = rows.slice(0, 40);
-  const fits = (by: number) => near.filter((r) => r.fit! > (rows[0]?.fit ?? 0) - by);
-  add(rows.find((r) => r.returning), 'Played this part before');
-  for (const r of rows) { const word = introLine(s, job.film, r.t.id, job.role?.id ?? null); if (word) add(r, word); }
-  add(rows[0], 'Suits the film and its budget');
-  add([...near].sort((a, b) => b.fit! - a.fit!)[0], 'As well suited as anybody they know');
-  if (job.kind !== 'writer') add(fits(14).sort((a, b) => b.t.fame - a.t.fame)[0], 'The biggest name of these');
-  add(fits(10).sort((a, b) => a.ask - b.ask)[0], 'Asks the least of these');
-  const max = 4 + s.departments.casting.level;
-  const team = [job.film.directorId, ...job.film.characters.map((c) => c.actorId)].filter((id): id is number => id !== null).map((id) => s.talent[id]!);
-  for (const o of team) { const r = near.find((x) => relOf(s, x.t.id, o.id)?.n); if (r && out.length < max) add(r, `Has worked with ${o.name}`); }
-  for (const r of near) if (out.length < max) add(r, 'Free, and would talk');
-  return shown(out.slice(0, max));
-}
-
-/** Ways of looking for someone. Each answers a different question about the same people. */
-export type Lens = 'all' | 'affordable' | 'stars' | 'critics' | 'emerging' | 'free' | 'director';
-export const LENSES: { id: Lens; label: string }[] = [{ id: 'all', label: 'First ideas' }, { id: 'affordable', label: 'Affordable' }, { id: 'stars', label: 'Star power' }, { id: 'critics', label: 'Critical appeal' }, { id: 'emerging', label: 'New faces' }, { id: 'free', label: 'Available' }, { id: 'director', label: 'Director knows' }];
-export const lensesFor = (job: Job) => LENSES.filter((l) => (l.id !== 'director' || (job.kind === 'actor' && job.film.directorId !== null)) && (l.id !== 'stars' || job.kind !== 'writer'));
+/** Ways of looking through everybody. Each one answers a different question about the same people, and all of them are exact. */
+export type Look = 'reach' | 'all' | 'stars' | 'critics' | 'emerging' | 'director';
+export const LOOKS: { id: Look; label: string }[] = [{ id: 'reach', label: 'Within reach' }, { id: 'all', label: 'All' }, { id: 'stars', label: 'Star power' }, { id: 'critics', label: 'Critical appeal' }, { id: 'emerging', label: 'New faces' }, { id: 'director', label: 'Director knows' }];
+export const looksFor = (job: Job) => LOOKS.filter((l) => (l.id !== 'director' || (job.kind === 'actor' && job.film.directorId !== null)) && (l.id !== 'stars' || job.kind !== 'writer'));
+/** Free for the job, would talk, and asks no more than is left for it. */
+export const withinReach = (r: Row, job: Job): boolean => r.free && r.willing === true && r.fit !== 0 && r.ask <= planFor(job);
 const acclaim = (s: GameState, t: Talent) => {
   const c = career(s, t);
   return { c, score: t.reputation * 0.6 + (c.critics ?? 50) * 0.4 + c.wins * 6 + c.nominations * 2 };
 };
-/** Best band first, and inside a band the lowest asking price. The exact figure chooses who is brought up and never the order they stand in. */
-const shown = <T extends { row: Row }>(list: T[]): T[] => list.sort((a, b) => fitRank(a.row.fit) - fitRank(b.row.fit) || a.row.ask - b.row.ask || a.row.t.name.localeCompare(b.row.t.name));
-export function through(s: GameState, job: Job, lens: Lens, max = 6 + s.departments.casting.level): { row: Row; why: string }[] {
-  if (lens === 'all') return shortlist(s, job);
-  const rows = rowsFor(s, job.kind, job).filter((r) => r.fit! > 0 && !r.dead);
-  const can = rows.filter((r) => r.free && r.willing);
-  const bar = Math.max(0, ...can.map((r) => r.fit!));
-  const good = can.filter((r) => r.fit! >= bar - 18);
-  const top = <T,>(list: T[], score: (x: T) => number) => [...list].sort((a, b) => score(b) - score(a)).slice(0, max);
-  if (lens === 'affordable') {
-    const f = job.film;
-    const plan = job.kind === 'writer' ? f.people.development : job.kind === 'director' ? f.people.director : f.people.cast * (job.role!.importance === 'lead' ? 0.5 : 0.2);
-    return shown(top(good.filter((r) => r.ask <= plan), (r) => r.fit!).map((row) => ({ row, why: 'Inside the plan for this job' })));
-  }
-  if (lens === 'stars') return top(good, (r) => r.t.fame).map((row) => ({ row, why: `Fame ${Math.round(row.t.fame)}, ${careerPhase(s, row.t).label.toLowerCase()}` }));
-  if (lens === 'critics') return top(good.filter((r) => { const { c } = acclaim(s, r.t); return c.wins > 0 || c.nominations > 0 || r.t.reputation >= 60 || (c.films.length > 1 && c.critics! >= 64); }), (r) => acclaim(s, r.t).score - fitRank(r.fit) * 4).map((row) => {
-    const { c } = acclaim(s, row.t);
-    return { row, why: c.wins ? `${c.wins} award${c.wins === 1 ? '' : 's'} won` : c.nominations ? `${c.nominations} award nomination${c.nominations === 1 ? '' : 's'}` : c.critics !== null && c.critics >= 64 ? `Films average ${Math.round(c.critics)}% with critics` : `Reputation ${Math.round(row.t.reputation)}` };
-  });
-  if (lens === 'emerging') return shown(top(good.map((row) => ({ row, p: careerPhase(s, row.t) })).filter((x) => x.p.phase === 'emerging' || x.p.phase === 'breakout'), (x) => x.row.fit!).map(({ row, p }) => ({ row, why: p.phase === 'breakout' ? p.why : `${p.label}, ${row.age}` })));
-  if (lens === 'free') return shown(top(rows.filter((r) => r.free), (r) => r.fit!).map((row) => ({ row, why: row.willing ? 'Free for the shoot and will talk' : 'Free for the shoot, not keen yet' })));
+/** The people one way of looking leaves, with a word on why where there is one, in the order that question is asked. Nobody is hidden for being busy or unwilling, except within reach. */
+export function lookFor(s: GameState, job: Job, look: Look, rows: Row[] = rowsFor(s, job.kind, job)): { row: Row; why: string | null }[] {
+  const byFit = (list: Row[]) => sortRows(list, 'fit', '');
+  const plain = (list: Row[]) => list.map((row) => ({ row, why: null }));
+  if (look === 'all') return plain(byFit(rows));
+  const fits = rows.filter((r) => r.fit! > 0 && !r.dead);
+  if (look === 'reach') return plain(byFit(fits.filter((r) => withinReach(r, job))));
+  if (look === 'stars') return sortRows(fits.filter((r) => r.t.fame >= 45), 'fame', '').map((row) => ({ row, why: careerPhase(s, row.t).label }));
+  if (look === 'critics') return fits.map((row) => ({ row, ...acclaim(s, row.t) })).filter(({ row, c }) => c.wins > 0 || c.nominations > 0 || row.t.reputation >= 60 || (c.films.length > 1 && c.critics! >= 64)).sort((a, b) => b.score - a.score || a.row.t.id - b.row.t.id)
+    .map(({ row, c }) => ({ row, why: c.wins ? `${c.wins} award${c.wins === 1 ? '' : 's'} won` : c.nominations ? `${c.nominations} award nomination${c.nominations === 1 ? '' : 's'}` : c.critics !== null && c.critics >= 64 ? `Films average ${Math.round(c.critics)}% with critics` : `Reputation ${Math.round(row.t.reputation)}` }));
+  if (look === 'emerging') return byFit(fits).map((row) => ({ row, p: careerPhase(s, row.t) })).filter((x) => x.p.phase === 'emerging' || x.p.phase === 'breakout').map(({ row, p }) => ({ row, why: p.phase === 'breakout' ? p.why : p.label }));
   if (job.film.directorId === null) return [];
   const d = s.talent[job.film.directorId]!;
-  const met = (r: Row) => isPartnership(s, d.id, r.t.id) || (relOf(s, d.id, r.t.id)?.n ?? 0) > 0;
-  return shown(top(can.filter(met), (r) => r.fit!).map((row) => ({ row, why: isPartnership(s, d.id, row.t.id) ? `A regular team with ${d.name}` : `Has worked with ${d.name}` })));
+  return byFit(fits.filter((r) => isPartnership(s, d.id, r.t.id) || (relOf(s, d.id, r.t.id)?.n ?? 0) > 0)).map((row) => ({ row, why: isPartnership(s, d.id, row.t.id) ? `A regular team with ${d.name}` : `Has worked with ${d.name}` }));
 }
 
 /** What a reading showed: one afternoon in a room, which is an impression and not the film. Somebody can read well and play it badly, or the other way round. */

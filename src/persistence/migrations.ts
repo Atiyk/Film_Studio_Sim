@@ -470,6 +470,12 @@ const STEPS: Record<number, (s: Raw) => void> = {
     for (const id of (s.shortlist ?? []) as number[]) if (!on.some((x) => x.kind === 'talent' && x.id === id)) on.push({ kind: 'talent', id, since: s.week });
     delete s.shortlist;
   },
+  // 16 -> 17: what the trade believes is kept beside what the studio's own team says. A studio without a team was reading the trade's view all along, so that is where it goes.
+  16: (s) => {
+    const r = s.research as { level?: number } | null;
+    s.trade = r && r.level === 0 ? r : null;
+    if (r && r.level === 0) s.research = null;
+  },
 };
 
 export class SaveError extends Error {}

@@ -32,7 +32,8 @@ import type { Film, GameState, Proposal, Talent } from '../src/engine/types';
 import { decode, encode } from '../src/persistence/codec';
 import { checkInvariants } from '../src/sim/invariants';
 import { cohorts, linesOf, milestonesOf } from '../src/sim/milestones';
-import { rowsFor, shortlist } from '../src/ui/talentTools';
+import { castingCall } from '../src/ui/castingCall';
+import { rowsFor } from '../src/ui/talentTools';
 import { interruptions, lessons } from '../src/ui/tour';
 import { byFame, copy, gross, lab, luck, middle, must, play, run, world } from './helpers';
 
@@ -541,10 +542,10 @@ describe('people nobody has heard of', () => {
     const s = world('lab2');
     player(s).cash = 60e6;
     const { f, c } = cast(s);
-    const list = shortlist(s, { film: f, kind: 'actor', role: c });
+    const list = castingCall(s, { film: f, kind: 'actor', role: c });
     // Nobody is pointed out as a find. The full list has them, in exact order, for whoever looks.
     const unsung = (x: (typeof s.talent)[number]) => x.skills[0] >= 76 && x.fame < 18;
-    expect(list.every((x) => !/hardly|bargain|best/i.test(x.why))).toBe(true);
+    expect(list.every((x) => !/hardly|bargain|best/i.test(x.why ?? ''))).toBe(true);
     expect(rowsFor(s, 'actor', { film: f, kind: 'actor', role: c }).some((r) => unsung(r.t) && r.ask < 1e6)).toBe(true);
     // A team looking for talent finds somebody able at the same prices, without being told where to look.
     // A few hires say little about that, so each of eight worlds fills four parts.

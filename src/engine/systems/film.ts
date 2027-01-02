@@ -14,7 +14,7 @@ export function createFilm(s: GameState, studioId: number, c: Concept): Film {
     id,
     title: c.title,
     synopsis: c.synopsis,
-    idea: studioId === s.playerId && c.idea ? { ...c.idea, own: c.own } : null,
+    idea: studioId === s.playerId && c.idea ? { idea: c.idea.idea, place: c.idea.place, ...(c.idea.kind ? { kind: c.idea.kind } : {}), own: c.own } : null,
     studioId,
     stage: 'concept',
     created: s.week,

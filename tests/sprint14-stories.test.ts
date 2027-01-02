@@ -141,9 +141,10 @@ describe('a studio’s distribution arm', () => {
 describe('what a campaign convinces people of', () => {
   it('comes from the people it reached, so money poured into one small channel stops helping', () => {
     const s = world('persuade');
-    const f = lab(s, { prefs: { genre: 'action', theme: 'revenge', scope: 'epic' }, quality: 70, crowd: 72, marketing: 60e6, week: s.week + 14 });
+    const f = lab(s, { prefs: { genre: 'drama', theme: 'redemption', scope: 'moderate' }, quality: 70, crowd: 72, marketing: 60e6, week: s.week + 14 });
     const c = campaignFrom(s, f, planBrief(s, f, 60e6, SPLITS.usual.split));
     const pull = (previews: number, budget: number) => knownPull(s, f, 0, { ...c, budget, mix: { previews, tv: 100 - previews } });
+    // For a film whose public listens to what others say. Since the fifteenth sprint an adventure's does not, and previews do little for one.
     // Previews convince best of anything, and reach few people. The same split is worth less once they have met everybody they can.
     expect(pull(40, 3e6) - pull(0, 3e6)).toBeGreaterThan(2 * (pull(40, 90e6) - pull(0, 90e6)));
     expect(pull(40, 90e6)).toBeGreaterThan(pull(0, 90e6));
