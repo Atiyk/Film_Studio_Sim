@@ -156,6 +156,19 @@ describe('a budget approved earlier', () => {
     expect(cmd.greenlightProblems(s, f).some((x) => x.startsWith('You need'))).toBe(true);
     expect(f.unset).toBeUndefined();
   });
+  it('signs nobody else once the money for it has gone, and picks up again when a figure is set', () => {
+    const s = world('gale');
+    player(s).cash = 10e6;
+    const f = must(small(s, 8e6));
+    f.stage = 'packaging';
+    const d = Object.values(s.talent).find((t) => t.kind === 'director' && t.retired === null && (() => { const a = cmd.approach(s, f.id, t.id, null); return a.ok && a.value.willing; })())!;
+    player(s).cash = 3e6;
+    expect(cmd.offer(s, f.id, d.id, null, 50_000)).toMatchObject({ ok: false });
+    expect(f.authorized).toBe(8e6);
+    must(cmd.setBudgetTotal(s, f.id, 2e6));
+    const again = cmd.offer(s, f.id, d.id, null, 50_000);
+    expect(again.ok || !/Settle the budget/.test(again.error)).toBe(true);
+  });
   it('is not stopped once cameras roll, and cannot be raised past what there is', () => {
     const s = world('gale');
     player(s).cash = 10e6;

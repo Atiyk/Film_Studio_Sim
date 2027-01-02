@@ -343,8 +343,8 @@ export function courtDirector(s: GameState, filmId: number, talentId: number): R
   }
   return ok({ keen: i.willing, reasons: i.reasons });
 }
-/** A budget nobody approved and the studio could not pay. People can be met and a script can be written, but nobody is signed against it. */
-const unfunded = (s: GameState, f: Film): boolean => !!f.unset && planCheck(s, f)?.kind === 'beyond';
+/** A budget the studio cannot pay: one nobody approved, or one from before the money went elsewhere. People can be met and a script can be written, but nobody is signed against it. */
+const unfunded = (s: GameState, f: Film): boolean => planCheck(s, f)?.kind === 'beyond';
 const UNFUNDED = 'Settle the budget first. The plan on this film is more than you can fund.';
 export function offer(s: GameState, filmId: number, talentId: number, characterId: number | null, amount: number): Result<{ accepted: boolean; negotiation: Negotiation }> {
   if (!Number.isFinite(amount) || amount <= 0) return no('Enter an offer.');
@@ -663,7 +663,7 @@ export function greenlightProblems(s: GameState, f: Film): string[] {
   if (over > 0) out.push(`The package costs ${usd(over)} more than the ${usd(f.authorized!)} you approved. Raise the budget or trim it.`);
   const cost = greenlightCost(f) - investorCash(f);
   const have = availableToStart(s, f);
-  if (unfunded(s, f)) out.push('Its budget is not approved. It is more than you can fund.');
+  if (f.unset && unfunded(s, f)) out.push('Its budget is not approved. It is more than you can fund.');
   else if (cost > have) out.push(`You need ${usd(cost)} and can put ${usd(have)} into it. That counts your cash, your credit and what films in production still need.`);
   return out;
 }
