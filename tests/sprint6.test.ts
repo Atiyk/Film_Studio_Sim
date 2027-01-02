@@ -232,7 +232,8 @@ describe('distributors', () => {
       if (tags.includes('Greater reach')) expect(same.every((x) => sum(x.terms.reach) < sum(o.terms.reach))).toBe(true);
       if (tags.includes('Regional focus')) expect(o.terms.regions).not.toContain(0);
       expect(tags.join(' ')).not.toMatch(/best|\$|profit/i);
-      expect(waterfall(o)).toHaveLength(4);
+      // A guarantee that can grow is one more line.
+      expect(waterfall(o)).toHaveLength(o.terms.raise ? 5 : 4);
       expect(leftAfter(f, o).some((r) => o.terms.regions.includes(r))).toBe(false);
     }
     clean(s);

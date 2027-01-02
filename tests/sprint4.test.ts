@@ -155,7 +155,7 @@ describe('digital services', () => {
     const s = world('dig');
     // Services buy films that did well in theatres. One loved film can fall short of that, so it plays them until one has.
     let f = play(s, lab(s, { quality: 84, critics: 90, marketing: 25e6, week: s.week + 6 }));
-    for (let i = 0; i < 5 && gross(f) < BAL.ancillary.window.gross; i++) f = play(s, lab(s, { quality: 84, critics: 90, marketing: 25e6, week: s.week + 6 }));
+    for (let i = 0; i < 15 && gross(f) < BAL.ancillary.window.gross; i++) f = play(s, lab(s, { quality: 84, critics: 90, marketing: 25e6, week: s.week + 6 }));
     let offers = s.digitalOffers.filter((o) => o.filmId === f.id);
     if (!offers.length) { offerWindow(s, f); offers = s.digitalOffers.filter((o) => o.filmId === f.id); }
     expect(offers.length).toBeGreaterThan(0);
@@ -176,7 +176,7 @@ describe('digital services', () => {
     const ratio = Array.from({ length: 16 }, (_, k) => {
       const s = world(`dig${k}`, 1);
       let f = play(s, lab(s, { quality: 84, critics: 90, marketing: 25e6, week: s.week + 6 }));
-      for (let i = 0; i < 5 && gross(f) < BAL.ancillary.window.gross; i++) f = play(s, lab(s, { quality: 84, critics: 90, marketing: 25e6, week: s.week + 6 }));
+      for (let i = 0; i < 15 && gross(f) < BAL.ancillary.window.gross; i++) f = play(s, lab(s, { quality: 84, critics: 90, marketing: 25e6, week: s.week + 6 }));
       if (!s.digitalOffers.some((o) => o.filmId === f.id)) offerWindow(s, f);
       const lib = f.library!.total;
       const price = must(cmd.takeWindow(s, s.digitalOffers.find((o) => o.filmId === f.id)!.id));

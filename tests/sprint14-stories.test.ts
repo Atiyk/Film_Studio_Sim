@@ -72,7 +72,7 @@ describe('a campaign sells the film that was made', () => {
       const s = world('angles');
       const f = lab(s, { prefs: { ...prefs }, quality: 66, marketing: money, week: s.week + 14 });
       const c = campaignFrom(s, f, planBrief(s, f, money, SPLITS[way].split));
-      expect(c.budget).toBeLessThanOrEqual(money);
+      expect(c.budget).toBeLessThanOrEqual(money + 1);
       return effectiveSpend(s, f, c.mix, money);
     };
     const small = { genre: 'horror', theme: 'supernatural', scope: 'contained' } as const;

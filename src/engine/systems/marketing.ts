@@ -263,7 +263,7 @@ export function knownPull(s: GameState, f: Film, r: number, campaign: Campaign |
   if (f.reception) x += (f.reception.critics - 52) * 0.0062 * (['drama', 'documentary', 'thriller'].includes(f.genre) ? 1.5 : 0.9);
   x += familiarPull(f);
   // Nothing is sold, aimed or repeated with no money behind it. What people hear then is what they would have heard anyway.
-  if (campaign && campaign.budget > 0) x += anglePull(s, f, campaign.angle) + persuaded(s, f, campaign) * 0.35 + campaign.buzz[r]! + (heatOf(s, f, campaign, r) - BAL.marketing.momentum.usual) * BAL.marketing.momentum.pull;
+  if (campaign && campaign.budget > 0) x += anglePull(s, f, campaign.angle) + persuaded(s, f, campaign) * 0.37 + campaign.buzz[r]! + (heatOf(s, f, campaign, r) - BAL.marketing.momentum.usual) * BAL.marketing.momentum.pull;
   if (f.beats.trailer !== undefined) x += trailerPull(f) * 0.45;
   return x;
 }

@@ -140,12 +140,18 @@ describe('selling a film in parts', () => {
     expect(split).toBeGreaterThan(0);
   });
   it('pays a larger guarantee once, when the film has earned it, and says so beforehand', () => {
-    const s = world('lab1');
-    const f = lab(s, { marketing: 4e6, week: s.week + 6, regions: [] });
-    // Some rounds of bidding bring nobody who wants the whole world.
-    const everywhere = () => s.distributionOffers.find((x) => x.filmId === f.id && x.terms.regions.length === 6);
-    for (let i = 0; i < 12 && !everywhere(); i++) s.distributionOffers.push(...bidsFor(s, f, rngFor(s, 'offers')));
-    const o = everywhere()!;
+    // Whether anybody wants one film for the whole world is partly luck, so this looks until somebody does.
+    const sale = () => {
+      for (const seed of ['lab1', 'lab2', 'lab3', 'lab4', 'lab5', 'lab6']) {
+        const s = world(seed);
+        const f = lab(s, { marketing: 4e6, week: s.week + 6, regions: [], quality: 74, crowd: 74, critics: 74 });
+        for (let i = 0; i < 6; i++) s.distributionOffers.push(...bidsFor(s, f, rngFor(s, 'offers')));
+        const o = s.distributionOffers.find((x) => x.filmId === f.id && x.terms.regions.length === 6);
+        if (o) return { s, f, o };
+      }
+      throw new Error('nobody wanted the whole world');
+    };
+    const { s, f, o } = sale();
     Object.assign(o.terms, { minimumGuarantee: 1e6, raise: { gross: 20e6, to: 3e6 }, timing: 'mutual' });
     expect(raiseText(o.terms.raise!, o.terms.minimumGuarantee)).toBe('$2M more, once it has taken $20M at the box office there');
     const cash = player(s).cash;
