@@ -572,8 +572,8 @@ export interface Film {
   beats: Partial<Record<Beat, number>>;
   library: { start: number; total: number; paid: number; /** The home rights were sold, so nothing more comes from them. */ sold?: true } | null;
   digitalOnly: boolean;
-  /** Its first weeks at home. `pool` is the FilmIndex votes still to come from people who see it there, `votes` the new ones of the last four weeks, oldest first. Gone once it is old news. */
-  home?: { from: number; pool: number; votes: number[] };
+  /** Its first weeks at home. `pool` is the FilmIndex votes still to come from people who see it there, `votes` the new ones of the last four weeks, oldest first. `due` is what the service that bought it hopes for, and when it looks back. Gone once it is old news. */
+  home?: { from: number; pool: number; votes: number[]; due?: { buyer: number; week: number; hope: number; from: number } };
   /**
    * Why it skipped theatres: a home sale paid better, nobody would take it on, its studio chose to, or it was made for home from the start (`meant`).
    * On a finished film nobody has bought yet, `unwanted` says everyone has already passed on it once.
@@ -630,6 +630,8 @@ export interface Film {
   homeWeek?: number;
   /** Nobody would show or buy it as things stood. The team leaves it alone until something it has not seen before turns up, or the player asks it to look again. */
   stuck?: Stuck;
+  /** The week the player last had everybody asked again. It outlives the hold, so that leaving and coming back does not shorten the wait. */
+  askedAgain?: number;
   /** Region whose industry and language the film comes from. 0 is North America. */
   origin: number;
   /** The rest of the production budget: what is set aside for the script and the people. */
@@ -1463,4 +1465,11 @@ export interface GameState {
 }
 
 /** Everything that was on offer for a film when it came to a dead end. */
-export interface Stuck { week: number; seen: string[] }
+export interface Stuck {
+  week: number;
+  seen: string[];
+  /** The most each of them has offered so far, so that the same buyer with a much better offer is news. Absent in older saves until the next look. */
+  best?: Record<string, number>;
+  /** Somebody new, or somebody with a much better offer, has not been looked at yet. */
+  fresh?: true;
+}

@@ -67,7 +67,8 @@ export function nextStep(s: GameState, f: Film): Step {
     case 'finished': {
       if (f.screened === null) return wait('Finished', 'Critics see it next week.', null, 'Advance to the first reviews');
       // It had nowhere to open and the player chose to leave it. Nothing asks about it again until something changes.
-      if (f.stuck) return { ...wait('Finished, and waiting', 'Nobody has to do anything. You hear about it if a new buyer or opening turns up.', 'release'), cta: 'Look again' };
+      if (f.stuck?.fresh) return go('Somebody new is interested', 'Their offer was not there when you put the film on hold, or is far better than it was.', 'release', 'See who it is');
+      if (f.stuck) return { ...wait('Finished, and waiting', 'Nobody has to do anything. You hear about it if a new buyer or opening turns up.', 'release'), cta: 'See where it stands' };
       if (hands(s, f, 'release')) return wait('Your team is arranging the release', 'They will pick the best route they can find.', 'release', 'Advance until they are done');
       if (advises(s, f, 'release') && !f.deals.length) return wait('Your team is comparing the ways out', 'They bring you one plan with its terms. You can still choose a way yourself.', 'release', 'Advance to their plan');
       const live = s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final'));

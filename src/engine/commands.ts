@@ -15,8 +15,8 @@ import { type Concept, type ConceptPrefs, followLead, followShape, generateConce
 import { linkNames, relink } from './gen/synopsis';
 import { clamp, noise01 } from './rng';
 import { openLate, unsold } from './systems/late';
-import { autoRelease, cancelFilm, goDigital } from './systems/ai';
-import { raise } from './systems/impasse';
+import { cancelFilm, goDigital } from './systems/ai';
+import { askAgainFrom, askAround } from './systems/impasse';
 import { fridayLabel } from './config/calendar';
 import { earliestOpening } from './insight/ready';
 import { tell } from './systems/inbox';
@@ -1023,14 +1023,14 @@ export function sellDigital(s: GameState, filmId: number, buyer?: number): Resul
   return ok(v);
 }
 /** Sends the team out again with a film that was put on hold. The player asked for it, so it happens whether or not anything has changed. */
-export function lookAgain(s: GameState, filmId: number): Result {
+/** Has everybody asked once more about a film on hold, whoever runs its release. The wait starts here whatever they say. */
+export function lookAgain(s: GameState, filmId: number): Result<string> {
   const f = mine(s, filmId);
   if (!f.stuck || f.stage !== 'finished') return no('This film is not on hold.');
   if (s.decisions.some((d) => d.kind === 'impasse' && d.filmId === f.id)) return no('Answer the question about it first.');
-  delete f.stuck;
-  if (hands(s, f, 'release')) autoRelease(s, player(s), f, rngFor(s, 'ai'));
-  else raise(s, f, 'unwanted');
-  return fine;
+  const from = askAgainFrom(s, f);
+  if (from !== null) return no(`Everybody has just been asked. You can ask again from ${fridayLabel(from)}.`);
+  return ok(askAround(s, f));
 }
 /** Sells the one exclusive window a film gets after a good run. */
 export function takeWindow(s: GameState, offerId: number): Result<number> {

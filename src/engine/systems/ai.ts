@@ -34,7 +34,7 @@ import { campaignFrom, campaignRoom, planBrief } from './brief';
 import { raise, standsStill } from './impasse';
 import { availableProperties, developProperty } from './properties';
 import { ask, beginPreproduction, missingRoles, money, moveShoot, recalcPlan, resolveConflict, revisionCost, startRevision, startWriting } from './production';
-import { arriveHome, digitalValue, noteBuy, noteTie, premiereOffers } from './digital';
+import { arriveHome, digitalValue, expectOf, hoped, noteBuy, premiereOffers, watchers } from './digital';
 import { expectedHome, toLibrary } from './results';
 import { honour, standing } from './attached';
 import { appraise, forHome, season, type Sketch } from './slate';
@@ -481,7 +481,8 @@ function tilt(f: Film, abroad: number): void {
 /** Sells a finished film to a service instead of opening it. Without a buyer there is no sale and no release, and this says so by doing nothing. */
 export function goDigital(s: GameState, f: Film, why: NonNullable<Film['digitalWhy']> = 'chosen', buyer?: number): boolean {
   const offers = premiereOffers(s, f);
-  const taken = offers.find((o) => o.buyer === buyer) ?? offers[0];
+  // Somebody who was chosen by name is the one it goes to, or nobody.
+  const taken = buyer === undefined ? offers[0] : offers.find((o) => o.buyer === buyer);
   if (!taken) return false;
   closeListing(s, f);
   delete f.pencil;
@@ -501,9 +502,9 @@ export function goDigital(s: GameState, f: Film, why: NonNullable<Film['digitalW
   f.reception!.fans = Math.round(clamp(3.05 + (f.craft!.total - 63) / 12, 0.6, 4.8) * 10) / 10;
   f.reception!.votes = 0;
   f.reception!.fanVotes = 0;
-  // Everybody who will watch it does so in the first months, and votes as they do.
-  arriveHome(s, f, 400 + v / 900);
-  noteTie(s, f, taken.buyer);
+  // Everybody who will watch it does so in the first months, and votes as they do. What the service makes of it waits until they have.
+  arriveHome(s, f, watchers(s, f, taken.buyer, v));
+  expectOf(s, f, taken.buyer, hoped(taken.buyer, v));
   noteRatings(s, f);
   if (f.studioId !== s.playerId && reportedBudget(s, f) >= 20e6) news(s, { kind: 'release', text: line(s, 'straightHome', f.id, { film: f.title, studio: s.studios[f.studioId]!.name, service: DIGITAL_BUYERS[taken.buyer]!.name }), filmId: f.id, studioId: f.studioId, weight: 1 });
   receive(s, f, v, 'ancillary', 'Digital licence');
