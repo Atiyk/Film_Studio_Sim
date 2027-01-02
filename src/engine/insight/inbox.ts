@@ -39,7 +39,7 @@ const OPENING: readonly NewsItem['kind'][] = ['release', 'hit', 'flop', 'breakou
 const END = { answered: 'Answered', team: 'Settled by your team', lapsed: 'Settled itself' } as const;
 const mine = (s: GameState, id: number | undefined): Film | null => { const f = id === undefined ? undefined : s.films[id]; return f && f.studioId === s.playerId ? f : null; };
 /** News about the player's own studio, films and series, and about whoever is being watched or followed. */
-export const ownNews = (s: GameState): NewsItem[] => s.news.filter((n) => n.week >= s.playerStart && (n.studioId === s.playerId || !!mine(s, n.filmId) || !!mine(s, n.concernsId) || (n.franchiseId !== undefined && s.franchises[n.franchiseId]?.ownerId === s.playerId) || (n.talentId !== undefined && s.shortlist.includes(n.talentId)) || followedIn(s, n).length > 0));
+export const ownNews = (s: GameState): NewsItem[] => s.news.filter((n) => n.week >= s.playerStart && (n.studioId === s.playerId || !!mine(s, n.filmId) || !!mine(s, n.concernsId) || (n.franchiseId !== undefined && s.franchises[n.franchiseId]?.ownerId === s.playerId) || followedIn(s, n).length > 0));
 /** Where a message leads when there is nothing left to answer. */
 function place(s: GameState, n: Note): Deadline['to'] {
   const f = mine(s, n.filmId);

@@ -82,7 +82,6 @@ export function emptyState(o: Pick<NewGameOptions, 'seed' | 'difficulty'>): Game
     yearbooks: [],
     records: [],
     views: [],
-    shortlist: [],
     follows: [],
     rivalries: [],
     worldVersion: WORLD_VERSION,

@@ -336,7 +336,7 @@ describe('how good the studio’s people are', () => {
     s.departments.casting.level = 0;
     const r = lookout(teamSkill(s, 'casting'));
     const t = Object.values(s.talent).find((x) => x.kind === 'actor' && x.retired === null && !heardOf(s, f, x, r))!;
-    s.shortlist.push(t.id);
+    s.follows.push({ kind: 'talent', id: t.id, since: s.week });
     expect(heardOf(s, f, t, r)).toBe(true);
   });
   it('leaves somebody better for the job in the full list, which is in order of the five words', () => {

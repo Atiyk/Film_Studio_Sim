@@ -157,6 +157,8 @@ export const filmProfit = (f: Film) => f.receipts + f.equity.amount - f.investor
 
 /** Home income still to come from finished films, before investors take their part. */
 export const libraryLeft = (f: Film) => (f.library ? Math.max(0, f.library.total - f.library.paid) * (1 - f.equity.share) : 0);
+/** Whether the player is keeping an eye on somebody. */
+export const follows = (s: GameState, talentId: number): boolean => s.follows.some((x) => x.kind === 'talent' && x.id === talentId);
 /** What lenders will cover: standing, plus part of the library income the player already has under contract. */
 export function creditLimit(s: GameState, studio: Studio): number {
   const F = BAL.finance;

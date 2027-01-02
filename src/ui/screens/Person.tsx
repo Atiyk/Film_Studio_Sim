@@ -11,7 +11,6 @@ import { liveProposals } from '../../engine/systems/proposals';
 import { showName } from '../../engine/systems/awards';
 import { partnersOf } from '../../engine/systems/partners';
 import { tieOf } from '../../engine/systems/events';
-import { StarButton } from '../components/Compare';
 import { PactSheet } from '../components/PactSheet';
 import { GENRE_DEFS, GENRES, type Genre } from '../../engine/config/genres';
 import { REGIONS } from '../../engine/config/regions';
@@ -72,7 +71,7 @@ export function Person({ t }: { t: Talent }) {
           {who && <p><b>{who.label}.</b> <span className="dim">{who.why}</span></p>}
           <p className="dim">{t.traits.map((x) => TRAITS[x].label).join(', ')}</p>
         </div>
-        <div className="row s6 who-do">{t.retired === null && <FollowButton kind="talent" id={t.id} name={t.name} />}<StarButton id={t.id} name={t.name} /></div>
+        <div className="row s6 who-do">{t.retired === null && <FollowButton kind="talent" id={t.id} name={t.name} />}</div>
       </div>
       <Facts items={[['Fame', Math.round(t.fame)], ['Reputation', Math.round(t.reputation)], ['Followers', short(t.followers)], ['Usual fee', usd(marketRate(t))], ['With your studio', relationWord(rel?.v ?? 0)]]} />
       <div className="two" style={{ marginTop: 24 }}>

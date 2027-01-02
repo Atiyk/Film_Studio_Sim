@@ -20,10 +20,10 @@ export function AdMoney({ f, value, onChange, label = 'Approved for advertising'
   const ready = f.stage === 'finished' || f.stage === 'scheduled';
   return (
     <div className="stack s8">
-      <MoneyInput label={label} value={now ?? 0} min={Math.ceil(f.adsPaid)} max={Math.min(200e6, most)} onChange={set} hint={now === null ? 'Not decided. Nothing is spent until you approve a figure.' : now <= 0 ? 'No paid advertising. Reviews, news and word of mouth do the work.' : `Nobody spends more than this without asking you.${f.adsPaid ? ` ${usd(f.adsPaid)} is already spent.` : ''}`} />
+      <MoneyInput label={label} value={now} blank="Not decided" min={Math.ceil(f.adsPaid)} max={Math.min(200e6, most)} onChange={set} hint={now === null ? 'Nothing is spent until you decide. None at all is an answer too.' : now <= 0 ? 'No paid advertising, $0 approved. Reviews, news and word of mouth do the work.' : `Nobody spends more than this without asking you.${f.adsPaid ? ` ${usd(f.adsPaid)} spent, ${usd(Math.max(0, now - f.adsPaid))} left.` : ''}`} />
       <div className="actions">
         {ready && <Button small onClick={() => set(Math.max(Math.ceil(f.adsPaid), Math.min(most, suggestBudget(s, f))))}>Suggest a figure</Button>}
-        {now === null && <Button small kind="quiet" onClick={() => set(Math.ceil(f.adsPaid))}>Spend nothing</Button>}
+        {now === null && <Button small kind="quiet" onClick={() => set(Math.ceil(f.adsPaid))}>{f.adsPaid > 0 ? 'Spend no more' : 'No paid advertising'}</Button>}
       </div>
     </div>
   );
@@ -53,9 +53,9 @@ export function CampaignSoFar({ f }: { f: Film }) {
   return (
     <Section title={f.stage === 'released' || f.stage === 'library' ? 'The campaign' : 'The campaign so far'} action={open ? <Button small onClick={() => setMove(f.brief.split)}>Move what is left</Button> : undefined}>
       <div className="panel pad stack" data-part="campaign-report">
-        {none ? <p>No advertising was approved, and none was paid for.</p> : (
+        {none ? <p>No paid advertising, $0 approved.</p> : (
           <KV items={[
-            r.approved !== null && ['You approved', usd(r.approved)],
+            ['You approved', r.approved === null ? 'Not decided' : usd(r.approved)],
             (r.spent > 0 || r.approved !== null) && ['Spent by you', usd(r.spent)],
             r.left > 0 && f.stage !== 'library' && ['Approved and unspent', usd(r.left)],
             r.theirs > 0 && ['Spent by distributors, under contract', usd(r.theirs)],

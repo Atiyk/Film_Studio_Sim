@@ -1294,7 +1294,7 @@ export function createFromChapter(s: GameState, id: number, c: Concept, total?: 
   return r;
 }
 
-// ---------------------------------------------------------------- talent agreements and shortlist
+// ---------------------------------------------------------------- talent agreements
 
 export interface PactTalks {
   terms: PactTerms;
@@ -1361,12 +1361,6 @@ export function cancelAgreement(s: GameState, agreementId: number): Result {
   if (!a || a.studioId !== s.playerId) return no('That agreement has ended.');
   endPact(s, a, true);
   s.decisions = s.decisions.filter((d) => d.data.agreementId !== a.id);
-  return fine;
-}
-export function toggleShortlist(s: GameState, talentId: number): Result {
-  if (s.shortlist.includes(talentId)) s.shortlist = s.shortlist.filter((x) => x !== talentId);
-  else if (s.shortlist.length >= 60) return no('Sixty people is the limit. Remove someone first.');
-  else s.shortlist.push(talentId);
   return fine;
 }
 
@@ -1525,7 +1519,7 @@ export function toggleFollow(s: GameState, kind: Follow['kind'], id: number): Re
   if (kind === 'genre' ? !GENRES[id] : !{ talent: s.talent, studio: s.studios, franchise: s.franchises, film: s.films }[kind][id]) return no('There is nothing there to follow.');
   if (kind === 'film' && !isPublic(s.films[id]!)) return no('Nobody has announced that film.');
   if ((kind === 'studio' ? id : kind === 'film' ? s.films[id]!.studioId : 0) === s.playerId) return no('You will hear about your own studio anyway.');
-  if (s.follows.length >= 80) return no('Eighty is the limit. Stop following something first.');
+  if (s.follows.length >= 120) return no('You can follow 120 at once. Stop following something first.');
   s.follows.push({ kind, id, since: s.week });
   return fine;
 }

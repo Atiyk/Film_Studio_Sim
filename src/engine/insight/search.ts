@@ -1,4 +1,4 @@
-import { isPublic } from '../core';
+import { follows, isPublic } from '../core';
 import type { Film, Franchise, GameState, Studio, Talent } from '../types';
 
 export interface Found {
@@ -23,7 +23,7 @@ export function search(s: GameState, text: string, limit = 6): Found {
       .map((o) => o.x);
   return {
     films: pick(Object.values(s.films).filter((f) => f.studioId === s.playerId || isPublic(f)), (f) => f.title, (f) => (f.studioId === s.playerId ? 500 : 0) + Math.log10(1 + f.gross.reduce((a, b) => a + b, 0)) * 10),
-    people: pick(Object.values(s.talent), (t) => t.name, (t) => t.fame + (t.retired === null ? 50 : 0) + (s.shortlist.includes(t.id) ? 200 : 0)),
+    people: pick(Object.values(s.talent), (t) => t.name, (t) => t.fame + (t.retired === null ? 50 : 0) + (follows(s, t.id) ? 200 : 0)),
     studios: pick(Object.values(s.studios), (x) => x.name, (x) => x.commercial + (x.closed === null ? 100 : 0)),
     series: pick(Object.values(s.franchises), (x) => x.name, (x) => x.popularity),
   };

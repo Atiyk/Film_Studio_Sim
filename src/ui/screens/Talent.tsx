@@ -18,13 +18,14 @@ let last: TalentKind = 'actor';
 export function TalentScreen({ tab }: { tab: string }) {
   const { s } = useGame();
   const mine = Object.values(s.agreements).filter((a) => a.studioId === s.playerId && a.status === 'active');
-  const at = ['shortlist', 'agreements'].includes(tab) ? tab : 'all';
+  const people = s.follows.filter((x) => x.kind === 'talent').length;
+  const at = ['following', 'agreements'].includes(tab) ? tab : 'all';
   return (
     <>
       <header className="pagehead"><h1 className="grow">Talent</h1><a className="link small" href={href('studio', 'relationships')}>Who you have worked with</a></header>
-      <SubTabs label="Talent" value={at} onChange={(x) => swap('talent', x)} tabs={[{ id: 'all', label: 'Everyone' }, { id: 'shortlist', label: `Shortlist${s.shortlist.length ? ` (${s.shortlist.length})` : ''}` }, { id: 'agreements', label: `Contracted${mine.length ? ` (${mine.length})` : ''}` }]} />
+      <SubTabs label="Talent" value={at} onChange={(x) => swap('talent', x)} tabs={[{ id: 'all', label: 'Everyone' }, { id: 'following', label: `Following${people ? ` (${people})` : ''}` }, { id: 'agreements', label: `Contracted${mine.length ? ` (${mine.length})` : ''}` }]} />
       {at === 'all' && <Everyone />}
-      {at === 'shortlist' && <Shortlist />}
+      {at === 'following' && <Followed />}
       {at === 'agreements' && <Agreements mine={mine} />}
     </>
   );
@@ -38,12 +39,13 @@ function Everyone() {
     </div>
   );
 }
-function Shortlist() {
+/** Everybody the player keeps an eye on, in every profession, with what was last printed about each. */
+function Followed() {
   const { s } = useGame();
-  const rows = s.shortlist.flatMap((id) => (s.talent[id] ? [describeRow(s, s.talent[id]!, null)] : []));
-  if (!rows.length) return <div className="panel"><Empty title="Nobody on your shortlist" action={<Button onClick={() => swap('talent', 'all')}>Browse everyone</Button>}>Press the star on anyone's page to keep an eye on them. News about them is easier to find, and you can filter casting to your shortlist.</Empty></div>;
+  const rows = s.follows.flatMap(({ kind, id }) => (kind === 'talent' && s.talent[id] ? [describeRow(s, s.talent[id]!, null)] : []));
+  if (!rows.length) return <div className="panel"><Empty title="You are not following anybody" action={<Button onClick={() => swap('talent', 'all')}>Browse everyone</Button>}>Press the star beside anybody to keep an eye on them. What the papers print about them is marked, you hear when they are free again, and any talent list can show only them.</Empty></div>;
   return (
-    <div className="panel"><Table label="Shortlist" rows={rows} sort="n" id={(r) => r.t.id} go={(r) => href('person', r.t.id)} columns={[
+    <div className="panel"><Table label="People you follow" rows={rows} sort="n" id={(r) => r.t.id} go={(r) => href('person', r.t.id)} columns={[
       { id: 'n', label: 'Name', left: true, main: true, up: true, key: (r) => r.t.name, show: (r) => <span className="row"><Portrait s={s} t={r.t} size={36} /><span><TalentLink t={r.t} /><span className="small dim" style={{ display: 'block' }}>{KIND_NAME[r.t.kind][0]}, {r.t.retired !== null ? 'retired' : `${r.age}, ${careerPhase(s, r.t).label.toLowerCase()}`}</span>{wanted(s, r.t.id)}</span></span> },
       { id: 's', label: 'Main skill', key: (r) => r.t.skills[0], show: (r) => <>{Math.round(r.t.skills[0])}<span className="small dim hide-s"> {SKILLS[r.t.kind][0].toLowerCase()}</span></> },
       { id: 'f', label: 'Fame', key: (r) => r.t.fame, show: (r) => Math.round(r.t.fame) },

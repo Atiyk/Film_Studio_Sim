@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { GENRES, GENRE_DEFS, genreIndex, type Genre } from '../../engine/config/genres';
 import { type FitBand, FIT_BANDS, fitLabel } from '../../engine/insight/fit';
+import { introLine } from '../../engine/systems/introductions';
 import type { TalentKind } from '../../engine/types';
 import { dateShort, plural, short, usd } from '../format';
 import { relationWord } from '../lib';
 import { useGame } from '../store';
 import { applyFilters, type Filters, type Job, NO_FILTERS, planFor, type Row, rowsFor, SKILLS, sortRows, type SortId } from '../talentTools';
+import { FollowStar } from './Follow';
 import { Icon } from './Icon';
 import { Portrait } from './Portrait';
 import { CompareSheet } from './Compare';
@@ -28,7 +30,8 @@ export function TalentBrowser({ kind, job, onPick }: { kind: TalentKind; job: Jo
   const setF = (p: Partial<Filters>) => { const x = { ...f, ...p }; setF0(x); setN(40); memory.set(slot, { f: x, sort }); };
   const setSort = (x: SortId) => { setSort0(x); memory.set(slot, { f, sort: x }); };
   const all = useMemo(() => rowsFor(s, kind, job), [s, v, kind, job?.film.id, job?.role?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rows = useMemo(() => sortRows(applyFilters(all, f, s.shortlist), sort, f.genre), [all, f, sort, s.shortlist]);
+  const following = useMemo(() => s.follows.flatMap((x) => (x.kind === 'talent' ? [x.id] : [])), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = useMemo(() => sortRows(applyFilters(all, f, following), sort, f.genre), [all, f, sort, following]);
   const [a, b] = SKILLS[kind];
   const active = (Object.keys(NO_FILTERS) as (keyof Filters)[]).filter((k) => k !== 'q' && f[k] !== NO_FILTERS[k] && !(job && (k === 'genre' && f.prof === 0))).length;
   const sorts: { id: SortId; label: string }[] = [
@@ -58,7 +61,7 @@ export function TalentBrowser({ kind, job, onPick }: { kind: TalentKind; job: Jo
           <div className="stack">
             <div>
               <Check label="Available" note={job && kind !== 'writer' ? 'Free for the planned shoot' : 'Free now'} checked={f.free} onChange={(free) => setF({ free })} />
-              <Check label="On my shortlist" checked={f.listed} onChange={(listed) => setF({ listed })} />
+              <Check label="People you follow" checked={f.listed} onChange={(listed) => setF({ listed })} />
               {job && <Check label="Willing to talk" checked={f.willing} onChange={(willing) => setF({ willing })} />}
             </div>
             <div className="fields">
@@ -94,14 +97,16 @@ function Line({ r, job, sort, genre, picked, onPick }: { r: Row; job: Job | null
     fit: [fitLabel(r.fit), ''], fame: ['Fame', String(Math.round(t.fame))], skill: [a, String(Math.round(t.skills[0]))], second: [b, String(Math.round(t.skills[1]))], prof: genre ? [GENRE_DEFS[genre].label, String(Math.round(t.prof[genreIndex[genre]]!))] : [GENRE_DEFS[best].label, String(Math.round(Math.max(...t.prof)))], rep: ['Reputation', String(Math.round(t.reputation))], followers: ['Followers', short(t.followers)], age: ['Age', String(r.age)], rel: [relationWord(r.rel), ''],
   };
   const [k, val] = lead[job && !['fame', 'skill', 'second', 'prof', 'rep', 'followers', 'age', 'rel'].includes(sort) ? 'fit' : sort] ?? lead.skill!;
+  const word = job && introLine(s, job.film, t.id, job.role?.id ?? null);
   const status = r.dead ? 'Talks are over' : r.fit === 0 ? 'The part calls for somebody else' : !r.free ? `Busy until ${dateShort(s, r.freeFrom)}` : r.willing === false ? 'Not interested' : job && r.ask > planFor(job) ? 'Over what is left for this' : null;
   return (
+    <div className="withstar">
     <button type="button" className={cx('item', picked && 'on')} aria-pressed={picked ?? undefined} onClick={() => onPick(r)}>
       <Portrait s={s} t={t} size={44} />
       <span className="grow">
-        <span className="strong clip" style={{ display: 'block' }}>{t.name}{s.shortlist.includes(t.id) && <span className="warn mini" title="On your shortlist"> <Icon name="star" size={13} /></span>}</span>
+        <span className="strong clip" style={{ display: 'block' }}>{t.name}</span>
         <span className="small dim clip" style={{ display: 'block' }}>{r.age}, {GENRE_DEFS[best].label.toLowerCase()}, {a.toLowerCase()} {Math.round(t.skills[0])}{k !== 'Fame' && <>, fame {Math.round(t.fame)}</>}</span>
-        {(status || r.returning) && <span className={`small ${status ? 'warn' : 'good'}`}>{status ?? 'Played this part before'}</span>}
+        {(status || r.returning || word) && <span className={`small ${status ? 'warn' : 'good'}`}>{status ?? (r.returning ? 'Played this part before' : word)}</span>}
       </span>
       <span style={{ textAlign: 'right' }} className="nowrap">
         <span className="strong num" style={{ display: 'block' }}>{val && `${k} ${val}`}{!val && k}</span>
@@ -109,5 +114,7 @@ function Line({ r, job, sort, genre, picked, onPick }: { r: Row; job: Job | null
       </span>
       {picked === null ? <Icon name="right" size={16} /> : <span className={picked ? 'good' : 'dimmer'}><Icon name={picked ? 'check' : 'plus'} size={18} /></span>}
     </button>
+    {picked === null && <FollowStar id={t.id} name={t.name} />}
+    </div>
   );
 }

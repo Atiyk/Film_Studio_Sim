@@ -31,6 +31,7 @@ import { clamp } from './rng';
 import type { Film, GameState, Studio } from './types';
 import { autoRelease, castStep, hireWriter, prepareRelease, stepStudio } from './systems/ai';
 import { stepCourtship } from './systems/courtship';
+import { stepIntroductions } from './systems/introductions';
 import { stepAgreements } from './systems/agreements';
 import { ceremony, nominate, SHOWS } from './systems/awards';
 import { campaignEvents } from './systems/buzz';
@@ -106,6 +107,7 @@ function runWeek(s: GameState): TickReport {
   if (me) delegateWork(s, me);
   for (const x of stepCourtship(s)) stop({ kind: 'talent', text: x.text, filmId: x.filmId, ref: x.ref });
 
+  stepIntroductions(s);
   stepWorldEvents(s);
   stepAgreements(s);
   const plan = stepProposals(s);

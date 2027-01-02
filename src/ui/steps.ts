@@ -77,7 +77,7 @@ export function nextStep(s: GameState, f: Film): Step {
       return go('Plan the release', f.deals.length ? 'Some territories are still unsold.' : 'No distributor is bidding. Release it yourself or sell it to a streaming service.', 'release', 'Plan the release');
     }
     case 'scheduled':
-      return wait(`Opens ${dateShort(s, f.release!.week)}`, !f.release!.selfReleased.length ? 'Your distributor is running the campaign.' : f.campaign?.budget ? `Campaign running, ${usd(f.campaign.spent)} of ${usd(f.campaign.budget)} spent.` : f.brief.budget === 0 ? 'No paid advertising.' : 'No campaign planned yet.', 'release', 'Advance to opening weekend');
+      return wait(`Opens ${dateShort(s, f.release!.week)}`, !f.release!.selfReleased.length ? 'Your distributor is running the campaign.' : f.campaign?.budget ? `Campaign running, ${usd(f.campaign.spent)} of ${usd(f.campaign.budget)} spent.` : f.brief.budget === 0 ? 'No paid advertising, $0 approved.' : f.brief.budget === null ? 'Advertising is not decided.' : 'No campaign planned yet.', 'release', 'Advance to opening weekend');
     case 'released':
       return wait('In theatres', `Week ${f.release!.weeks.length + 1} begins now. ${usd(worldwide(f))} so far.`, 'results', 'Advance to the end of its run');
     case 'shelved':

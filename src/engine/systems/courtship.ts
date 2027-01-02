@@ -1,5 +1,5 @@
 import { hands } from './authority';
-import { news, relOf } from '../core';
+import { follows, news, relOf } from '../core';
 import { IMPORTANCE } from '../config/story';
 import { clamp, noise01 } from '../rng';
 import type { Character, Film, GameState, Negotiation, Talent } from '../types';
@@ -84,7 +84,8 @@ export function stepCourtship(s: GameState): { filmId: number; text: string; ref
   const out: { filmId: number; text: string; ref: string }[] = [];
   const R = BAL.rivalry[s.difficulty];
   let seen: number | null = null;
-  for (const id of s.shortlist) {
+  for (const { kind, id } of s.follows) {
+    if (kind !== 'talent') continue;
     const t = s.talent[id];
     if (t && t.retired === null && t.bookings.some((b) => b.end === s.week) && isFree(t, s.week, s.week + 6)) news(s, { kind: 'career', text: `${t.name} is free again.`, talentId: id, weight: 1 });
   }
@@ -98,7 +99,7 @@ export function stepCourtship(s: GameState): { filmId: number; text: string; ref
       n.rival = null;
       continue;
     }
-    const cares = n.attempts > 0 || s.shortlist.includes(t.id) || mine.auditions.some((x) => x.talentId === t.id);
+    const cares = n.attempts > 0 || follows(s, t.id) || mine.auditions.some((x) => x.talentId === t.id);
     if (n.rival) {
       const f = s.films[n.rival.filmId];
       const role = f?.characters.find((c) => c.id === n.rival!.characterId) ?? null;

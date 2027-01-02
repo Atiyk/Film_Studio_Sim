@@ -288,7 +288,7 @@ test('C: a series: start it, plan it, and bring the characters and their actors 
   expect(g.errors).toEqual([]);
 });
 
-test('D: scout, shortlist, compare, and sign someone for the long term', async ({ page }) => {
+test('D: scout, follow, compare, and sign someone for the long term', async ({ page }) => {
   const s = world('scout');
   s.studios[s.playerId]!.cash = 40e6;
   const g = new Game(page);
@@ -300,7 +300,7 @@ test('D: scout, shortlist, compare, and sign someone for the long term', async (
   for (const n of [0, 1, 2]) {
     await rows.nth(n).click();
     names.push(await g.main.getByRole('heading', { level: 1 }).innerText());
-    await g.button(/to your shortlist$/).click();
+    await g.button(/^Follow /).first().click();
     await g.open('talent');
   }
   await g.button('Compare').click();
@@ -309,7 +309,7 @@ test('D: scout, shortlist, compare, and sign someone for the long term', async (
   await expect(page.getByRole('region', { name: 'Side by side' })).toBeVisible();
   await g.fits();
   await page.keyboard.press('Escape');
-  await g.open('talent/shortlist');
+  await g.open('talent/following');
   for (const n of names) await expect(g.main).toContainText(n);
   // An unknown is happy to have someone believe in them.
   const unknown = Object.values(s.talent).filter((t) => t.kind === 'actor' && t.retired === null && !t.pact && t.skills[0] > 66).sort((a, b) => a.fame - b.fame)[0]!;

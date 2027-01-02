@@ -630,6 +630,8 @@ export interface Film {
   homeWeek?: number;
   /** Nobody would show or buy it as things stood. The team leaves it alone until something it has not seen before turns up, or the player asks it to look again. */
   stuck?: Stuck;
+  /** Who the people on the film have put in a word for, and for which job. */
+  intros?: Introduction[];
   /** The week the player last had everybody asked again. It outlives the hold, so that leaving and coming back does not shorten the wait. */
   askedAgain?: number;
   /** Region whose industry and language the film comes from. 0 is North America. */
@@ -1451,7 +1453,6 @@ export interface GameState {
   /** The studio's own market research as it stood at the end of each year. Never corrected afterwards. */
   views: PastView[];
   /** People the player is keeping an eye on. */
-  shortlist: number[];
   follows: Follow[];
   pins?: Pin[];
   rivalries: Rivalry[];
@@ -1464,6 +1465,8 @@ export interface GameState {
   usedNames: Record<string, 1>;
 }
 
+/** `by` has worked well with `who` on `film`, and suggests them for a part, or to direct when `role` is null. */
+export interface Introduction { by: number; who: number; role: number | null; film: number; week: number }
 /** Everything that was on offer for a film when it came to a dead end. */
 export interface Stuck {
   week: number;

@@ -179,6 +179,8 @@ export function careerEffects(s: GameState, film: Film): void {
     t.fame = r1(clamp(t.fame, 0.5, 99));
     t.reputation = r1(clamp(t.reputation + ((perf - 57) * 0.13 + (rec.critics - 52) * 0.035 + hit * 0.9) * weight * rng.range(0.6, 1.3), 3, 99));
     t.assoc = t.assoc.map((x, i) => r1(clamp(i === g ? x + (100 - x) * 0.22 * weight * seen * (0.6 + hit * 0.2) : x * (1 - 0.05 * weight * seen), 0, 99)));
+    // People come to like the kind of film they have done well in, and go off one that went badly. It takes several to change anybody's mind.
+    if (weight >= 0.4) t.pref[g] = hundredth(clamp(t.pref[g]! + clamp((perf - 60) / 30, -0.6, 0.8) * 0.14 * weight * (1 - Math.abs(t.pref[g]!)), -1, 1));
     for (let r = 0; r < NR; r++) {
       const share = gross > 0 ? film.gross[r]! / gross : 0;
       const norm = [0.42, 0.2, 0.2, 0.06, 0.08, 0.04][r]!;
@@ -225,26 +227,29 @@ function turningPoint(s: GameState, film: Film, t: Talent, weight: number, perf:
       return news(s, { kind: 'breakout', text: line(s, t.kind === 'director' ? 'breakoutDirector' : 'breakout', t.id, { name: t.name, film: film.title }), filmId: film.id, talentId: t.id, weight: 3 });
     }
   }
+  const fresh = t.prof[g]! < 74 && t.assoc[g]! < 42;
+  const kind = GENRE_FILMS[film.genre];
+  // After years of being one thing, a known name being very good at another is a bigger story than a newcomer trying things out. It is earned by the work, in any job.
+  const known = Math.max(...t.assoc.filter((_, i) => i !== g));
+  if (fresh && t.films.length >= 6 && known >= 42 && perf >= 70 && rec.critics >= 62 && !been('reinvention') && rng.chance(0.55 * shone * able * (0.5 + weight * 0.5))) {
+    t.prof[g] = r1(clamp(t.prof[g]! + rng.range(7, 15), 5, 92));
+    t.assoc = t.assoc.map((x, i) => r1(i === g ? clamp(x + 12 + seen * 14, 0, 95) : x * 0.85));
+    t.pref[g] = hundredth(clamp(t.pref[g]! + 0.2, -1, 1));
+    t.reputation = r1(clamp(t.reputation + rng.range(4, 9), 1, 92));
+    logTalent(s, t, `Reinvented themselves in ${kind} with ${film.title}.`, { kind: 'reinvention', filmId: film.id });
+    if (mine || t.fame > 30) news(s, { kind: 'career', text: line(s, 'reinvents', t.id, { name: t.name, film: film.title, kind }), filmId: film.id, talentId: t.id, weight: mine ? 3 : 2 });
+    return;
+  }
   if (t.reputation < 66 && !been('acclaim') && rec.critics >= 70 && rng.chance(0.42 * shone * able * clamp((rec.critics - 62) / 25, 0, 1) * (0.5 + weight * 0.5))) {
     t.reputation = r1(clamp(t.reputation + rng.range(7, 14), 1, 88));
     // Superb work in a small film is seen by the people who hire, and a little by everybody else.
     if (t.kind !== 'writer' && t.fame < 40 && rec.critics >= 80) t.fame = r1(t.fame + rng.range(2, 5) * (0.5 + weight * 0.5));
     logTalent(s, t, `Won over the critics with ${film.title}.`, { kind: 'acclaim', filmId: film.id });
     if (mine || t.fame > 22) news(s, { kind: 'breakout', text: line(s, 'acclaim', t.id, { name: t.name, film: film.title }), filmId: film.id, talentId: t.id, weight: mine ? 3 : 1 });
-  } else if (t.prof[g]! < 74 && t.assoc[g]! < 42 && !been('genre') && rng.chance(0.3 * shone * able)) {
+  } else if (fresh && !been('genre') && rng.chance(0.3 * shone * able)) {
     // A kind of film nobody had thought of them for. What they were good at before is untouched.
     t.prof[g] = r1(clamp(t.prof[g]! + rng.range(7, 15), 5, 92));
     t.assoc[g] = r1(clamp(t.assoc[g]! + 12 + seen * 14, 0, 95));
-    const kind = GENRE_FILMS[film.genre];
-    // After years of being one thing, a known name being very good at another is a bigger story than a newcomer trying things out.
-    const known = Math.max(...t.assoc.filter((_, i) => i !== g));
-    if (t.kind !== 'writer' && t.films.length >= 6 && known >= 45 && perf >= 72 && rec.critics >= 65 && !been('reinvention')) {
-      t.reputation = r1(clamp(t.reputation + rng.range(4, 9), 1, 92));
-      t.assoc = t.assoc.map((x, i) => (i === g ? x : r1(x * 0.85)));
-      logTalent(s, t, `Reinvented themselves in ${kind} with ${film.title}.`, { kind: 'reinvention', filmId: film.id });
-      if (mine || t.fame > 30) news(s, { kind: 'career', text: line(s, 'reinvents', t.id, { name: t.name, film: film.title, kind }), filmId: film.id, talentId: t.id, weight: mine ? 3 : 2 });
-      return;
-    }
     logTalent(s, t, `Found a new side of themselves in ${kind} with ${film.title}.`, { kind: 'genre', filmId: film.id });
     if (mine || t.fame > 38) news(s, { kind: 'career', text: line(s, 'newGenre', t.id, { name: t.name, film: film.title, kind }), filmId: film.id, talentId: t.id, weight: mine ? 2 : 1 });
   }

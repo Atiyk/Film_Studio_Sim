@@ -465,6 +465,10 @@ const STEPS: Record<number, (s: Raw) => void> = {
       p.format ??= 'live';
       p.runtime ??= 110;
     }
+    // The shortlist and the people followed in the paper became one list.
+    const on = (s.follows ??= []) as Any[];
+    for (const id of (s.shortlist ?? []) as number[]) if (!on.some((x) => x.kind === 'talent' && x.id === id)) on.push({ kind: 'talent', id, since: s.week });
+    delete s.shortlist;
   },
 };
 
