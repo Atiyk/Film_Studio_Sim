@@ -11,11 +11,12 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - `npm run world` rebuilds `src/engine/data/world.json`, the world every new game starts from. `npm run world -- --compare 6` compares starts first. `npm run world -- --keep` updates people and the file's shape and leaves companies, films, contracts and dates alone. `npm run world -- --shape` changes no person or company and only adds fields a new `SCHEMA` needs
 - `npx tsx scripts/research.ts` measures how often market research is right at each Marketing level
 - `npx tsx scripts/effects.ts pairs 6` measures what one decision is worth on the same film. `years 10` counts how often things happen
-- `npm run sim -- --years 10 --seeds a,b` and `npm run sim -- --bots --years 6 --seeds a` (`--difficulty hard`, `--stage emerging|established|major`, `--learners` for plans that change with what they learn, `--stress` for plans that make one kind of film)
+- `npm run sim -- --years 10 --seeds a,b` and `npm run sim -- --bots --years 6 --seeds a` (`--difficulty hard`, `--stage emerging|established|major`, `--learners` for plans that change with what they learn, `--growers` for plans that put what they earn into larger films, `--stress` for plans that make one kind of film)
 - `npx tsx scripts/outcomes.ts films.csv` turns a `--csv` run into tables by budget, package and kind. `npx tsx scripts/effects.ts ratings 6` measures what a tenth of a point is worth. `npx tsx scripts/spend.ts 4` measures what more money does for a film of each size
 - `npx tsx scripts/exploits.ts hammer 4 40 60` presses every command at random, twice, and reports what gave way. Add new commands to `src/sim/hammer.ts`
 - `npx tsx scripts/package.ts casting 30` casts small films with the first suggestions and with the strongest people, and compares price and quality. `npx tsx scripts/package.ts shoots 1000` counts shoots that never ask the player anything
 - `npx tsx scripts/casting.ts 210` casts the same film by nine modeled rules, from lowest fee to a team at each level, and compares cost, quality and result. `WORKERS=2 JSON=out.json` in the environment
+- `npx tsx scripts/access.ts 3` shows the same film at four budgets to every distributor, for a new and a proven studio. `npx tsx scripts/sources.ts 24` makes one film from each way of starting. `npx tsx scripts/campaigns.ts 3` divides and sells the same campaign differently. `npx tsx scripts/pitches.ts 24` prints new ideas to read
 - `npx tsx scripts/series.ts` puts one film into healthy, tired and burned series. `npx tsx scripts/routes.ts` sells or opens the same film every way out
 
 ## Layout
@@ -58,6 +59,13 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - The player's team may use only what the player could know. What it misses is set by `teamSkill()`, never by a penalty on the film.
 - The player's advertising money is spent only through `payAds()` in `systems/approval.ts`, and never beyond `f.brief.budget`. `null` is undecided and zero is none. Nobody but the player raises it.
 - A finished film with nowhere to go raises one question through `raise()` in `systems/impasse.ts`. Its options are what could be done that day, no team answers it, and it comes back only when `prospects()` has somebody new.
+- A budget nobody has chosen is marked in `f.unset` (bought, or the story changed size). `insight/readiness.ts` says whether it has to be settled, and while it does nobody on staff hires for the film. Only an explicit choice clears it.
+- A film on hold asks again only through `lookAgain()` in `systems/impasse.ts`, once in `RECHECK` weeks.
+- People who liked a film may suggest somebody they worked with (`systems/introductions.ts`). It makes a yes a little likelier for a few weeks, on one film, and never makes anybody cheaper, freer or better.
+- Following somebody (`s.follows`) changes what the player is told and nothing in the world.
+- How many people watch a film at home comes from the film and the service's audience, never from what the service paid.
+- What a stretch of weeks brought is written once by `closeRun()` into `s.lastRun`, from what happened, and the desk only reads it.
+- A distributor's purse is `campaignPurse()` in `systems/distribution.ts`. A studio's arm has no money of its own and uses its studio's.
 - What people are known for is read from their films in `insight/identity.ts`. There is no stored potential or type.
 - A position in a table comes from `insight/standing.ts`. It is a reading, not a goal, and nothing in the engine rewards it.
 - News about one film in one week is one story, put together in `insight/stories.ts`.

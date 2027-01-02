@@ -164,6 +164,8 @@ button:disabled { cursor: not-allowed; }
 .rows > * + * { border-top: 1px solid var(--line); }
 .item { display: flex; align-items: center; gap: 12px; padding: 10px 16px; width: 100%; min-width: 0; min-height: 52px; }
 .withstar { display: flex; align-items: center; } .withstar > .item { flex: 1; } .withstar > .iconbtn { width: 44px; height: 44px; margin-right: 8px; }
+/* A name is never cut short to make room for the star. */
+@media (max-width: 439px) { .withstar > .item { gap: 10px; padding-inline: 10px 8px; } .withstar > .item > .icon { display: none; } .withstar > .iconbtn { margin-right: 2px; } .withstar .clip { white-space: normal; } }
 a.item:hover, button.item:hover { background: color-mix(in srgb, var(--sunken) 55%, transparent); }
 .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 0; }
 .kv dt { color: var(--ink-2); padding-right: 18px; } .kv dd { text-align: right; font-variant-numeric: tabular-nums; min-width: 0; }

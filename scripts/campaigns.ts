@@ -21,7 +21,7 @@ const KINDS: Record<string, Omit<Lab, 'week'> & { known?: boolean; promises: Ang
 const DRAWS = 3;
 type Way = { split: keyof typeof SPLITS; angle?: Angle };
 function takes(kind: string, way: Way, worlds: number): number[] {
-  const { known, promises: _, ...film } = KINDS[kind]!;
+  const { known, ...film } = KINDS[kind]!;
   return Array.from({ length: worlds * DRAWS }, (_, i) => {
     const s: GameState = world(`camp${Math.floor(i / DRAWS)}`);
     s.nextId += (i % DRAWS) * 37;

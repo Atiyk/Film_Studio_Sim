@@ -14,6 +14,7 @@ import { MEASURE_IDS } from '../engine/insight/standing';
 import { JOBS } from '../engine/systems/authority';
 import { player, sum } from '../engine/core';
 import { advanceWeek } from '../engine/game';
+import { before } from '../engine/insight/period';
 import type { Film, GameState } from '../engine/types';
 import { checkInvariants } from './invariants';
 
@@ -150,7 +151,9 @@ export function hammer(s: GameState, seed: number, weeks: number, presses: numbe
     }
     for (const f of Object.values(s.films)) if (f.studioId === s.playerId && f.stage === 'held') cmd.resumeProject(s, f.id);
     // Questions nobody answers are settled by the clock, as they are for a player who only presses Next week.
+    const was = before(s);
     advanceWeek(s);
+    cmd.closeRun(s, was, 1);
     for (const x of checkInvariants(s)) say(x);
     out.weeks++;
   }

@@ -1,10 +1,25 @@
 # Saves and upgrades
 
-A save is the whole game as JSON, compressed, with a checksum. The current format is 15. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
+A save is the whole game as JSON, compressed, with a checksum. The current format is 16. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
 
 The game saves at least every four weeks and whenever a week brings something that needs you. It also saves when you pause for two and a half seconds. A long career is tens of megabytes, so ordinary autosaves are put together between frames (`encodeGently()`) and never hold up the page. If the game moves on before one is whole it is dropped and started again, and after twelve weeks without one the plain autosave runs. Leaving the tab, closing the game and saving by hand always write at once.
 
 The first time an older game is opened, the original file is copied to its own slot before anything is written, so it can always be reached again.
+
+## What format 16 changed
+
+This is the step for games begun in version 0.14 or 0.15 (format 15). No cash moves, and no contract, offer, score, filmography, title, premise or date changes.
+
+| Part of the game | After the upgrade |
+| --- | --- |
+| Scripts for sale or already owned | Say whether they are live action and how long they run. Older scripts never recorded it, so they are live action of 110 minutes, which is what their price was worked out from |
+| Budgets on films in development | Count as chosen. The new question about a budget nobody has looked at is asked only for scripts bought, or stories that change size, from now on |
+| The shortlist and the people followed in the paper | One list. Somebody who was on both is there once |
+| Films on hold | Keep their question and their offers. Everybody can be asked again straight away |
+| Introductions, turns in a career, the summary of the last stretch of weeks | Start empty. Nothing is made up for the past |
+| Viewers' votes already counted | Stay as they were counted. New weeks follow the new rules |
+
+`tests/fixtures/save-v15.atl` is a four-year career played by the program in the version before, with three films on the calendar. `tests/sprint14-saves.test.ts` opens it, compares it film by film, saves it and plays on.
 
 ## What format 15 changed
 
