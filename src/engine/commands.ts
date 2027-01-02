@@ -221,7 +221,13 @@ export function restoreWords(s: GameState, id: number, was: Words): Result {
   if (!WORDS_OPEN.includes(f.stage)) return no('The film is already in production.');
   const same = was.characters.length === f.characters.length && was.characters.every((c) => f.characters.some((x) => x.id === c.id));
   if (!same && (f.stage !== 'concept' || f.characters.some((c) => c.actorId !== null))) return no('The people in the story have changed since.');
-  if (same) for (const c of f.characters) { if (c.actorId === null) c.name = was.characters.find((x) => x.id === c.id)!.name; }
+  if (same) for (const c of f.characters) {
+    const old = was.characters.find((x) => x.id === c.id)!;
+    if (c.actorId === null) c.name = old.name;
+    // Who they are goes with the premise, whoever plays them.
+    if (old.who) c.who = old.who;
+    else delete c.who;
+  }
   else Object.assign(f, { characters: was.characters, relations: was.relations });
   Object.assign(f, { title: was.title, synopsis: was.synopsis, idea: was.idea });
   recalcPlan(s, f);

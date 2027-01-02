@@ -19,6 +19,7 @@ const KINDS: Record<string, Omit<Lab, 'week'> & { known?: boolean; promises: Ang
   letdown: { prefs: { genre: 'comedy', theme: 'romance', tone: 'feelgood', scope: 'moderate' }, quality: 56, crowd: 50, critics: 30, marketing: 12e6, promises: ['romance', 'humor'] },
   emptyevent: { prefs: { genre: 'action', theme: 'revenge', scope: 'epic' }, quality: 58, crowd: 50, critics: 32, marketing: 45e6, known: true, promises: ['action', 'star'] },
   event: { prefs: { genre: 'action', theme: 'revenge', scope: 'epic' }, quality: 72, crowd: 82, critics: 62, marketing: 45e6, known: true, promises: ['action', 'spectacle', 'star', 'romance'] },
+  family: { prefs: { genre: 'musical', theme: 'animals', tone: 'feelgood', scope: 'moderate', format: 'animation', rating: 'G' }, quality: 68, crowd: 74, critics: 64, marketing: 25e6, promises: ['emotion', 'humor', 'spectacle', 'action'] },
 };
 const DRAWS = 3;
 type Way = { split: keyof typeof SPLITS; angle?: Angle };
