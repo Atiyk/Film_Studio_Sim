@@ -636,6 +636,11 @@ export interface Film {
   people: PeopleBudget;
   /** Total production budget the player approved. Nothing may push spending past it without asking. */
   authorized: number | null;
+  /**
+   * The budget is a figure nobody has looked at since the film became what it is: `bought` is the default that came with a script, `resized` is a plan from before a
+   * draft changed the size of the story. Gone as soon as the player sets a budget or says to keep this one. See `insight/readiness.ts`.
+   */
+  unset?: 'bought' | 'resized';
   forecasts: Forecast[];
   tracking: Tracking[];
   /** Auditions held or booked for this film. */
@@ -979,6 +984,10 @@ export interface Property {
   tone: Tone;
   structure: string;
   scope: Scope;
+  /** Live action or animation, length and rating, as offered. Whoever buys it gets the same. A rating is missing from scripts written before it was kept. */
+  format: Format;
+  runtime: number;
+  rating?: ContentRating;
   /** Built-in audience, 0-100. */
   following: number;
   /** True script quality for finished screenplays; the reader's report is a noisy view of it. */

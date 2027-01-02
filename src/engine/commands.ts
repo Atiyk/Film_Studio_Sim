@@ -519,7 +519,15 @@ export function setBudget(s: GameState, filmId: number, b: FullBudget): Result {
   const total = sum(BUDGET_KEYS.map((k) => Math.round(b[k])));
   if (total > MAX_BUDGET) return no(`No film can cost more than ${usd(MAX_BUDGET)}.`);
   applyBudget(f, b);
+  delete f.unset;
   recalcPlan(s, f);
+  return fine;
+}
+/** The player has looked at the budget that came with a script, or at one from before the story changed size, and wants it as it is. */
+export function keepBudget(s: GameState, filmId: number): Result {
+  const f = mine(s, filmId);
+  if (!f.unset) return no('This budget is already yours.');
+  delete f.unset;
   return fine;
 }
 /** Splits an exact total by preset. */
@@ -666,7 +674,7 @@ export function sellProject(s: GameState, filmId: number): Result<number> {
   if (!a.ok) return a;
   book(s, player(s), v, 'Project sold', 'other', f);
   const id = newId(s);
-  s.properties[id] = { id, kind: 'turnaround', title: f.title, synopsis: f.synopsis, characters: f.characters.map((x) => ({ ...x, actorId: null, salary: 0 })), relations: f.relations.map((x) => ({ ...x })), genre: f.genre, genre2: f.genre2, theme: f.theme, theme2: f.theme2, tone: f.tone, structure: f.structure, scope: f.scope, following: 0, quality: Math.round(f.script.quality), reader: Math.round(f.script.quality), originality: f.script.originality, ...(f.staged !== undefined ? { staged: f.staged } : {}), ask: Math.max(10_000, v), ownerId: null, optionUntil: null, optionedBy: null, optionPaid: 0, created: s.week, writerId: f.script.writerId, sourceFilmId: null, franchiseId: null, attached: [] };
+  s.properties[id] = { id, kind: 'turnaround', title: f.title, synopsis: f.synopsis, characters: f.characters.map((x) => ({ ...x, actorId: null, salary: 0 })), relations: f.relations.map((x) => ({ ...x })), genre: f.genre, genre2: f.genre2, theme: f.theme, theme2: f.theme2, tone: f.tone, structure: f.structure, scope: f.scope, format: f.format, runtime: f.runtime, rating: f.rating, following: 0, quality: Math.round(f.script.quality), reader: Math.round(f.script.quality), originality: f.script.originality, ...(f.staged !== undefined ? { staged: f.staged } : {}), ask: Math.max(10_000, v), ownerId: null, optionUntil: null, optionedBy: null, optionPaid: 0, created: s.week, writerId: f.script.writerId, sourceFilmId: null, franchiseId: null, attached: [] };
   return ok(v);
 }
 
@@ -1119,7 +1127,9 @@ function purchase(s: GameState, propertyId: number, price: number, done: () => v
   done();
   const f = developProperty(s, rngFor(s, 'names'), p, s.playerId, cost);
   if (p.broughtBy !== undefined) bumpRel(s, p.broughtBy, s.playerId, 5);
+  // A figure to start from. Nobody has approved it, and the studio's people do not hire against it until it is one the studio could pay.
   applyBudget(f, allocate(usualBudget(s, f), f));
+  f.unset = 'bought';
   recalcPlan(s, f);
   for (const t of honour(s, f, p)) news(s, { kind: 'career', text: `${t.name} had signed on to ${f.title}, but cannot make the dates.`, filmId: f.id, studioId: s.playerId, weight: 2 });
   return ok(f);
