@@ -62,6 +62,7 @@ Film studio management simulator. React 19, TypeScript, Vite. No backend.
 - A budget nobody has chosen is marked in `f.unset` (bought, or the story changed size). `insight/readiness.ts` says whether it has to be settled, and while it does nobody on staff hires for the film. Only an explicit choice clears it.
 - A film on hold asks again only through `lookAgain()` in `systems/impasse.ts`, once in `RECHECK` weeks.
 - People who liked a film may suggest somebody they worked with (`systems/introductions.ts`). It makes a yes a little likelier for a few weeks, on one film, and never makes anybody cheaper, freer or better.
+- What a book or an old film brings with it is `f.following`, the number on the offer, and it works only through `systems/adaptation.ts`. No other way of starting a film has an effect of its own.
 - Following somebody (`s.follows`) changes what the player is told and nothing in the world.
 - How many people watch a film at home comes from the film and the service's audience, never from what the service paid.
 - What a stretch of weeks brought is written once by `closeRun()` into `s.lastRun`, from what happened, and the desk only reads it.

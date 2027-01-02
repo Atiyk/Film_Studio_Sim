@@ -507,6 +507,8 @@ export interface Film {
   stage: Stage;
   created: number;
   source: Source;
+  /** How many people already loved what it is based on, 0 to 100, as it said on the offer. Missing on films begun before it was kept. */
+  following?: number;
   genre: Genre;
   genre2: Genre | null;
   theme: string;

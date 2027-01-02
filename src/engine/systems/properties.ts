@@ -18,6 +18,14 @@ import { stepPitches } from './pitches';
 const KINDS: Property['kind'][] = ['screenplay', 'pitch', 'book', 'graphic', 'remake', 'turnaround'];
 export const KIND_LABEL: Record<Property['kind'], string> = { screenplay: 'Finished screenplay', pitch: 'Original pitch', book: 'Book adaptation', graphic: 'Graphic novel', remake: 'Remake rights', turnaround: 'Abandoned project', franchise: 'Franchise rights' };
 
+/**
+ * What the size of the film adds to the price of its rights. Readers are worth more to a large film, because each of them counts on more screens, and whoever
+ * owns a loved book knows that. A script nobody has heard of is sold for the work in it.
+ */
+const sizePrice = (scope: Film['scope'], following: number): number => {
+  const [work, name] = scope === 'epic' ? [1.8, 6] : scope === 'moderate' ? [1.25, 2.4] : [0.8, 0.8];
+  return work + (name - work) * clamp(following / 70, 0, 1);
+};
 export function makeProperty(s: GameState, rng: Rng, want: { genre?: Genre; quality?: number; kind?: Property['kind']; scope?: Film['scope'] } = {}): Property {
   let kind = want.kind ?? rng.weighted(KINDS, (k) => ({ screenplay: 5, pitch: 3, book: 3, graphic: 1.6, remake: 1.2, turnaround: 1.6, franchise: 0 })[k]);
   let source: Film | null = null;
@@ -33,7 +41,7 @@ export function makeProperty(s: GameState, rng: Rng, want: { genre?: Genre; qual
   const ready = kind === 'screenplay' || kind === 'turnaround';
   const quality = clamp(rng.normal(want.quality ?? 57, 10), 22, 94);
   const following = kind === 'book' ? clamp(rng.normal(34, 20), 3, 95) : kind === 'graphic' ? clamp(rng.normal(38, 18), 5, 95) : source ? clamp(25 + Math.log10(Math.max(1, sum(source.gross) / 1e6)) * 16, 10, 85) : 0;
-  const value = 16_000 * Math.exp((quality - 50) * (ready ? 0.052 : 0.02) + following * 0.047) * (ready ? 1.9 : 1) * (c.scope === 'epic' ? 1.8 : c.scope === 'moderate' ? 1.25 : 0.8) * rng.range(0.75, 1.4);
+  const value = 16_000 * Math.exp((quality - 50) * (ready ? 0.052 : 0.02) + following * 0.047) * (ready ? 1.9 : 1) * sizePrice(c.scope, following) * rng.range(0.75, 1.4);
   const p: Property = {
     id: newId(s),
     kind,
@@ -160,6 +168,7 @@ export function developProperty(s: GameState, rng: Rng, p: Property, studioId: n
   spend(s, f, 'rights', price);
   p.ownerId = studioId;
   f.script.originality = p.originality;
+  if (p.following > 0) f.following = p.following;
   if (p.staged !== undefined) f.staged = p.staged;
   if (p.kind === 'screenplay' || p.kind === 'turnaround') {
     f.script.quality = p.quality;

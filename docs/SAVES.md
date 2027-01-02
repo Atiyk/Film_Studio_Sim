@@ -15,6 +15,7 @@ This is the step for games begun in version 0.14 or 0.15 (format 15). No cash mo
 | Scripts for sale or already owned | Say whether they are live action and how long they run. Older scripts never recorded it, so they are live action of 110 minutes, which is what their price was worked out from |
 | Budgets on films in development | Count as chosen. The new question about a budget nobody has looked at is asked only for scripts bought, or stories that change size, from now on |
 | The shortlist and the people followed in the paper | One list. Somebody who was on both is there once |
+| Films made from books, graphic novels and old films | Keep the small push every adaptation used to have. How many readers they came with was never written down |
 | Films on hold | Keep their question and their offers. Everybody can be asked again straight away |
 | Introductions, turns in a career, the summary of the last stretch of weeks | Start empty. Nothing is made up for the past |
 | Viewers' votes already counted | Stay as they were counted. New weeks follow the new rules |

@@ -35,6 +35,10 @@ The largest companies offered every film about $2M of advertising, whatever it w
 
 This is the only number changed for the sake of growth. Fees, prices, audiences and the quality curves are as they were.
 
+## What was wrong with books
+
+A book or an old film is sold with a built-in audience, and the price follows it. After the purchase the number was thrown away: every adaptation got the same small push, whether ninety people in a hundred loved the book or nobody had read it. The number now stays with the film. Its readers have heard of the film and are curious, in proportion to how many there are. They also compare. A good film pleases them a little more than others, and a poor one a good deal less. Films already begun keep what they had. The rights to a loved book also cost more when the film is large, because its readers are worth more there: about twice as much as before for a mid-sized film and about three times for an epic.
+
 ## Where each part is
 
 | Part of the brief | Code |
@@ -42,7 +46,7 @@ This is the only number changed for the sake of growth. Fees, prices, audiences 
 | Bought scripts, budgets nobody chose | `systems/properties.ts`, `insight/readiness.ts`, `components/PlanReview.tsx` |
 | Ideas and titles | `config/plots.ts`, `gen/synopsis.ts`, `gen/titles.ts`, `scripts/pitches.ts` |
 | Growth | `campaignPurse()` in `systems/distribution.ts`, `GROWERS` in `src/sim/bot.ts`, `scripts/access.ts` |
-| Ways to start a film | `scripts/sources.ts` |
+| Ways to start a film | `systems/adaptation.ts`, `scripts/sources.ts` |
 | Introductions, turns, following | `systems/introductions.ts`, `systems/talent.ts`, `components/Follow.tsx`, `Talent.tsx` |
 | Advertising | `film/Ads.tsx`, `observed()` in `insight/marketing.ts`, `scripts/campaigns.ts` |
 | Films on hold | `systems/impasse.ts`, `film/Ways.tsx` |

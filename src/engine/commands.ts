@@ -679,7 +679,7 @@ export function sellProject(s: GameState, filmId: number): Result<number> {
   if (!a.ok) return a;
   book(s, player(s), v, 'Project sold', 'other', f);
   const id = newId(s);
-  s.properties[id] = { id, kind: 'turnaround', title: f.title, synopsis: f.synopsis, characters: f.characters.map((x) => ({ ...x, actorId: null, salary: 0 })), relations: f.relations.map((x) => ({ ...x })), genre: f.genre, genre2: f.genre2, theme: f.theme, theme2: f.theme2, tone: f.tone, structure: f.structure, scope: f.scope, format: f.format, runtime: f.runtime, rating: f.rating, following: 0, quality: Math.round(f.script.quality), reader: Math.round(f.script.quality), originality: f.script.originality, ...(f.staged !== undefined ? { staged: f.staged } : {}), ask: Math.max(10_000, v), ownerId: null, optionUntil: null, optionedBy: null, optionPaid: 0, created: s.week, writerId: f.script.writerId, sourceFilmId: null, franchiseId: null, attached: [] };
+  s.properties[id] = { id, kind: 'turnaround', title: f.title, synopsis: f.synopsis, characters: f.characters.map((x) => ({ ...x, actorId: null, salary: 0 })), relations: f.relations.map((x) => ({ ...x })), genre: f.genre, genre2: f.genre2, theme: f.theme, theme2: f.theme2, tone: f.tone, structure: f.structure, scope: f.scope, format: f.format, runtime: f.runtime, rating: f.rating, following: f.following ?? 0, quality: Math.round(f.script.quality), reader: Math.round(f.script.quality), originality: f.script.originality, ...(f.staged !== undefined ? { staged: f.staged } : {}), ask: Math.max(10_000, v), ownerId: null, optionUntil: null, optionedBy: null, optionPaid: 0, created: s.week, writerId: f.script.writerId, sourceFilmId: null, franchiseId: null, attached: [] };
   return ok(v);
 }
 

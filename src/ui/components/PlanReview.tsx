@@ -39,6 +39,7 @@ export function PlanReview({ f }: { f: Film }) {
         <KV items={[
           bought && ['Material', CAME[f.source] ?? 'A script'],
           bought && ['Kind of film', `${genreName(f)}, ${themeName(f).toLowerCase()}`],
+          bought && !!f.following && ['Built-in audience', `${f.following} of 100`],
           ['Made as', `${f.format === 'animation' ? 'Animation' : `Live action. ${scaleWord(f)}`}, ${f.runtime} minutes`],
           ['Rough cost to make', `${usd(low)} to ${usd(high)}`],
           bought && ['Paid for the rights', usd(f.costs.rights)],

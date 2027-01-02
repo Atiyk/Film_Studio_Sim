@@ -3,10 +3,13 @@ import * as cmd from '../src/engine/commands';
 import { TURNS } from '../src/engine/config/plots';
 import { STORIES } from '../src/engine/config/stories';
 import { GENRES } from '../src/engine/config/genres';
-import { rngFor } from '../src/engine/core';
+import { player, rngFor } from '../src/engine/core';
 import { generateConcept } from '../src/engine/gen/concept';
 import { synopsisText, TOKENS } from '../src/engine/gen/synopsis';
-import { angleFit, bestAngle, effectiveSpend } from '../src/engine/systems/marketing';
+import { heldToSource } from '../src/engine/systems/adaptation';
+import { makeProperty, offerProperty } from '../src/engine/systems/properties';
+import type { Film } from '../src/engine/types';
+import { angleFit, baseAwareness, bestAngle, effectiveSpend, knownPull } from '../src/engine/systems/marketing';
 import { campaignFrom, planBrief, splitMoney } from '../src/engine/systems/brief';
 import { SPLITS } from '../src/engine/config/marketing';
 import { campaignPurse } from '../src/engine/systems/distribution';
@@ -79,6 +82,44 @@ describe('a campaign sells the film that was made', () => {
   });
   it('divides what was approved and never adds to it', () => {
     for (const money of [0, 1, 99_999, 1_234_567, 88_000_001]) for (const x of Object.values(SPLITS)) expect(Object.values(splitMoney(money, x.split)).reduce((a, b) => a + b, 0)).toBe(money);
+  });
+});
+
+describe('a book with readers', () => {
+  const film = (following: number | undefined, crowd = 74) => {
+    const s = world('angles');
+    const f = lab(s, { prefs: { genre: 'drama', theme: 'family', scope: 'contained' }, quality: 72, crowd, marketing: 1e6, week: s.week + 14 });
+    f.source = 'book';
+    if (following !== undefined) f.following = following;
+    return { s, f };
+  };
+  it('brings as many of them as the offer said, and a book nobody read brings nobody', () => {
+    const at = (n: number | undefined) => { const { s, f } = film(n); return { pull: knownPull(s, f, 0), known: baseAwareness(s, f, 0) }; };
+    const [none, some, many, old] = [at(0), at(40), at(90), at(undefined)];
+    expect(some.pull).toBeGreaterThan(none.pull);
+    expect(many.pull).toBeGreaterThan(some.pull);
+    expect(many.known).toBeGreaterThan(some.known);
+    // Enough to notice and never enough to carry a film.
+    expect(many.pull - none.pull).toBeLessThan(0.2);
+    // A film begun before this was kept goes on with what it had.
+    expect(old.pull - none.pull).toBeCloseTo(0.12, 6);
+  });
+  it('is judged by them: a good film gains a little and a poor one loses more', () => {
+    const verdict = (n: number, crowd: number) => heldToSource(film(n, crowd).f);
+    expect(verdict(80, 85)).toBeGreaterThan(0);
+    expect(verdict(80, 45)).toBeLessThan(-verdict(80, 85));
+    expect(verdict(0, 45)).toBe(0);
+  });
+  it('keeps them when it is bought, and when the project is sold on', () => {
+    const s = world('angles');
+    player(s).cash = 50e6;
+    const p = Object.assign(makeProperty(s, rngFor(s, 'offers'), { kind: 'book' }), { following: 63 });
+    const f = must(cmd.buyProperty(s, offerProperty(s, rngFor(s, 'offers'), p).id)) as Film;
+    expect(f.following).toBe(63);
+    Object.assign(f, { stage: 'packaging' });
+    Object.assign(f.script, { drafts: 1, quality: 66 });
+    must(cmd.sellProject(s, f.id));
+    expect(Object.values(s.properties).some((x) => x.title === f.title && x.kind === 'turnaround' && x.following === 63)).toBe(true);
   });
 });
 

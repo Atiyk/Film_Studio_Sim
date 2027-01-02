@@ -1,3 +1,4 @@
+import { heldToSource } from './adaptation';
 import { BAL } from '../config/balance';
 import { TONE_DEFS } from '../config/story';
 import { rngFor } from '../core';
@@ -86,7 +87,7 @@ export function audienceVerdict(s: GameState, f: Film): void {
   const std = s.market.standard;
   const craftBar = (std.craft - 63) * BAL.quality.standardPull;
   const crowdBar = BAL.quality.crowdMid + (std.crowd - 64) * BAL.quality.standardPull;
-  const view = f.craft!.crowd - mismatch * 11 + (f.campaign ? promiseKept(f, f.campaign.angle) * 2 : 0) - fatiguePenalty(s, f) * 0.8 - recastPenalty(s, f) + rng.normal(0, 2.4);
+  const view = f.craft!.crowd - mismatch * 11 + (f.campaign ? promiseKept(f, f.campaign.angle) * 2 : 0) - fatiguePenalty(s, f) * 0.8 - recastPenalty(s, f) + heldToSource(f) + rng.normal(0, 2.4);
   const score = clamp(6.35 + (view - crowdBar) / 8.4, 1.2, 9.4);
   rec.audience = Math.round(score * 10) / 10;
   // The people holding tickets for opening night, over every territory that opens.
