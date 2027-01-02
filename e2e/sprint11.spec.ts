@@ -73,7 +73,8 @@ test('a studio hands over everything, takes one film back, and both go their own
   await g.dialog.getByRole('button', { name: 'Done' }).click();
   await expect(g.main).toContainText('Hire a writer');
   const mine = page.url();
-  for (let i = 0; i < 6; i++) {
+  // A distributor may want the film for a date half a year away.
+  for (let i = 0; i < 9; i++) {
     await g.button('How many weeks').first().click();
     await page.getByRole('menuitem', { name: /^8 weeks/ }).click();
     await g.settled();

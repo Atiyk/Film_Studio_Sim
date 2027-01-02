@@ -58,7 +58,9 @@ Dark is chosen, not inverted. The three rating services keep looks of their own 
 | `Table` | `components/ui.tsx` | Sorts from its headings, hides what a phone has no room for, scrolls inside itself |
 | `.ledger` | `styles.css` | A label, a line, a figure. For accounts and terms |
 | `.contract` | `film/Offers.tsx` | A contract on the desk: a line, terms, the answer at the foot |
-| Desk | `DeskBoard.tsx`, `Studio.tsx` | The studio's home: what needs an answer as a list, with the one picked read and answered beside it, then every film in work with its stage and next step, this week's results and what is committed. Alike messages share a row. The cash is in the masthead. No stories |
+| Desk | `DeskBoard.tsx`, `Studio.tsx` | The studio's home. Needs you now lists only what cannot wait (`insight/required.ts`), and a question opens under its own row. Films in work come next, then the last weeks with an opening as a card, offers that can be left alone, what is committed and what is coming up. Alike messages share a row. The cash is in the masthead. No stories |
+| `.opened` | `components/Opening.tsx` | An opening among the week's results. One figure with its place and its days beside it, one line on how it went, chart place and scores. The sheet behind it has the rest |
+| `.hirelist` | `film/Cast.tsx`, `TalentBrowser.tsx` | People for one job, whoever made the list. A row reads left to right: who, the reason, the word for the part, the fee. On a phone the reason goes under the name |
 | `.part` | `film/Parts.tsx` | One stage of a film's page. Folded, it is a name and one line on what came of it, with a check once it is done. The part the film is at stands open. The address `film/<id>/<part>` opens one |
 | `.rail`, `.pager` | `components/Rail.tsx` | The other films in work. A column beside the page from 1120px, one line under the title below that |
 | `.casting` | `film/Cast.tsx` | Parts, people and money side by side from 1000px. Below that a list of parts and a sheet |

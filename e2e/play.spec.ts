@@ -430,10 +430,8 @@ test('a star with a clash can be waited for by moving the shoot', async ({ page 
   const before = await shooting();
   await g.roles.first().click();
   const list = await g.everyone();
-  // The list opens on people who are free and willing. Clear that to see everyone.
-  await list.getByRole('button', { name: /^Filter/ }).click();
-  await g.dialog.getByRole('button', { name: /Clear|Reset/ }).click();
-  await g.dialog.getByRole('button', { name: /^Show \d/ }).click();
+  // The list opens on people who are free and willing. All is everybody else as well.
+  await list.getByRole('button', { name: 'All', exact: true }).click();
   await list.getByLabel('Sort by').selectOption('fame');
   const busy = list.locator('.item').filter({ hasText: 'Busy until' });
   await busy.first().click();
@@ -457,7 +455,7 @@ test('circuits ask to extend a hit, and the player bargains for more', async ({ 
   const g = new Game(page);
   await g.import(s);
   // It can be left alone, so it waits in the inbox and never stops the week.
-  await g.button(/^\d+ important/).first().click();
+  await g.button(/^\d+ on offer/).first().click();
   await g.dialog.getByRole('button', { name: /wants? more|more of|longer/i }).first().click();
   const asked = await g.question();
   await expect(asked).toContainText('North America wants more of');

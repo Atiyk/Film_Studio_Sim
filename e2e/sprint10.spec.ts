@@ -155,8 +155,8 @@ test('the studio opens on a desk: what needs an answer, the films in work and wh
   // The menu leads to the other three, and the desk does not say them twice.
   for (const x of ['Work with talent', 'Library', 'Industry news']) await expect(g.main.getByRole('link', { name: x, exact: true })).toHaveCount(0);
   await expect(g.main.getByRole('link', { name: /Browse scripts/ })).toBeVisible();
-  // A label as well as a mark and a color.
-  await expect(g.main.getByText('Important', { exact: true }).first()).toBeVisible();
+  // Offers that can be left alone stand apart from what needs an answer.
+  await expect(g.main.getByRole('heading', { name: /^On offer/ })).toBeVisible();
   await expect(page.locator('.front')).toHaveCount(0);
   expect(await g.text()).not.toMatch(/undefined|NaN|\[object/);
   await g.fits();

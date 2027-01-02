@@ -1,10 +1,24 @@
 # Saves and upgrades
 
-A save is the whole game as JSON, compressed, with a checksum. The current format is 16. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
+A save is the whole game as JSON, compressed, with a checksum. The current format is 17. Upgrades live in `src/persistence/migrations.ts`, one step per format, run in order. A shipped step is never edited.
 
 The game saves at least every four weeks and whenever a week brings something that needs you. It also saves when you pause for two and a half seconds. A long career is tens of megabytes, so ordinary autosaves are put together between frames (`encodeGently()`) and never hold up the page. If the game moves on before one is whole it is dropped and started again, and after twelve weeks without one the plain autosave runs. Leaving the tab, closing the game and saving by hand always write at once.
 
 The first time an older game is opened, the original file is copied to its own slot before anything is written, so it can always be reached again.
+
+## What format 17 changed
+
+This is the step for games begun in version 0.16 (format 16). One field is added and nothing else is rewritten: no cash, contract, budget, offer, score, date, title, premise or person changes.
+
+| Part of the game | After the upgrade |
+| --- | --- |
+| What the trade believes | Kept beside the studio's own research. A studio without a Marketing department was reading the trade's view all along, so that survey moves there. Otherwise the first one is printed at the next quarterly look |
+| Budgets already approved | Stay approved and stay as they are. If a film has not started and its budget is well beyond what the studio can now pay, the film page asks for a figure again before anybody else is hired. Films being made carry on |
+| Openings already told | Keep the lines they had. The one-line summary of an opening exists only for films that open from now on |
+| Characters in films already written | Have no line saying who they are, and nothing is made up for them |
+| Everything that is worked out as it is read | Applies at once: what a studio's films have earned it, what kind of company a rival is, what somebody has done on screen. None of it is stored |
+
+`tests/fixtures/save-v16.atl` is a career played by the program in the version before. `tests/sprint15-saves.test.ts` opens it, compares it film by film, saves it and plays on.
 
 ## What format 16 changed
 

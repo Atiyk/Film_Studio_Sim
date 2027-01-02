@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as cmd from '../src/engine/commands';
 import { bumpRel, player } from '../src/engine/core';
-import { shootWindow } from '../src/engine/systems/casting';
+import { heardOf, lookout, shootWindow } from '../src/engine/systems/casting';
 import type { Character, Film, GameState, TalentKind } from '../src/engine/types';
 import { type Called, callers, castingCall, lineFor } from '../src/ui/castingCall';
 import { applyFilters, type Job, lookFor, NO_FILTERS, planFor, rowsFor, sortRows, withinReach } from '../src/ui/talentTools';
@@ -22,6 +22,20 @@ const lead = (f: Film): Character => f.characters.find((c) => c.importance === '
 const level = (s: GameState, n: number) => { s.departments.casting.level = n; s.departments.development.level = n; };
 const sure = (l: Called[]) => l.filter((x) => !x.stretch);
 const fitOf = (x: Called | undefined) => x?.row.fit ?? 0;
+
+describe('a studio with no casting department', () => {
+  it('hears of more people the longer a film has been looking, so it does not ask the same few forever', () => {
+    const { s, f } = packaged('call1');
+    const count = () => Object.values(s.talent).filter((t) => t.kind === 'actor' && t.retired === null && heardOf(s, f, t, lookout(0.8))).length;
+    const soon = count();
+    s.week = f.created + 12;
+    expect(count()).toBe(soon);
+    s.week = f.created + 30;
+    expect(count()).toBeGreaterThan(soon * 1.5);
+    f.stage = 'shooting';
+    expect(count()).toBe(soon);
+  });
+});
 
 describe('a casting call', () => {
   it('gives a new studio a short list of real people it could sign, for every kind of job', () => {

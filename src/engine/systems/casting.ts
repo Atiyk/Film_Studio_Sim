@@ -374,10 +374,10 @@ export const traitNote = (t: Talent) => t.traits.map((x) => TRAITS[x].label).joi
  */
 /**
  * The player's team knows the names everybody knows, the people the studio has worked with, and as many of the rest as it has the hands to look at.
- * Who that is differs by film, and a strong casting department misses few of them.
+ * Who that is differs by film, and a strong casting department misses few of them. A film still looking for its people after four months or so has been passed around, and they hear of more.
  */
 export const lookout = (skill: number): number => clamp(0.34 + (skill - 0.8) * 2.4, 0.34, 0.92);
-export const heardOf = (s: GameState, f: Film, t: Talent, reach: number): boolean => t.fame >= 45 || relValue(s, t.id, f.studioId) > 0 || noise01(s.seedNum, f.id, t.id, 1311) < reach;
+export const heardOf = (s: GameState, f: Film, t: Talent, reach: number): boolean => t.fame >= 45 || relValue(s, t.id, f.studioId) > 0 || noise01(s.seedNum, f.id, t.id, 1311) < reach + (f.stage === 'packaging' ? clamp((s.week - f.created - 16) * 0.04, 0, 0.5) : 0);
 /** Everyone still in the business. A long game has thousands who are not, so a week's hiring looks them over once. */
 function working(s: GameState, kind: TalentKind): Talent[] {
   const kept = weekMemo.on ? weekMemo.working.get(kind) : undefined;
