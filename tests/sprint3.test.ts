@@ -32,7 +32,7 @@ import { reviewCapacity, screensIn } from '../src/engine/systems/screens';
 import type { Film, GameState } from '../src/engine/types';
 import { decode, encode } from '../src/persistence/codec';
 import { checkInvariants } from '../src/sim/invariants';
-import { ensemble, lensesFor, reading, through } from '../src/ui/talentTools';
+import { ensemble, lookFor, looksFor, planFor, reading } from '../src/ui/talentTools';
 import { actors, byFame, copy, lab, must, play, run, world } from './helpers';
 
 const casting = (s: GameState, prefs = {}): Film => {
@@ -403,17 +403,17 @@ describe('casting', () => {
     expect(ensemble(s, f).pairs.every((p) => !/chemistry|spark/i.test(p.word))).toBe(true);
     expect(ensemble(s, f).pairs.every((p) => p.word.length > 0)).toBe(true);
   });
-  it('offers different people through different lenses, all of them possible', () => {
+  it('offers different people through different ways of looking', () => {
     const s = world('cast');
     const f = casting(s);
     const job = { film: f, kind: 'actor' as const, role: f.characters.find((c) => c.importance === 'lead')! };
-    expect(lensesFor(job).some((l) => l.id === 'director')).toBe(false);
+    expect(looksFor(job).some((l) => l.id === 'director')).toBe(false);
     f.directorId = Object.values(s.talent).find((t) => t.kind === 'director' && t.retired === null)!.id;
     const seen = new Set<string>();
-    for (const l of lensesFor(job)) {
-      const list = through(s, job, l.id);
-      expect(list.length).toBeLessThanOrEqual(6);
-      for (const x of list) expect(x.row.fit!).toBeGreaterThan(0);
+    for (const l of looksFor(job)) {
+      const list = lookFor(s, job, l.id);
+      if (l.id !== 'all') for (const x of list) expect(x.row.fit!).toBeGreaterThan(0);
+      if (l.id === 'reach') expect(list.every((x) => x.row.free && x.row.willing && x.row.ask <= planFor(job))).toBe(true);
       if (l.id === 'stars') expect(list.map((x) => x.row.t.fame)).toEqual(list.map((x) => x.row.t.fame).sort((a, b) => b - a));
       seen.add(list.map((x) => x.row.t.id).join());
     }

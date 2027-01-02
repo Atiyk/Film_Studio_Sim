@@ -27,6 +27,8 @@ export function whyHere(s: GameState, t: Talent, genre: string): { film: Film; k
   const shown = Object.values(s.films).filter((f) => f.studioId === s.playerId && isOut(f) && f.genre === genre && (f.reception?.critics ?? 0) >= 60).at(-1);
   return shown ? { film: shown, kind: 'genre' } : null;
 }
+/** The studio's own film that explains why a script of this kind was sent to it. Null for one that came for no reason the record gives. */
+export const sentFor = (s: GameState, genre: string): Film | null => Object.values(s.films).filter((f) => f.studioId === s.playerId && isOut(f) && f.genre === genre && f.release && s.week - f.release.week <= 520 && ((f.reception?.critics ?? 0) >= 65 || (f.reception?.audience ?? 0) >= 7)).at(-1) ?? null;
 /** The genre somebody most wants to work in, leaning on what they are good at. */
 const calling = (t: Talent) => GENRES[t.pref.reduce((b, x, i) => (x * 40 + t.prof[i]! > t.pref[b]! * 40 + t.prof[b]! ? i : b), 0)]!;
 export function stepPitches(s: GameState): void {

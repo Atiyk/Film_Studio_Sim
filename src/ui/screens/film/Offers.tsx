@@ -84,12 +84,10 @@ function Ground({ f, offers }: { f: Film; offers: DistributionOffer[] }) {
 /** One offer, whole. */
 export function Contract({ f, o, all }: { f: Film; o: DistributionOffer; all: DistributionOffer[] }) {
   const { s } = useGame();
-  const d = s.distributors[o.distributorId]!;
   return (
     <article className="contract stack offer">
       <Who o={o} f={f} all={all} />
       <Plan o={o} all={all} />
-      <p className="small dim">{pitchOf(d, f, dealings(s, d, f.studioId, f))}</p>
       <KV items={[linesFor()[0]!, linesFor()[1]!, ['Opens', (x: DistributionOffer) => (f.stage === 'released' ? 'As soon as theatres have room' : when(s, x))] as Line, ...linesFor().slice(2), ...moreFor(s, f, [o]).slice(-1)].map(([label, show]) => [label, show(o)])} />
       <Fold title="The rest of the terms"><KV items={moreFor(s, f, [o]).slice(0, -1).map(([label, show]) => [label, show(o)])} /><ol className="stack s4 small">{waterfall(o).map((x, i) => <li key={x}>{i + 1}. {x}</li>)}</ol><div><div className="small dim">{GENRE_DEFS[f.genre].label} they have released</div><Past o={o} f={f} /></div></Fold>
       {o.note && <Note tone="good">{o.note}</Note>}
@@ -106,6 +104,7 @@ function Who({ o, f, all }: { o: DistributionOffer; f: Film; all: DistributionOf
     <div className="stack s8">
       <div className="row s6">{owner && <Mark st={owner} size={26} />}<h3 style={{ fontSize: 17 }}>{d.name}</h3></div>
       {tags.length > 0 && <div className="chips">{tags.map((x) => <span key={x} className="tag">{x}</span>)}</div>}
+      <p className="small dim">{pitchOf(s, d, f, dealings(s, d, f.studioId, f))}</p>
     </div>
   );
 }

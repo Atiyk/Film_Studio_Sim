@@ -5,7 +5,8 @@ import { Icon } from './components/Icon';
 import { SearchSheet } from './components/Search';
 import { Advance } from './components/Advance';
 import { deskRows } from './deskRows';
-import { useAttention } from './components/Attention';
+import { offered } from '../engine/insight/required';
+import { useRequired } from './components/Attention';
 import { Inbox, unread } from './components/Inbox';
 import { Since } from './components/Recap';
 import { Tour } from './components/Tour';
@@ -127,7 +128,7 @@ function Game() {
         </nav>
       </div>
       {s.gameOver && fresh && <Closed onClose={() => setSeen(digest)} />}
-      {asking !== false && !s.gameOver && !(wide && atHome) && <DecisionsSheet first={asking} onClose={() => ask(false)} />}
+      {asking !== false && !s.gameOver && !(wide && atHome && blockers(s).some((d) => asking === true || d.id === asking)) && <DecisionsSheet first={asking} onClose={() => ask(false)} />}
       {find && <SearchSheet onClose={() => setFind(false)} />}
       {inbox && <Inbox only={inbox === 'marked'} onClose={() => openInbox(null)} />}
     </div>
@@ -176,12 +177,14 @@ function When() {
 }
 function Needs({ onInbox }: { onInbox: () => void }) {
   const { s } = useGame();
-  const list = deskRows(s, useAttention());
-  const now = list.filter((m) => m.level === 'action').length;
-  const soon = list.length - now;
+  const list = useRequired();
+  const stops = list.some((m) => m.level === 'action');
+  const open = deskRows(s, offered(s, list)).length;
   const w = waitingFilms(s).length;
-  if (now) return <button type="button" className="needs" data-tour="needs" onClick={() => ask()}><Icon name="alert" size={16} />Action required{now > 1 && ` (${now})`}</button>;
-  if (soon) return <button type="button" className="needs soon" onClick={onInbox}><Icon name="alert" size={16} />{soon} important</button>;
+  const many = list.length > 1 && ` (${list.length})`;
+  if (stops) return <button type="button" className="needs" data-tour="needs" onClick={() => ask()}><Icon name="alert" size={16} />Action required{many}</button>;
+  if (list.length) return <a className="needs soon" href={href('studio')}><Icon name="alert" size={16} />Needs you{many}</a>;
   if (w) return <a className="needs quiet" href={href('projects')}>{w} film{w === 1 ? '' : 's'} need{w === 1 ? 's' : ''} you</a>;
+  if (open) return <button type="button" className="needs quiet" onClick={onInbox}>{open} on offer</button>;
   return <span className="small dimmer">Nothing waiting</span>;
 }

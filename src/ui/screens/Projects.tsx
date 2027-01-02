@@ -4,7 +4,7 @@ import { buyProperty, exerciseOption, greenlightProblems, haggleProperty, option
 import { priceToWin } from '../../engine/systems/bidding';
 import { Attached } from '../components/Attached';
 import { asWritten, KIND_LABEL, optionPrice } from '../../engine/systems/properties';
-import { whyHere } from '../../engine/systems/pitches';
+import { sentFor, whyHere } from '../../engine/systems/pitches';
 import { roughCost, scaleWord, sizeNote } from '../../engine/insight/scale';
 import { synopsisText } from '../../engine/gen/synopsis';
 import { SCOPE_DEFS, TONE_DEFS } from '../../engine/config/story';
@@ -154,6 +154,7 @@ function OfferSheet({ o, onClose }: { o: PropertyOffer; onClose: () => void }) {
             <div className="strong">{KIND_LABEL[p.kind]}</div>
             <div className="dim">{genreName(p)}. {themeName(p)}. {TONE_DEFS[p.tone].label}, {SCOPE_DEFS[p.scope].label.toLowerCase()} scale.</div>
             <div className="small dim">Offered by {o.from} until {dateShort(s, o.expires)}.</div>
+            {o.by === undefined && p.kind !== 'franchise' && sentFor(s, p.genre) && <div className="small dim">Sent to you after <FilmLink f={sentFor(s, p.genre)!} />.</div>}
           </div>
         </div>
         {o.by !== undefined && s.talent[o.by] && <Brought t={s.talent[o.by]!} p={p} />}

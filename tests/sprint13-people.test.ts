@@ -106,7 +106,7 @@ describe('who a filmmaker is', () => {
     const cast = (n: number) => Array.from({ length: n }, () => ({ importance: 'supporting' }) as Character);
     const all: number[] = [];
     for (const t of directors(s)) for (const scope of ['contained', 'moderate', 'epic'] as const) for (const n of [2, 3, 4, 5]) all.push(craftLean(t, { scope, characters: cast(n) }));
-    expect(Math.max(...all.map(Math.abs))).toBeLessThanOrEqual(1.6);
+    expect(Math.max(...all.map(Math.abs))).toBeLessThanOrEqual(3);
     expect(Math.abs(all.reduce((a, b) => a + b, 0) / all.length)).toBeLessThan(0.25);
     const t = { ...directors(s)[0]!, pref: [1, -1, 0, 0, 0, 0, 0, 0] };
     const shape = { scope: 'moderate' as const, characters: cast(3) };

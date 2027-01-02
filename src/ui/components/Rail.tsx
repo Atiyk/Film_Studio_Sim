@@ -1,4 +1,4 @@
-import { attention } from '../../engine/insight/inbox';
+import { required } from '../../engine/insight/required';
 import type { Film } from '../../engine/types';
 import { STAGE_LABEL } from '../format';
 import { myFilms, primaryStep } from '../lib';
@@ -11,7 +11,7 @@ import { Icon } from './Icon';
 export function useSlate(f: Film, tab: string): { list: { f: Film; to: string[]; mine: boolean }[]; at: number } {
   const { s } = useGame();
   const films = myFilms(s).sort((a, b) => a.id - b.id);
-  const open = new Set(attention(s).map((m) => m.filmId));
+  const open = new Set(required(s).map((m) => m.filmId));
   const list = films.map((x) => ({ f: x, to: partsOf(s, x).some((p) => p.id === tab) ? ['film', String(x.id), tab] : ['film', String(x.id)], mine: open.has(x.id) || primaryStep(s, x).mine }));
   return { list, at: films.indexOf(f) };
 }

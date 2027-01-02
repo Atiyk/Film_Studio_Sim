@@ -11,7 +11,7 @@ import { setLevel } from '../src/engine/systems/departments';
 import { applyDecision } from '../src/engine/systems/decisions';
 import { ask } from '../src/engine/systems/production';
 import { developProperty } from '../src/engine/systems/properties';
-import { shortlist } from '../src/ui/talentTools';
+import { castingCall } from '../src/ui/castingCall';
 import { actors, byFame, lab, must, world } from './helpers';
 
 describe('a new concept', () => {
@@ -132,7 +132,7 @@ describe('money', () => {
 });
 
 describe('a casting department', () => {
-  it('adds a name to every shortlist for each level', () => {
+  it('puts more names forward as it improves', () => {
     const s = world('review', 0);
     player(s).cash = 100e6;
     const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama' })));
@@ -141,10 +141,10 @@ describe('a casting department', () => {
     Object.assign(role, { gender: 'any', ageMin: 16, ageMax: 90 });
     const size = (level: number) => {
       setLevel(s, 'casting', level);
-      return shortlist(s, { film: f, kind: 'actor', role }).length;
+      return castingCall(s, { film: f, kind: 'actor', role }).filter((x) => !x.stretch).length;
     };
     expect(actors(s).length).toBeGreaterThan(100);
-    // Four to start with. Until 0.12 a studio without a department was shown only the names that led on something, which here was three.
-    expect([0, 2, 5].map(size)).toEqual([4, 6, 9]);
+    // People who could be signed today. Until 0.17 a top department brought nine, which was a list to search and not a shortlist.
+    expect([0, 2, 5].map(size)).toEqual([4, 5, 7]);
   });
 });

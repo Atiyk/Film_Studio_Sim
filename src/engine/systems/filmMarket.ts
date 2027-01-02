@@ -2,6 +2,7 @@ import { newId, news, player } from '../core';
 import type { DistributionOffer, Film, GameState, Studio } from '../types';
 import { idealScreens, planRelease } from './distribution';
 import { dealFor } from './marketing';
+import { clout } from './specialty';
 
 const ALL = [0, 1, 2, 3, 4, 5];
 /** Weeks a finished film is shown to buyers before its producer decides. */
@@ -34,7 +35,7 @@ export function bidAsOffer(s: GameState, f: Film): DistributionOffer | null {
   if (!regions.length) return null;
   const plan = planRelease(s, f, regions, Math.max(1e5, m.bid.marketing), 1);
   const reach: DistributionOffer['terms']['reach'] = [0, 0, 0, 0, 0, 0];
-  for (const r of regions) reach[r] = idealScreens(plan.opening[r]!, r, d.leverage);
+  for (const r of regions) reach[r] = idealScreens(plan.opening[r]!, r, clout(s, d, f, r));
   return { id: newId(s), filmId: f.id, distributorId: d.id, terms: { regions, feePct: m.bid.feePct, marketing: m.bid.marketing, recoupPct: 1, minimumGuarantee: m.bid.minimumGuarantee, reach, timing: 'distributor', format: 'wide', rightsYears: 12, raise: null }, limitFee: 0, limitMarketing: 0, limitMg: 0, countered: false, status: 'open', expires: s.week + 1, note: '' };
 }
 /** Clears a film off the market and says how the player's bid went. */

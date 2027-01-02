@@ -26,6 +26,7 @@ import { acceptDistribution, announce, bookRegion, circuitOffers, counterDistrib
 import { beatState, runBeat } from './systems/beats';
 import { agreePlan, approveAds, planned, unplanned } from './systems/approval';
 import { type Aimed, campaignRoom, planBrief, redirect, splitProblem } from './systems/brief';
+import { investorFaith } from './systems/access';
 import { loanTerms, repay, takeLoan } from './systems/loans';
 import { lowerLevel, nextLevel, payFee, setLevel } from './systems/departments';
 import { ARM_LEVEL, DEPARTMENTS, LEVEL_NAMES } from './config/departments';
@@ -614,7 +615,7 @@ export function setDelegation(s: GameState, filmId: number, patch: Partial<Recor
 export function investorTerms(s: GameState, f: Film): { maxShare: number; premium: number } {
   const st = player(s);
   const director = f.directorId !== null ? s.talent[f.directorId]! : null;
-  const faith = st.commercial * 0.35 + st.prestige * 0.2 + st.reliability * 0.12 + castFame(f, s.talent) * 0.35 + (director ? director.reputation * 0.2 : 0) + (f.script.quality - 50) * 0.5 + (f.franchiseId ? 15 : 0);
+  const faith = st.commercial * 0.24 + st.prestige * 0.12 + investorFaith(s, st.id, f.genre) + st.reliability * 0.12 + castFame(f, s.talent) * 0.35 + (director ? director.reputation * 0.2 : 0) + (f.script.quality - 50) * 0.5 + (f.franchiseId ? 15 : 0);
   const climate = BAL.difficulty[s.difficulty].investors;
   return { maxShare: clamp(0.15 + faith / 130 + climate, 0.1, 0.75), premium: clamp(1.42 - faith / 240 - climate + noise01(s.seedNum, f.id, 91) * 0.08, 1.04, 1.5) };
 }

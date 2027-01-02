@@ -11,10 +11,12 @@ import type { GameState, Research } from '../types';
 import { levelOf } from './departments';
 import { genreIdx } from './filmmath';
 
+/** Any number, as long as it never changes. */
+const TRADE = 7331;
 /** The market exactly as it stands, in the same form a survey takes. */
-export function truth(s: GameState): Research {
+export function truth(s: GameState, level = levelOf(s, s.playerId, 'marketing')): Research {
   const m = s.market;
-  return { week: s.week, level: levelOf(s, s.playerId, 'marketing'), genre: m.genre.slice(), theme: m.theme.slice(), taste: m.taste.map((row) => row.slice()), heat: { ...m.comboHeat }, crowd: rivalry(s) };
+  return { week: s.week, level, genre: m.genre.slice(), theme: m.theme.slice(), taste: m.taste.map((row) => row.slice()), heat: { ...m.comboHeat }, crowd: rivalry(s) };
 }
 /**
  * How much is out there for the same people: what is playing now, by the tickets it sells, and what the trade knows is coming in the next months, by its
@@ -53,12 +55,14 @@ const r3 = (x: number) => Math.round(x * 1000) / 1000 + 0;
  * One survey. Its mistakes are fixed by the seed, the week and the question, and are written down with the result, so opening
  * a screen again, reloading or changing tabs never gives a second opinion.
  */
-export function survey(s: GameState): Research {
-  const t = truth(s);
+export function survey(s: GameState, level = levelOf(s, s.playerId, 'marketing')): Research {
+  const t = truth(s, level);
   const e = RESEARCH.error[t.level]!;
   if (e === 0) return t;
   // The same people make much the same mistake twice, so only half of each miss is new in every survey.
-  const miss = (kind: number, i: number, k = 1) => (noiseN(s.seedNum, kind * 1000 + i, 0, 77) * 0.7 + noiseN(s.seedNum, kind * 1000 + i, t.week, 77) * 0.7) * e * k;
+  // The trade has its own habits, which are the same in every career and have nothing to do with who a studio hires.
+  const [who, from] = t.level === 0 ? [TRADE, 0] : [s.seedNum, 500];
+  const miss = (kind: number, i: number, k = 1) => (noiseN(who, (kind + from) * 1000 + i, 0, 77) * 0.7 + noiseN(who, (kind + from) * 1000 + i, t.week, 77) * 0.7) * e * k;
   // What everybody believes is what everybody saw a while ago. The first weeks of a game have nothing older to go by.
   const past = t.level === 0 ? s.market.history.findLast((h) => h.week <= s.week - RESEARCH.behind) : undefined;
   if (past) Object.assign(t, { genre: past.genre.slice(), theme: past.theme.slice() });
@@ -75,8 +79,11 @@ export function survey(s: GameState): Research {
 /** Orders a new survey when the last one is old enough, or as soon as a better team is in place. */
 export function stepResearch(s: GameState): void {
   if (!s.studios[s.playerId]) return;
+  if (!s.trade || s.week - s.trade.week >= RESEARCH.refresh[0]) s.trade = survey(s, 0);
   const level = levelOf(s, s.playerId, 'marketing');
   const r = s.research;
+  // Without a team there is only the trade to go by.
+  if (level === 0) return void (s.research = null);
   if (r && r.level === level && s.week - r.week < RESEARCH.refresh[level]!) return;
   s.research = survey(s);
 }
@@ -85,7 +92,7 @@ export function stepResearch(s: GameState): void {
 export const KINDS: [genre: (typeof GENRES)[number] | null, theme: string | null][] = [...GENRES.map((g): [typeof g, null] => [g, null]), ...THEME_IDS.map((t): [null, string] => [null, t])];
 /** Year end: files away what the studio believed that day, right or wrong. No new survey is made for it. */
 export function keepView(s: GameState): void {
-  if (!s.studios[s.playerId] || (!s.research && levelOf(s, s.playerId, 'marketing') < 5)) return;
+  if (!s.studios[s.playerId] || (!s.research && !s.trade && levelOf(s, s.playerId, 'marketing') < 5)) return;
   const d = research(s);
   const level = Math.min(d.level, levelOf(s, s.playerId, 'marketing'));
   const places = [null, ...Array.from({ length: NR }, (_, r) => r)];

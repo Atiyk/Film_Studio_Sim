@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { recordLine } from '../../../engine/systems/access';
 import { screeningCost } from '../../../engine/systems/screening';
 import { bookTest, greenlightCost, greenlightProblems, investorCash, investorTerms, MAX_BUDGET, overBudget, raiseBudget, setBudget, setBudgetTotal, setInvestors, setShootDate } from '../../../engine/commands';
 import { filmCost } from '../../../engine/core';
@@ -92,7 +93,7 @@ function Plan({ f }: { f: Film }) {
             {f.stage === 'packaging' ? (
               <>
                 <Slider label="Share of the cost they cover, before contingency" value={frac} min={0} max={Math.floor(terms.maxShare * 100) / 100} step={0.01} onChange={(x) => act((g) => setInvestors(g, f.id, x))} show={pct} />
-                <p className="small dim">{frac > 0 ? `They put in ${usd(theirs)} and take ${pct(f.equity.share, 1)} of everything the film earns you, for good.` : `They would cover up to ${pct(terms.maxShare)} and want about ${terms.premium.toFixed(2)} times that share of the income.`}</p>
+                <p className="small dim">{frac > 0 ? `They put in ${usd(theirs)} and take ${pct(f.equity.share, 1)} of everything the film earns you, for good.` : `They would cover up to ${pct(terms.maxShare)} and want about ${terms.premium.toFixed(2)} times that share of the income.`}{recordLine(s, f.studioId, f.genre) && ` They have looked at your record. ${recordLine(s, f.studioId, f.genre)}`}</p>
               </>
             ) : <p className="dim">Investors read finished scripts. Come back when there is one.</p>}
           </div>

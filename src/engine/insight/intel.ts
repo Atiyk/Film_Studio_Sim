@@ -52,7 +52,17 @@ export interface Quality {
 export function research(s: GameState): Research {
   const level = levelOf(s, s.playerId, 'marketing');
   if (RESEARCH.error[level] === 0) return truth(s);
-  return s.research ?? survey(s);
+  return level === 0 ? consensus(s) : (s.research ?? survey(s));
+}
+/** What the whole trade believes, whoever is asking. It is printed every few months from charts that are already old. */
+export const consensus = (s: GameState): Research => s.trade ?? survey(s, 0);
+/** The trade's two answers about one kind of film, where they are not the same as the studio's own. Null when there is no team to differ from it. */
+export function divergence(s: GameState, genre: Genre | null, theme: string | null, place: Place = null): { tier: Tier | null; crowd: Tier | null } | null {
+  if (levelOf(s, s.playerId, 'marketing') === 0) return null;
+  const d = consensus(s);
+  const own = readMarket(s, genre, theme, place);
+  const [tier, crowd] = [classify(d, genre, theme, place, 0), crowded(d, genre, theme, place, 0)];
+  return { tier: tier === own.tier ? null : tier, crowd: crowd === own.crowd ? null : crowd };
 }
 const known = (s: GameState, d: Research) => Math.min(d.level, levelOf(s, s.playerId, 'marketing'));
 export function quality(s: GameState, d = research(s)): Quality {

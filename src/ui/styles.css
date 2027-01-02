@@ -157,7 +157,7 @@ button:disabled { cursor: not-allowed; }
 .panel { background: var(--surface); border-block: 1px solid var(--line); min-width: 0; }
 /* A headline stands on the line and its work is below. Lists that open with a line of their own give it up, so there is only ever one. */
 .section > .sechead:has(h2) { border-bottom: 2px solid var(--rule); padding-bottom: 5px; }
-.section > .sechead:has(h2) + :is(.wall, .wall-list, .standings, .lines, .honours, .chapters, .panel, .bottomline, .seconds, .account, .ledger, .board), .section > .sechead:has(h2) + .stack:has(> .panel:first-child, > .stack:first-child > .panel:first-child, > .stack:first-child > .stack:first-child > .panel:first-child) { border-top: 0; margin-top: -9px; } .section > .sechead:has(h2) + .stack > .panel:first-child, .section > .sechead:has(h2) + .stack > .stack:first-child > .panel:first-child, .section > .sechead:has(h2) + .stack > .stack:first-child > .stack:first-child > .panel:first-child { border-top: 0; }
+.section > .sechead:has(h2) + :is(.wall, .wall-list, .standings, .lines, .honours, .chapters, .panel, .bottomline, .seconds, .account, .ledger), .section > .sechead:has(h2) + .stack:has(> .panel:first-child, > .stack:first-child > .panel:first-child, > .stack:first-child > .stack:first-child > .panel:first-child) { border-top: 0; margin-top: -9px; } .section > .sechead:has(h2) + .stack > .panel:first-child, .section > .sechead:has(h2) + .stack > .stack:first-child > .panel:first-child, .section > .sechead:has(h2) + .stack > .stack:first-child > .stack:first-child > .panel:first-child { border-top: 0; }
 .pad { padding: 14px 16px; }
 .section > .sechead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 9px; }
 .section { min-width: 0; }
@@ -165,7 +165,13 @@ button:disabled { cursor: not-allowed; }
 .item { display: flex; align-items: center; gap: 12px; padding: 10px 16px; width: 100%; min-width: 0; min-height: 52px; }
 .withstar { display: flex; align-items: center; } .withstar > .item { flex: 1; } .withstar > .iconbtn { width: 44px; height: 44px; margin-right: 8px; }
 /* A name is never cut short to make room for the star. */
-@media (max-width: 439px) { .withstar > .item { gap: 10px; padding-inline: 10px 8px; } .withstar > .item > .icon { display: none; } .withstar > .iconbtn { margin-right: 2px; } .withstar .clip { white-space: normal; } }
+@media (max-width: 439px) { .withstar > .item { column-gap: 10px; padding-inline: 10px 8px; } .withstar > .item > .icon { display: none; } .withstar > .iconbtn { margin-right: 2px; } .withstar .clip { white-space: normal; } }
+/* ---- one person in a hiring list: a row of columns where there is room, and two short lines where there is not ---- */
+.hirelist { container-type: inline-size; } .item.cand { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; gap: 2px 12px; text-align: left; align-items: center; }
+.cand-who, .cand-ask { display: flex; flex-direction: column; min-width: 0; } .cand-ask { text-align: right; } .cand .age { font-weight: 400; }
+.cand-facts { display: flex; flex-wrap: wrap; gap: 1px 10px; grid-column: 2 / -1; grid-row: 2; }
+@container (max-width: 330px) { .item.cand { grid-template-columns: 36px minmax(0, 1fr) auto; } .cand .portrait { width: 36px; height: 36px; } .cand-ask { white-space: normal; max-width: 92px; } }
+@container (min-width: 640px) { .item.cand { grid-template-columns: 44px minmax(0, 1fr) auto 118px auto; } .cand-facts { grid-column: 3; grid-row: 1; gap: 0 4px; flex-wrap: nowrap; } .cand-facts > span { display: flex; flex-direction: column; width: 70px; line-height: 1.25; } }
 a.item:hover, button.item:hover { background: color-mix(in srgb, var(--sunken) 55%, transparent); }
 .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 0; }
 .kv dt { color: var(--ink-2); padding-right: 18px; } .kv dd { text-align: right; font-variant-numeric: tabular-nums; min-width: 0; }
@@ -492,6 +498,7 @@ a.panel:hover { border-color: var(--line-strong); }
 .starters { display: grid; gap: 10px; } @media (min-width: 720px) { .starters { grid-template-columns: 1fr 1fr; } }
 /* Market readings: the word carries the meaning, the color only repeats it */
 .read { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; color: var(--ink); }
+.trade-says { display: block; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; margin-top: 2px; }
 .read.none { color: var(--ink-3); font-weight: 400; }
 .marks { display: inline-flex; gap: 2px; flex: none; } .marks i { width: 5px; height: 12px; border-radius: var(--r); border: 1px solid var(--ink-3); opacity: .55; } .marks i.on { background: var(--ink-2); border-color: var(--ink-2); opacity: 1; } .marks.square i { width: 7px; height: 7px; border-radius: var(--r); align-self: center; }
 .reads { width: 100%; border-collapse: collapse; } .reads th, .reads td { text-align: left; border-bottom: 0; padding: 8px 12px 8px 0; vertical-align: middle; border-top: 1px solid var(--line); } .reads thead th { border-top: 0; font-size: 13px; font-weight: 500; color: var(--ink-2); padding-top: 0; } .reads tbody th { font-weight: 600; } .reads tbody th .small { display: block; font-weight: 400; }
@@ -670,6 +677,7 @@ body:has(.sheet) .coach:not(.inside) { visibility: hidden; }
 .about { margin-top: 28px; }
 .desk-rest { margin: 14px 0 8px; }
 .slates.tight .slate { padding-block: 8px; gap: 4px 14px; }
+@media (max-width: 639px) { .slates.tight .slate { grid-template-columns: minmax(0, 1fr) auto; } .slates.tight .slate > * { grid-column: 1 / -1; } .slates.tight .slate-film { grid-column: 1; } .slates.tight .slate-act { grid-column: 2; grid-row: 1; } .slates.tight .slate-act .btn { white-space: normal; max-width: 118px; } .slates.tight .slate-film:has(+ .slate-date + .slate-act:empty) { grid-column: 1 / -1; } }
 .slate-lead { grid-column: 1 / -1; }
 .said { display: grid; padding: 4px 16px; }
 .said > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
@@ -710,14 +718,13 @@ body:has(.sheet) .coach:not(.inside) { visibility: hidden; }
   .timebar .when .strong .small { display: none; } .timebar { gap: 0; padding-inline: 10px; } .timebar .advance button:first-child svg { display: none; }
 }
 
-/* ---- the desk: what waits on the left, the one being read on the right ---- */
+/* ---- the desk: one short row for each thing to settle, and a question opens under its own row ---- */
 .answers { display: grid; gap: 8px; }
-.board { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); background: var(--surface); border-bottom: 1px solid var(--line-strong); }
-.board-list { align-content: start; border-right: 1px solid var(--line-strong); padding-bottom: 12px; } .board-list > div { padding-inline: 16px; }
-.board-list .item { text-align: left; padding-block: 11px; } .board-list .item.on { background: var(--accent-soft); } .board-list .item:focus-visible { outline-offset: -3px; }
-.board-page { padding: 20px 26px 24px; outline-offset: -3px; min-width: 0; } .ask-title { font-size: 18px; } .board-page h3 { font: 600 24px/1.18 var(--display); margin-top: 2px; } .board-page article + article h3, .board-page .stack > article h3 { font-size: 20px; } .board-page .answers { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.need { display: flex; align-items: center; gap: 14px; padding: 10px 16px; min-height: 52px; } .need.on { background: var(--accent-soft); } .need .btn { flex: none; }
+.board-page { padding: 18px 26px 24px; outline-offset: -3px; min-width: 0; border-top: 1px solid var(--line); } .ask-title { font-size: 18px; } .board-page .answers { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .board-page .desk { padding-block: 4px; } .board-page .desk .answers { grid-template-columns: minmax(0, 1fr); }
-.board-page article + article { border-top: 1px solid var(--line); padding-top: 18px; } .board-page .lines { border-top-width: 1px; }
+.offers .item { text-align: left; min-height: 46px; }
+@media (min-width: 1000px) { .need > .grow { flex-direction: row; display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; gap: 14px; align-items: baseline; } }
 .home .errands { width: 100%; } .home { flex-wrap: wrap; }
 @media (min-width: 1000px) { .home .errands { width: auto; order: 2; margin-right: 8px; } .home .iconbtn { order: 3; } }
 @media (max-width: 639px) { .home .errands .btn { padding: 0 10px; font-size: 14px; } .home .errands { gap: 6px; } }

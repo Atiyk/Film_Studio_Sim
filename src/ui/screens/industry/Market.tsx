@@ -5,10 +5,10 @@ import { GENRE_DEFS, type Genre, GENRES } from '../../../engine/config/genres';
 import { REGIONS } from '../../../engine/config/regions';
 import { THEME_DEFS } from '../../../engine/config/themes';
 import { sum } from '../../../engine/core';
-import { comparable, kindName, marketList, needs, past as filed, pastYears, type Read, regionProfile, type Scope } from '../../../engine/insight/intel';
+import { comparable, crowdTier, divergence, kindName, tierWord, marketList, needs, past as filed, pastYears, type Read, regionProfile, type Scope } from '../../../engine/insight/intel';
 import { reportedBudget } from '../../../engine/insight/market';
 import { Back } from '../../components/Back';
-import { article, CrowdWord, SeasonNote, Source, TierWord, TwoReads } from '../../components/MarketBrief';
+import { article, CrowdWord, SeasonNote, Source, TierWord, TradeSays, TwoReads } from '../../components/MarketBrief';
 import { Button, Empty, Field, KV, LinkButton, Section, Segmented, Select, Table } from '../../components/ui';
 import { dateShort, inText, inWeeks, usd, yearText } from '../../format';
 import { FilmLink, isOut, worldwide } from '../../lib';
@@ -66,8 +66,8 @@ function Overview() {
             ) : rows.length ? (
               <Table key={scope} label="Audience demand" rows={rows} sort="d" step={30} id={slug} go={(r) => href('industry', 'market', slug(r))} columns={[
                 { id: 'n', label: 'Kind of film', left: true, main: true, up: true, key: (r) => nameOf(r), show: (r) => <a className="strong" href={href('industry', 'market', slug(r))}>{nameOf(r)}</a> },
-                { id: 'd', label: 'Demand', key: (r) => r.tier ?? 0, show: (r) => <TierWord tier={r.tier} /> },
-                { id: 'c', label: 'Competition', key: (r) => r.crowd ?? 0, show: (r) => <CrowdWord tier={r.crowd} /> },
+                { id: 'd', label: 'Demand', key: (r) => r.tier ?? 0, show: (r) => { const d = divergence(s, r.genre, r.theme, at); return <><TierWord tier={r.tier} /><TradeSays word={d?.tier ? tierWord(d.tier) : null} /></>; } },
+                { id: 'c', label: 'Competition', key: (r) => r.crowd ?? 0, show: (r) => { const d = divergence(s, r.genre, r.theme, at); return <><CrowdWord tier={r.crowd} /><TradeSays word={d?.crowd ? crowdTier(d.crowd) : null} /></>; } },
                 ...(year ? [{ id: 'p', label: yearText(year), hide: true, key: (r: Read) => filed(s, year, r.genre, r.theme, at).tier ?? 0, show: (r: Read) => <Then x={filed(s, year, r.genre, r.theme, at)} /> }] : []),
               ]} />
             ) : <Empty title="Nothing matches" action={<Button onClick={() => setQ('')}>Clear the search</Button>} />}

@@ -1456,6 +1456,8 @@ export interface GameState {
   departments: Departments;
   /** Last reading of the market, or null when nobody has looked yet. */
   research: Research | null;
+  /** What the trade believes: the same for every studio, printed every few months, and behind the times. Null before the first printing, when it is worked out as it is read. */
+  trade: Research | null;
   /** When the player was last told about a pair of release dates, so a film that keeps moving is not reported every week. */
   dateNotices: Record<string, number>;
   loans: Loan[];

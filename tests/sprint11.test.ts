@@ -25,7 +25,8 @@ import { teamSkill } from '../src/engine/systems/departments';
 import type { Film, GameState, Modes } from '../src/engine/types';
 import { decode, encode } from '../src/persistence/codec';
 import { checkInvariants } from '../src/sim/invariants';
-import { ensemble, reading, rowsFor, shortlist, sortRows } from '../src/ui/talentTools';
+import { ensemble, reading, planFor, rowsFor, sortRows, withinReach } from '../src/ui/talentTools';
+import { castingCall } from '../src/ui/castingCall';
 import { copy, lab, must, play, run, world, wayOut } from './helpers';
 
 const ALL = allModes('delegate');
@@ -350,9 +351,9 @@ describe('how good the studio’s people are', () => {
       const rows = rowsFor(s, 'actor', job);
       const fits = sortRows(rows, 'fit', '').map((r) => fitRank(r.fit!));
       expect(fits.every((x, i) => !i || fits[i - 1]! <= x)).toBe(true);
-      const first = frozen(s, () => shortlist(s, job));
-      const best = Math.max(...first.map((x) => x.row.suggested));
-      if (rows.some((r) => r.suggested > best)) missed++;
+      const first = frozen(s, () => castingCall(s, job));
+      const best = Math.max(...first.map((x) => (x.row.ask <= planFor(job) ? x.row.fit! : 0)));
+      if (rows.some((r) => withinReach(r, job) && r.fit! > best)) missed++;
     }
     expect(missed).toBeGreaterThan(0);
   });

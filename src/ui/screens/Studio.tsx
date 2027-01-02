@@ -5,7 +5,7 @@ import { purse } from '../../engine/insight/money';
 import { regard } from '../../engine/insight/studio';
 import { nextDates, SHOWS } from '../../engine/systems/awards';
 import { weeklyPayroll, yearlyPayroll } from '../../engine/systems/departments';
-import { DeskBoard } from '../components/DeskBoard';
+import { Needed, Offers } from '../components/DeskBoard';
 import { Icon } from '../components/Icon';
 import { Recap } from '../components/Recap';
 import { SlateList, slateRows, Stretched, useKept } from '../components/Slate';
@@ -70,17 +70,18 @@ function Overview() {
   ];
   return (
     <div className="stack s28">
-      {st.cash < -room.limit ? <Note tone="bad">Past the credit limit. The studio closes if this lasts ten weeks. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : st.cash < 0 ? <Note tone="warn">Living on credit at {(room.interest * 5200).toFixed(0)}% a year. <a className="link" href={href('studio', 'cash')}>See borrowing</a></Note> : short ? <Note tone="warn">{usd(ahead)} is already promised over the next six months, which is more than your cash and credit together. <a className="link" href={href('studio', 'cash')}>See commitments</a></Note> : null}
-      <DeskBoard />
+      <Needed />
+      {short && st.cash >= 0 && <Note tone="warn">{usd(ahead)} is already promised over the next six months, which is more than your cash and credit together. <a className="link" href={href('studio', 'cash')}>See commitments</a></Note>}
       <div className="desktop">
         <div className="stack s28"><Pipeline films={films} /></div>
         <div className="stack s28">
+          <Recap />
+          <Offers />
           {facts.length > 0 && (
             <Section title="Commitments" action={<a className="link small" href={href('studio', 'cash')}>Cash</a>}>
               <dl className="account">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>
             </Section>
           )}
-          <Recap />
           <Ahead />
           {out && films.length < 10 && <Standing />}
         </div>
@@ -110,12 +111,14 @@ function Known() {
 /** Every film in work: where it is, how far along, and the one thing to do about it. */
 function Pipeline({ films }: { films: Film[] }) {
   const { s } = useGame();
-  // What is open on each film stands on the desk above, so it is not said again here.
+  // What has to be settled stands above, so it is not said again here.
   const rows = useKept(slateRows(s, films)).map((r) => ({ ...r, needs: [] }));
-  if (!rows.length) return <Section title="Films in work"><div className="panel pad"><p className="dim">No film in work. Start from an idea of your own, a script an agent has sent, or somebody you want to work with. Nothing is paid until you hire.</p></div></Section>;
+  const held = Object.values(s.films).filter((f) => f.studioId === s.playerId && f.stage === 'held').length;
+  const parked = held > 0 && <p className="small dim">{held === 1 ? 'One film is' : `${held} films are`} on hold. <a className="link" href={href('projects', 'development')}>See {held === 1 ? 'it' : 'them'}</a></p>;
+  if (!rows.length) return <Section title="Films in work"><div className="panel pad"><p className="dim">No film in work. Start from an idea of your own, a script an agent has sent, or somebody you want to work with. Nothing is paid until you hire.</p>{parked}</div></Section>;
   return (
     <Section title={rows.length > 1 ? `Films in work (${rows.length})` : 'Your film'} action={<a className="link small" href={href('projects')}>All projects</a>}>
-      <div className="stack"><Stretched /><SlateList rows={rows} tools={rows.length > 5} lead={rows.length === 1} /></div>
+      <div className="stack"><Stretched /><SlateList rows={rows} tools={rows.length > 5} lead={rows.length === 1} />{parked}</div>
     </Section>
   );
 }

@@ -151,7 +151,7 @@ function Editor({ c, partner, budget, chapter, onChange, onReset }: { c: Concept
     const led = hire !== 'manual';
     if (own.writing || own.casting || (led && r.value.castStrategy !== strategy)) act((g) => { if (led) setSettings(g, { strategy }); return setDelegation(g, r.value.id, own, led ? { strategy } : {}); });
     if (partner?.kind === 'writer' && hire === 'manual') {
-      holdHiring({ filmId: r.value.id, kind: 'writer', roleId: null, lens: 'all', who: partner.id });
+      holdHiring({ filmId: r.value.id, kind: 'writer', roleId: null, every: false, who: partner.id });
       go('film', r.value.id, 'script');
       return;
     }

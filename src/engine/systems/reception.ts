@@ -1,7 +1,7 @@
 import { heldToSource } from './adaptation';
 import { BAL } from '../config/balance';
 import { TONE_DEFS } from '../config/story';
-import { rngFor } from '../core';
+import { rngFor, sum } from '../core';
 import { clamp } from '../rng';
 import type { Film, GameState, ReviewReason } from '../types';
 import { castChemistry } from './casting';
@@ -87,13 +87,20 @@ export function audienceVerdict(s: GameState, f: Film): void {
   const std = s.market.standard;
   const craftBar = (std.craft - 63) * BAL.quality.standardPull;
   const crowdBar = BAL.quality.crowdMid + (std.crowd - 64) * BAL.quality.standardPull;
-  const view = f.craft!.crowd - mismatch * 11 + (f.campaign ? promiseKept(f, f.campaign.angle) * 2 : 0) - fatiguePenalty(s, f) * 0.8 - recastPenalty(s, f) + heldToSource(f) + rng.normal(0, 2.4);
+  const kept = f.campaign && f.campaign.budget > 0 ? promiseKept(f, f.campaign.angle) : 0;
+  const promise = kept * BAL.quality.promise * (kept < 0 ? BAL.consequence[s.difficulty] : 1);
+  const view = f.craft!.crowd - mismatch * BAL.quality.misled * BAL.consequence[s.difficulty] + promise - fatiguePenalty(s, f) * 0.8 - recastPenalty(s, f) + heldToSource(f) + rng.normal(0, 2.4);
   const score = clamp(6.35 + (view - crowdBar) / 8.4, 1.2, 9.4);
-  rec.audience = Math.round(score * 10) / 10;
   // The people holding tickets for opening night, over every territory that opens.
   const came = new Array<number>(NS).fill(0);
   REGIONS.forEach((_, r) => { if (f.release?.bookings.some((b) => b.region === r)) openPool(s, f, r).forEach((x, g) => (came[g]! += x)); });
-  rec.crowd = { liked: likedBy(s, f, score, came), saw: new Array<number>(NS).fill(0), core: 0 };
+  // What the film is worth is settled for the people it would draw by itself. Who was talked into coming decides what the public score turns out to be.
+  const plain = new Array<number>(NS).fill(0);
+  REGIONS.forEach((_, r) => { if (f.release?.bookings.some((b) => b.region === r)) openPool(s, f, r, false).forEach((x, g) => (plain[g]! += x)); });
+  const liked = likedBy(s, f, score, plain);
+  const all = sum(came);
+  rec.audience = Math.round((all > 0 ? sum(liked.map((x, g) => (x * came[g]!) / all)) : score) * 10) / 10;
+  rec.crowd = { liked, saw: new Array<number>(NS).fill(0), core: 0 };
   const fan = f.craft!.total * 0.55 + view * 0.35 + f.script.originality * 0.1;
   rec.fans = Math.round(clamp(3.05 + (fan - craftBar - 62) / 12, 0.6, 4.8) * 10) / 10;
   noteRatings(s, f);

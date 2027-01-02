@@ -13,7 +13,8 @@ import { talentCommitments } from '../src/engine/systems/casting';
 import { assembleCraft, beginPreproduction, stepProduction, writerAbility } from '../src/engine/systems/production';
 import type { Film, GameState } from '../src/engine/types';
 import { noise01 } from '../src/engine/rng';
-import { planFor, type Row, rowsFor, shortlist } from '../src/ui/talentTools';
+import { planFor, type Row, rowsFor } from '../src/ui/talentTools';
+import { castingCall } from '../src/ui/castingCall';
 import { newGame } from '../src/engine/game';
 import { copy, must } from '../tests/helpers';
 
@@ -32,8 +33,8 @@ function packaged(s: GameState, i: number, how: Choice, big: { scope: Film['scop
   const f = must(createProject(s, draftConcept(s, { ...x.pick, ...(big ? { scope: big.scope } : {}), source: 'generated' }), big?.total ?? x.total));
   const pick = (kind: 'writer' | 'director' | 'actor', role: Film['characters'][number] | null, room: number): Row | undefined => {
     const job = { film: f, kind, role };
-    if (how === 'top') return shortlist(s, job)[0]?.row;
-    return rowsFor(s, kind, job).filter((r) => r.free && r.willing && r.fit! > 0 && !f.characters.some((c) => c.actorId === r.t.id) && (how === 'any' || r.ask <= room)).sort((a, b) => b.fit! - a.fit!)[0] ?? shortlist(s, job)[0]?.row;
+    if (how === 'top') return castingCall(s, job)[0]?.row;
+    return rowsFor(s, kind, job).filter((r) => r.free && r.willing && r.fit! > 0 && !f.characters.some((c) => c.actorId === r.t.id) && (how === 'any' || r.ask <= room)).sort((a, b) => b.fit! - a.fit!)[0] ?? castingCall(s, job)[0]?.row;
   };
   const w = pick('writer', null, planFor({ film: f, kind: 'writer' }));
   if (!w) return null;

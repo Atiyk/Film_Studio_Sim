@@ -2,16 +2,18 @@ import { usd } from '../usd';
 import { hearReading } from './vision';
 import { partWeights } from './weights';
 import { trustIn } from './trust';
+import { recordPull } from './access';
 import { introOf, introPull } from './introductions';
 import { attachedPull } from './attached';
 import { line } from '../config/lines';
 import { BAL } from '../config/balance';
 import { GENRE_DEFS } from '../config/genres';
-import { ARCHETYPES, IMPORTANCE, RELATION_TYPES, TRAITS } from '../config/story';
+import { IMPORTANCE, RELATION_TYPES, TRAITS } from '../config/story';
 import { ageOf, backendShare, bumpRel, filmProfit, libraryLeft, news, relValue, rngFor, sum } from '../core';
 import { clamp, noise01, noiseN } from '../rng';
 import type { Character, Film, GameState, Negotiation, PairResult, Studio, Talent, TalentKind } from '../types';
 import { dropPactUse, heldElsewhere, pactFee, pactOf, pactPull, pactRate, usePact } from './agreements';
+import { demandOf, type Story, suited } from './demands';
 import { atHome, genreIdx, genreProf, productionNeeds, weekMemo } from './filmmath';
 import { directionPull } from './direction';
 import { isPartnership } from './partners';
@@ -46,7 +48,7 @@ export const shootPeople = (s: GameState, f: Film): { t: Talent; characterId: nu
 // ---------------------------------------------------------------- fit
 
 /** Ability in this role, 0-100, before the randomness of the day. Fame is deliberately absent. */
-export function roleFit(s: GameState, t: Talent, c: Character, f: Pick<Film, 'genre' | 'genre2' | 'format'> & { franchiseId?: number | null; crossId?: number | null }): number {
+export function roleFit(s: GameState, t: Talent, c: Character, f: Story & Pick<Film, 'format'> & { franchiseId?: number | null; crossId?: number | null }): number {
   if (c.gender !== 'any' && c.gender !== t.gender) return 0;
   let agePenalty = 0;
   if (f.format !== 'animation') {
@@ -55,12 +57,7 @@ export function roleFit(s: GameState, t: Talent, c: Character, f: Pick<Film, 'ge
     if (off > 6) return 0;
     agePenalty = off * 3;
   }
-  const w = ARCHETYPES[c.archetype].w;
-  const wa = 0.52 * w.acting;
-  const wc = (0.1 + GENRE_DEFS[f.genre].charisma * 0.34) * w.charisma;
-  const wv = 0.13 * w.versatility;
-  const wg = 0.27;
-  const base = (t.skills[0] * wa + t.skills[1] * wc + t.skills[2] * wv + genreProf(t, f) * wg) / (wa + wc + wv + wg);
+  const base = suited(demandOf(c, f), t.skills, genreProf(t, f));
   const taste = t.pref[genreIdx(f.genre)]! * 2.5;
   const original = isOriginalActor(s, t, c, f) ? 4 : 0;
   return clamp(base + taste + original - agePenalty, 1, 99);
@@ -175,7 +172,9 @@ export function interest(s: GameState, t: Talent, f: Film, studio: Studio, c: Ch
   // A signed multi-picture deal is a promise to turn up.
   const promised = pactFee(s, t, f, 1, c) !== null;
   if (promised) score += add(24, 'Promised you this film', '');
-  score += add(trustIn(studio, f) * 9, 'You are known for films like this', '');
+  score += add(trustIn(studio, f) * 4, 'You are known for films like this', '');
+  const record = recordPull(s, studio, t, f);
+  score += add(record.x, record.why, '');
   score += noiseN(s.seedNum, t.id, f.id, 3) * 5.5;
   // Someone who sold an option on this very series has already said yes to the next one.
   const bound = promised && pactOf(s, t)!.franchiseId !== null;

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { attention, type Level, type Message } from '../../engine/insight/inbox';
+import type { Level, Message } from '../../engine/insight/inbox';
+import { type Need, required } from '../../engine/insight/required';
 import type { GameState } from '../../engine/types';
 import { dateShort } from '../format';
 import { href } from '../router';
@@ -11,9 +12,10 @@ export const LEVEL: Record<Exclude<Level, 'info'>, string> = { action: 'Action r
 /** The mark that something matters. It says which kind in words, so the color only repeats it. */
 export const Flag = ({ level }: { level: Level }) => (level === 'info' ? null : <span className={cx('flag', level)}><Icon name="alert" size={15} />{LEVEL[level]}</span>);
 
-export function useAttention(): Message[] {
+/** What has to be settled now. Every count, mark and button in the game takes it from here. */
+export function useRequired(): Need[] {
   const { s, v } = useGame();
-  return useMemo(() => attention(s), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => required(s), [s, v]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 /** How long is left, in the words of a desk diary. */
 const left = (week: number, now: number, on: string) => (week <= now ? 'This week' : `By ${on}`);

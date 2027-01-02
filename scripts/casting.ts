@@ -17,7 +17,8 @@ import { foundFranchise } from '../src/engine/systems/franchise';
 import { assembleCraft, beginPreproduction, missingRoles, stepProduction } from '../src/engine/systems/production';
 import { criticsScreening } from '../src/engine/systems/reception';
 import type { Character, Film, GameState } from '../src/engine/types';
-import { planFor, type Row, rowsFor, shortlist, through } from '../src/ui/talentTools';
+import { planFor, type Row, lookFor, rowsFor } from '../src/ui/talentTools';
+import { castingCall } from '../src/ui/castingCall';
 import { copy, lab, must, play, run } from '../tests/helpers';
 
 const [count = '210', prefix = 'cast', only = ''] = process.argv.slice(2);
@@ -74,8 +75,8 @@ function hire(s: GameState, f: Film, rule: Rule): boolean {
       : rule === 'discovery' ? found
         : rule === 'stars' ? (c ? [...field].sort((a, b) => b.t.fame - a.t.fame)[0] : found)
           : rule === 'mixed' ? (c?.importance === 'lead' ? named : found)
-            : rule === 'director' && c ? (through(s, job, 'director').find((x) => x.row.ask <= room)?.row ?? shortlist(s, job)[0]?.row)
-              : shortlist(s, job)[0]?.row;
+            : rule === 'director' && c ? (lookFor(s, job, 'director').find((x) => x.row.free && x.row.willing && x.row.ask <= room)?.row ?? castingCall(s, job)[0]?.row)
+              : castingCall(s, job)[0]?.row;
     if (!pick) return false;
     sign(s, f, pick.t, c, pick.ask);
   }

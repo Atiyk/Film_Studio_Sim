@@ -1,8 +1,7 @@
 import type { Film, TalentKind } from '../engine/types';
-import type { Lens } from './talentTools';
 
 /** Where the player was in a hire when they went to read somebody's page, so that coming back finds the same list, filter and person. */
-export interface Hiring { filmId: number; kind: TalentKind; roleId: number | null; lens: Lens; who: number | null }
+export interface Hiring { filmId: number; kind: TalentKind; roleId: number | null; every: boolean; who: number | null }
 let held: Hiring | null = null;
 export const holdHiring = (h: Hiring): void => { held = h; };
 export const hiringNow = (): Hiring | null => held;

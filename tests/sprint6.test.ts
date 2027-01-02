@@ -396,6 +396,7 @@ describe('what research said before', () => {
     const s = world('test');
     s.departments.marketing.level = 5;
     s.research = null;
+    s.trade = null;
     keepView(s);
     const year = pastYears(s)[0]!;
     for (const r of [...marketList(s, 'genre', null), ...marketList(s, 'theme', 2)]) {
@@ -415,6 +416,7 @@ describe('what research said before', () => {
     const s = world('test');
     s.departments.marketing.level = 0;
     s.research = null;
+    s.trade = null;
     keepView(s);
     expect(s.views).toEqual([]);
   });

@@ -11,6 +11,8 @@ import { nice } from './casting';
 import { createFilm } from './film';
 import { effect } from './departments';
 import { attach } from './attached';
+import { regardOf } from './access';
+import { standingOf } from './standing';
 import { stepBidding } from './bidding';
 import { suggestedTotal } from './budget';
 import { stepPitches } from './pitches';
@@ -109,7 +111,7 @@ export function stepProperties(s: GameState, target: number): void {
   s.propertyOffers = s.propertyOffers.filter((o) => (o.status !== 'open' && o.status !== 'final') || o.expires > s.week);
   const inbox = s.propertyOffers.filter((o) => o.status === 'open').length;
   // Two steady sources: what reaches the studio because of its name, and what its own Development people go out and find.
-  if (inbox < 6 && rng.chance(clamp(0.1 + me.prestige / 360 + me.commercial / 460, 0, 0.5))) incoming(s, rng, me, 0);
+  if (inbox < 6 && rng.chance(clamp(0.1 + me.prestige / 420 + me.commercial / 540 + Math.max(regardOf(s, me.id).proof, standingOf(s, me.id).proof) * 0.06, 0, 0.5))) incoming(s, rng, me, 0);
   const scouted = effect(s, me.id, 'development', 'scripts') * (0.8 + (me.prestige + me.commercial) / 400);
   if (scouted > 0 && inbox < 10 && rng.chance(Math.min(0.75, scouted / 52))) incoming(s, rng, me, effect(s, me.id, 'development', 'taste'));
 }
@@ -138,7 +140,7 @@ function incoming(s: GameState, rng: Rng, me: Studio, taste: number): void {
     const g = rng.weighted(GENRE_LIST, (_, i) => 0.25 + weight[i]! * 2).id;
     const scope = rng.weighted(['contained', 'moderate', 'epic'] as const, (x) => (odd ? 1 : sized(suggestedTotal({ genre: g, genre2: null, theme: GENRE_THEMES[g][0]!, theme2: null, format: 'live', scope: x, characters: [], runtime: 110 }), usual)));
     pool.length = 0;
-    pool.push(makeProperty(s, rng, { genre: g, scope, quality: 52 + me.prestige * 0.2 + taste }));
+    pool.push(makeProperty(s, rng, { genre: g, scope, quality: 52 + me.prestige * 0.14 + Math.max(regardOf(s, me.id, g).proof, standingOf(s, me.id, g).proof) * 6 + taste }));
   }
   offerProperty(s, rng, rng.weighted(pool, (p) => (0.3 + weight[GENRES.indexOf(p.genre)]!) * fits(p)));
 }
