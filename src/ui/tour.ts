@@ -67,7 +67,7 @@ export function lessons(s: GameState): Lesson[] {
   const talks: Cue[] = [
     { mark: 'offer', say: no ? `They said no and now ask ${usd(no.ask)}. ${3 - no.attempts === 1 ? 'One offer is' : `${3 - no.attempts} offers are`} left before they walk away from this film. Raise yours, match the ask, or close this and talk to somebody else. Your team can do the hiring too.` : 'They are willing to talk, and this is the price they ask. You may offer less. You have three offers, and every refusal raises the price. Move the amount if you like, then press Offer.' },
     { mark: 'no-talks', say: 'This one will not work out. The reason is above. Close this and pick someone else.' },
-    { mark: 'pick', say: 'Press a name to open the talks. The words on the right say how well they suit this film, and the figure is what they ask. These are free and would talk. The full list is below, and it sorts by anything you care about.' },
+    { mark: 'pick', say: 'These people answered. Press a name to open the talks. The line under each says why they are here, the word how well they suit it, and the figure what they ask. Everyone else in the business is under Everyone.' },
     { mark: 'everyone', say: 'Nobody suitable is free and affordable just now. Look through everyone here, or change the dates under Budget and dates.' },
   ];
   // What stands between this package and a greenlight, in the order it can be fixed.
@@ -96,7 +96,7 @@ export function lessons(s: GameState): Lesson[] {
       id: 'idea', title: 'Pick a story', done: at >= 0, to: href('new'),
       say: 'Every film starts as an idea of yours or a script an agent sends in.',
       at: cues([
-        { mark: 'budget', id: 'idea.budget', keep: 'Keep this budget', say: 'The title, story and genre above are yours to change. This is what it costs to make, to the dollar. The release is extra, so do not spend everything on the shoot.' },
+        { mark: 'budget', id: 'idea.budget', keep: 'Keep this budget', say: 'The title, story and genre above are yours to change. This is what it costs to make, to the dollar, and it cannot be more than the studio can pay. The release is extra, so do not spend everything on the shoot.' },
         { mark: 'hiring', id: 'idea.hiring', keep: 'Keep it this way', say: 'Manual: you meet everyone and make the offers. Recommend: your team puts people forward and you say yes or no. Delegate: they sign people inside this budget. You can switch later.' },
         { mark: 'approve', say: 'What audiences want is read apart for the genre and the theme: how much people want each, and how much of it is out there. Add the film when it looks right. Nothing is paid yet.' },
         { mark: 'generate', say: 'Press Generate a concept for a title, a premise and characters you can change. Or write your own.' },

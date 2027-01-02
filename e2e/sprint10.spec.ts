@@ -150,7 +150,7 @@ test('the studio opens on a desk: what needs an answer, the films in work and wh
   const g = new Game(page);
   await g.import(s);
   await g.open('studio');
-  for (const x of ['On your desk', 'Your film', 'Coming up']) await expect(g.main.getByRole('heading', { name: x })).toBeVisible();
+  for (const x of ['Needs you now', 'Your film', 'Coming up']) await expect(g.main.getByRole('heading', { name: x })).toBeVisible();
   for (const x of ['Create a film', 'Schedule']) await expect(g.main.getByRole('link', { name: x, exact: true }).first()).toBeVisible();
   // The menu leads to the other three, and the desk does not say them twice.
   for (const x of ['Work with talent', 'Library', 'Industry news']) await expect(g.main.getByRole('link', { name: x, exact: true })).toHaveCount(0);
