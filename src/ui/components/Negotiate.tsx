@@ -18,7 +18,7 @@ import { href } from '../router';
 import { act, useGame } from '../store';
 import { describeRow, fitParts, type Job, planFor, reading, SKILLS } from '../talentTools';
 import type { Talent } from '../../engine/types';
-import { StarButton } from './Compare';
+import { FollowStar } from './Follow';
 import { Icon } from './Icon';
 import { Portrait } from './Portrait';
 import { Button, Facts, Meter, MoneyInput, neat, Note, Sheet, Slider } from './ui';
@@ -70,7 +70,7 @@ export function Negotiate({ t, job, onClose, onSigned, onProfile, back }: { t: T
             {role && returning(s, f, role, t) && <p className="small strong">{returning(s, f, role, t)}.</p>}
             <a className="link small" href={href('person', t.id)} onClick={onProfile}>Full profile</a>
           </div>
-          <StarButton id={t.id} name={t.name} />
+          <FollowStar id={t.id} name={t.name} />
         </div>
         {!r.ok && <Note tone="warn">{r.error}{!row.free && t.kind !== 'writer' && ` Your shoot is ${dateShort(s, a)} to ${dateShort(s, b)}. They are next free for that long from ${dateShort(s, row.freeFrom)}.`}</Note>}
         {!r.ok && !row.free && t.kind !== 'writer' && row.freeFrom - s.week <= 156 && <div className="stack s4"><div><Button icon="calendar" onClick={() => act((g) => setShootDate(g, f.id, row.freeFrom), `Shooting now starts ${dateShort(s, row.freeFrom)}.`)}>Move the shoot to {dateShort(s, row.freeFrom)}</Button></div><span className="small dim">Works only if everyone already signed is free then too.</span></div>}

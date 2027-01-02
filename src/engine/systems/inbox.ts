@@ -23,7 +23,7 @@ export function fileWeek(s: GameState, week: number, stops: Stop[]): void {
 /** Something the player's own people did with the authority they were given. */
 export const tell = (s: GameState, f: Film, text: string, ref?: string) => file(s, { week: s.week, kind: 'team', text, filmId: f.id, ...(ref ? { ref } : {}) });
 /** What a team can be stuck on. */
-export type Stuck = 'writer' | 'people' | 'start';
+export type Stuck = 'writer' | 'people' | 'start' | 'plan';
 /** The team has come to a job it has no way or no right to finish. Said once, until the reason changes. A figure that moves with the week is not a new reason. */
 export function hold(s: GameState, f: Film, job: Stuck, text: string): void {
   const ref = `h${f.id}/${job}`;

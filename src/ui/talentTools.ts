@@ -1,5 +1,5 @@
 import { GENRE_DEFS, genreIndex, type Genre } from '../engine/config/genres';
-import { ageOf, player, relOf, relValue } from '../engine/core';
+import { ageOf, follows, player, relOf, relValue } from '../engine/core';
 import { spendable } from '../engine/core';
 import { ARCHETYPES, RELATION_TYPES } from '../engine/config/story';
 import { careerPhase } from '../engine/insight/careers';
@@ -8,6 +8,7 @@ import { career } from '../engine/insight/people';
 import { lastTogether } from '../engine/insight/performances';
 import { teamSkill } from '../engine/systems/departments';
 import { noiseN } from '../engine/rng';
+import { introLine, introOf } from '../engine/systems/introductions';
 import { isPartnership } from '../engine/systems/partners';
 import { auditioned, chemistry, earliestFree, heardOf, interest, isFree, isOriginalActor, lookout, marketRate, negotiationOf, openingAsk, roleFit, shootWindow, talentCommitments } from '../engine/systems/casting';
 import { atHome, genreProf } from '../engine/systems/filmmath';
@@ -97,12 +98,13 @@ export function fitParts(s: GameState, t: Talent, { film: f, role }: Job): { goo
  */
 export function shortlist(s: GameState, job: Job): { row: Row; why: string }[] {
   const reach = lookout(teamSkill(s, job.kind === 'writer' ? 'development' : 'casting'));
-  const rows = rowsFor(s, job.kind, job).filter((r) => r.suggested > -500 && (r.returning || heardOf(s, job.film, r.t, reach))).sort((a, b) => b.suggested - a.suggested);
+  const rows = rowsFor(s, job.kind, job).filter((r) => r.suggested > -500 && (r.returning || follows(s, r.t.id) || introOf(s, job.film, r.t.id, job.role?.id ?? null) || heardOf(s, job.film, r.t, reach))).sort((a, b) => b.suggested - a.suggested);
   const out: { row: Row; why: string }[] = [];
   const add = (r: Row | undefined, why: string) => r && !out.some((o) => o.row === r) && out.push({ row: r, why });
   const near = rows.slice(0, 40);
   const fits = (by: number) => near.filter((r) => r.fit! > (rows[0]?.fit ?? 0) - by);
   add(rows.find((r) => r.returning), 'Played this part before');
+  for (const r of rows) { const word = introLine(s, job.film, r.t.id, job.role?.id ?? null); if (word) add(r, word); }
   add(rows[0], 'Suits the film and its budget');
   add([...near].sort((a, b) => b.fit! - a.fit!)[0], 'As well suited as anybody they know');
   if (job.kind !== 'writer') add(fits(14).sort((a, b) => b.t.fame - a.t.fame)[0], 'The biggest name of these');
@@ -219,12 +221,12 @@ export interface Filters {
   listed: boolean;
 }
 export const NO_FILTERS: Filters = { q: '', gender: '', ageMin: 16, ageMax: 90, skill: 0, second: 0, genre: '', prof: 0, fameMin: 0, fameMax: 100, rep: 0, followers: 0, ask: 0, fit: '', rel: -100, free: false, willing: false, listed: false };
-export function applyFilters(rows: Row[], f: Filters, shortlisted: readonly number[]): Row[] {
+export function applyFilters(rows: Row[], f: Filters, following: readonly number[]): Row[] {
   const q = f.q.trim().toLowerCase();
   const g = f.genre ? genreIndex[f.genre] : -1;
   return rows.filter((r) => {
     const t = r.t;
-    return (!f.listed || shortlisted.includes(t.id)) && (!q || t.name.toLowerCase().includes(q)) && (!f.gender || t.gender === f.gender) && r.age >= f.ageMin && r.age <= f.ageMax && t.skills[0] >= f.skill && t.skills[1] >= f.second && (g < 0 || t.prof[g]! >= f.prof) && t.fame >= f.fameMin && t.fame <= f.fameMax && t.reputation >= f.rep && t.followers >= f.followers && (!f.ask || r.ask <= f.ask) && (r.fit === null || !f.fit || fitRank(r.fit) <= FIT_BANDS.findIndex((b) => b.id === f.fit)) && r.rel >= f.rel && (!f.free || r.free) && (!f.willing || r.willing !== false);
+    return (!f.listed || following.includes(t.id)) && (!q || t.name.toLowerCase().includes(q)) && (!f.gender || t.gender === f.gender) && r.age >= f.ageMin && r.age <= f.ageMax && t.skills[0] >= f.skill && t.skills[1] >= f.second && (g < 0 || t.prof[g]! >= f.prof) && t.fame >= f.fameMin && t.fame <= f.fameMax && t.reputation >= f.rep && t.followers >= f.followers && (!f.ask || r.ask <= f.ask) && (r.fit === null || !f.fit || fitRank(r.fit) <= FIT_BANDS.findIndex((b) => b.id === f.fit)) && r.rel >= f.rel && (!f.free || r.free) && (!f.willing || r.willing !== false);
   });
 }
 export type SortId = 'fit' | 'skill' | 'second' | 'prof' | 'fame' | 'rep' | 'followers' | 'ask' | 'age' | 'rel' | 'free' | 'willing' | 'name';

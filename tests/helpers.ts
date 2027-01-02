@@ -1,6 +1,7 @@
 import * as cmd from '../src/engine/commands';
 import { filmProfit, player, rngFor, sum } from '../src/engine/core';
 import { advanceWeek, newGame } from '../src/engine/game';
+import { noiseN } from '../src/engine/rng';
 import type { ConceptPrefs } from '../src/engine/gen/concept';
 import { announce, autoBook } from '../src/engine/systems/distribution';
 import { makeCampaign, refreshInterest } from '../src/engine/systems/marketing';
@@ -41,11 +42,17 @@ export interface Lab {
   week: number;
   regions?: number[];
   type?: ReleaseType;
+  /** Neither loved nor ignored beyond its merits. Use it when a test needs a film to open or sell, and not one world's luck. */
+  ordinary?: boolean;
 }
+const plain = (s: GameState, id: number) => [[41, 0], [47, 0], [43, 0], [43, 1], [48, 0]].every(([a, b]) => Math.abs(noiseN(s.seedNum, id, a!, b!)) < 0.5);
 /** Puts a finished film with known qualities into a release slot, through the same code every studio uses. */
 export function lab(s: GameState, o: Lab): Film {
   player(s).cash = 2e9;
-  const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'thriller', genre2: null, theme: 'mystery', theme2: null, tone: 'suspenseful', scope: 'moderate', format: 'live', rating: 'PG-13', runtime: 110, structure: 'mystery', ...o.prefs })));
+  const idea = cmd.draftConcept(s, { genre: 'thriller', genre2: null, theme: 'mystery', theme2: null, tone: 'suspenseful', scope: 'moderate', format: 'live', rating: 'PG-13', runtime: 110, structure: 'mystery', ...o.prefs });
+  // A film's own luck follows its number.
+  if (o.ordinary) while (!plain(s, s.nextId)) s.nextId++;
+  const f = must(cmd.createProject(s, idea));
   const cast = o.stars ?? byFame(s, 1).slice(100, 106);
   f.characters.forEach((c, i) => {
     if (cast[i]) c.actorId = cast[i]!.id;

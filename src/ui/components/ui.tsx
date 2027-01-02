@@ -126,19 +126,19 @@ export function parseMoney(text: string): number {
   return Math.round(Number(m[1].replace(/,/g, '')) * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]!.toLowerCase()] ?? 1));
 }
 /** Exact money entry. The amount is taken when the field is left or Enter is pressed, never half-typed. */
-export function MoneyInput({ label, value, onChange, hint, min = 0, max = 1e12, hideLabel, disabled }: { label: string; value: number; onChange: (v: number) => void; hint?: ReactNode; min?: number; max?: number; hideLabel?: boolean; disabled?: boolean | undefined }) {
+export function MoneyInput({ label, value, onChange, hint, min = 0, max = 1e12, hideLabel, disabled, blank }: { label: string; value: number | null; onChange: (v: number) => void; blank?: string; hint?: ReactNode; min?: number; max?: number; hideLabel?: boolean; disabled?: boolean | undefined }) {
   const hintId = useId();
   const [text, setText] = useState<string | null>(null);
-  const n = text === null ? value : parseMoney(text);
+  const n = text === null ? (value ?? 0) : parseMoney(text);
   const bad = text === null || text.trim() === '' ? null : !Number.isFinite(n) ? 'Type an amount, such as 4,500,000 or 4.5m.' : n < min ? `The least is ${dollars(min)}.` : n > max ? `The most is ${dollars(max)}.` : null;
   const take = () => {
-    if (text !== null && !bad && Number.isFinite(n) && n !== value) onChange(n);
+    if (text !== null && text.trim() !== '' && !bad && Number.isFinite(n) && n !== value) onChange(n);
     setText(null);
   };
   const field = (
     <span className="money">
       <span aria-hidden="true">$</span>
-      <input aria-label={label} aria-describedby={hint || bad ? hintId : undefined} aria-invalid={!!bad} disabled={disabled} className="input num" inputMode="text" autoComplete="off" value={text ?? Math.round(value).toLocaleString('en-US')} onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value.replace(/^\s*\$/, ''))} onBlur={take} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); take(); } if (e.key === 'Escape' && text !== null) { e.stopPropagation(); setText(null); } }} />
+      <input aria-label={label} aria-describedby={hint || bad ? hintId : undefined} aria-invalid={!!bad} disabled={disabled} className="input num" inputMode="text" autoComplete="off" placeholder={value === null ? blank : undefined} value={text ?? (value === null ? '' : Math.round(value).toLocaleString('en-US'))} onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value.replace(/^\s*\$/, ''))} onBlur={take} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); take(); } if (e.key === 'Escape' && text !== null) { e.stopPropagation(); setText(null); } }} />
     </span>
   );
   const note = bad ? <span className="bad">{bad}</span> : text !== null && /[kmb]\s*$/i.test(text) ? dollars(n) : hint;

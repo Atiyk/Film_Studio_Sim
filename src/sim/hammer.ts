@@ -14,6 +14,7 @@ import { MEASURE_IDS } from '../engine/insight/standing';
 import { JOBS } from '../engine/systems/authority';
 import { player, sum } from '../engine/core';
 import { advanceWeek } from '../engine/game';
+import { before } from '../engine/insight/period';
 import type { Film, GameState } from '../engine/types';
 import { checkInvariants } from './invariants';
 
@@ -34,6 +35,7 @@ const money = (d: Dice, near: number) => d.pick([near, near * 0.5, near * 1.01, 
 const BUTTONS: Record<string, (s: GameState, d: Dice, f: Film | undefined) => Press | null> = {
   createProject: (s, d) => { const c = cmd.draftConcept(s, { genre: d.pick(GENRES), scope: d.pick(['contained', 'moderate', 'epic'] as const) }); const total = d.chance(0.5) ? undefined : money(d, 8e6); return Object.values(s.films).filter((f) => f.studioId === s.playerId && s.active.includes(f.id)).length > 14 ? null : () => cmd.createProject(s, c, total); },
   setBudgetTotal: (s, d, f) => f ? ((x) => () => cmd.setBudgetTotal(s, f.id, x))(money(d, 1.5e7)) : null,
+  keepBudget: (s, _d, f) => f ? () => cmd.keepBudget(s, f.id) : null,
   setBudget: (s, d, f) => { if (!f) return null; const b = Object.fromEntries(BUDGET_KEYS.map((k) => [k, money(d, 2e6)])) as unknown as FullBudget; return () => cmd.setBudget(s, f.id, b); },
   raiseBudget: (s, d, f) => f ? ((x) => () => cmd.raiseBudget(s, f.id, x))(money(d, 1e6)) : null,
   offer: (s, d, f) => { if (!f) return null; const t = d.pick(Object.values(s.talent)); const c = d.pick(f.characters); if (!t) return null; const x = money(d, 1e6); return () => cmd.offer(s, f.id, t.id, t.kind === 'actor' ? c?.id ?? null : null, x); },
@@ -149,7 +151,9 @@ export function hammer(s: GameState, seed: number, weeks: number, presses: numbe
     }
     for (const f of Object.values(s.films)) if (f.studioId === s.playerId && f.stage === 'held') cmd.resumeProject(s, f.id);
     // Questions nobody answers are settled by the clock, as they are for a player who only presses Next week.
+    const was = before(s);
     advanceWeek(s);
+    cmd.closeRun(s, was, 1);
     for (const x of checkInvariants(s)) say(x);
     out.weeks++;
   }

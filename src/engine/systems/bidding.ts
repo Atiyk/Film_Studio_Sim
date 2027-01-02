@@ -4,6 +4,7 @@ import type { GameState, Property, PropertyOffer, Studio } from '../types';
 import { adoptScript } from './ai';
 import { nice } from './casting';
 import { genreIdx, productionNeeds } from './filmmath';
+import { asWritten } from './properties';
 import { confidence } from './rivals';
 import { appraise, season } from './slate';
 
@@ -51,7 +52,7 @@ export function stepBidding(s: GameState): void {
   }
 }
 const canPay = (st: Studio, price: number) => st.cash > price * 4;
-const costOf = (p: Property) => { const n = productionNeeds({ genre: p.genre, genre2: p.genre2, theme: p.theme, theme2: p.theme2, format: 'live', scope: p.scope, characters: p.characters ?? [], runtime: 110 }); return n.physical + n.post; };
+const costOf = (p: Property) => { const n = productionNeeds(asWritten(p)); return n.physical + n.post; };
 const room = (s: GameState, st: Studio) => { const y = season(s, st); return y.begun < y.films && y.spent < y.money; };
 /** What it takes to win a script another studio is after. */
 export const priceToWin = (o: PropertyOffer): number => (o.rival ? nice(Math.max(o.ask, o.rival.price * 1.05)) : o.ask);

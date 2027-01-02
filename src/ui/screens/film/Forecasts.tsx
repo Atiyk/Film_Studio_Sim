@@ -1,8 +1,10 @@
+import { useState } from 'react';
+import { observed, type Seen } from '../../../engine/insight/marketing';
 import { FORECAST_LABEL, forecastRange } from '../../../engine/systems/tracking';
 import type { Film } from '../../../engine/types';
 import { Icon } from '../../components/Icon';
 import { LineChart } from '../../components/charts';
-import { Section, Table } from '../../components/ui';
+import { Button, Section, Table } from '../../components/ui';
 import { dateShort, num, pct, usd } from '../../format';
 import { useGame } from '../../store';
 
@@ -41,13 +43,15 @@ export function TrackingCharts({ f }: { f: Film }) {
     </div>
   );
 }
+/** What happened along the way and what the counts showed, each with its week. */
 export function CampaignLog({ f }: { f: Film }) {
   const { s } = useGame();
-  const log = f.campaign?.log ?? [];
+  const [all, setAll] = useState(false);
+  const log: Seen[] = [...observed(f), ...(f.campaign?.log ?? [])].sort((a, b) => b.week - a.week);
   if (!log.length) return null;
   return (
-    <Section title="During the campaign">
-      <ul className="panel rows">{[...log].reverse().slice(0, 10).map((x, i) => <li key={i} className="item" style={{ minHeight: 44 }}><span className={x.good ? 'good' : 'warn'}><Icon name={x.good ? 'up' : 'down'} size={16} /></span><span className="grow">{x.text}<span className="small dimmer"> {dateShort(s, x.week)}</span></span></li>)}</ul>
+    <Section title="What was seen along the way" action={log.length > 6 ? <Button small kind="quiet" onClick={() => setAll(!all)}>{all ? 'Show less' : `Show all ${log.length}`}</Button> : undefined}>
+      <ul className="panel rows">{log.slice(0, all ? undefined : 6).map((x, i) => <li key={i} className="item" style={{ minHeight: 44 }}><span className={x.good === null ? 'dimmer' : x.good ? 'good' : 'warn'}><Icon name={x.good === null ? 'minus' : x.good ? 'up' : 'down'} size={16} /></span><span className="grow">{x.text}<span className="small dim" style={{ display: 'block' }}>{dateShort(s, x.week)}</span></span></li>)}</ul>
     </Section>
   );
 }

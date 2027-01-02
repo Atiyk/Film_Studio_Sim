@@ -56,7 +56,7 @@ export function creditRun(s: GameState, f: Film): void {
   if (now.every((x, i) => x === had[i])) return;
   const known = st.recognition;
   STANDING.forEach((k, i) => { st[k] = clamp(st[k] + now[i]! - had[i]!, 0, 100); });
-  if (!f.credited && known < 25 && now[0] >= 2) news(s, { kind: 'studio', text: `${f.title} has taken ${money(sum(f.gross))} in ${weeks} weeks, and ${st.name} is no longer a name people have to look up.`, filmId: f.id, studioId: st.id, weight: st.isPlayer ? 3 : 2 });
+  if (!f.credited && known < 25 && now[0] >= 2) news(s, { kind: 'studio', text: `${f.title} has taken ${money(sum(f.gross))} worldwide in ${weeks} weeks, and ${st.name} is no longer a name people have to look up.`, filmId: f.id, studioId: st.id, weight: st.isPlayer ? 3 : 2 });
   f.credited = now;
 }
 
@@ -202,7 +202,7 @@ export function closeRun(s: GameState, f: Film): void {
   // What a rival was left with is its own business. The trade goes by tickets and the budget as reported.
   const paid = reportedBudget(s, f);
   const end = { film: f.title, studio: st.name, money: money(gross) };
-  if (st.isPlayer ? net > 80e6 || (gross > all * 6 && gross > 15e6) : gross > 15e6 && gross > Math.max(paid * 3.4, 60e6 + paid * 2)) news(s, { kind: 'hit', text: line(s, 'triumph', f.id, end), ...base, weight: 2 });
+  if (st.isPlayer ? net > 80e6 || (gross > all * 6 && gross > 15e6) : gross > 15e6 && (gross > Math.max(paid * 3.4, 60e6 + paid * 2) || gross > paid * 7)) news(s, { kind: 'hit', text: line(s, 'triumph', f.id, end), ...base, weight: 2 });
   else if (st.isPlayer ? net < -45e6 : paid > 40e6 && gross < paid * 1.5) news(s, { kind: 'flop', text: line(s, 'disappoints', f.id, end), ...base, weight: 2 });
   if (domestic(f.gross) > 1e6 && international(f.gross) > domestic(f.gross) * 3 && gross > 20e6) {
     const r = f.gross.indexOf(Math.max(...f.gross));

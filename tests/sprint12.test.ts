@@ -101,7 +101,7 @@ describe('who decides', () => {
     must(cmd.setDelegation(s, f.id, { casting: null }));
     expect(modeOf(s, f, 'casting')).toBe('recommend');
     // Rivals run themselves whatever the player chose.
-    const r = Object.values(s.films).find((x) => x.studioId !== s.playerId && x.stage === 'packaging')!;
+    const r = Object.values(s.films).find((x) => x.studioId !== s.playerId)!;
     expect(hands(s, r, 'casting')).toBe(true);
   });
   it('brings one plan with names and prices, commits nothing before a yes, and pays what the page said once', () => {

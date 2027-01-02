@@ -58,11 +58,16 @@ function liking(s: GameState, f: Film, i: number): number {
  */
 export const bond = (s: GameState, studioId: number, i: number): number => 1 + clamp((s.studios[studioId]?.ties?.[i] ?? 0) * BOND.each, -BOND.most, BOND.most) * DIGITAL_BUYERS[i]!.loyal;
 const BOND = { par: 6.4, keep: 0.75, each: 0.035, most: 0.08 };
-/** Remembers how a film did with the people who watch a service. Older ones count for less each time. */
-export function noteTie(s: GameState, f: Film, i: number): void {
+/**
+ * Remembers how a film did with the people who watch a service: how many of them turned up against what the service had hoped for, and what they thought of it.
+ * `turnout` is that first part as a ratio. Older films count for less each time.
+ */
+export function noteTie(s: GameState, f: Film, i: number, turnout = 1): void {
   const st = s.studios[f.studioId]!;
   st.ties ??= DIGITAL_BUYERS.map(() => 0);
-  st.ties[i] = Math.round((st.ties[i]! * BOND.keep + clamp((f.reception!.audience - BOND.par) / 1.5, -1, 1)) * 100) / 100 || 0;
+  const came = clamp(Math.log(Math.max(0.05, turnout)) / 0.9, -1, 1);
+  const liked = clamp((f.reception!.audience - BOND.par) / 1.5, -1, 1);
+  st.ties[i] = Math.round((st.ties[i]! * BOND.keep + came * 0.55 + liked * 0.45) * 100) / 100 || 0;
 }
 /** The same, in words. Null while there is no history worth a word. */
 export function bondWord(s: GameState, studioId: number, i: number): string | null {
@@ -133,10 +138,15 @@ export function offerWindow(s: GameState, f: Film): void {
 export function sellWindow(s: GameState, f: Film, o: DigitalOffer): void {
   const L = f.library!;
   noteBuy(s, o.buyer, o.price, 'window', f.genre);
-  noteTie(s, f, o.buyer);
   L.total = Math.max(L.paid, Math.round(L.total - L.total * o.share));
   f.window = { buyer: o.buyer, price: o.price, from: s.week, until: s.week + o.years * 52 };
   receive(s, f, o.price, 'ancillary', 'Exclusive digital window');
+  // Already at home: the service gets whoever has not seen it yet. Otherwise it is judged once it gets there.
+  if (f.home) {
+    const before = f.home.pool;
+    f.home.pool = Math.round(before * suits(s, f, o.buyer));
+    if (before > 0) expectOf(s, f, o.buyer, before);
+  }
   s.digitalOffers = s.digitalOffers.filter((x) => x.filmId !== f.id);
   if (sum(f.gross) > 500e6 || f.studioId === s.playerId) news(s, { kind: 'deal', text: `${DIGITAL_BUYERS[o.buyer]!.name} buys ${f.title} for its first ${o.years} years at home.`, filmId: f.id, studioId: f.studioId, weight: f.studioId === s.playerId ? 2 : 1 });
 }
@@ -146,8 +156,44 @@ export function stepDigital(s: GameState): void {
 
 // ---------------------------------------------------------------- who watches at home
 
-/** Weeks a film counts as new at home, and the share of the votes still to come that arrives each week. */
-export const HOME = { weeks: 16, rate: 0.2, shown: 4 };
+/** Weeks a film counts as new at home, the share of the votes still to come that arrives each week, and how long a service waits before it judges one. */
+export const HOME = { weeks: 16, rate: 0.2, shown: 4, judged: 8 };
+/**
+ * Who turns up when a film goes straight to a service, and votes. It is the people the service reaches, how many of them like this kind of film, whether they had
+ * heard of it, who is in it, and above all whether those who watch it tell others to. What was paid says how prominently it was placed, and little more. The
+ * rest is luck within reason, the same however often it is asked.
+ */
+const TURNOUT = { base: 2300, kind: 1, second: 0.35, word: 0.5, press: 0.5, placed: 0.16, usual: 1e6, luck: 0.6 };
+/** How well a film suits the people who are on a service, around 1. */
+export function audienceFit(s: GameState, f: Film, i: number): number {
+  const b = DIGITAL_BUYERS[i]!;
+  const press = clamp((f.reception!.critics - 58) / 42, -1, 1) * b.critics * TURNOUT.press;
+  const faces = (castFame(f, s.talent) / 100 - 0.3) * b.names * 0.7;
+  return Math.exp(b.genres[genreIdx(f.genre)]! * TURNOUT.kind + (f.genre2 ? b.genres[genreIdx(f.genre2)]! * TURNOUT.second : 0) + press + faces);
+}
+export function watchers(s: GameState, f: Film, i: number, price: number): number {
+  const b = DIGITAL_BUYERS[i]!;
+  const known = 0.8 + clamp(f.awareness[0], 0, 1) * 0.9;
+  const word = Math.exp((f.reception!.audience - BOND.par) * TURNOUT.word);
+  const luck = Math.exp(noiseN(s.seedNum, f.id, 1230, i) * TURNOUT.luck);
+  return Math.round(clamp(TURNOUT.base * b.reach * BAL.home[f.genre] * audienceFit(s, f, i) * known * word * placing(price) * luck, 60, 90_000));
+}
+const placing = (price: number) => clamp((price / TURNOUT.usual) ** TURNOUT.placed, 0.55, 1.6);
+/** What a service counts on when it signs: its own usual audience, and more of it the more it pays. */
+export const hoped = (i: number, price: number): number => TURNOUT.base * DIGITAL_BUYERS[i]!.reach * clamp((price / TURNOUT.usual) ** 0.3, 0.4, 2.2);
+/** Starts the clock on what a service will think of a film it has just bought. Nothing about the sale itself ever changes. */
+export function expectOf(s: GameState, f: Film, buyer: number, hope: number): void {
+  if (f.home) f.home.due = { buyer, week: s.week + HOME.judged, hope: Math.max(1, Math.round(hope)), from: f.reception!.votes };
+}
+/** The service has seen enough. It happens once for each sale, when the time is up or the film stops being new, whichever comes first. */
+function settleTie(s: GameState, f: Film): void {
+  const due = f.home?.due;
+  if (!due) return;
+  delete f.home!.due;
+  // Only part of them have been by now, and a service knows how these things go.
+  const usual = 1 - (1 - HOME.rate) ** HOME.judged;
+  noteTie(s, f, due.buyer, (f.reception!.votes - due.from) / usual / due.hope);
+}
 /** The week the public could first see it at home. Null until then. */
 export function cameHome(s: GameState, f: Film): number | null {
   const at = f.digitalOnly ? (f.homeWeek ?? null) : f.library && f.release?.weeks.length ? f.library.start : null;
@@ -169,13 +215,26 @@ function noteHome(f: Film): void {
 }
 /** How many more votes a film that played in theatres gets from people who waited: more for one people like, or one that few places showed. */
 const waiting = (f: Film) => f.reception!.votes * clamp((f.reception!.audience - 4) / 6, 0.05, 0.75) * 0.5;
+/** What a service that bought the first years at home adds or takes away: its people suit some films better than others. */
+const suits = (s: GameState, f: Film, i: number) => clamp(audienceFit(s, f, i) * Math.exp(noiseN(s.seedNum, f.id, 1230, i) * TURNOUT.luck * 0.6), 0.45, 2.1);
+/** A film that played in theatres comes home, on a service of its own if one has bought it. */
+function reachHomes(s: GameState, f: Film): void {
+  const open = waiting(f);
+  const w = f.window && f.window.until > s.week ? f.window.buyer : null;
+  arriveHome(s, f, w === null ? open : open * suits(s, f, w));
+  if (w !== null) expectOf(s, f, w, usually(f));
+}
+/** What a service expects of a film theatres have already shown: the share of its audience that usually waits. */
+const usually = (f: Film) => f.reception!.votes * 0.2;
 /** Once a week: films whose run is over arrive at home, and the ones already there collect votes until they are old news. */
 export function stepHome(s: GameState): void {
   for (const f of Object.values(s.films)) {
     if (f.home) {
       if (f.home.from === s.week) continue;
-      if (s.week - f.home.from >= HOME.weeks) delete f.home;
-      else noteHome(f);
-    } else if (!f.digitalOnly && !f.archival && f.library?.start === s.week && f.reception?.votes) arriveHome(s, f, waiting(f));
+      const old = s.week - f.home.from >= HOME.weeks;
+      if (!old) noteHome(f);
+      if (f.home.due && (old || s.week >= f.home.due.week)) settleTie(s, f);
+      if (old) delete f.home;
+    } else if (!f.digitalOnly && !f.archival && f.library?.start === s.week && f.reception?.votes) reachHomes(s, f);
   }
 }

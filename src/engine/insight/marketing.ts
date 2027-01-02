@@ -62,3 +62,38 @@ export function signals(f: Film): Signal[] {
   }
   return out;
 }
+
+/** What a count of the public is called. Each word starts at its figure. */
+const HEARD: [number, string][] = [[0, 'hardly known'], [0.05, 'limited'], [0.14, 'growing'], [0.28, 'wide'], [0.48, 'nearly everybody']];
+const WANTED: [number, string][] = [[0, 'cool'], [0.1, 'mild'], [0.18, 'steady'], [0.28, 'strong'], [0.4, 'very strong']];
+/** Nobody reports a change over a hair's breadth, so a count that sits on a line does not go back and forth. */
+const CLEAR = 0.012;
+export interface Seen { week: number; text: string; good: boolean | null }
+/**
+ * What the weekly counts showed as they came in, written only from counts kept at the time. A line appears when the answer changed, and a count that never
+ * moved is said once. It is what was seen and not what it will mean.
+ */
+export function observed(f: Film): Seen[] {
+  const t = f.tracking;
+  if (!t.length) return [];
+  const out: Seen[] = [];
+  const read = (name: string, bands: [number, string][], get: (x: Film['tracking'][number]) => number) => {
+    const at = (x: number) => bands.findLastIndex(([from]) => x >= from);
+    let was = at(get(t[0]!));
+    out.push({ week: t[0]!.week, text: `${name}: ${bands[was]![1]} at the first count`, good: null });
+    let moved = false;
+    for (const x of t.slice(1)) {
+      const v = get(x);
+      const now = at(v);
+      if (now === was || (now > was ? v < bands[now]![0] + CLEAR : v > bands[was]![0] - CLEAR)) continue;
+      out.push({ week: x.week, text: `${name}: ${bands[was]![1]} to ${bands[now]![1]}`, good: now > was });
+      was = now;
+      moved = true;
+    }
+    if (!moved && t.length >= 4) out.push({ week: t.at(-1)!.week, text: `${name}: little change since the first count`, good: null });
+  };
+  read('Awareness at home', HEARD, (x) => x.aware[0]);
+  read('Awareness abroad', HEARD, (x) => x.aware[1]);
+  read('Interest at home, among people who know it', WANTED, (x) => x.want[0]);
+  return out.sort((a, b) => a.week - b.week);
+}

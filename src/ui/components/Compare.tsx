@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { toggleShortlist } from '../../engine/commands';
 import { GENRE_DEFS, GENRES, genreIndex } from '../../engine/config/genres';
 import { TRAITS } from '../../engine/config/story';
 import { careerPhase } from '../../engine/insight/careers';
@@ -10,9 +9,9 @@ import { relOf } from '../../engine/core';
 import { dateShort, short, usd } from '../format';
 import { relationWord } from '../lib';
 import { href } from '../router';
-import { act, useGame } from '../store';
+import { useGame } from '../store';
 import { type Job, type Row, SKILLS } from '../talentTools';
-import { Icon } from './Icon';
+import { FollowStar } from './Follow';
 import { Portrait } from './Portrait';
 import { Button, cx, Sheet } from './ui';
 
@@ -72,15 +71,10 @@ export function CompareSheet({ rows, job, onPick, onClose }: { rows: Row[]; job:
               const spread = scores.some((x) => x !== hi);
               return <tr key={l.label}><th scope="row" className="l">{l.label}</th>{rows.map((r, i) => <td key={r.t.id} className={cx(spread && scores[i] === hi && 'strong good')}>{l.show(r)}</td>)}</tr>;
             })}
-            <tr><th scope="row" className="l"><span className="vh">Actions</span></th>{rows.map((r) => <td key={r.t.id}><div className="stack s4">{job && <Button small kind="primary" disabled={r.dead || r.fit === 0} why="Not possible" onClick={() => { onClose(); onPick(r); }}>Talk</Button>}<StarButton id={r.t.id} name={r.t.name} /></div></td>)}</tr>
+            <tr><th scope="row" className="l"><span className="vh">Actions</span></th>{rows.map((r) => <td key={r.t.id}><div className="stack s4">{job && <Button small kind="primary" disabled={r.dead || r.fit === 0} why="Not possible" onClick={() => { onClose(); onPick(r); }}>Talk</Button>}<FollowStar id={r.t.id} name={r.t.name} /></div></td>)}</tr>
           </tbody>
         </table>
       </div>
     </Sheet>
   );
-}
-export function StarButton({ id, name }: { id: number; name: string }) {
-  const { s } = useGame();
-  const on = s.shortlist.includes(id);
-  return <button type="button" className={cx('iconbtn', on && 'starred')} aria-pressed={on} aria-label={`${on ? 'Remove' : 'Add'} ${name} ${on ? 'from' : 'to'} your shortlist`} title={on ? 'On your shortlist' : 'Add to your shortlist'} onClick={() => act((g) => toggleShortlist(g, id))}><Icon name="star" /></button>;
 }

@@ -21,6 +21,7 @@ import { handOf, Handoff } from '../components/Handoff';
 import { Icon } from '../components/Icon';
 import { StepButton } from '../components/Slate';
 import { SeasonNote } from '../components/MarketBrief';
+import { PlanReview } from '../components/PlanReview';
 import { Portrait } from '../components/Portrait';
 import { FollowButton } from '../components/Follow';
 import { Button, Confirm, cx, KV, LinkButton, Note, Section } from '../components/ui';
@@ -86,6 +87,7 @@ export function FilmScreen({ f, tab }: { f: Film; tab: string }) {
           {handOf(f) && <Handoff f={f} />}
         </section>
       )}
+      {mine && <PlanReview f={f} />}
       <div className="parts">
         {parts.map((p) => <Part key={p.id} s={s} f={f} id={p.id} label={p.label} open={open.includes(p.id)} onToggle={() => toggle(p.id)}>{show[p.id]()}<About tab={p.id} /></Part>)}
       </div>

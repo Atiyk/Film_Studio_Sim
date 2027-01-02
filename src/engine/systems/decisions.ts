@@ -37,7 +37,7 @@ export function applyDecision(s: GameState, id: number, choice: string, end: 'an
       return resolveConflict(s, f!, d.data.talentId!, choice);
     case 'digital':
       // The question may outlive its answer: rights sold in the meantime cannot be sold again.
-      if (f!.stage !== 'finished' || f!.deals.length) return;
+      if (f!.stage !== 'finished' || f!.screened === null || f!.deals.length) return;
       if (choice === 'sell') {
         if (goDigital(s, f!, d.data.unwanted ? 'unwanted' : 'paid')) return;
         setModes(s, f!, { release: 'manual' });

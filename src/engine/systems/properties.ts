@@ -18,6 +18,14 @@ import { stepPitches } from './pitches';
 const KINDS: Property['kind'][] = ['screenplay', 'pitch', 'book', 'graphic', 'remake', 'turnaround'];
 export const KIND_LABEL: Record<Property['kind'], string> = { screenplay: 'Finished screenplay', pitch: 'Original pitch', book: 'Book adaptation', graphic: 'Graphic novel', remake: 'Remake rights', turnaround: 'Abandoned project', franchise: 'Franchise rights' };
 
+/**
+ * What the size of the film adds to the price of its rights. Readers are worth more to a large film, because each of them counts on more screens, and whoever
+ * owns a loved book knows that. A script nobody has heard of is sold for the work in it.
+ */
+const sizePrice = (scope: Film['scope'], following: number): number => {
+  const [work, name] = scope === 'epic' ? [1.8, 6] : scope === 'moderate' ? [1.25, 2.4] : [0.8, 0.8];
+  return work + (name - work) * clamp(following / 70, 0, 1);
+};
 export function makeProperty(s: GameState, rng: Rng, want: { genre?: Genre; quality?: number; kind?: Property['kind']; scope?: Film['scope'] } = {}): Property {
   let kind = want.kind ?? rng.weighted(KINDS, (k) => ({ screenplay: 5, pitch: 3, book: 3, graphic: 1.6, remake: 1.2, turnaround: 1.6, franchise: 0 })[k]);
   let source: Film | null = null;
@@ -28,12 +36,12 @@ export function makeProperty(s: GameState, rng: Rng, want: { genre?: Genre; qual
     else kind = 'screenplay';
   }
   const genre = source?.genre ?? want.genre ?? rng.pick(kind === 'graphic' ? (['action', 'scifi', 'horror', 'thriller', 'comedy'] as const) : GENRES);
-  const c = generateConcept(s, rng, source ? { genre, genre2: source.genre2, theme: source.theme, theme2: source.theme2, title: source.title } : { genre, blend: true, ...(want.scope ? { scope: want.scope } : {}) });
+  const c = generateConcept(s, rng, source ? { genre, genre2: source.genre2, theme: source.theme, theme2: source.theme2, title: source.title, format: source.format } : { genre, blend: true, ...(want.scope ? { scope: want.scope } : {}) });
   const title = c.title;
   const ready = kind === 'screenplay' || kind === 'turnaround';
   const quality = clamp(rng.normal(want.quality ?? 57, 10), 22, 94);
   const following = kind === 'book' ? clamp(rng.normal(34, 20), 3, 95) : kind === 'graphic' ? clamp(rng.normal(38, 18), 5, 95) : source ? clamp(25 + Math.log10(Math.max(1, sum(source.gross) / 1e6)) * 16, 10, 85) : 0;
-  const value = 16_000 * Math.exp((quality - 50) * (ready ? 0.052 : 0.02) + following * 0.047) * (ready ? 1.9 : 1) * (c.scope === 'epic' ? 1.8 : c.scope === 'moderate' ? 1.25 : 0.8) * rng.range(0.75, 1.4);
+  const value = 16_000 * Math.exp((quality - 50) * (ready ? 0.052 : 0.02) + following * 0.047) * (ready ? 1.9 : 1) * sizePrice(c.scope, following) * rng.range(0.75, 1.4);
   const p: Property = {
     id: newId(s),
     kind,
@@ -48,6 +56,9 @@ export function makeProperty(s: GameState, rng: Rng, want: { genre?: Genre; qual
     tone: c.tone,
     structure: c.structure,
     scope: c.scope,
+    format: c.format,
+    runtime: c.runtime,
+    rating: c.rating,
     following: Math.round(following),
     quality: Math.round(quality),
     reader: Math.round(clamp(quality + rng.normal(0, 6), 15, 97)),
@@ -102,8 +113,8 @@ export function stepProperties(s: GameState, target: number): void {
   const scouted = effect(s, me.id, 'development', 'scripts') * (0.8 + (me.prestige + me.commercial) / 400);
   if (scouted > 0 && inbox < 10 && rng.chance(Math.min(0.75, scouted / 52))) incoming(s, rng, me, effect(s, me.id, 'development', 'taste'));
 }
-/** A script as the film it would be if it were made the way it is written. */
-export const asWritten = (p: Property) => ({ genre: p.genre, genre2: p.genre2, theme: p.theme, theme2: p.theme2, format: 'live' as const, scope: p.scope, characters: p.characters ?? [], runtime: 110, ...(p.staged !== undefined ? { staged: p.staged } : {}) });
+/** A script as the film it would be if it were made the way it is written. Everything that says what it would cost reads this, before it is bought and after. */
+export const asWritten = (p: Property) => ({ genre: p.genre, genre2: p.genre2, theme: p.theme, theme2: p.theme2, format: p.format, scope: p.scope, characters: p.characters ?? [], runtime: p.runtime, ...(p.staged !== undefined ? { staged: p.staged } : {}) });
 /**
  * The size of film a studio is known to make: what its last few cost, and how big a name it has. Nobody outside can see its bank account, so that is not read. It
  * only ever says which scripts people think of sending.
@@ -121,7 +132,8 @@ function incoming(s: GameState, rng: Rng, me: Studio, taste: number): void {
   const odd = rng.chance(0.18);
   const weight = odd ? me.identity.genre.map(() => 0.2) : me.identity.genre;
   const fits = (p: Property) => (odd ? 1 : sized(suggestedTotal(asWritten(p)), usual));
-  const pool = availableProperties(s).filter((p) => p.ask < Math.max(250_000, me.cash * 0.6) && p.broughtBy === undefined);
+  // Agents price a submission for the films a studio is known to make. What it has in the bank is nobody's business but its own, and buying still needs the money.
+  const pool = availableProperties(s).filter((p) => p.broughtBy === undefined && (odd || p.ask < Math.max(250_000, usual * 0.12)));
   if (rng.chance(0.55) || !pool.length) {
     const g = rng.weighted(GENRE_LIST, (_, i) => 0.25 + weight[i]! * 2).id;
     const scope = rng.weighted(['contained', 'moderate', 'epic'] as const, (x) => (odd ? 1 : sized(suggestedTotal({ genre: g, genre2: null, theme: GENRE_THEMES[g][0]!, theme2: null, format: 'live', scope: x, characters: [], runtime: 110 }), usual)));
@@ -150,12 +162,13 @@ export const OPTION_WEEKS = 52;
 
 /** Turns owned material into a project. Finished scripts skip straight to packaging. */
 export function developProperty(s: GameState, rng: Rng, p: Property, studioId: number, price: number): Film {
-  const c: Concept = generateConcept(s, rng, { own: p.characters?.length ? ['title', 'synopsis'] : ['title'], title: p.title, ...(p.characters?.length ? { synopsis: p.synopsis, cast: { characters: p.characters.map((x) => ({ ...x })), relations: (p.relations ?? []).map((x) => ({ ...x })) } } : {}), genre: p.genre, genre2: p.genre2, theme: p.theme, theme2: p.theme2, tone: p.tone, structure: p.structure, scope: p.scope, source: p.kind === 'franchise' ? 'franchise' : p.kind });
+  const c: Concept = generateConcept(s, rng, { own: p.characters?.length ? ['title', 'synopsis'] : ['title'], title: p.title, ...(p.characters?.length ? { synopsis: p.synopsis, cast: { characters: p.characters.map((x) => ({ ...x })), relations: (p.relations ?? []).map((x) => ({ ...x })) } } : {}), genre: p.genre, genre2: p.genre2, theme: p.theme, theme2: p.theme2, tone: p.tone, structure: p.structure, scope: p.scope, format: p.format, runtime: p.runtime, ...(p.rating ? { rating: p.rating } : {}), source: p.kind === 'franchise' ? 'franchise' : p.kind });
   const f = createFilm(s, studioId, c);
   f.art = p.id;
   spend(s, f, 'rights', price);
   p.ownerId = studioId;
   f.script.originality = p.originality;
+  if (p.following > 0) f.following = p.following;
   if (p.staged !== undefined) f.staged = p.staged;
   if (p.kind === 'screenplay' || p.kind === 'turnaround') {
     f.script.quality = p.quality;

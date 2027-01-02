@@ -140,12 +140,18 @@ describe('selling a film in parts', () => {
     expect(split).toBeGreaterThan(0);
   });
   it('pays a larger guarantee once, when the film has earned it, and says so beforehand', () => {
-    const s = world('lab1');
-    const f = lab(s, { marketing: 4e6, week: s.week + 6, regions: [] });
-    // Some rounds of bidding bring nobody who wants the whole world.
-    const everywhere = () => s.distributionOffers.find((x) => x.filmId === f.id && x.terms.regions.length === 6);
-    for (let i = 0; i < 12 && !everywhere(); i++) s.distributionOffers.push(...bidsFor(s, f, rngFor(s, 'offers')));
-    const o = everywhere()!;
+    // Whether anybody wants one film for the whole world is partly luck, so this looks until somebody does.
+    const sale = () => {
+      for (const seed of ['lab1', 'lab2', 'lab3', 'lab4', 'lab5', 'lab6']) {
+        const s = world(seed);
+        const f = lab(s, { marketing: 4e6, week: s.week + 6, regions: [], quality: 74, crowd: 74, critics: 74 });
+        for (let i = 0; i < 6; i++) s.distributionOffers.push(...bidsFor(s, f, rngFor(s, 'offers')));
+        const o = s.distributionOffers.find((x) => x.filmId === f.id && x.terms.regions.length === 6);
+        if (o) return { s, f, o };
+      }
+      throw new Error('nobody wanted the whole world');
+    };
+    const { s, f, o } = sale();
     Object.assign(o.terms, { minimumGuarantee: 1e6, raise: { gross: 20e6, to: 3e6 }, timing: 'mutual' });
     expect(raiseText(o.terms.raise!, o.terms.minimumGuarantee)).toBe('$2M more, once it has taken $20M at the box office there');
     const cash = player(s).cash;
@@ -163,13 +169,13 @@ describe('selling a film in parts', () => {
 });
 
 describe('a team that asks before it signs', () => {
-  const ready = (seed: string) => { const s = world(seed); const f = finished(s, { quality: 78, critics: 86 }); f.modes = { release: 'recommend', marketing: 'recommend' }; return { s, f }; };
+  const ready = (seed: string) => { const s = world(seed); const f = finished(s, { quality: 78, critics: 86, ordinary: true }); f.modes = { release: 'recommend', marketing: 'recommend' }; return { s, f }; };
   const plan = (s: GameState, f: Film) => { for (let i = 0; i < 6 && !s.decisions.some((d) => d.kind === 'plan' && d.filmId === f.id); i++) { s.decisions = s.decisions.filter((d) => d.filmId === f.id); advanceWeek(s); } return s.decisions.find((d) => d.kind === 'plan' && d.filmId === f.id); };
   it('commits nothing until it is answered', () => {
-    for (const seed of ['lab1', 'lab3']) {
-      const { s, f } = ready(seed);
-      const d = plan(s, f)!;
-      expect(d, seed).toBeTruthy();
+    // A team brings a plan when somebody wants the film, which not every world does in six weeks.
+    const asked = ['lab1', 'lab2', 'lab3', 'lab4', 'lab5', 'lab6'].map((seed) => { const x = ready(seed); return { ...x, d: plan(x.s, x.f)! }; }).filter((x) => x.d).slice(0, 2);
+    expect(asked).toHaveLength(2);
+    for (const { s, f, d } of asked) {
       expect([f.stage, f.deals, f.campaign, f.release]).toEqual(['finished', [], null, null]);
       const no = copy(s);
       must(cmd.decide(no, no.decisions.find((x) => x.id === d.id)!.id, 'keep'));
@@ -313,7 +319,7 @@ describe('the opening weekend', () => {
   });
   it('has no weekend at all for a film that went straight to a service, and none at home for one that opened elsewhere', () => {
     const s = world('lab1');
-    const f = lab(s, { marketing: 2e6, week: s.week + 2, regions: [1] });
+    const f = lab(s, { marketing: 9e6, week: s.week + 4, regions: [1], quality: 82, critics: 82, ordinary: true });
     while (!f.release!.weeks.length) { s.decisions = []; advanceWeek(s); }
     const r = openingReport(s, f)!;
     expect([r.days, r.chart, r.weekend, r.perScreen]).toEqual([null, null, 0, null]);

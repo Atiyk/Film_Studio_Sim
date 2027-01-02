@@ -160,7 +160,9 @@ describe('the recap', () => {
     // Tickets sold are not money received.
     const w = studioWeek(s, from, to);
     expect(w.gross).toBeCloseTo(sum(films.map((f) => sum(f.gross))), -1);
-    expect(received(s, from, to)).toBeLessThan(w.gross!);
+    // A small film can earn more at home than in theatres, so this looks at the weeks when only theatres have paid.
+    const early = films[0]!.release!.week + 1;
+    expect(received(s, from, early)).toBeLessThan(studioWeek(s, from, early).gross!);
   });
   it('tells the end of a run and the first week in profit once each', () => {
     const s = world('ends');
@@ -332,12 +334,12 @@ describe('how good the studio’s people are', () => {
     const n = [0, 1, 2, 3, 4, 5].map(known);
     expect(n.every((x, i) => !i || x >= n[i - 1]!)).toBe(true);
     expect(n[5]! / n[0]!).toBeGreaterThan(1.3);
-    // A name the player has put on the watchlist is known to everybody.
+    // Somebody the player follows is brought up when they suit the part. The team's own hiring is no better for it.
     s.departments.casting.level = 0;
     const r = lookout(teamSkill(s, 'casting'));
     const t = Object.values(s.talent).find((x) => x.kind === 'actor' && x.retired === null && !heardOf(s, f, x, r))!;
-    s.shortlist.push(t.id);
-    expect(heardOf(s, f, t, r)).toBe(true);
+    s.follows.push({ kind: 'talent', id: t.id, since: s.week });
+    expect(heardOf(s, f, t, r)).toBe(false);
   });
   it('leaves somebody better for the job in the full list, which is in order of the five words', () => {
     let missed = 0;

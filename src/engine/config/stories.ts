@@ -1,3 +1,5 @@
+import { MORE, TURNS } from './plots';
+
 /**
  * The catalogue that titles and premises are drawn from. Everything here was written for the game.
  *
@@ -5,7 +7,8 @@
  * what they have to do | words for a title | finished titles. A title and a premise built from the same idea and the
  * same place therefore describe the same film. Title words are single things you could put "the" or "a" in front of.
  */
-export interface Idea { who: string; event: string; want: string; nouns: string[]; titles: string[] }
+/** `turn` is what stands in the way: the second half of a pitch, about this idea and nothing else. */
+export interface Idea { who: string; event: string; want: string; nouns: string[]; titles: string[]; turn: string }
 export interface Place { prep: string; name: string }
 export interface StoryKit { adjectives: string[]; places: Place[]; ideas: Idea[] }
 
@@ -264,17 +267,22 @@ a perfumer's assistant|the famous scent turns out to be the assistant's|sign the
 a window cleaner at a trading house|the desk inside starts betting on hand signals through the glass|cash out before the wind changes|Window Cleaner/Hand Signal/Trading Floor|Streak/Forty Floors Up, No Net`],
 };
 
+const lines = (text: string) => text.trim().split('\n');
+const idea = (line: string, turn: string): Idea => { const [who, event, want, nouns, titles] = line.split('|'); return { who: who!, event: event!, want: want!, nouns: nouns!.split('/'), titles: titles!.split('/'), turn }; };
 export const STORIES: Record<string, StoryKit> = Object.fromEntries(Object.entries(RAW).map(([theme, [adjectives, places, ideas]]) => [theme, {
   adjectives: adjectives.split('/'),
   places: places.split('/').map((p) => { const [prep, ...rest] = p.split(' '); return { prep: prep!, name: rest.join(' ') }; }),
-  ideas: ideas.trim().split('\n').map((line) => { const [who, event, want, nouns, titles] = line.split('|'); return { who: who!, event: event!, want: want!, nouns: nouns!.split('/'), titles: titles!.split('/') }; }),
+  ideas: [
+    ...lines(ideas).map((line, i) => idea(line, lines(TURNS[theme]!)[i]!)),
+    ...lines(MORE[theme]!).map((line) => { const cut = line.lastIndexOf('|'); return idea(line.slice(line.indexOf('|') + 1, cut), line.slice(cut + 1)); }),
+  ],
 }]));
 
 /**
  * Which ideas only work one way, one mark for each idea in order: L is too light for a horror film or a thriller, and
  * G is too grave for a comedy or a musical. Themes that are not listed suit anything.
  */
-export const IDEA_MOOD: Record<string, string> = {
+const MOOD: Record<string, string> = {
   romance: '..L.L', friendship: '..L.L', family: '..LL.', comingofage: '....L', marriage: '.LL..',
   workplace: 'L.GL.', school: '.L.L.', sports: '.L...', music: '.L.L.', dance: '..L.L',
   medical: 'G.GG.', legal: '..GL.', crime: '...LG', mob: '..G.L', heist: '.L...',
@@ -283,3 +291,4 @@ export const IDEA_MOOD: Record<string, string> = {
   war: '...GG', rebellion: '..L.G', survival: 'GG...', adventure: '...LL', animals: 'L..L.',
   disaster: '..GG.', holiday: 'LL.L.', christmas: '..LL.', summer: 'L.LL.', redemption: 'GG...',
 };
+export const IDEA_MOOD: Record<string, string> = Object.fromEntries(Object.keys(RAW).map((theme) => [theme, (MOOD[theme] ?? '.....') + lines(MORE[theme]!).map((line) => line[0]).join('')]));

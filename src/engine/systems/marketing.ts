@@ -1,3 +1,4 @@
+import { familiarName, familiarPull } from './adaptation';
 import { festivalWord } from './festivals';
 import { trustIn } from './trust';
 import { BAL } from '../config/balance';
@@ -158,7 +159,7 @@ export function baseAwareness(s: GameState, f: Film, r: number): number {
   const press = f.reception ? 0.026 * clamp((f.reception.critics - 60) / 32, 0, 1) * (SERIOUS.includes(f.genre) ? 1 : 0.4) : 0;
   const shown = festivalWord(f, r);
   const social = 0.035 * (1 - Math.exp(-followers / 22e6));
-  return clamp(0.006 + star ** 2.2 * 0.13 + ((d?.fame ?? 0) / 100) ** 2 * 0.05 + (fr ? ((((fr.awareness / 100) ** 1.6 * 0.38 * inherits(f, fr) + (fr.hype / 100) * 0.08) * fr.regional[r]!) / 100) : 0) + (studio.recognition / 100) * (0.025 + trustIn(studio, f) * 0.02) + press + shown + social, 0, 0.7);
+  return clamp(0.006 + star ** 2.2 * 0.13 + ((d?.fame ?? 0) / 100) ** 2 * 0.05 + (fr ? ((((fr.awareness / 100) ** 1.6 * 0.38 * inherits(f, fr) + (fr.hype / 100) * 0.08) * fr.regional[r]!) / 100) : 0) + (studio.recognition / 100) * (0.025 + trustIn(studio, f) * 0.02) + press + shown + social + familiarName(f), 0, 0.7);
 }
 /** Small releases speak only to the people most likely to come, so the same money goes further and stops sooner. */
 export function awarenessFrom(reach: number, r: number, f: Pick<Film, 'releaseType' | 'scope'>): number {
@@ -222,6 +223,24 @@ function stepMomentum(s: GameState, f: Film, r: number, fresh: number): void {
   c.momentum[r] = Math.round(clamp(c.momentum[r]! + (goal - c.momentum[r]!) * (goal > c.momentum[r]! ? M.rise : M.fall), 0, 1) * 1000) / 1000;
 }
 
+/**
+ * How convincing a campaign is, 0 to 1, by where people actually met it. A channel that has run out of new people goes on costing money and convinces nobody
+ * else, so it counts for what it reached and not for what was spent on it.
+ */
+function persuaded(s: GameState, f: Film, c: Campaign): number {
+  const all = sum(CHANNEL_IDS.map((k) => c.mix[k] ?? 0)) || 1;
+  let met = 0;
+  let won = 0;
+  for (const k of CHANNEL_IDS) {
+    const d = (c.budget * (c.mix[k] ?? 0)) / all;
+    if (d <= 0) continue;
+    const seen = CHANNELS[k].depth * Math.log1p(d / CHANNELS[k].depth);
+    met += seen;
+    won += seen * CHANNELS[k].persuasion * Math.min(1.3, channelEffect(s, f, k));
+  }
+  return met > 0 ? clamp(won / met, 0, 1) : 0;
+}
+
 /** Everything about a film's pull that could be known in advance, before luck. */
 export function knownPull(s: GameState, f: Film, r: number, campaign: Campaign | null = f.campaign): number {
   const g = genreIdx(f.genre);
@@ -242,9 +261,9 @@ export function knownPull(s: GameState, f: Film, r: number, campaign: Campaign |
   if (f.releaseType === 'event') x += occasion(f) * BAL.formats.eventPull;
   if (fr) x += seriesPull(s, f, fr, r) + crossPull(s, f, r);
   if (f.reception) x += (f.reception.critics - 52) * 0.0062 * (['drama', 'documentary', 'thriller'].includes(f.genre) ? 1.5 : 0.9);
-  if (f.source === 'book' || f.source === 'graphic' || f.source === 'remake') x += 0.12;
+  x += familiarPull(f);
   // Nothing is sold, aimed or repeated with no money behind it. What people hear then is what they would have heard anyway.
-  if (campaign && campaign.budget > 0) x += anglePull(s, f, campaign.angle) + clamp(sum(CHANNEL_IDS.map((c) => (campaign.mix[c] ?? 0) * CHANNELS[c].persuasion * Math.min(1.3, channelEffect(s, f, c)))) / 100, 0, 1) * 0.35 + campaign.buzz[r]! + (heatOf(s, f, campaign, r) - BAL.marketing.momentum.usual) * BAL.marketing.momentum.pull;
+  if (campaign && campaign.budget > 0) x += anglePull(s, f, campaign.angle) + persuaded(s, f, campaign) * 0.37 + campaign.buzz[r]! + (heatOf(s, f, campaign, r) - BAL.marketing.momentum.usual) * BAL.marketing.momentum.pull;
   if (f.beats.trailer !== undefined) x += trailerPull(f) * 0.45;
   return x;
 }

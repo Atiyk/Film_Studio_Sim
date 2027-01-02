@@ -2,6 +2,7 @@
  * Every action a player can take. Commands validate, change state and return a Result; they never throw
  * for an ordinary refusal, so the interface can show the reason. Nothing here advances time.
  */
+import { type Before, noteRun } from './insight/period';
 import { dropStale, hands, setModes } from './systems/authority';
 import { usd } from './usd';
 import { BAL } from './config/balance';
@@ -15,8 +16,8 @@ import { type Concept, type ConceptPrefs, followLead, followShape, generateConce
 import { linkNames, relink } from './gen/synopsis';
 import { clamp, noise01 } from './rng';
 import { openLate, unsold } from './systems/late';
-import { autoRelease, cancelFilm, goDigital } from './systems/ai';
-import { raise } from './systems/impasse';
+import { cancelFilm, goDigital } from './systems/ai';
+import { askAgainFrom, askAround } from './systems/impasse';
 import { fridayLabel } from './config/calendar';
 import { earliestOpening } from './insight/ready';
 import { tell } from './systems/inbox';
@@ -33,6 +34,7 @@ import { AUDITION_FAME, auditionCost, backendDiscount, interest, isFree, makeOff
 import { answerCounter, close as closeProposal } from './systems/proposals';
 import { endPact, heldElsewhere, pactFee, pactInterest, type PactExtras, type PactKind, pactOf, pactTerms, type PactTerms, signPact } from './systems/agreements';
 import { addMoney } from './systems/buzz';
+import { planCheck } from './insight/readiness';
 import { allocate, applyBudget, approveMore, BUDGET_KEYS, BUDGET_LABEL, type BudgetPreset, budgetTotal, exposure, type FullBudget, MIN_BUDGET, usualBudget } from './systems/budget';
 import { acceptExtension, applyDecision, declineExtension, extensionAsk } from './systems/decisions';
 import { canAcquire, valuation } from './systems/filmMarket';
@@ -334,6 +336,8 @@ export function offer(s: GameState, filmId: number, talentId: number, characterI
   if (amount > room) return no(`Only ${usd(room)} is left in the approved budget. Raise the budget or offer less.`);
   const accepted = makeOffer(s, n, amount);
   if (accepted) {
+    // Hiring against a plan that fits is the player's yes to it.
+    if (f.unset && !planCheck(s, f)) delete f.unset;
     if (t.kind === 'writer') startWriting(s, f, t, amount);
     else {
       sign(s, f, t, characterId === null ? null : f.characters.find((x) => x.id === characterId)!, amount);
@@ -519,7 +523,15 @@ export function setBudget(s: GameState, filmId: number, b: FullBudget): Result {
   const total = sum(BUDGET_KEYS.map((k) => Math.round(b[k])));
   if (total > MAX_BUDGET) return no(`No film can cost more than ${usd(MAX_BUDGET)}.`);
   applyBudget(f, b);
+  delete f.unset;
   recalcPlan(s, f);
+  return fine;
+}
+/** The player has looked at the budget that came with a script, or at one from before the story changed size, and wants it as it is. */
+export function keepBudget(s: GameState, filmId: number): Result {
+  const f = mine(s, filmId);
+  if (!f.unset) return no('This budget is already yours.');
+  delete f.unset;
   return fine;
 }
 /** Splits an exact total by preset. */
@@ -621,6 +633,7 @@ export function greenlight(s: GameState, filmId: number): Result {
   if (f.stage !== 'packaging') return no('This film is not ready to greenlight.');
   const p = greenlightProblems(s, f);
   if (p.length) return no(p[0]!);
+  delete f.unset;
   if (f.equityFraction) {
     f.equity.amount = investorCash(f);
     book(s, player(s), f.equity.amount, 'Investor money', 'equity', f);
@@ -666,7 +679,7 @@ export function sellProject(s: GameState, filmId: number): Result<number> {
   if (!a.ok) return a;
   book(s, player(s), v, 'Project sold', 'other', f);
   const id = newId(s);
-  s.properties[id] = { id, kind: 'turnaround', title: f.title, synopsis: f.synopsis, characters: f.characters.map((x) => ({ ...x, actorId: null, salary: 0 })), relations: f.relations.map((x) => ({ ...x })), genre: f.genre, genre2: f.genre2, theme: f.theme, theme2: f.theme2, tone: f.tone, structure: f.structure, scope: f.scope, following: 0, quality: Math.round(f.script.quality), reader: Math.round(f.script.quality), originality: f.script.originality, ...(f.staged !== undefined ? { staged: f.staged } : {}), ask: Math.max(10_000, v), ownerId: null, optionUntil: null, optionedBy: null, optionPaid: 0, created: s.week, writerId: f.script.writerId, sourceFilmId: null, franchiseId: null, attached: [] };
+  s.properties[id] = { id, kind: 'turnaround', title: f.title, synopsis: f.synopsis, characters: f.characters.map((x) => ({ ...x, actorId: null, salary: 0 })), relations: f.relations.map((x) => ({ ...x })), genre: f.genre, genre2: f.genre2, theme: f.theme, theme2: f.theme2, tone: f.tone, structure: f.structure, scope: f.scope, format: f.format, runtime: f.runtime, rating: f.rating, following: f.following ?? 0, quality: Math.round(f.script.quality), reader: Math.round(f.script.quality), originality: f.script.originality, ...(f.staged !== undefined ? { staged: f.staged } : {}), ask: Math.max(10_000, v), ownerId: null, optionUntil: null, optionedBy: null, optionPaid: 0, created: s.week, writerId: f.script.writerId, sourceFilmId: null, franchiseId: null, attached: [] };
   return ok(v);
 }
 
@@ -983,6 +996,11 @@ export function releaseProblems(s: GameState, f: Film): string[] {
   if (rel.week < s.week + 1) out.push('The release date has passed. Pick another.');
   return out;
 }
+/** Where it should go has been answered some other way, so nobody asks any more. */
+function settled(s: GameState, f: Film): void {
+  s.decisions = s.decisions.filter((d) => !((d.kind === 'digital' || d.kind === 'impasse') && d.filmId === f.id));
+  delete f.stuck;
+}
 export function confirmRelease(s: GameState, filmId: number): Result {
   const f = mine(s, filmId);
   if (f.stage !== 'finished') return no('This film already has a release plan.');
@@ -993,8 +1011,7 @@ export function confirmRelease(s: GameState, filmId: number): Result {
   f.stage = 'scheduled';
   noteForecast(s, f, rel.bookings.length ? 'booked' : 'plan');
   for (const o of s.distributionOffers) if (o.filmId === f.id && (o.status === 'open' || o.status === 'final')) o.status = 'declined';
-  s.decisions = s.decisions.filter((d) => !((d.kind === 'digital' || d.kind === 'impasse') && d.filmId === f.id));
-  delete f.stuck;
+  settled(s, f);
   news(s, { kind: 'release', text: `${player(s).name} dates ${f.title}.`, filmId: f.id, studioId: s.playerId, weight: 1 });
   return fine;
 }
@@ -1011,14 +1028,14 @@ export function sellDigital(s: GameState, filmId: number, buyer?: number): Resul
   return ok(v);
 }
 /** Sends the team out again with a film that was put on hold. The player asked for it, so it happens whether or not anything has changed. */
-export function lookAgain(s: GameState, filmId: number): Result {
+/** Has everybody asked once more about a film on hold, whoever runs its release. The wait starts here whatever they say. */
+export function lookAgain(s: GameState, filmId: number): Result<string> {
   const f = mine(s, filmId);
   if (!f.stuck || f.stage !== 'finished') return no('This film is not on hold.');
   if (s.decisions.some((d) => d.kind === 'impasse' && d.filmId === f.id)) return no('Answer the question about it first.');
-  delete f.stuck;
-  if (hands(s, f, 'release')) autoRelease(s, player(s), f, rngFor(s, 'ai'));
-  else raise(s, f, 'unwanted');
-  return fine;
+  const from = askAgainFrom(s, f);
+  if (from !== null) return no(`Everybody has just been asked. You can ask again from ${fridayLabel(from)}.`);
+  return ok(askAround(s, f));
 }
 /** Sells the one exclusive window a film gets after a good run. */
 export function takeWindow(s: GameState, offerId: number): Result<number> {
@@ -1073,6 +1090,7 @@ export function recut(s: GameState, filmId: number): Result {
   c.crowd = Math.round(clamp(c.crowd + d + rng.normal(0.6, 1.2), 4, 99) * 10) / 10;
   c.post = Math.round(clamp(c.post + d * 1.5, 4, 97) * 10) / 10;
   f.recut = true;
+  settled(s, f);
   f.screened = null;
   f.reception = null;
   f.release = null;
@@ -1090,6 +1108,7 @@ export function shelve(s: GameState, filmId: number): Result {
   const away = pending(f);
   if (away) away.status = 'withdrawn';
   f.stage = 'shelved';
+  settled(s, f);
   f.release = null;
   f.campaign = null;
   s.active = s.active.filter((x) => x !== f.id);
@@ -1119,7 +1138,9 @@ function purchase(s: GameState, propertyId: number, price: number, done: () => v
   done();
   const f = developProperty(s, rngFor(s, 'names'), p, s.playerId, cost);
   if (p.broughtBy !== undefined) bumpRel(s, p.broughtBy, s.playerId, 5);
+  // A figure to start from. Nobody has approved it, and the studio's people do not hire against it until it is one the studio could pay.
   applyBudget(f, allocate(usualBudget(s, f), f));
+  f.unset = 'bought';
   recalcPlan(s, f);
   for (const t of honour(s, f, p)) news(s, { kind: 'career', text: `${t.name} had signed on to ${f.title}, but cannot make the dates.`, filmId: f.id, studioId: s.playerId, weight: 2 });
   return ok(f);
@@ -1280,7 +1301,7 @@ export function createFromChapter(s: GameState, id: number, c: Concept, total?: 
   return r;
 }
 
-// ---------------------------------------------------------------- talent agreements and shortlist
+// ---------------------------------------------------------------- talent agreements
 
 export interface PactTalks {
   terms: PactTerms;
@@ -1347,12 +1368,6 @@ export function cancelAgreement(s: GameState, agreementId: number): Result {
   if (!a || a.studioId !== s.playerId) return no('That agreement has ended.');
   endPact(s, a, true);
   s.decisions = s.decisions.filter((d) => d.data.agreementId !== a.id);
-  return fine;
-}
-export function toggleShortlist(s: GameState, talentId: number): Result {
-  if (s.shortlist.includes(talentId)) s.shortlist = s.shortlist.filter((x) => x !== talentId);
-  else if (s.shortlist.length >= 60) return no('Sixty people is the limit. Remove someone first.');
-  else s.shortlist.push(talentId);
   return fine;
 }
 
@@ -1511,8 +1526,14 @@ export function toggleFollow(s: GameState, kind: Follow['kind'], id: number): Re
   if (kind === 'genre' ? !GENRES[id] : !{ talent: s.talent, studio: s.studios, franchise: s.franchises, film: s.films }[kind][id]) return no('There is nothing there to follow.');
   if (kind === 'film' && !isPublic(s.films[id]!)) return no('Nobody has announced that film.');
   if ((kind === 'studio' ? id : kind === 'film' ? s.films[id]!.studioId : 0) === s.playerId) return no('You will hear about your own studio anyway.');
-  if (s.follows.length >= 80) return no('Eighty is the limit. Stop following something first.');
+  if (s.follows.length >= 120) return no('You can follow 120 at once. Stop following something first.');
   s.follows.push({ kind, id, since: s.week });
+  return fine;
+}
+/** Writes down what the weeks just run brought. It changes nothing in the world. */
+export function closeRun(s: GameState, was: Before, of: number | null): Result {
+  if (s.week <= was.week) return no('No time has passed.');
+  s.lastRun = noteRun(s, was, of);
   return fine;
 }
 /** Keeps a table of studios in view, or lets it go. Nobody is told, and nothing depends on it. */

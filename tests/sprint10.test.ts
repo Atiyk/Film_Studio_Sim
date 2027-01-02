@@ -120,6 +120,8 @@ describe('trouble on set', () => {
     const f = must(cmd.createProject(s, cmd.draftConcept(s, { genre: 'drama', scope: 'contained' }), 6e6));
     must(cmd.setDelegation(s, f.id, { writing: 'delegate', casting: 'delegate' }));
     for (let i = 0; i < 90 && f.stage !== 'shooting'; i++) {
+      // Nobody will act in a script that is bad enough, and this is about what happens on set.
+      if (f.script.drafts) f.script.quality = Math.max(50, f.script.quality);
       if (f.stage === 'packaging') { if (f.plan.start < s.week + f.plan.preWeeks) for (let n = 1; n < 30 && !cmd.setShootDate(s, f.id, s.week + f.plan.preWeeks + n).ok; n++); cmd.greenlight(s, f.id); }
       for (const d of [...s.decisions]) cmd.decide(s, d.id, d.fallback);
       advanceWeek(s);

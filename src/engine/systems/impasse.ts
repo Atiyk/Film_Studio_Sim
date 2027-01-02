@@ -61,16 +61,56 @@ function later(s: GameState, f: Film, regions: number[]): Way | null {
 /** Whether a distributor would find theatres for a film on a date, in any place it holds. */
 const screens = (s: GameState, f: Film, week: number): boolean => ALL.some((r) => dealFor(f, r) && opening(s, f, r, planRelease(s, f, ALL.filter((x) => dealFor(f, x)), 5e6, 0.9, week).opening[r]!) !== null);
 
-/** Everybody who would have the film today, as plain keys. Somebody new among them is the only thing that reopens the question. */
-export function prospects(s: GameState, f: Film): string[] {
-  const out = [...f.festivals.filter((x) => x.status === 'shown').map((x) => `f${x.id}`), ...s.distributionOffers.filter((o) => o.filmId === f.id && (o.status === 'open' || o.status === 'final')).map((o) => `o${o.distributorId}`)];
-  if (!f.deals.length) out.push(...premiereOffers(s, f).map((o) => `d${o.buyer}`));
-  if (smaller(s, f)) out.push('t');
+/**
+ * Everybody who would have the film today and what their offer is worth, in its own measure: dollars for a service or a distributor, screens for theatres.
+ * Somebody new among them, or the same one with a far better offer, is the only thing that reopens the question.
+ */
+export function prospects(s: GameState, f: Film): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const x of f.festivals) if (x.status === 'shown') out[`f${x.id}`] = 1;
+  for (const o of s.distributionOffers) if (o.filmId === f.id && (o.status === 'open' || o.status === 'final')) out[`o${o.distributorId}`] = Math.max(out[`o${o.distributorId}`] ?? 0, Math.round(o.terms.minimumGuarantee + o.terms.marketing * 0.25));
+  if (!f.deals.length) for (const o of premiereOffers(s, f)) out[`d${o.buyer}`] = o.price;
+  const w = smaller(s, f);
+  if (w) out.t = offersFor(s, f, w).reduce((a, x) => a + x.o.screens, 0);
   return out;
 }
-/** A film the player put on hold, while nobody has turned up who was not there then. */
-export const standsStill = (s: GameState, f: Film): boolean => !!f.stuck && prospects(s, f).every((x) => f.stuck!.seen.includes(x));
-const note = (s: GameState, f: Film): Stuck => ({ week: s.week, seen: [...new Set([...(f.stuck?.seen ?? []), ...prospects(s, f)])].sort() });
+/** How much better an offer has to be before it is worth anybody's time. A price that wobbles from week to week is not news. */
+const BETTER = { times: 1.3, money: 50_000, screens: 100 };
+const fresher = (s: GameState, f: Film, now = prospects(s, f)): string[] => {
+  const k = f.stuck!;
+  return Object.keys(now).filter((x) => !k.seen.includes(x) || (k.best?.[x] !== undefined && now[x]! >= k.best[x]! * BETTER.times && now[x]! - k.best[x]! >= (x === 't' ? BETTER.screens : BETTER.money)));
+};
+/** A film the player put on hold, while nobody has turned up with anything that was not there then. */
+export const standsStill = (s: GameState, f: Film): boolean => !!f.stuck && !f.stuck.fresh && fresher(s, f).length === 0;
+/** Everybody seen so far, each with the best they ever offered. */
+function seenBy(k: Stuck | undefined, week: number, now: Record<string, number>): Stuck {
+  const best = { ...(k?.best ?? {}) };
+  for (const x of Object.keys(now)) best[x] = Math.max(best[x] ?? 0, now[x]!);
+  return { week, seen: [...new Set([...(k?.seen ?? []), ...Object.keys(now)])].sort(), best };
+}
+const note = (s: GameState, f: Film): Stuck => seenBy(f.stuck, s.week, prospects(s, f));
+
+/**
+ * Weeks before the player can have everybody asked again about the same film. Offers stand for five to nine weeks and a circuit's calendar fills about as far
+ * ahead, so after six most of what was true last time has had a chance to change. A new offer that arrives by itself does not wait for it.
+ */
+export const RECHECK = 6;
+/** The first week the player can ask again. Null when it can be done now. */
+export const askAgainFrom = (s: GameState, f: Film): number | null => (f.askedAgain !== undefined && s.week < f.askedAgain + RECHECK ? f.askedAgain + RECHECK : null);
+/** Asks everybody once more. With a way out the player gets the question, and with none the film stays as it is and that is said. Nothing is signed or spent. */
+export function askAround(s: GameState, f: Film): string {
+  f.askedAgain = s.week;
+  const now = prospects(s, f);
+  const bids = Object.keys(now).some((x) => x[0] === 'o');
+  if (Object.keys(now).some((x) => x[0] !== 'f')) {
+    raise(s, f, bids ? 'paid' : 'unwanted', true);
+    return `There are answers for ${f.title}.`;
+  }
+  f.stuck = note(s, f);
+  const text = `Nobody would take ${f.title} today. It stays as it is.`;
+  tell(s, f, text);
+  return text;
+}
 
 const places = (x: number[]) => (x.length === ALL.length ? 'everywhere' : x.length === 1 ? `in ${REGIONS[x[0]!]!.name}` : `in ${x.length} places`);
 const REASON: Record<Why, (f: Film) => string> = {
@@ -79,7 +119,7 @@ const REASON: Record<Why, (f: Film) => string> = {
   paid: () => 'Every theatrical release your team can find looks worth less than a sale to a streaming service, or less than it would cost.',
 };
 /** Puts the question, once. The film leaves the calendar first, so that it never holds a date it cannot keep or goes on paying for a campaign. */
-export function raise(s: GameState, f: Film, why: Why): Decision | null {
+export function raise(s: GameState, f: Film, why: Why, asked = false): Decision | null {
   if (s.decisions.some((d) => d.kind === 'impasse' && d.filmId === f.id)) return null;
   const was = f.release?.selfReleased.slice() ?? [];
   if (f.stage === 'scheduled') f.stage = 'finished';
@@ -103,7 +143,8 @@ export function raise(s: GameState, f: Film, why: Why): Decision | null {
     data.format = small.format === 'limited' ? 0 : 1;
     const got = offersFor(s, f, small)[0]!.o;
     options.push({ id: 'small', label: `Open it small on ${fridayLabel(small.week)}`, detail: `About ${got.screens.toLocaleString('en-US')} screens in ${REGIONS[0]!.name}, ${Math.round(got.share * 100)}% of the gross to you. ${leftToSpend(f) ? 'Uses the advertising money already approved.' : 'No paid advertising.'}` });
-  } else if (why === 'paid' && open) options.push({ id: 'theatres', label: 'Open it in theatres anyway', detail: 'Your team takes the best offer it has. It may earn less than a sale, or lose money.' });
+  } else if (why === 'paid' && open && !asked) options.push({ id: 'theatres', label: 'Open it in theatres anyway', detail: 'Your team takes the best offer it has. It may earn less than a sale, or lose money.' });
+  if (asked && open) options.push({ id: 'offers', label: 'Compare the distributors’ offers', detail: 'They are under Release, each with its terms. Nothing is signed until you accept one.' });
   const sale = f.deals.length ? undefined : premiereOffers(s, f)[0];
   if (sale) {
     Object.assign(data, { buyer: sale.buyer, price: sale.price });
@@ -114,14 +155,17 @@ export function raise(s: GameState, f: Film, why: Why): Decision | null {
     kind: 'impasse', film: f, title: `${f.title} has nowhere to open`, fallback: 'hold', weeks: 5200, options, data,
     body: `${REASON[why](f)} ${options.length > 1 ? 'These are open today.' : 'Nobody else has made an offer either, so for now it can only wait.'}${f.adsPaid ? ` ${usd(f.adsPaid)} has been spent on advertising.` : ''}`,
   });
-  d.title = why === 'paid' ? `${f.title} may not belong in theatres` : d.title;
+  if (asked) {
+    d.title = `Who would take ${f.title} today`;
+    d.body = 'You had everybody asked again. These are open today, and nothing is signed until you choose.';
+  } else d.title = why === 'paid' ? `${f.title} may not belong in theatres` : d.title;
   return d;
 }
 
 /** Does what was chosen, and only if it can still be done on the terms shown. Otherwise nothing is signed and the question is put again with today's answers. */
 export function answerImpasse(s: GameState, f: Film, d: Decision, choice: string): void {
-  // Something the player did elsewhere has settled it.
-  if (f.stage !== 'finished' || f.release?.bookings.length) return;
+  // Something the player did elsewhere has settled it. A film back in the edit has no cut to book.
+  if (f.stage !== 'finished' || f.screened === null || f.release?.bookings.length) return;
   const why = (['paid', 'unwanted', 'unbooked'] as const)[d.data.why ?? 1]!;
   const again = (text: string) => {
     news(s, { kind: 'release', text, filmId: f.id, studioId: f.studioId, weight: 2 });
@@ -130,6 +174,8 @@ export function answerImpasse(s: GameState, f: Film, d: Decision, choice: string
   if (choice === 'sell') {
     const now = premiereOffers(s, f).find((o) => o.buyer === d.data.buyer);
     if (!now || now.price < d.data.price! || !goDigital(s, f, why === 'paid' ? 'paid' : 'unwanted', d.data.buyer)) again(`${DIGITAL_BUYERS[d.data.buyer!]!.name} no longer offers that for ${f.title}. Nothing has been sold.`);
+  } else if (choice === 'offers') {
+    delete f.stuck;
   } else if (choice === 'theatres') {
     delete f.stuck;
     autoRelease(s, s.studios[f.studioId]!, f, rngFor(s, 'ai'), true);
@@ -169,12 +215,20 @@ function place(s: GameState, f: Film, week: number, own: number[]): void {
   f.stage = 'scheduled';
 }
 
-/** What a film on hold learns from the week. A team that runs the release takes it from there. Otherwise the player is told who has turned up. */
+/** What a film on hold learns from the week. A team that runs the release takes it from there. Otherwise the player is told who has turned up, or come back with more. */
 export function stepStuck(s: GameState, f: Film): string | null {
-  if (!f.stuck || f.stage !== 'finished' || standsStill(s, f)) return null;
-  const fresh = prospects(s, f).filter((x) => !f.stuck!.seen.includes(x));
-  f.stuck = { week: f.stuck.week, seen: [...f.stuck.seen, ...fresh].sort() };
-  if (hands(s, f, 'release')) return null;
+  // While a question about it is open there is nothing to add to it.
+  if (!f.stuck || f.stage !== 'finished' || s.decisions.some((d) => d.kind === 'impasse' && d.filmId === f.id)) return null;
+  const now = prospects(s, f);
+  const was = f.stuck;
+  const fresh = fresher(s, f, now);
+  f.stuck = { ...seenBy(was, was.week, now), ...(was.fresh || fresh.length ? { fresh: true } : {}) };
+  if (!fresh.length || hands(s, f, 'release')) return null;
   const buyer = fresh.find((x) => x[0] === 'd');
-  return buyer ? `${DIGITAL_BUYERS[Number(buyer.slice(1))]!.name} would now buy ${f.title}.` : fresh.includes('t') ? `Theatres would now take a small release of ${f.title}.` : null;
+  if (buyer) {
+    const name = DIGITAL_BUYERS[Number(buyer.slice(1))]!.name;
+    return was.seen.includes(buyer) ? `${name} now offers ${usd(now[buyer]!)} for ${f.title}, up from ${usd(was.best![buyer]!)}.` : `${name} would now buy ${f.title}.`;
+  }
+  if (!fresh.includes('t')) return null;
+  return was.seen.includes('t') ? `Theatres would now give ${f.title} a larger release than before.` : `Theatres would now take a small release of ${f.title}.`;
 }

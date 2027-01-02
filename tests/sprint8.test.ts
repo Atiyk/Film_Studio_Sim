@@ -417,7 +417,8 @@ describe('a commercial record', () => {
     expect(standingOf(t, t.playerId).proof).toBe(0);
   });
   it('brings better offers for the very same film', () => {
-    const terms = (paid: boolean) => SEEDS.flatMap((seed) => {
+    // Three worlds hold only a few dozen offers, and one large campaign among them decided the sum.
+    const terms = (paid: boolean) => [...SEEDS, 'lab4', 'lab5', 'lab6', 'lab7', 'lab8', 'lab9'].flatMap((seed) => {
       const s = world(seed);
       // Two identical companies, apart from what their films did.
       for (let i = 0; i < 5; i++) past(s, s.playerId, paid, 40 + i * 20);

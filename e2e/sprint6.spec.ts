@@ -120,14 +120,16 @@ test('3. offers are compared term by term, one is countered, one signed, and onl
   expect(await g.text()).not.toMatch(/recommended|best offer|expected gross/i);
   const more = g.button(/^Show \d+ more offer/);
   if (await more.count()) await more.first().click();
-  const before = await g.button('Accept').count();
+  // On a phone a declined offer makes room for one that was behind the button, so both are counted.
+  const all = async () => (await g.button('Accept').count()) + (await more.allInnerTexts()).reduce((a, x) => a + Number(/\d+/.exec(x)![0]), 0);
+  const before = await all();
   await g.button('Negotiate').first().click();
   await expect(g.dialog).toContainText('One counteroffer');
   await g.dialog.getByRole('button', { name: 'Send counteroffer' }).click();
   await g.settled();
   await g.button('Decline').last().click();
   await g.settled();
-  expect(await g.button('Accept').count()).toBeLessThan(before);
+  expect(await all()).toBeLessThan(before);
   await g.button('Accept').first().click();
   await expect(g.dialog).toContainText('Theatres keep their own share');
   await g.dialog.getByRole('button', { name: 'Sign' }).click();

@@ -33,6 +33,8 @@ export function StepButton({ f, step, at, small, tour }: { f: Film; step: Act; a
       {sure && <Confirm title={`Make ${f.title} a franchise?`} yes="Start the sequel" onClose={() => setSure(false)} onYes={() => { const r = act((g) => startFranchise(g, f.id), 'The franchise is yours to build.'); if (r) go('new', `${r.value.id}-${modesFor(s, r.value).includes('sequel') ? 'sequel' : 'standalone'}`); }}><p>Its characters carry over, with their fates and the actors who played them. Audiences bring their feelings about this film to the next one.</p></Confirm>}
     </>
   );
+  // The budget to settle stands open on the film's own page, right under this.
+  if (step.tab === 'plan' && at !== undefined) return null;
   if (step.does === 'tab' && at !== step.tab) return <Button {...size} kind={step.mine ? 'primary' : ''} onClick={() => (at === undefined ? go('film', f.id, step.tab ?? '') : swap('film', f.id, step.tab ?? ''))}>{step.cta}</Button>;
   const here = onPage(step, f);
   if (here) return <Button {...size} tour={`${here.mark}-go`} kind={here.press ? 'primary' : ''} onClick={() => { const el = document.querySelector<HTMLElement>(`main [data-tour="${here.mark}"]`); el?.scrollIntoView({ block: here.press ? 'nearest' : 'start' }); if (here.press) el?.click(); else el?.querySelector<HTMLElement>('button, a[href], input')?.focus({ preventScroll: true }); }}>{here.label}</Button>;

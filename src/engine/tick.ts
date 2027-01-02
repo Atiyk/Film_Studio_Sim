@@ -10,6 +10,7 @@ import { fridayLabel, weekOfYear } from './config/calendar';
 import { GENRE_DEFS, NG } from './config/genres';
 import { INDIE_SEEDS, STUDIO_SEEDS } from './config/studios';
 import { activeFilms, book, calendarYear, creditLimit, filmProfit, filmsOf, isOut, news, newId, player, rngFor, spendable, sum, vec, yearName } from './core';
+import { waits } from './insight/readiness';
 import { adviseStart, stepAdvice, weakDraft } from './systems/advice';
 import { raise, stepStuck } from './systems/impasse';
 import { autoBeats } from './systems/beats';
@@ -30,6 +31,7 @@ import { clamp } from './rng';
 import type { Film, GameState, Studio } from './types';
 import { autoRelease, castStep, hireWriter, prepareRelease, stepStudio } from './systems/ai';
 import { stepCourtship } from './systems/courtship';
+import { stepIntroductions } from './systems/introductions';
 import { stepAgreements } from './systems/agreements';
 import { ceremony, nominate, SHOWS } from './systems/awards';
 import { campaignEvents } from './systems/buzz';
@@ -105,6 +107,7 @@ function runWeek(s: GameState): TickReport {
   if (me) delegateWork(s, me);
   for (const x of stepCourtship(s)) stop({ kind: 'talent', text: x.text, filmId: x.filmId, ref: x.ref });
 
+  stepIntroductions(s);
   stepWorldEvents(s);
   stepAgreements(s);
   const plan = stepProposals(s);
@@ -303,25 +306,27 @@ function delegateWork(s: GameState, me: Studio): void {
   for (const f of activeFilms(s)) {
     if (f.studioId !== me.id) continue;
     stepAdvice(s, f);
+    // Nobody is hired against a budget that came with the script or belongs to a different version of it, until the player has looked at it.
+    if (waits(s, f) && (['writing', 'casting', 'greenlight'] as const).some((job) => hands(s, f, job))) hold(s, f, 'plan', `Your team is waiting on ${f.title}. Its budget needs a look before anybody is hired.`);
     const fresh = stepStuck(s, f);
     if (fresh) tell(s, f, fresh);
     // Every circuit has turned down the plan the player made, and nobody else is there. That is an answer, and it is put in front of them.
     if (refused(s, f)) raise(s, f, 'unbooked');
-    if (hands(s, f, 'casting') && (f.stage === 'packaging' || f.stage === 'preproduction') && f.purse > 0 && (missingRoles(f).length || f.directorId === null)) {
+    if (!waits(s, f) && hands(s, f, 'casting') && (f.stage === 'packaging' || f.stage === 'preproduction') && f.purse > 0 && (missingRoles(f).length || f.directorId === null)) {
       const had = new Set(shootPeople(s, f).map((p) => p.t.id));
       castStep(s, f, f.purse, teamSkill(s, 'casting'));
       const signed = shootPeople(s, f).filter((p) => !had.has(p.t.id));
       if (signed.length) tell(s, f, `Your team signed ${list(signed.map((p) => `${p.t.name} ${p.characterId === null ? 'to direct' : `as ${f.characters.find((c) => c.id === p.characterId)!.name}`}`))} for ${f.title}.`);
     }
-    if (hands(s, f, 'writing') && f.stage === 'concept') {
+    if (!waits(s, f) && hands(s, f, 'writing') && f.stage === 'concept') {
       if (hireWriter(s, f, Math.max(12_000, f.people.development), teamSkill(s, 'development'))) tell(s, f, `Your team hired ${s.talent[f.script.writerId!]!.name} to write ${f.title} for ${usd(f.script.writerFee)}.`);
       else if (s.week - f.created >= PATIENCE) hold(s, f, 'writer', `Your team cannot find a writer for ${f.title} inside ${usd(f.people.development)}.`);
     }
-    if (hands(s, f, 'writing') && f.stage === 'packaging' && weakDraft(s, f)) {
+    if (!waits(s, f) && hands(s, f, 'writing') && f.stage === 'packaging' && weakDraft(s, f)) {
       startRevision(s, f);
       tell(s, f, `Your team asked ${s.talent[f.script.writerId!]!.name} for another draft of ${f.title}.`);
     }
-    if (f.stage === 'packaging' && (modeOf(s, f, 'greenlight') !== 'manual' || hands(s, f, 'casting'))) packaged(s, f);
+    if (f.stage === 'packaging' && !waits(s, f) && (modeOf(s, f, 'greenlight') !== 'manual' || hands(s, f, 'casting'))) packaged(s, f);
     if (modeOf(s, f, 'marketing') !== 'manual' && !(hands(s, f, 'release') && f.stage === 'finished') && delegateCampaign(s, f)) tell(s, f, f.campaign!.budget ? `Your team has planned the campaign for ${f.title}: ${usd(f.campaign!.budget)}.` : `${f.title} has no advertising budget, so your team has planned none.`);
     if ((hands(s, f, 'release') || (advises(s, f, 'release') && !f.release)) && f.stage === 'finished' && f.screened !== null) {
       const how = autoRelease(s, me, f, rng);

@@ -149,7 +149,7 @@ const rough = (x: Parameters<typeof roughCost>[0]) => { const [a, b] = roughCost
 const SIZES = ['contained', 'moderate', 'epic'] as const;
 const after = (f: Film, id: Focus): Partial<Pick<Film, 'scope' | 'staged'>> => (STAGED[id] ? { staged: (f.staged ?? 1) * STAGED[id]! } : { scope: SIZES[Math.max(0, Math.min(2, SIZES.indexOf(f.scope) + (id === 'bigger' ? 1 : id === 'smaller' ? -1 : 0)))]! });
 /** One thing to ask the writer for. Every choice says what it gives and what it takes, and none says how the script will turn out. */
-function Revise({ f, adapt, onClose }: { f: Film; adapt: boolean; onClose: () => void }) {
+export function Revise({ f, adapt, onClose }: { f: Film; adapt: boolean; onClose: () => void }) {
   const { s } = useGame();
   const choices = FOCUS_IDS.filter((x) => ADAPT.includes(x) === adapt && !revisionBlock(f, x));
   const [id, setId] = useState<Focus>(choices[0]!);

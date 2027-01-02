@@ -3,7 +3,8 @@ import { type Goal, weeksTo } from '../engine/advance';
 import { calendarYear } from '../engine/core';
 import type { NewGameOptions } from '../engine/gen/world';
 import type { Stop } from '../engine/tick';
-import type { Result } from '../engine/commands';
+import { closeRun, type Result } from '../engine/commands';
+import { before } from '../engine/insight/period';
 import type { GameState } from '../engine/types';
 import { decode, deleteSave, encode, listSaves, readSave, type SlotMeta, writeSave, prepareSave } from '../persistence/store';
 import WorldWorker from './worldWorker?worker';
@@ -95,12 +96,14 @@ export async function advance(goal: Goal): Promise<void> {
   if (s.gameOver) return;
   if (app.busy) return stopAdvance();
   const from = s.week;
+  const was = before(s);
   const of = goal.kind === 'weeks' ? goal.n : goal.kind === 'date' ? goal.week - s.week : null;
   const stops: Stop[] = [];
   halted = false;
   let shown = performance.now();
   const end = () => {
     if (s.week === from) return set({ busy: null });
+    closeRun(s, was, of);
     set({ busy: null, digest: { from, to: s.week, of, stops } });
     if (s.settings.autosave && (s.week - lastAuto >= 4 || stops.some((x) => x.kind !== 'production') || s.gameOver)) saveSoon(s);
     else rest();

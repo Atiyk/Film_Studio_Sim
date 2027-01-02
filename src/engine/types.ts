@@ -507,6 +507,8 @@ export interface Film {
   stage: Stage;
   created: number;
   source: Source;
+  /** How many people already loved what it is based on, 0 to 100, as it said on the offer. Missing on films begun before it was kept. */
+  following?: number;
   genre: Genre;
   genre2: Genre | null;
   theme: string;
@@ -572,8 +574,8 @@ export interface Film {
   beats: Partial<Record<Beat, number>>;
   library: { start: number; total: number; paid: number; /** The home rights were sold, so nothing more comes from them. */ sold?: true } | null;
   digitalOnly: boolean;
-  /** Its first weeks at home. `pool` is the FilmIndex votes still to come from people who see it there, `votes` the new ones of the last four weeks, oldest first. Gone once it is old news. */
-  home?: { from: number; pool: number; votes: number[] };
+  /** Its first weeks at home. `pool` is the FilmIndex votes still to come from people who see it there, `votes` the new ones of the last four weeks, oldest first. `due` is what the service that bought it hopes for, and when it looks back. Gone once it is old news. */
+  home?: { from: number; pool: number; votes: number[]; due?: { buyer: number; week: number; hope: number; from: number } };
   /**
    * Why it skipped theatres: a home sale paid better, nobody would take it on, its studio chose to, or it was made for home from the start (`meant`).
    * On a finished film nobody has bought yet, `unwanted` says everyone has already passed on it once.
@@ -630,12 +632,21 @@ export interface Film {
   homeWeek?: number;
   /** Nobody would show or buy it as things stood. The team leaves it alone until something it has not seen before turns up, or the player asks it to look again. */
   stuck?: Stuck;
+  /** Who the people on the film have put in a word for, and for which job. */
+  intros?: Introduction[];
+  /** The week the player last had everybody asked again. It outlives the hold, so that leaving and coming back does not shorten the wait. */
+  askedAgain?: number;
   /** Region whose industry and language the film comes from. 0 is North America. */
   origin: number;
   /** The rest of the production budget: what is set aside for the script and the people. */
   people: PeopleBudget;
   /** Total production budget the player approved. Nothing may push spending past it without asking. */
   authorized: number | null;
+  /**
+   * The budget is a figure nobody has looked at since the film became what it is: `bought` is the default that came with a script, `resized` is a plan from before a
+   * draft changed the size of the story. Gone as soon as the player sets a budget or says to keep this one. See `insight/readiness.ts`.
+   */
+  unset?: 'bought' | 'resized';
   forecasts: Forecast[];
   tracking: Tracking[];
   /** Auditions held or booked for this film. */
@@ -979,6 +990,10 @@ export interface Property {
   tone: Tone;
   structure: string;
   scope: Scope;
+  /** Live action or animation, length and rating, as offered. Whoever buys it gets the same. A rating is missing from scripts written before it was kept. */
+  format: Format;
+  runtime: number;
+  rating?: ContentRating;
   /** Built-in audience, 0-100. */
   following: number;
   /** True script quality for finished screenplays; the reader's report is a noisy view of it. */
@@ -1382,6 +1397,17 @@ export interface Rivalry {
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
+/** The last stretch of weeks the player ran: the dates, the cash on each side, and what moved. Read through `insight/period.ts`. */
+export interface RunNote {
+  from: number;
+  to: number;
+  /** How many weeks were asked for, when it was a number of weeks. */
+  of: number | null;
+  cash: [number, number];
+  moves: { filmId: number; from: Stage; to: Stage }[];
+  offers: { filmId: number; n: number }[];
+  scripts: number;
+}
 export interface GameState {
   schema: number;
   seed: string;
@@ -1440,8 +1466,9 @@ export interface GameState {
   /** The studio's own market research as it stood at the end of each year. Never corrected afterwards. */
   views: PastView[];
   /** People the player is keeping an eye on. */
-  shortlist: number[];
   follows: Follow[];
+  /** Written when a jump ends, so that opening the game again still says what it brought. */
+  lastRun?: RunNote;
   pins?: Pin[];
   rivalries: Rivalry[];
   /** Version of the starting world. 0 marks games begun before there was a shared one. */
@@ -1453,5 +1480,14 @@ export interface GameState {
   usedNames: Record<string, 1>;
 }
 
+/** `by` has worked well with `who` on `film`, and suggests them for a part, or to direct when `role` is null. */
+export interface Introduction { by: number; who: number; role: number | null; film: number; week: number }
 /** Everything that was on offer for a film when it came to a dead end. */
-export interface Stuck { week: number; seen: string[] }
+export interface Stuck {
+  week: number;
+  seen: string[];
+  /** The most each of them has offered so far, so that the same buyer with a much better offer is news. Absent in older saves until the next look. */
+  best?: Record<string, number>;
+  /** Somebody new, or somebody with a much better offer, has not been looked at yet. */
+  fresh?: true;
+}

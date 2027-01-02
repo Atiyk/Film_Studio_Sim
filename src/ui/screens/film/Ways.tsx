@@ -1,16 +1,29 @@
 import { hands } from '../../../engine/systems/authority';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { sellDigital } from '../../../engine/commands';
+import { lookAgain, sellDigital } from '../../../engine/commands';
 import { DIGITAL_BUYERS } from '../../../engine/config/digital';
 import { liveOffers, regionNames } from '../../../engine/insight/offers';
 import { type Range, routes } from '../../../engine/insight/routes';
 import { bondWord, premiereOffers, serviceMood } from '../../../engine/systems/digital';
+import { askAgainFrom } from '../../../engine/systems/impasse';
 import type { Film } from '../../../engine/types';
 import { Button, Confirm, Section, Sheet } from '../../components/ui';
-import { num, pct, usd } from '../../format';
+import { dateShort, num, pct, usd } from '../../format';
 import { act, useGame } from '../../store';
 import { Contract, Offers, Record } from './Offers';
 
+/** A film on hold. Everybody can be asked once more, and then not again for a while. */
+function AskAgain({ f }: { f: Film }) {
+  const { s } = useGame();
+  const from = askAgainFrom(s, f);
+  const asked = s.decisions.some((d) => d.kind === 'impasse' && d.filmId === f.id);
+  return (
+    <div className="panel pad row wrap between">
+      <p className="grow" style={{ minWidth: 220 }}><span className="strong">On hold.</span> <span className="dim">You hear about it if somebody new turns up, or comes back with a far better offer.</span></p>
+      {!asked && (from === null ? <Button tour="ask-again" onClick={() => act((g) => lookAgain(g, f.id), (x) => x)}>Ask everybody again</Button> : <p className="small dim">You can ask again from {dateShort(s, from)}.</p>)}
+    </div>
+  );
+}
 type Shown = 'offers' | 'digital' | 'own';
 const span = ([a, b]: Range, show: (x: number) => string) => (show(a) === show(b) ? show(a) : `${show(a)} to ${show(b)}`);
 const years = (x: Range) => `${span(x, String)} years`;
@@ -40,6 +53,7 @@ export function Ways({ f, own }: { f: Film; own: (open: boolean) => ReactNode })
           <h2 id="ways" className="ways-title">How should {f.title} reach people?</h2>
           <p className="big-fact">It has cost you {usd(x.spent)}. {f.reception!.critics}% of {num(f.reception!.reviews)} critics recommend it.</p>
         </div>
+        {f.stuck && !f.stuck.fresh && <AskAgain f={f} />}
         <div className="ways" data-tour="ways">
           {d ? (
             <Way title="Sell to a streaming service" line="Certain money today. No theatres, and nothing more if it is loved." facts={[

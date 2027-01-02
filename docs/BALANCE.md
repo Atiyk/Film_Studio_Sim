@@ -1,6 +1,122 @@
 # Balance
 
-What 0.14 changed comes first, then 0.13, 0.12 and 0.11. None of them touched what audiences do, what films cost or what they earn. The 0.10 and 0.9 tables below still describe those.
+What 0.16 changed comes first, then 0.14, 0.13, 0.12 and 0.11. The 0.10 and 0.9 tables below still describe what audiences do.
+
+# 0.16 beside 0.14
+
+The version before is commit `e3c6c6d`. 0.15 changed only screens. Three numbers that decide money changed: what the largest distributors can put behind a film, what a book's readers are worth and cost, and how a campaign convinces. Box office, fees, ticket prices, production costs, the quality curves and series appetite are as they were.
+
+## The same film at four budgets, shown to every distributor
+
+`npx tsx scripts/access.ts 3`, 24 films. Before is the old limit on a studio's distribution arm.
+
+| $60M to make | Companies that offer | Their advertising | Worldwide gross | Kept for each $1 of cost |
+| --- | --- | --- | --- | --- |
+| Good film, new studio, before | 4.3 | $14.4M | $85.5M | $0.24 |
+| Good film, new studio, now | 5.0 | $17.3M | $99.2M | $0.27 |
+| Excellent film, proven studio, before | 6.1 | $16.9M | | $0.39 |
+| Excellent film, proven studio, now | 7.1 | $26.8M | | $0.46 |
+
+At $3M nothing moved.
+
+## Studios that put what they earn into larger films
+
+`npm run sim -- --bots --growers --years 15`, seeds 5101 to 5104, five plans, 20 careers in each version. This ran before the last changes to books and campaigns, and was not repeated.
+
+| | 0.14 | 0.16 |
+| --- | --- | --- |
+| Reached a $5M film, $15M, $40M | 15, 14, 10 | 15, 14, 10 |
+| Closed | 0 | 0 |
+| Films under $5M: number, lost money, middle profit | 699, 31%, $1.4M | 739, 31%, $1.7M |
+| $5M to $15M | 231, 21%, $12.2M | 213, 28%, $10.6M |
+| $15M to $40M | 229, 30%, $19.8M | 369, 26%, $29.6M |
+| $40M to $100M | 57, 19%, $50.1M | 126, 32%, $41.7M |
+| Over $100M | 42, 40%, $47.2M | 143, 45%, $10.4M |
+
+Growing was already possible and still is. About the same number get there, and those that do make more large films. The largest are the riskiest: one in ten over $100M loses $88M or more. Plans that make only prestige films stay small in both versions, worth $1M to $95M after 15 years.
+
+## Small studios, five years
+
+`npm run sim -- --bots --years 5`, seeds 2101 to 2106, eight fixed plans, 48 careers in each version.
+
+| | 0.14 | 0.16 |
+| --- | --- | --- |
+| Closed | 0 | 0 |
+| Worth in the middle | $73M | $70M |
+| Under $5M: films, lost money, middle profit | 618, 34%, $0.9M | 626, 33%, $0.7M |
+| $5M to $15M | 47, 38%, $7.4M | 59, 36%, $6.3M |
+| $15M to $40M | 14, 71%, -$5.9M | 14, 57%, -$5.2M |
+
+Fourteen films are too few to say anything about the last row.
+
+## Ways to start a film
+
+`npx tsx scripts/sources.ts`, the same worlds, 96 films for each way and budget, same cast search and release.
+
+| Started from | Script, $3M and $15M | Film | Critics | Mean profit at $15M |
+| --- | --- | --- | --- | --- |
+| An original planned around the market and its director | 68, 72 | 69, 71 | 62, 69 | $20.8M ± 7.1 |
+| A finished script | 70, 71 | 70, 70 | | $23.7M ± 7.2 |
+| A script that comes with people | 70, 69 | 69, 68 | | $16.8M ± 4.2 |
+| A book | 68, 70 | 67, 71 | | $43.9M ± 13.6 |
+
+At $3M the original made $3.7M ± 2.8 and the book $1.8M ± 0.9. An original costs the least to begin and can end with the best script of the four. The same film with 80 readers in a hundred behind it grosses 1.27 times as much as with none when it is mid-sized, and 1.14 times as an epic, over six pairs each.
+
+## The same campaign money, divided differently
+
+`npx tsx scripts/campaigns.ts 3`, run before the last small adjustment to how much a campaign convinces, nine pairs for each of the first five films and twelve for the last two. Gross against a balanced split.
+
+| | Wide | Its own crowd | Critics and awards | Abroad | Word of mouth |
+| --- | --- | --- | --- | --- | --- |
+| Small horror | 0.97 | 1.04 | 1.10 | 0.99 | 1.12 |
+| Romantic comedy | 0.99 | 1.04 | 1.14 | 0.97 | 1.10 |
+| Film with a star | 0.98 | 1.05 | 1.14 | 0.96 | 1.07 |
+| Small prestige drama | 0.95 | 1.10 | 1.11 | 0.96 | 1.07 |
+| Event film | 0.97 | 1.03 | 1.09 | 0.97 | 1.07 |
+| Comedy people did not like | 1.00 | 1.02 | 0.97 | 0.95 | 0.96 |
+| Event film people did not like | 0.99 | 1.02 | 1.06 | 1.00 | 1.00 |
+
+The first five films are good ones, which is when it pays to keep money until people have seen the film. Most films are less liked than these. A promise that is not true of the film brings 0.58 to 0.74 of what a true one brings, and selling a star who is not there brings 0.68.
+
+## Market research
+
+`npx tsx scripts/research.ts`. The highest level is right every time in every category, and each level is right more often than the one below. Nothing was changed.
+
+## Twenty years with no player
+
+`npm run sim -- --years 20 --seeds 3001,3002`. Every invariant held in both.
+
+| | 0.14 | 0.16 |
+| --- | --- | --- |
+| Worldwide a year, low, mean, high | $18.8B, $31.1B, $34.5B | $18.8B, $30.9B, $34.4B |
+| Hits, losses | 32%, 37% | 31%, 39% |
+| Median return | 38% | 28% |
+| Critics, audience | 59, 6.96 | 60, 6.98 |
+| Work in the first, middle and last year | 67.7, 70.2, 70.5 | 67.6, 69.7, 70.7 |
+| Actors, directors, writers at the end | 618, 99, 127 | 610, 98, 126 |
+| Average fame of the top ten, actors over 60, of them new | 81, 117, 25 | 82, 117, 26 |
+| Sold straight to a service | 36% | 37% |
+| Studios closed | 0 | 0 |
+
+The median return has been 46%, 38% and now 28% on two worlds. Some of that is chance and some may be real, because loved books now cost a studio more and disappoint harder. Takings, hits and the quality of the work have not moved. This run came before the last change to campaigns.
+
+## Casting, 45 films
+
+`npx tsx scripts/casting.ts 45`, on the final rules. The same film under each of nine rules, 15 films for each size of studio. This is a check that the trade-offs are still there and not a new estimate: 15 films leave wide margins on money, and quality is the steadier column. 210 films were measured for 0.12 below.
+
+| | Small: quality | Mean profit | Loss | Middle: quality | Mean profit | Loss | Large: quality | Mean profit | Loss |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Lowest fee | 37.5 | -$1.3M | 93% | 39.4 | -$13M | 100% | 38.1 | -$52M | 100% |
+| Best fit, then cheapest | 69.0 | $5.2M | 47% | 71.8 | $15M | 33% | 72.5 | $63M | 33% |
+| Most famous in reach | 59.6 | $1.6M | 67% | 61.7 | $18M | 47% | 64.1 | $35M | 53% |
+| First idea | 66.7 | $4.0M | 47% | 71.0 | $11M | 47% | 71.0 | $74M | 27% |
+| People the director knows | 66.7 | $4.0M | 47% | 70.3 | $18M | 53% | 70.3 | $72M | 40% |
+| A name in the lead, a careful search for the rest | 67.8 | $3.6M | 60% | 70.4 | $32M | 27% | 70.8 | $81M | 40% |
+| Team, no department | 63.9 | $1.8M | 40% | 67.6 | $21M | 33% | 68.3 | $62M | 40% |
+| Team, level 2 | 66.0 | $2.9M | 40% | 68.7 | $23M | 33% | 70.0 | $84M | 33% |
+| Team, level 5 | 68.4 | $4.5M | 33% | 70.9 | $29M | 33% | 71.3 | $79M | 33% |
+
+On a small film a careful search earns more than a name. From the middle size a name in the lead with careful choices around it does at least as well. Hiring for fame alone makes a worse film at every size, and the lowest fee loses nearly every time. A better casting team makes better films.
 
 # 0.14 beside 0.13
 
