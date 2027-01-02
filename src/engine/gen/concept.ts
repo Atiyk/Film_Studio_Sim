@@ -1,5 +1,5 @@
 import { GENRES, type Genre } from '../config/genres';
-import { ARCHETYPES, type Archetype, type ContentRating, type Format, type Importance, type Scope, STRUCTURES, STRUCTURE_IDS, type Tone, TONES, isDocStructure } from '../config/story';
+import { ARCHETYPES, type Archetype, type ContentRating, type Format, type Importance, RELATION_TYPES, type Scope, STRUCTURES, STRUCTURE_IDS, type Tone, TONES, isDocStructure } from '../config/story';
 import { GENRE_THEMES } from '../config/themes';
 import { newId } from '../core';
 import { clamp, type Rng } from '../rng';
@@ -147,11 +147,13 @@ export function castFromStructure(state: GameState, rng: Rng, structure: string,
   return { characters, relations };
 }
 
+const opposed = (id: string) => STRUCTURES[id]!.rel.some(([, , t]) => RELATION_TYPES[t].tension >= 0.6) || STRUCTURES[id]!.roles.some(([a, i]) => i !== 'minor' && ARCHETYPES[a].tension >= 0.5);
 /** A shape for the story. One that has a place for the person opposite the lead is likelier. */
 export function pickStructure(rng: Rng, genre: Genre, theme: string, suits: readonly Archetype[] = []): string {
   if (genre === 'documentary') return rng.pick(['portrait', 'investigation']);
   return rng.weighted(
-    STRUCTURE_IDS.filter((x) => !isDocStructure(x)),
+    // A chase or a thriller is given a shape with somebody on the other side of it.
+    STRUCTURE_IDS.filter((x) => !isDocStructure(x) && (!(genre === 'action' || genre === 'thriller') || x === 'survival' || opposed(x))),
     (id) => (STRUCTURES[id]!.roles.some(([a, i], k) => k > 0 && i !== 'minor' && suits.slice(0, 2).includes(a)) ? 2 : 1) * (0.35 + (STRUCTURES[id]!.bias?.[genre] ?? 0) + (id === 'romance' && theme === 'romance' ? 6 : 0) + (id === 'coming' && (theme === 'comingofage' || theme === 'school') ? 5 : 0) + (id === 'mystery' && (theme === 'mystery' || theme === 'detective') ? 5 : 0) + (id === 'underdog' && theme === 'sports' ? 5 : 0)),
   );
 }
